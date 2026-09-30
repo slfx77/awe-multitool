@@ -256,7 +256,10 @@ public static class GltfModelExporter
         var bakeAdditiveAlpha = intent != GltfExportIntent.Viewer;
         if (bakeAdditiveAlpha && scene.Materials.Any(static material => material.AlphaMode == SceneAlphaMode.Additive))
             scene = SceneAdditiveInterchange.Prepare(scene, cancellationToken);
-        var graph = SceneGltfBuilder.Build(scene, intent, cancellationToken);
+        var graph = scene.Animations.Any(static clip =>
+            clip.TransformTracks.Any(static track => track.GrannyCurve is not null))
+            ? SceneGltfBuilder.BuildWithGrannyAnimation(scene, intent, cancellationToken)
+            : SceneGltfBuilder.Build(scene, intent, cancellationToken);
         AweGltfPresentationMetadata.Apply(graph.Model, presentationSource, !bakeAdditiveAlpha,
             cancellationToken, legacyRigidExport);
         if (retainBrowserProjection || intent != GltfExportIntent.Viewer || !HasCollidingClipNames(source))

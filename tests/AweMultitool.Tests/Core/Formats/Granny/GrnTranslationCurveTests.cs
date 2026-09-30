@@ -2,8 +2,10 @@
 
 using System.Buffers.Binary;
 using System.Numerics;
+using System.Text.Json;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using AweMultitool.Tests.Core.Formats.Mesh;
 using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Tests.Core.Formats.Granny;
@@ -138,6 +140,51 @@ public sealed class GrnTranslationCurveTests
         Assert.Throws<InvalidDataException>(() => AweExportTransformTracks.Create(animation, TestContext.Current.CancellationToken));
         animation.Tracks.Reverse();
         Assert.Throws<InvalidDataException>(() => AweExportTransformTracks.Create(animation, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Actual browser and disk exports lower source positions while preserving raw metadata and matrix sidecars.</summary>
+    /// <param name="degree">The qualified step or quadratic source policy.</param>
+    /// <param name="time">A sample away from an approximated step boundary.</param>
+    /// <param name="expected">The independent absolute translation.</param>
+    [Theory]
+    [InlineData(0u, .75f, 20f)]
+    [InlineData(2u, 1.25f, 26.25f)]
+    public void ExportRoutesPreserveSourceCurveAndMatrixSidecar(uint degree, float time, float expected)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var animation = Assert.IsType<ModelSkeletalAnimation>(Prepare(Source(degree, [.5f, 1, 1.5f],
+            [new(10, 1, 2), new(20, 2, 3), new(50, 5, 6)])).Animation);
+        var sourceCurve = Assert.IsType<SceneGrannyCurve>(Assert.Single(animation.Tracks).TranslationCurve);
+        var document = NativeLegacyGlbFixture.MatrixAnimation(ModelSourceKind.Granny1);
+        animation.MatrixTracks.Add(document.SkeletalAnimations[0].MatrixTracks[0]);
+        document.SkeletalAnimations.Clear();
+        document.SkeletalAnimations.Add(animation);
+        using var output = new ModelExportTestDirectory();
+        var browser = GltfModelExporter.BuildBrowserGlbBytes(document, token);
+        var saved = GltfModelExporter.Save(document, output.Root, "granny", token);
+        Assert.Equal(1, browser.Triangles);
+        Assert.Equal(1, saved.Triangles);
+        foreach (var bytes in new[] { Assert.IsType<byte[]>(browser.GlbBytes), File.ReadAllBytes(Assert.IsType<string>(saved.OutputPath)) })
+        {
+            var jsonLength = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(12));
+            using var json = JsonDocument.Parse(bytes.AsMemory(20, jsonLength));
+            var extras = json.RootElement.GetProperty("extras");
+            Assert.True(extras.TryGetProperty("aweMatrixAnimations", out _));
+            Assert.True(extras.TryGetProperty("multitoolMatrixAnimations", out _));
+            var retained = extras.GetProperty("multitoolAnimationMetadata").GetProperty("clips")[0]
+                .GetProperty("transformTracks")[0].GetProperty("grannyCurve");
+            Assert.Equal((int)degree, retained.GetProperty("degree").GetInt32());
+            Assert.Equal(sourceCurve.KnotSelection.ToString(), retained.GetProperty("knotSelection").GetString());
+            Assert.Equal(sourceCurve.Times, retained.GetProperty("times").EnumerateArray().Select(static item => item.GetSingle()));
+            Assert.Equal(sourceCurve.ControlPoints, retained.GetProperty("controlPoints").EnumerateArray().Select(static item => item.GetSingle()));
+            var imported = Assert.IsType<ModelDocument>(ModelPreviewPreparation.FromGlb(bytes, "granny", "granny.glb", token).SharedScene);
+            var evaluator = new ScenePoseEvaluator(imported, token);
+            var workspace = evaluator.CreateWorkspace(imported.DefaultSceneIndex, token);
+            evaluator.EvaluateClip(workspace, 0, time, token);
+            Assert.InRange(MathF.Abs(workspace.WorldMatrices.Span[0].M41 - expected), 0, .0005f);
+        }
+        Assert.Equal(3, animation.Duration);
+        Assert.Same(sourceCurve, Assert.Single(animation.Tracks).TranslationCurve);
     }
 
     /// <summary>Unqualified source layouts produce explicit limitations instead of ordinary linear fallback tracks.</summary>

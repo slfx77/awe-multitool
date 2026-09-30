@@ -16,5 +16,5 @@ public sealed record ModelBoneTrack(
     IReadOnlyList<Vector3>? Scales)
 {
     /// <summary>Original owned translation controls and source policy, preferred over the retained inspection keys when present.</summary>
-    public SceneGrannyCurve? TranslationCurve { get; init; }
+    internal SceneGrannyCurve? TranslationCurve { get; init; }
 }

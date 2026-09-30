@@ -180,6 +180,15 @@ and uses the legacy linear translation / Slerp rotation path; retaining a degree
 path as the source's interpolation policy. Cross-file binding and the scale/shear checks above do not
 establish Granny 1 runtime parity for RT curves or their quaternion-to-matrix behavior.
 
+At reader checkpoint `09ca3ef`, the incremental Full-analysis portable application/test
+build passes (zero application warnings, fourteen existing test warnings, zero errors).
+All 59 affected parser, binding, portrait and scale/shear cases pass without skips in
+Shared's `TestOutput/archive-waveform-20260914/GrannyRtDegreesTests02`. This includes
+the three degree/raw-control parser cases. The first run omitted the private oracle
+path; supplying it resolved five fixture failures without changing source or payload.
+Shared pin `3fb93288` is unchanged. These checks do not establish native RT playback
+or a new Windows GUI/publish result.
+
 ## Materials and textures
 
 Material lookup follows format references rather than the first image-looking string:

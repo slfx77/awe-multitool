@@ -110,3 +110,26 @@ existing warnings. Receipts: `LegacyCaptureLensCore*`, `CaptureAdmissionAwe*` an
 `CameraInspectorAweGui01` in canonical Shared's existing evidence directory.
 Initial underlying/black capture and a monitor-capture error recovered after
 maximization; normal-size startup remains unresolved.
+
+
+## Responsive native command layout - September 30
+
+Runtime `e0de00df` adopts exact Shared pin `177aea09`, with four source-identical
+layout paths from canonical `c534cd43`. The retained source, camera and render
+controls wrap inside the native preview card instead of losing the movement
+selector under long captions. Existing menus, automation IDs and owners remain.
+
+`NativeCommandAweBuild01` passes locked Full incremental Windows Release: existing
+104 shared WinUI / 104 native warnings, zero application warnings and zero errors.
+`NativeCommandAweUi04` passes actual English/pseudo/restored layout and Fly/wireframe
+retention. Source request, sample revision, camera pose and lens remain unchanged.
+`NativeCommandAweGui01` closes normally with zero graphics leases, owner failures
+or dropped events. Core/Media dependencies retain their prior payload hashes.
+The first three UI receipts preserve corrected popup/outline harness failures.
+
+The actual screenshots and limits are in canonical Shared's
+`docs/awe-visual-review-20260930.html#native-commands` and
+`docs/native-command-layout.md`. The scene is a synthetic layout fixture;
+physical keyboard, narrow/wide breakpoints, RTL, high contrast, text scaling,
+map-mode reflow and release acceptance remain open. This does not close the
+remaining AWE animation export, game fidelity or migration work.

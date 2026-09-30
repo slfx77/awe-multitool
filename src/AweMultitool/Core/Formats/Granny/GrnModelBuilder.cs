@@ -915,7 +915,8 @@ public static class GrnModelBuilder
             cancellationToken.ThrowIfCancellationRequested();
             var mapping = GrnExternalAnimationBinding.Resolve(grn, animation, clip);
             cancellationToken.ThrowIfCancellationRequested();
-            return PrepareAnimation(skeleton.Rest, clip, mapping, false, skeleton.Skin.JointNodeIndices, cancellationToken);
+            var legacy = PrepareAnimation(skeleton.Rest, clip, mapping, false, skeleton.Skin.JointNodeIndices, cancellationToken);
+            return GrnSrtAnimationPreparation.Attach(legacy, skeleton, clip, mapping, cancellationToken);
         }
         return animate
             ? PrepareSelfAnimation(skeleton.Rest, grn, name, identities, () => skeleton.Skin.JointNodeIndices, cancellationToken)

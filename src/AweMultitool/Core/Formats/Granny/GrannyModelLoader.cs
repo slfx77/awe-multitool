@@ -232,9 +232,9 @@ public static class GrannyModelLoader
             animationSourceIdentity: animationSourceIdentity, cancellationToken: cancellationToken);
     }
 
-    /// <summary>Reports selected animation channels from either direct Shared or retained legacy preparation.</summary>
+    /// <summary>Recognizes retained Shared motion or an explicitly timed held clip, preserving the legacy channel policy.</summary>
     private static bool HasPreparedAnimationChannels(ModelPreviewPreparation prepared) => prepared.SharedScene is { } scene
-        ? scene.Animations.Any(clip => clip.TransformTracks.Count > 0 || clip.MatrixTracks.Count > 0)
+        ? scene.Animations.Any(clip => clip.TransformTracks.Count > 0 || clip.MatrixTracks.Count > 0 || clip.Clock is not null)
         : prepared.Document is { } legacy && HasAnimationChannels(legacy);
 
     /// <summary>Reads the explicitly selected Granny 1 animation through the existing source fingerprint owner.</summary>

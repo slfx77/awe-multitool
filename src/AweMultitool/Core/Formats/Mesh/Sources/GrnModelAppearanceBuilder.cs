@@ -14,7 +14,7 @@ namespace AweMultitool.Core.Formats.Mesh.Sources;
 /// The native scene preserves full bindings; the retained browser receives its existing explicit projection only on demand.</remarks>
 internal static class GrnModelAppearanceBuilder
 {
-    internal const string Profile = "awt-grn-appearance-v1";
+    internal const string Profile = "awt-grn-appearance-v2";
     private static readonly Quaternion YUpRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2);
 
     /// <summary>Builds source-independent native appearance with an optional self-contained animation.</summary>
@@ -100,10 +100,27 @@ internal static class GrnModelAppearanceBuilder
             animation, animationSourceIdentity, cancellationToken);
         if (parts is null) return null;
         var frames = FrameCount(parts);
-        if (parts.Animation.Limitations.Count > 0)
-            return new ModelPreviewPreparation(parts.ToLegacyDocument(cancellationToken), frames);
-        var scene = Compose(parts, Capture(grn, animation, sourceIdentity, animationSourceIdentity,
-            cancellationToken), cancellationToken);
+        if (parts.Animation.SrtLimitations.Count > 0 ||
+            (parts.Animation.SrtSources is null && parts.Animation.Limitations.Count > 0))
+        {
+            var legacy = parts.ToLegacyDocument(cancellationToken);
+            legacy.NativePreviewLimitations.AddRange(parts.Animation.SrtLimitations);
+            return new ModelPreviewPreparation(legacy, frames);
+        }
+        var retained = Capture(grn, animation, sourceIdentity, animationSourceIdentity, cancellationToken);
+        ModelDocument scene;
+        try
+        {
+            scene = Compose(parts, retained, cancellationToken);
+        }
+        catch (Exception exception) when (parts.Animation.SrtSources is not null &&
+            exception is NotSupportedException or ArithmeticException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var legacy = parts.ToLegacyDocument(cancellationToken);
+            legacy.NativePreviewLimitations.Add(exception.Message);
+            return new ModelPreviewPreparation(legacy, frames);
+        }
         return ModelPreviewPreparation.FromScene(scene, frames, token => EncodeBrowser(parts, token), cancellationToken);
     }
 
@@ -143,9 +160,18 @@ internal static class GrnModelAppearanceBuilder
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (parts.Animation.Limitations.Count > 0)
+        if (parts.Animation.SrtLimitations.Count > 0)
+            throw new NotSupportedException(string.Join("; ", parts.Animation.SrtLimitations));
+        if (parts.Animation.SrtSources is null && parts.Animation.Limitations.Count > 0)
             throw new NotSupportedException(string.Join("; ", parts.Animation.Limitations));
-        var nodes = parts.Skeleton.Nodes.Select(node => ModelRigPreparation.Node(node, true)).ToList();
+        var nativeSrt = parts.Animation.SrtSources is not null;
+        var rig = nativeSrt ? GrnNativeSrtRig.Prepare(parts, cancellationToken) :
+            (Nodes: parts.Skeleton.Nodes.Select(node => ModelRigPreparation.Node(node, true)).ToList(),
+                Skin: ModelRigPreparation.Skin(parts.Skeleton.Skin, cancellationToken),
+                Animations: ModelRigPreparation.SkeletalAnimations(parts.Animation.Animation is { } clip ? [clip] : [],
+                    false, cancellationToken));
+        var nodes = rig.Nodes;
+        var skeletonRoots = nativeSrt ? GrnNativeSrtRig.Roots(nodes, cancellationToken) : [parts.Skeleton.RootBone];
         var meshes = new List<SceneMesh>(parts.Geometry.Count);
         var meshNodes = new List<int>(parts.Geometry.Count);
         for (var index = 0; index < parts.Geometry.Count; index++)
@@ -163,7 +189,7 @@ internal static class GrnModelAppearanceBuilder
         }
         var yupIndex = nodes.Count;
         nodes.Add(new SceneNode("yup", new SceneTrs(Vector3.Zero, YUpRotation, Vector3.One),
-            [parts.Skeleton.RootBone]));
+            skeletonRoots));
         var roots = new List<int>(meshNodes.Count + 1) { yupIndex };
         roots.AddRange(meshNodes);
         var images = new ModelAppearanceImages();
@@ -173,14 +199,13 @@ internal static class GrnModelAppearanceBuilder
             images.Register(index.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 parts.Materials.Textures[index], cancellationToken);
         }
-        var animations = ModelRigPreparation.SkeletalAnimations(parts.Animation.Animation is { } clip ? [clip] : [],
-            false, cancellationToken);
         var extras = new JsonObject { ["aweGrnAppearanceProfile"] = Profile };
+        if (nativeSrt) extras["aweGrnExternalSrtPolicy"] = "GRANNY1_1_2B_PC53_DEFAULT";
         if (parts.AnimationSourceIdentity is { } animationIdentity) extras["aweAnimationSource"] = animationIdentity;
         var result = new ModelDocument("Granny1", parts.Name, [new SceneDefinition(parts.Name, roots)],
             nodes, meshes, parts.Materials.Materials, parts.Materials.SourceImages ?? images.Images,
-            parts.Materials.Samplers, animations,
-            sourceIdentity: parts.SourceIdentity, skins: [ModelRigPreparation.Skin(parts.Skeleton.Skin, cancellationToken)],
+            parts.Materials.Samplers, rig.Animations,
+            sourceIdentity: parts.SourceIdentity, skins: [rig.Skin],
             units: SceneUnits.Unknown,
             sourceBasis: new SceneSourceBasis(Vector3.UnitY, Vector3.UnitZ, SceneHandedness.RightHanded,
                 normalizedByReader: true, provenance: SceneValueProvenance.ReverseEngineered,

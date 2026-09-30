@@ -77,10 +77,12 @@ internal static class AweGlbMetadataAdapter
             nodes[index] = !matrixTarget && node.LocalTrs is { } trs
                 ? new SceneNode(node.Name, trs, node.Children, node.MeshIndex, node.ExtrasJson, node.SkinIndex,
                     presentation, node.MorphWeights, node.CameraIndex)
-                { Visible = node.Visible, Role = node.Role, Billboard = node.Billboard, RestPoseProvenance = node.RestPoseProvenance }
+                { Visible = node.Visible, Role = node.Role, Billboard = node.Billboard, RestPoseProvenance = node.RestPoseProvenance,
+                    WorldComposition = node.WorldComposition }
                 : new SceneNode(node.Name, node.LocalTransform, node.Children, node.MeshIndex, node.ExtrasJson,
                     node.SkinIndex, presentation, node.MorphWeights, node.CameraIndex)
-                { Visible = node.Visible, Role = node.Role, Billboard = node.Billboard, RestPoseProvenance = node.RestPoseProvenance };
+                { Visible = node.Visible, Role = node.Role, Billboard = node.Billboard, RestPoseProvenance = node.RestPoseProvenance,
+                    WorldComposition = node.WorldComposition };
             changed = true;
         }
         var materials = imported.Materials.ToArray();

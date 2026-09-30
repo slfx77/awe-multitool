@@ -97,7 +97,7 @@ public sealed class GrnModelAppearanceBuilderTests
         AssertPoseReplay(expected, actual);
     }
 
-    /// <summary>External controls bind through authored names despite different file-local object IDs and retain separate provenance.</summary>
+    /// <summary>An unqualified external factory retains exact legacy binding and provenance through the explicit preview fallback.</summary>
     [Fact]
     public void ExternalAnimationKeepsModelAndClipIdentities()
     {
@@ -114,12 +114,20 @@ public sealed class GrnModelAppearanceBuilderTests
         var legacy = GrnModelBuilder.Build(Copy(source), Copy(animation), "model",
             sourceIdentity: SourceIdentity, animationSourceIdentity: AnimationIdentity);
         var expected = Native(Assert.IsType<LegacyModelDocument>(legacy));
-        var actual = Assert.IsType<ModelDocument>(GrnModelAppearanceBuilder.Build(source, animation, "model",
-            sourceIdentity: SourceIdentity, animationSourceIdentity: AnimationIdentity,
+        // This original fixture declares factory zero. Preserve its compatibility assertions without
+        // presenting that unqualified factory as the measured native type-one SRT implementation.
+        var prepared = Assert.IsType<ModelPreviewPreparation>(GrnModelAppearanceBuilder.Prepare(source, animation, "model",
+            resolveTexture: null, animate: false, sourceIdentity: SourceIdentity, animationSourceIdentity: AnimationIdentity,
             cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Null(prepared.SharedScene);
+        var retained = Assert.IsType<LegacyModelDocument>(prepared.Document);
+        Assert.Contains(retained.NativePreviewLimitations, limitation => limitation.Contains("factory type 0", StringComparison.Ordinal));
+        Assert.True(ModelNeutralSceneAdapter.TryAdaptForExport(retained, true, out var projection, out var limitation,
+            TestContext.Current.CancellationToken, discloseNativeLimitations: true), limitation);
+        var actual = Assert.IsType<ModelDocument>(projection);
         AssertAppearance(expected, actual);
         Assert.Equal(SourceIdentity, actual.SourceIdentity);
-        Assert.Equal(AnimationIdentity, JsonNode.Parse(actual.ExtrasJson!)!["aweAnimationSource"]!.GetValue<string>());
+        Assert.Equal(AnimationIdentity, retained.AnimationSourceIdentity);
         Assert.Equal("idle", Assert.Single(actual.Animations).Name);
         AssertPoseReplay(expected, actual);
         AssertPayloads(modelBytes, source);

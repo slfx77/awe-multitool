@@ -116,8 +116,9 @@ public static class GrnAnimation
             ScaleTimes = scaleTimes,
             Scales = scales,
             ScaleShearMatrices = scaleShearMatrices,
-            // Header words 3/4/5 match the observed position/orientation/scale degrees 2/2/1.
-            // The offset is inferred from source bytes, not verified against a Granny 1 runtime.
+            // Header word 5 selects the scale/shear degree. Controlled degree-one/two
+            // variants were checked against the local Granny 1.2b runtime; retain
+            // other values so preparation can disclose unsupported varying curves.
             ScaleShearDegree = LittleEndian.U32(span, 5 * 4)
         };
     }

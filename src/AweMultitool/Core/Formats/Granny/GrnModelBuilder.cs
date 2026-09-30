@@ -1001,9 +1001,10 @@ public static class GrnModelBuilder
     /// <param name="matrixNode">The skin palette's raw scale/shear child, never its TRS parent.</param>
     /// <param name="cancellationToken">Cancels matrix classification and publication.</param>
     /// <remarks>
-    ///     Constants are exact regardless of degree. Nonconstant degree-zero and degree-one curves
+    ///     Constants are exact regardless of degree. Nonconstant degree-zero through degree-two curves
     ///     use the existing next-knot matrix policies; higher-degree curves remain unsupported.
-    ///     The Granny 1 degree-field interpretation is source-inferred, not a runtime parity claim.
+    ///     Local Granny 1.2b readback supports the retained quadratic coefficients, with the source
+    ///     track's knot span supplying its terminal interval independently of the clip clock.
     ///     Matrices are authored absolute scale/shear, unlike the bind-relative RT channels above.
     /// </remarks>
     private static void AddScaleShearTrack(
@@ -1021,17 +1022,35 @@ public static class GrnModelBuilder
             cancellationToken.ThrowIfCancellationRequested();
             if (!matrix.Equals(first)) { constant = false; break; }
         }
-        if (!constant && curves.ScaleShearDegree > 1)
+        if (!constant && curves.ScaleShearDegree > 2)
         {
             limitations.Add(
                 $"Granny 1 varying degree-{curves.ScaleShearDegree} scale/shear curve at node {matrixNode} is unsupported.");
             return;
         }
+        var interpolation = ModelKeyframeInterpolation.StepNext;
+        if (!constant)
+        {
+            interpolation = curves.ScaleShearDegree switch
+            {
+                1 => ModelKeyframeInterpolation.Linear,
+                2 => ModelKeyframeInterpolation.QuadraticGranny2,
+                _ => ModelKeyframeInterpolation.StepNext
+            };
+        }
+        var curveDuration = 0f;
+        if (interpolation == ModelKeyframeInterpolation.QuadraticGranny2)
+        {
+            curveDuration = curves.ScaleTimes[^1] - curves.ScaleTimes[0];
+            if (!float.IsFinite(curveDuration) || curveDuration <= 0)
+            {
+                limitations.Add(
+                    $"Granny 1 varying degree-2 scale/shear curve with a nonpositive or nonfinite knot interval at node {matrixNode} is unsupported.");
+                return;
+            }
+        }
         animation.MatrixTracks.Add(new ModelMatrixTrack(
-            matrixNode, curves.ScaleTimes, matrices,
-            constant || curves.ScaleShearDegree == 0
-                ? ModelKeyframeInterpolation.StepNext
-                : ModelKeyframeInterpolation.Linear));
+            matrixNode, curves.ScaleTimes, matrices, interpolation, curveDuration));
     }
 
     /// <summary>

@@ -74,7 +74,7 @@ public sealed class GrnScaleShearAnimationTests
     {
         var matrix = Matrix(-2, 0.125f);
         var document = Document();
-        GrnModelBuilder.AttachSelfAnimation(document, Rest, Source(2, matrix, matrix), "constant");
+        GrnModelBuilder.AttachSelfAnimation(document, Rest, Source(7, matrix, matrix), "constant");
         Assert.Empty(document.NativePreviewLimitations);
         var track = Assert.Single(Assert.Single(document.SkeletalAnimations).MatrixTracks);
         Assert.Equal(ModelKeyframeInterpolation.StepNext, track.Interpolation);
@@ -88,12 +88,12 @@ public sealed class GrnScaleShearAnimationTests
     public void VaryingHigherDegreeIsNotSilentlyFlattenedOrAdmitted()
     {
         var document = Document();
-        GrnModelBuilder.AttachSelfAnimation(document, Rest, Source(2, Matrix(-1, 0), Matrix(-2, 1)), "unsupported");
+        GrnModelBuilder.AttachSelfAnimation(document, Rest, Source(3, Matrix(-1, 0), Matrix(-2, 1)), "unsupported");
         Assert.Empty(Assert.Single(document.SkeletalAnimations).MatrixTracks);
-        Assert.Contains("degree-2", Assert.Single(document.NativePreviewLimitations));
+        Assert.Contains("degree-3", Assert.Single(document.NativePreviewLimitations));
         Assert.False(NativeModelPreviewAdmission.TryAdapt(document, out _, out var reason,
             TestContext.Current.CancellationToken));
-        Assert.Contains("degree-2", reason);
+        Assert.Contains("degree-3", reason);
     }
 
     /// <summary>Unsupported source matrices remain disclosed while the shared writer preserves the historical RT and skin output.</summary>
@@ -102,10 +102,10 @@ public sealed class GrnScaleShearAnimationTests
     {
         using var output = new ModelExportTestDirectory();
         var token = TestContext.Current.CancellationToken;
-        var source = Source(2, Matrix(-1, 0), Matrix(-2, 1), withMotion: true);
+        var source = Source(3, Matrix(-1, 0), Matrix(-2, 1), withMotion: true);
         var document = Document();
         GrnModelBuilder.AttachSelfAnimation(document, Rest, source, "unsupported");
-        const string limitation = "Granny 1 varying degree-2 scale/shear curve at node 1 is unsupported.";
+        const string limitation = "Granny 1 varying degree-3 scale/shear curve at node 1 is unsupported.";
         Assert.Equal(limitation, Assert.Single(document.NativePreviewLimitations));
         var clip = Assert.Single(document.SkeletalAnimations);
         Assert.Equal(1, clip.Duration);

@@ -18,8 +18,9 @@ public enum ModelKeyframeInterpolation
     Linear,
 
     /// <summary>
-    ///     Evaluates Granny 2 degree-two controls with its next-knot selection and terminal-knot
-    ///     extension. The matrix track retains the curve duration separately from the playback clock.
+    ///     Evaluates retained degree-two controls with Shared's next-knot and terminal-knot convention.
+    ///     The existing identifier also serves qualified Granny 1 curves, whose terminal interval is
+    ///     the authored knot span. This curve duration remains separate from the playback clock.
     /// </summary>
     QuadraticGranny2
 }

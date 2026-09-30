@@ -12,8 +12,9 @@ namespace AweMultitool.Core.Formats.Mesh.Conversion;
 /// <param name="Times">Finite nondecreasing authored knots, including repeated or negative values.</param>
 /// <param name="Matrices">Complete affine controls parallel to the knots.</param>
 /// <param name="Interpolation">The source control evaluation convention.</param>
-/// <param name="CurveDurationSeconds">The Granny 2 quadratic terminal-knot interval, or zero for the final-knot
-/// fallback. Other interpolation policies require zero; this value does not change the clip playback duration.</param>
+/// <param name="CurveDurationSeconds">The quadratic terminal-knot interval, or zero for the final-knot
+/// fallback. Granny 1 supplies its authored knot span; Granny 2 supplies its retained curve duration.
+/// Other interpolation policies require zero; this value does not change the clip playback duration.</param>
 public sealed record ModelMatrixTrack(
     int NodeIndex,
     IReadOnlyList<float> Times,

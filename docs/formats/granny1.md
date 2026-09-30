@@ -296,7 +296,26 @@ Receipts: canonical Shared `TestOutput/archive-waveform-20260914/GrannyTransform
 full source, payload identities and limits are in Shared
 `docs/granny-numeric-curves.md`.
 
-Full rotation/SRT fidelity still requires the qualified runtime's scale/shear
-correction and distinct quaternion normalization stages. These position checks
+Full rotation/SRT fidelity still requires integrating the qualified runtime's
+scale/shear correction and distinct quaternion normalization stages. These position checks
 do not establish complete actor rendering, portrait parity, GUI interaction or
 release readiness.
+
+### Original bind-frame retention
+
+AWE `6deebce` retains original 0506 bind values in internal immutable
+`GrnRawBindFrame` snapshots: the unsigned parent word, position, unnormalized
+quaternion and all signed scale/shear lanes. Record copies share only the owned
+read-only snapshot. Existing normalized rest values, split nodes, inverse binds
+and legacy public fingerprints remain unchanged. The raw matrix retains source
+row-major storage; an adapter must explicitly convert its convention before
+calling Shared's row-vector SRT operations.
+
+Test correction `9b3b2b3` propagates cancellation without changing assertions.
+Full-analysis incremental portable compilation and all 79 affected reader,
+binding, matrix, portrait and export cases pass without skips at unchanged Shared
+pin `eb567b6d`. `GrannyRawBindAweBuild01`, `GrannyRawBindAweBuild02` and
+`GrannyRawBindAweTests01` retain source and payload identities under canonical
+Shared's existing evidence directory. This is source retention for subsequent
+SRT integration, not adoption of the newer Shared arithmetic or a new Windows
+GUI/actor parity result.

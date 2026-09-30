@@ -278,3 +278,25 @@ Historical corpus verification covered all 1,063 parses, all 215 model builds, a
 serializations, exactly 100,738 triangles, every supported internal texture, and all 15 physical
 self-contained animations. Proprietary Granny 2 Bink payloads and malformed Granny 2 curves are a
 different format boundary; they are not part of this reader.
+
+### Retained position-curve integration
+
+External type-one position curves now reach shared native preparation and both
+browser/disk GLB routes without ordinary-linear substitution. The Shared
+`BuildWithGrannyAnimation` bridge preserves raw source descriptors, matrix
+sidecars, clip indices and scoped conversion bounds. The preparation-only curve
+payload is internal; frozen legacy prepared-input fingerprints stay unchanged.
+
+AWE `c0c54e8` (runtime `f553f8a`) with Shared `e3136128` passes all 75 focused
+reader, external-binding, matrix, portrait and position-export cases without
+skips. Existing assertions and frozen baselines remain intact. AWE `06fcda8`
+with analyzer-corrected Shared `eb567b6d` passes locked Full Windows compilation
+(758 warnings, zero errors). Shared's 52 affected export checks also pass.
+Receipts: canonical Shared `TestOutput/archive-waveform-20260914/GrannyTransform*`;
+full source, payload identities and limits are in Shared
+`docs/granny-numeric-curves.md`.
+
+Full rotation/SRT fidelity still requires the qualified runtime's scale/shear
+correction and distinct quaternion normalization stages. These position checks
+do not establish complete actor rendering, portrait parity, GUI interaction or
+release readiness.

@@ -1,5 +1,49 @@
 # Shared animation and native rendering adoption
 
+## Native Granny SRT preparation
+
+AWE `ef6a2bc` implements qualified external Granny 1 source preparation;
+`b2cc32c` completes mixed-clip GLB retention and pins Shared `a234b63c`.
+Original position, nonunit rotation and scale/shear controls remain immutable.
+The native projection uses complete raw local transforms at the existing skin
+joint indices, preserves full influences and name/parent binding, and declares
+static as well as animated world-composition arithmetic. The appearance recipe
+advances to v2. Legacy/browser and self-animation preparation remain independent.
+
+Selected clips with no driven channels retain their timing. Unsupported native
+binds expose a compatibility-preview diagnostic; direct native preparation still
+refuses them. AWE's GLB metadata adapter preserves authored components when a
+different clip drives the same node with full matrices, without manufacturing
+components for matrix-only targets.
+
+Checks use the normal 4 GiB admission, isolated serial compilers and Full analysis:
+
+- `GrannyNativeRigAwePortable01`: locked full portable build at `ef6a2bc` /
+  `a2a85c30`, 570 warnings and zero errors.
+- `GrannyNativeRigAwePortable02`: changed Blender/AWE/test compilation at
+  `b2cc32c` / `a234b63c`, respectively 109/0/16 warnings and zero errors.
+  Unchanged reference hashes match the preceding full dependency build.
+- `GrannyNativeRigAweTests02`: **162 passed, zero skipped**, covering retained
+  native observations, synthetic raw rigs, absent clips, unsupported fallback,
+  source ownership, legacy paths and actual GLB cross-clip replay.
+- `GrannyNativeRigAweWindows01`: locked Windows Release, 755 warnings and zero
+  errors; clean application source before/after. No changed-component findings.
+
+The initial 126/127 test receipt remains. The original factory-zero fixture
+incorrectly requested native admission for its comparison value; the repair
+explicitly verifies refusal and compares both independent legacy preparations
+through the same disclosed compatibility projection. Source fixtures, frozen
+native observations and the geometry/pose assertions were not weakened.
+
+Receipts and payload hashes are in canonical Shared's
+`TestOutput/archive-waveform-20260914`. Its `docs/granny-numeric-curves.md`
+records the local analytic certificate and native metadata policies. These checks
+do not launch the current GUI or establish actor/portrait parity, native inverse
+or weighted-vertex arithmetic, source-space/Y-up rounding, or other runtime
+revisions. Standard GLB and Blender bounded conversion remains required;
+explicit refusal of unbounded export does not complete conversion. Other
+applications, platform/publish checks and the six-milestone program remain open.
+
 ## Typed Blender facing adoption
 
 Tested adoption **76d1dc2** pins canonical Shared

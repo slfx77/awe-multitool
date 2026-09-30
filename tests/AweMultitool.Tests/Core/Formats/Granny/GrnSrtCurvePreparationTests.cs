@@ -8,6 +8,9 @@ namespace AweMultitool.Tests.Core.Formats.Granny;
 /// <summary>Checks raw Granny SRT preparation independently of application animation admission.</summary>
 public sealed class GrnSrtCurvePreparationTests
 {
+    private static readonly float[] ExpectedRotationTimes = [2.5f];
+    private static readonly float[] ExpectedScaleTimes = [-1, .25f, 2];
+
     /// <summary>Raw amplitude, signs, asymmetric shear and separate domains remain owned without changing legacy arrays.</summary>
     [Fact]
     public void RawControlsAndBindTransposeOnceWithoutChangingSource()
@@ -39,7 +42,7 @@ public sealed class GrnSrtCurvePreparationTests
         AssertBits([-2, 3, negativeZero, .5f], rotation.ControlPoints);
         Assert.Equal(2, rotation.Degree);
         Assert.Equal(0f, rotation.CurveDurationSeconds);
-        Assert.Equal(new float[] { 2.5f }, rotation.Times);
+        Assert.Equal(ExpectedRotationTimes, rotation.Times);
         Assert.Equal(-1f, curve.StartSeconds);
         Assert.Equal(2.5f, curve.StopSeconds);
         Assert.Equal(3, curve.ScaleRows.Count);
@@ -50,7 +53,7 @@ public sealed class GrnSrtCurvePreparationTests
         {
             Assert.Equal(2, row.Degree);
             Assert.Equal(3f, row.CurveDurationSeconds);
-            Assert.Equal(new float[] { -1, .25f, 2 }, row.Times);
+            Assert.Equal(ExpectedScaleTimes, row.Times);
         });
         Assert.Equal(originalPositions, positions);
         Assert.Equal(originalRotations, rotations);
@@ -65,9 +68,9 @@ public sealed class GrnSrtCurvePreparationTests
         AssertBits([negativeZero, .75f], translation.Times);
         AssertBits([negativeZero, 2, 3, -4, 5, 6], translation.ControlPoints);
         AssertBits([-2, 3, negativeZero, .5f], rotation.ControlPoints);
-        Assert.Equal(new float[] { 2.5f }, rotation.Times);
+        Assert.Equal(ExpectedRotationTimes, rotation.Times);
         AssertBits([-2, .5f, .75f, 1, 0, 0, -2, .5f, .75f], curve.ScaleRows[0].ControlPoints);
-        Assert.Equal(new float[] { -1, .25f, 2 }, curve.ScaleRows[0].Times);
+        Assert.Equal(ExpectedScaleTimes, curve.ScaleRows[0].Times);
     }
 
     /// <summary>Present partial tracks use native identity defaults rather than substituting target rest components.</summary>

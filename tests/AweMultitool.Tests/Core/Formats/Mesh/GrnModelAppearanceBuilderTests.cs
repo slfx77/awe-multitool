@@ -113,7 +113,14 @@ public sealed class GrnModelAppearanceBuilderTests
         var animationBytes = Payloads(animation);
         var legacy = GrnModelBuilder.Build(Copy(source), Copy(animation), "model",
             sourceIdentity: SourceIdentity, animationSourceIdentity: AnimationIdentity);
-        var expected = Native(Assert.IsType<LegacyModelDocument>(legacy));
+        var expectedLegacy = Assert.IsType<LegacyModelDocument>(legacy);
+        Assert.False(NativeModelPreviewAdmission.TryAdapt(expectedLegacy, out var rejectedExpected,
+            out var expectedNativeReason, TestContext.Current.CancellationToken));
+        Assert.Null(rejectedExpected);
+        Assert.Contains("type-0", expectedNativeReason!, StringComparison.Ordinal);
+        Assert.True(ModelNeutralSceneAdapter.TryAdaptForExport(expectedLegacy, true, out var expectedProjection,
+            out var expectedLimitation, TestContext.Current.CancellationToken, discloseNativeLimitations: true), expectedLimitation);
+        var expected = Assert.IsType<ModelDocument>(expectedProjection);
         // This original fixture declares factory zero. Preserve its compatibility assertions without
         // presenting that unqualified factory as the measured native type-one SRT implementation.
         var prepared = Assert.IsType<ModelPreviewPreparation>(GrnModelAppearanceBuilder.Prepare(source, animation, "model",
@@ -122,6 +129,10 @@ public sealed class GrnModelAppearanceBuilderTests
         Assert.Null(prepared.SharedScene);
         var retained = Assert.IsType<LegacyModelDocument>(prepared.Document);
         Assert.Contains(retained.NativePreviewLimitations, limitation => limitation.Contains("factory type 0", StringComparison.Ordinal));
+        Assert.False(NativeModelPreviewAdmission.TryAdapt(retained, out var rejectedActual,
+            out var actualNativeReason, TestContext.Current.CancellationToken));
+        Assert.Null(rejectedActual);
+        Assert.Contains("factory type 0", actualNativeReason!, StringComparison.Ordinal);
         Assert.True(ModelNeutralSceneAdapter.TryAdaptForExport(retained, true, out var projection, out var limitation,
             TestContext.Current.CancellationToken, discloseNativeLimitations: true), limitation);
         var actual = Assert.IsType<ModelDocument>(projection);

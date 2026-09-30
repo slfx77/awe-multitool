@@ -9,6 +9,9 @@ namespace AweMultitool.Tests.Core.Formats.Granny;
 /// <summary>Checks native SRT rig placement, bind ownership and hierarchy independently of presentation transforms.</summary>
 public sealed class GrnNativeSrtRigTests
 {
+    private static readonly int[] ExpectedJointIndices = [3, 4, 5];
+    private static readonly int[] ExpectedRootIndices = [2];
+
     /// <summary>Forward parents and raw nonunit/sheared binds occupy the existing palette without applying scale twice.</summary>
     [Fact]
     public void RawRigPreservesPaletteHierarchyAndLegacyPreparation()
@@ -20,9 +23,9 @@ public sealed class GrnNativeSrtRigTests
         var oldInverse = prepared.Skeleton.Skin.InverseBindMatrices.ToArray();
         var (nodes, skin, animations) = GrnNativeSrtRig.Prepare(prepared, TestContext.Current.CancellationToken);
         Assert.Equal(6, nodes.Count);
-        Assert.Equal(new[] { 3, 4, 5 }, skin.JointNodeIndices);
+        Assert.Equal(ExpectedJointIndices, skin.JointNodeIndices);
         Assert.Equal(2, skin.SkeletonRootNodeIndex);
-        Assert.Equal(new[] { 2 }, GrnNativeSrtRig.Roots(nodes, TestContext.Current.CancellationToken));
+        Assert.Equal(ExpectedRootIndices, GrnNativeSrtRig.Roots(nodes, TestContext.Current.CancellationToken));
         for (var bone = 0; bone < 3; bone++)
         {
             Assert.Equal(Matrix4x4.Identity, nodes[bone].LocalTransform);

@@ -165,11 +165,11 @@ internal static class GrnModelAppearanceBuilder
         if (parts.Animation.SrtSources is null && parts.Animation.Limitations.Count > 0)
             throw new NotSupportedException(string.Join("; ", parts.Animation.Limitations));
         var nativeSrt = parts.Animation.SrtSources is not null;
+        var selectedClips = parts.Animation.Animation is { } clip ? new[] { clip } : [];
         var rig = nativeSrt ? GrnNativeSrtRig.Prepare(parts, cancellationToken) :
             (Nodes: parts.Skeleton.Nodes.Select(node => ModelRigPreparation.Node(node, true)).ToList(),
                 Skin: ModelRigPreparation.Skin(parts.Skeleton.Skin, cancellationToken),
-                Animations: ModelRigPreparation.SkeletalAnimations(parts.Animation.Animation is { } clip ? [clip] : [],
-                    false, cancellationToken));
+                Animations: ModelRigPreparation.SkeletalAnimations(selectedClips, false, cancellationToken));
         var nodes = rig.Nodes;
         var skeletonRoots = nativeSrt ? GrnNativeSrtRig.Roots(nodes, cancellationToken) : [parts.Skeleton.RootBone];
         var meshes = new List<SceneMesh>(parts.Geometry.Count);

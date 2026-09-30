@@ -12,6 +12,9 @@ namespace AweMultitool.Tests.Core.Formats.Granny;
 /// <summary>Checks actual selected-source preparation without changing the existing public animation projection.</summary>
 public sealed class GrnSrtAnimationPreparationTests
 {
+    private static readonly string[] ExpectedJointNames = ["arm", "root", "absent", "unmatched"];
+    private static readonly int[] ExpectedJointIndices = [4, 5, 6, 7];
+
     /// <summary>Both material modes retain bone-order raw sources through exact authored names and preserve legacy channels.</summary>
     /// <param name="inspection">Whether the actual no-pixel inspection preparation is used.</param>
     [Theory]
@@ -39,8 +42,8 @@ public sealed class GrnSrtAnimationPreparationTests
         Assert.Equal(2.75f, selected.SrtClipDurationSeconds);
         Assert.Equal("fixture:model:3", prepared.SourceIdentity);
         Assert.Equal("fixture:animation:7", prepared.AnimationSourceIdentity);
-        Assert.Equal(new[] { "arm", "root", "absent", "unmatched" }, prepared.Skeleton.Skin.JointNames);
-        Assert.Equal(new[] { 4, 5, 6, 7 }, prepared.Skeleton.Skin.JointNodeIndices);
+        Assert.Equal(ExpectedJointNames, prepared.Skeleton.Skin.JointNames);
+        Assert.Equal(ExpectedJointIndices, prepared.Skeleton.Skin.JointNodeIndices);
         Assert.Contains(0, prepared.Skeleton.Nodes[5].ChildNodeIndices);
         var rawBind = Assert.IsAssignableFrom<IReadOnlyList<GrnRawBindFrame>>(prepared.Skeleton.RawBindFrames)[0];
         Assert.Equal(rawBind.Position, arm.BindFrame.Translation);

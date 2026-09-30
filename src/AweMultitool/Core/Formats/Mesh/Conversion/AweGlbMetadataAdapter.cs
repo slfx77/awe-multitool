@@ -49,12 +49,28 @@ internal static class AweGlbMetadataAdapter
     {
         var animations = AweGlbMatrixAnimationReader.Read(imported, root, completeGlb, token);
         var matrixNodes = new HashSet<int>();
+        var componentNodes = new HashSet<int>();
         foreach (var animation in animations)
         {
             foreach (var track in animation.MatrixTracks)
             {
                 token.ThrowIfCancellationRequested();
                 matrixNodes.Add(track.NodeIndex);
+            }
+            foreach (var track in animation.TransformTracks)
+            {
+                token.ThrowIfCancellationRequested();
+                if (track.State != SceneAnimationChannelState.NotDriven) componentNodes.Add(track.NodeIndex);
+            }
+            foreach (var track in animation.EulerRotationTracks)
+            {
+                token.ThrowIfCancellationRequested();
+                componentNodes.Add(track.NodeIndex);
+            }
+            foreach (var basis in animation.TransformBases)
+            {
+                token.ThrowIfCancellationRequested();
+                componentNodes.Add(basis.NodeIndex);
             }
         }
         var nodes = imported.Nodes.ToArray();
@@ -74,7 +90,9 @@ internal static class AweGlbMetadataAdapter
             var matrixTarget = matrixNodes.Contains(index);
             if (presentation is null && !matrixTarget) continue;
             presentation ??= node.Presentation;
-            nodes[index] = !matrixTarget && node.LocalTrs is { } trs
+            // Separate clips may drive the same node through full matrices or authored components.
+            // Preserve required components without decomposing matrix-only legacy targets.
+            nodes[index] = (!matrixTarget || componentNodes.Contains(index)) && node.LocalTrs is { } trs
                 ? new SceneNode(node.Name, trs, node.Children, node.MeshIndex, node.ExtrasJson, node.SkinIndex,
                     presentation, node.MorphWeights, node.CameraIndex)
                 { Visible = node.Visible, Role = node.Role, Billboard = node.Billboard, RestPoseProvenance = node.RestPoseProvenance,

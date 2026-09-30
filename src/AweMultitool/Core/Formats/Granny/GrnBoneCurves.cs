@@ -8,6 +8,9 @@ public sealed class GrnBoneCurves
     /// <summary>The authored one-based B00 object identity in 1204 header word zero; zero is retained for legacy unmapped inputs.</summary>
     public uint ObjectId { get; init; }
 
+    /// <summary>The original 1204 curve-factory type in header word two; qualified external translation uses type one.</summary>
+    public uint CurveType { get; init; }
+
     public required IReadOnlyList<float> PositionTimes { get; init; }
 
     /// <summary>The original position-curve degree from track header word three, retained independently of control count.</summary>

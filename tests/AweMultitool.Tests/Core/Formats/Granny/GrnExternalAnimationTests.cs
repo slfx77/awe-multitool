@@ -101,6 +101,11 @@ public sealed class GrnExternalAnimationTests(TestPaths paths)
             var rotation = Assert.Single(tracks, track => track.Rotations is not null);
             Assert.Equal(source.PositionTimes, position.Times);
             Assert.Equal(source.Positions, position.Translations);
+            var positionCurve = Assert.IsType<SceneGrannyCurve>(position.TranslationCurve);
+            Assert.Equal(source.PositionDegree, (uint)positionCurve.Degree);
+            Assert.Equal(source.PositionTimes, positionCurve.Times);
+            Assert.Equal(source.Positions.SelectMany(static value => new[] { value.X, value.Y, value.Z }),
+                positionCurve.ControlPoints);
             Assert.Equal(source.OrientationTimes, rotation.Times);
             Assert.Equal(source.Orientations.Select(Quaternion.Normalize), rotation.Rotations);
             var matrix = Assert.Single(clip.MatrixTracks, track => track.NodeIndex == matrixNode);
@@ -124,6 +129,9 @@ public sealed class GrnExternalAnimationTests(TestPaths paths)
         var (modelPath, animationPath) = Pair(actor);
         var document = Assert.IsType<LegacyModelDocument>(GrannyModelLoader.Load(modelPath, animationPath: animationPath));
         var scene = Normalize(document);
+        Assert.All(Assert.Single(scene.Animations).TransformTracks
+                .Where(static track => track.Property == SceneTransformProperty.Translation),
+            static track => Assert.NotNull(track.GrannyCurve));
         var cancellationToken = TestContext.Current.CancellationToken;
         var evaluator = new ScenePoseEvaluator(scene, cancellationToken);
         var pose = evaluator.CreateWorkspace(scene.DefaultSceneIndex, 8 * 1024 * 1024, cancellationToken);

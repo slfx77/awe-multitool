@@ -174,6 +174,7 @@ internal static class GrnQuadraticRuntimeFixture
         U32(bytes, sectionOffset + 28, 0xca5effff);
         U32(bytes, sectionOffset + 32, (uint)(40 + payloadLength));
         U32(bytes, payloadOffset, 5);
+        U32(bytes, payloadOffset + 8, 1);
         U32(bytes, payloadOffset + 20, degree);
         U32(bytes, payloadOffset + 24, 2);
         U32(bytes, payloadOffset + 28, 2);

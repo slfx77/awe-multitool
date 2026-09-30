@@ -152,5 +152,6 @@ internal static class GrannyPreparationCopy
     /// <param name="track">The borrowed prepared channel.</param>
     /// <returns>An independent channel preserving absent components.</returns>
     private static ModelBoneTrack CopyTrack(ModelBoneTrack track) => new(track.NodeIndex, track.Times.ToArray(),
-        track.Translations?.ToArray(), track.Rotations?.ToArray(), track.Scales?.ToArray());
+        track.Translations?.ToArray(), track.Rotations?.ToArray(), track.Scales?.ToArray())
+        { TranslationCurve = track.TranslationCurve };
 }

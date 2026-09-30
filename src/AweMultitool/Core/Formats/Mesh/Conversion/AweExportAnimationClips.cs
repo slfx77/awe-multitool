@@ -2,10 +2,10 @@ using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Preserves the retained browser and CLI writer's name-based skeletal animation policy.</summary>
+/// <summary>Preserves typed source clips and the legacy writer's ordinary name-based skeletal animation policy.</summary>
 internal static class AweExportAnimationClips
 {
-    /// <summary>Merges ambiguous standard clip names while keeping separately authored morph playback separate.</summary>
+    /// <summary>Merges ordinary clip names while retaining typed source and separately authored morph playback.</summary>
     /// <param name="source">The unmodified application document used for legacy hierarchy and name decisions.</param>
     /// <param name="skeletal">Export-normalized skeletal clips in original source order.</param>
     /// <param name="morph">The separate generated morph clip, or null when no morph geometry exists.</param>
@@ -15,7 +15,8 @@ internal static class AweExportAnimationClips
     /// <exception cref="InvalidDataException">A matrix clip name is blank or ambiguous, or normalized channels cannot be merged.</exception>
     /// <remarks>Unique names retain the already adopted shared ordering. Previously ambiguous exports follow the
     /// toolkit's armature preorder and scale/rotation/translation ordering; equal-time standard keys keep the last
-    /// source value. Morph clips remain independent even when their label matches a skeletal clip.</remarks>
+    /// source value. Clips containing retained source curves keep their identity and duration instead of being
+    /// linearized by name. Morph clips remain independent even when their label matches a skeletal clip.</remarks>
     internal static List<SceneAnimation> Create(LegacyModelDocument source, IReadOnlyList<SceneAnimation> skeletal,
         SceneAnimation? morph, CancellationToken cancellationToken, bool retainLegacyOrder = false)
     {
@@ -53,6 +54,12 @@ internal static class AweExportAnimationClips
         {
             cancellationToken.ThrowIfCancellationRequested();
             var group = groups[name];
+            if (group.Any(static clip => clip.TransformTracks.Any(static track => track.GrannyCurve is not null)))
+            {
+                // Source curves retain their clip identity, degree and duration; linear name coalescing cannot represent them.
+                result.AddRange(group);
+                continue;
+            }
             if (retainLegacyOrder && group.All(static clip => clip.MatrixTracks.Count == 0))
             {
                 if (group.Any(static clip => clip.TransformTracks.Count > 0)) result.Add(Merge(name, group, cancellationToken));

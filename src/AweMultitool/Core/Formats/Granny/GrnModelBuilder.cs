@@ -982,8 +982,11 @@ public static class GrnModelBuilder
                         : curves.Positions[k];
                 }
 
-                animation.Tracks.Add(new ModelBoneTrack(
-                    bone, curves.PositionTimes, translations, null, null));
+                SceneGrannyCurve? translationCurve = null;
+                if (bindRelative || GrnTranslationCurvePreparation.TryCreate(curves, bone, limitations,
+                        cancellationToken, out translationCurve))
+                    animation.Tracks.Add(new ModelBoneTrack(
+                        bone, curves.PositionTimes, translations, null, null) { TranslationCurve = translationCurve });
             }
 
             AddScaleShearTrack(limitations, animation, curves, jointNodes[bone], cancellationToken);

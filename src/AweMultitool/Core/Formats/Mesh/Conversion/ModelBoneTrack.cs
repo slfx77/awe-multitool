@@ -1,4 +1,5 @@
 using System.Numerics;
+using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Core.Formats.Mesh.Conversion;
 
@@ -12,4 +13,8 @@ public sealed record ModelBoneTrack(
     IReadOnlyList<float> Times,
     IReadOnlyList<Vector3>? Translations,
     IReadOnlyList<Quaternion>? Rotations,
-    IReadOnlyList<Vector3>? Scales);
+    IReadOnlyList<Vector3>? Scales)
+{
+    /// <summary>Original owned translation controls and source policy, preferred over the retained inspection keys when present.</summary>
+    public SceneGrannyCurve? TranslationCurve { get; init; }
+}

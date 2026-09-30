@@ -173,12 +173,20 @@ selection requires the verified registration; it never substitutes a nearby file
 `GrannyIdleThumbnailTests` cover identity joins, source retention, repeatable playback and portrait
 preparation. Their presence is not a new current-source test run or complete visual acceptance.
 
-RT interpolation remains a separate limitation. The reader retains `1204` header words three and
-four as `PositionDegree` and `OrientationDegree`, including unsupported values, and preserves raw
-quaternion signs and magnitudes. Production animation preparation still normalizes rotation controls
-and uses the legacy linear translation / Slerp rotation path; retaining a degree does not qualify that
-path as the source's interpolation policy. Cross-file binding and the scale/shear checks above do not
-establish Granny 1 runtime parity for RT curves or their quaternion-to-matrix behavior.
+The reader retains `1204` header word two as `CurveType` and words three/four as
+`PositionDegree`/`OrientationDegree`, including unsupported values and raw quaternion signs and
+magnitudes. External type-one position curves now retain their original degree-zero, linear or
+quadratic numeric policy through Shared playback and independent GLB/Blender conversion. Their
+knots must be finite and strictly increasing; unsupported types, degrees or repeated-knot layouts
+produce explicit preparation limitations. Degree zero selects the first equal-or-later control.
+Degree two retains the last-minus-first terminal interval, separately from authored clip duration;
+a singleton retains its degree and zero interval. Original inspection arrays are unchanged.
+
+This is position integration, not complete RT parity. Self-contained translation retains its
+existing bind-relative compatibility policy. Rotation preparation still normalizes controls and
+uses Slerp. Native evidence shows separate approximate-normalization stages and scale/shear
+adjustments during SRT composition, so substituting a single unit quaternion matrix is insufficient.
+Cross-file identity joins and component checks do not establish full native actor/portrait fidelity.
 
 At reader checkpoint `09ca3ef`, the incremental Full-analysis portable application/test
 build passes (zero application warnings, fourteen existing test warnings, zero errors).

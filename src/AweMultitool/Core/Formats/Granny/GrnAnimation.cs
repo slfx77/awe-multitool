@@ -109,6 +109,7 @@ public static class GrnAnimation
         return new GrnBoneCurves
         {
             ObjectId = LittleEndian.U32(span, 0),
+            CurveType = LittleEndian.U32(span, 2 * 4),
             PositionDegree = LittleEndian.U32(span, 3 * 4),
             PositionTimes = positionTimes,
             Positions = positions,

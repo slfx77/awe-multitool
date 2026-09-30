@@ -230,7 +230,8 @@ internal static class ModelRigPreparation
                 throw new InvalidDataException("An authored skeletal clip contains no supported channels.");
             }
             animations.Add(new SceneAnimation(source.Name, [], transformTracks: transforms,
-                matrixTracks: matrices, durationSeconds: retainedExportNodes is not null && matrices.Count == 0
+                matrixTracks: matrices, durationSeconds: retainedExportNodes is not null && matrices.Count == 0 &&
+                    !transforms.Any(static track => track.GrannyCurve is not null)
                     ? null : source.Duration, transformBases: source.TransformBases));
         }
         return animations;
@@ -247,7 +248,10 @@ internal static class ModelRigPreparation
         foreach (var track in source.Tracks)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (track.Translations is { } translations)
+            if (track.TranslationCurve is { } translationCurve)
+                transforms.Add(new SceneTransformTrack(track.NodeIndex, SceneTransformProperty.Translation,
+                    [], [], SceneInterpolation.Granny, grannyCurve: translationCurve));
+            else if (track.Translations is { } translations)
                 transforms.Add(new SceneTransformTrack(track.NodeIndex, SceneTransformProperty.Translation,
                     track.Times, VectorValues(translations, cancellationToken)));
             if (track.Rotations is { } rotations)

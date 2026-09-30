@@ -8,6 +8,7 @@ using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Models.Catalog;
 using Slfx77.Multitool.Core.Models.Sources;
+using Slfx77.Multitool.Media.IO;
 
 namespace AweMultitool.Core.Formats.Mesh.Sources;
 
@@ -143,19 +144,6 @@ public sealed class AseModelSourceReader : IModelSourceReader, IModelSourceForma
     }
 
     /// <summary>Copies at most the declared budget and leaves the borrowed stream open on every outcome.</summary>
-    internal static byte[] ReadBytes(Stream input, int maximumBytes, CancellationToken cancellationToken)
-    {
-        using var output = new MemoryStream();
-        var buffer = new byte[65536];
-        while (true)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var count = input.Read(buffer, 0, Math.Min(buffer.Length, checked(maximumBytes - (int)output.Length + 1)));
-            if (count == 0) break;
-            if (output.Length + count > maximumBytes) throw new NotSupportedException("ASE input or encoded companion exceeds its retained-byte budget.");
-            output.Write(buffer, 0, count);
-        }
-        cancellationToken.ThrowIfCancellationRequested();
-        return output.ToArray();
-    }
+    internal static byte[] ReadBytes(Stream input, int maximumBytes, CancellationToken cancellationToken) =>
+        SourceFileRead.ReadToEndBytes(input, maximumBytes, cancellationToken);
 }

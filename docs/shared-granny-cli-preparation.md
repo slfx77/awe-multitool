@@ -64,3 +64,27 @@ payload hashes. This scoped startup check does not repeat full interactive
 animation/lifecycle acceptance. Encoded payload streaming, private-game fidelity,
 current callable reviews, platform/release gates and the full six-milestone
 program remain open.
+
+## Character writer adoption — September 30, 2026
+
+Tests `ea70167` and pin adoption `0239331` use exact Shared `b3305e0f`.
+The canonical application passes locked Full portable Release compilation with
+566 warnings and zero errors. This does not update the already-open Windows GUI
+or establish clean-quality/release acceptance.
+
+The six new production cases independently exercise Jimmy, Cindy and Reporter
+with their selected idle files through the registered GLB and Blender writers.
+All six execute with present private fixtures; none pass or skip. Jimmy/Cindy
+source endpoint/interval certificates still exceed the unchanged `1e-6` budget
+in both formats. Reporter GLB still rejects ordinary matrix/basis animation.
+Reporter Blender first encounters memory admission; its isolated retry writes
+successfully but cannot start the separate saved-file readback below 4 GiB free.
+That readback remains unverified. No failed case or numerical limit is relaxed.
+
+Canonical Shared receipts `WriterCorpusAweBuild01`, `WriterCorpusAweTests01` and
+`WriterCorpusReporterBlender02` retain the results. The build's `launch-source.json`
+and `loaded-payload.json` identify actual compilation after the pin commit,
+separately from its earlier receipt-wrapper start. Shared's focused synthetic and
+native hierarchy checks pass as recorded in `docs/granny-numeric-curves.md`;
+they do not close these actual consumer failures. Next: source numeric-store
+bounds, retained GLB matrix/basis lowering, then the unchanged six corpus cases.

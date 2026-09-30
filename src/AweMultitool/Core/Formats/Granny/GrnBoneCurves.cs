@@ -10,9 +10,15 @@ public sealed class GrnBoneCurves
 
     public required IReadOnlyList<float> PositionTimes { get; init; }
 
+    /// <summary>The original position-curve degree from track header word three, retained independently of control count.</summary>
+    public uint PositionDegree { get; init; }
+
     public required IReadOnlyList<Vector3> Positions { get; init; }
 
     public required IReadOnlyList<float> OrientationTimes { get; init; }
+
+    /// <summary>The original quaternion-curve degree from track header word four, without an inferred Slerp policy.</summary>
+    public uint OrientationDegree { get; init; }
 
     public required IReadOnlyList<Quaternion> Orientations { get; init; }
 
@@ -24,8 +30,8 @@ public sealed class GrnBoneCurves
     public IReadOnlyList<Matrix4x4> ScaleShearMatrices { get; init; } = [];
 
     /// <summary>
-    ///     The scale curve's inferred degree from track header word five. Only constant curves and
-    ///     the observed degree-zero/one layouts have an executable matrix playback policy.
+    ///     The scale curve's degree from track header word five. Constant curves and qualified
+    ///     degree-zero through degree-two layouts have an executable matrix playback policy.
     /// </summary>
     public uint ScaleShearDegree { get; init; }
 

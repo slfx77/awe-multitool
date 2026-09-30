@@ -1,12 +1,13 @@
 # Granny 1 (`.grn`)
 
 Status: parsing, multi-mesh geometry, materials, skinning, supported textures, self-contained
-animation, and glTF export are implemented. The reader is independent of the later Granny 2
+animation, explicitly selected external animation, and glTF export are implemented. The reader is independent of the later Granny 2
 container and does not load a RAD runtime.
 
-The staged corpus contains 1,063 files: 389 from *Jimmy Neutron vs. Jimmy Negatron* and 674 from
-*SpongeBob SquarePants: Employee of the Month*. Every file parses. Of those, 215 carry drawable
-models comprising 267 meshes and exactly 100,738 triangles.
+The recorded corpus verification covered 1,063 files: 389 from *Jimmy Neutron vs. Jimmy Negatron*
+and 674 from *SpongeBob SquarePants: Employee of the Month*. All files parsed in that run. Of those,
+215 carried drawable models comprising 267 meshes and exactly 100,738 triangles. These are
+historical corpus results, not a new verification of the current source.
 
 ## Container and record tree
 
@@ -148,7 +149,7 @@ readbacks, while explicit local tests verify the original input hashes.
 
 [Quadratic source, checks and limits](../granny1-quadratic-scale-shear.md).
 
-### Why separate Granny 1 clips are not retargeted
+### Explicit cross-file animation binding
 
 The `0C02` table maps `0506` bone slots to one-based `0B00` object references. Each object's
 `0F04` reference reaches its `0F00.__ObjectName` metadata. Track `1204` header word zero
@@ -156,12 +157,28 @@ uses the same file-local object identity. Self-contained animation uses this exp
 independent of track order or first-transform similarities. Files without `0C02` retain the
 existing first-transform compatibility assignment; malformed present tables are rejected.
 
-Cross-file playback remains unsupported. Jimmy and Cindy's executable registrations pair
-`jimmybase.grn` / `cindybase.grn` with separate `IDLE` clips through Granny's runtime;
-the idle files contain skeletons and animation without meshes. Shared authored names and
-parent relationships are available, but separate files can use different bind poses.
-Cross-file bind-space and curve behavior still require validation before those registrations
-can drive character playback or cached idle portraits. No nearby file is substituted.
+Cross-file binding is implemented by `GrnExternalAnimationBinding` and used by
+`GrnModelBuilder.PrepareSelectedAnimation`. It validates each file's own object references,
+then matches exact, unique authored bone names and compatible parent relationships. File-local
+object IDs never cross the file boundary. Unmatched model bones retain their rest transforms;
+malformed references, ambiguous names and incompatible hierarchies are rejected. External clips
+retain their authored translations rather than receiving the self-contained bind-relative adjustment.
+
+Jimmy and Cindy's executable registrations pair `jimmybase.grn` / `cindybase.grn` with separate
+`IDLE` clips containing skeletons and animation without meshes. The model loader, explicit animation
+selection and registered thumbnail preparation use those pairs. `GrnPortraitBinding` supplies
+authored facial anchors and head-and-shoulders regions for their posed portraits. Automatic idle
+selection requires the verified registration; it never substitutes a nearby file. Existing
+`GrnExternalAnimationBindingTests`, `GrnExternalAnimationTests`, `GrnPortraitBindingTests` and
+`GrannyIdleThumbnailTests` cover identity joins, source retention, repeatable playback and portrait
+preparation. Their presence is not a new current-source test run or complete visual acceptance.
+
+RT interpolation remains a separate limitation. The reader retains `1204` header words three and
+four as `PositionDegree` and `OrientationDegree`, including unsupported values, and preserves raw
+quaternion signs and magnitudes. Production animation preparation still normalizes rotation controls
+and uses the legacy linear translation / Slerp rotation path; retaining a degree does not qualify that
+path as the source's interpolation policy. Cross-file binding and the scale/shear checks above do not
+establish Granny 1 runtime parity for RT curves or their quaternion-to-matrix behavior.
 
 ## Materials and textures
 
@@ -240,7 +257,7 @@ materials, textures, skin joints, and the selected clip through the shared `Mode
 root-relative identity as `<decoded-document-ordinal>-<source-stem>.png`; artist workstation directories are never
 recreated.
 
-Corpus verification pins all 1,063 parses, all 215 model builds, all 267 meshes, all 33 multi-mesh
+Historical corpus verification covered all 1,063 parses, all 215 model builds, all 267 meshes, all 33 multi-mesh
 serializations, exactly 100,738 triangles, every supported internal texture, and all 15 physical
 self-contained animations. Proprietary Granny 2 Bink payloads and malformed Granny 2 curves are a
 different format boundary; they are not part of this reader.

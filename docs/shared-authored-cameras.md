@@ -1,8 +1,8 @@
 # Shared native authored cameras
 
-Application runtime checkpoint: `d07cd9829c144a7d6df3fbdfde0737aebfc495fd`.
-Exact Shared pin: `91d6b0c6c46e59a1b45f90601f5633afb1ffb5f7`.
-The pin adopts source-identical camera files from canonical Shared `04324be6`,
+Application runtime checkpoint: `2b5a89704230f649391ed68ac08f76974a26772a`.
+Exact Shared pin: `6bd2d2fe2644befef26fd508684f7de5e169f67c`.
+The pin adopts source-identical camera files through canonical Shared `4e89ef41`,
 preserving the previous consumer base for unfinished Granny writer changes.
 
 Models uses Shared's existing View menu to select authored camera placements by
@@ -12,7 +12,7 @@ orthographic extents and zero orthographic near. Invalid bases report an error
 without silently repairing the camera. Geometric inspection uses the displayed
 camera, and capture state version 3 preserves exact authored lens fields.
 
-## Verified checkpoint
+## Initial integration verification at d07cd98
 
 - Locked Full-analysis Windows Release builds with 762 warnings and zero errors.
 - Canonical Shared passes 156 focused Core and 93 portable native-policy cases.
@@ -31,12 +31,33 @@ The actual screenshots and receipts are in the canonical Shared checkout under
 `docs/validation/native-authored-cameras-20260930.json` in that checkout. These are
 synthetic unlit landmark checks, not game-content fidelity or release acceptance.
 
+## Camera polish verification at 2b5a8970
+
+Context-aware guidance replaces free-camera movement instructions while following
+an authored camera. Empty selection commands collapse so expanded localized
+guidance fits the card. Incremental locked Full Release succeeds with Core 195,
+native 104 and application zero warnings; zero errors. Actual screenshots verify
+the prompt in English and pseudo-localization. System default language is restored.
+
+UI Automation retains source, pose and lens across Settings language changes and
+return to Models at zero. Opening another folder clears the previous authored
+selection. A deliberately invalid animated basis pauses playback, disables capture
+and recovers by seeking to zero or four seconds without reselecting the camera.
+The copied GUI capture command replays through the native CLI with its exact lens,
+two-second pose and 553 by 439 dimensions. Normal GUI shutdown retains zero graphics
+leases and reports no owner cleanup errors.
+
+Canonical evidence: `AuthoredCameraPolishAweBuild02`, `AuthoredCameraPolishAweGui02`,
+`AuthoredCameraPolishAweUi04/interaction-acceptance.json`, and
+`AuthoredCameraCopiedReplay02`. The visual review has a new `#camera-polish` section.
+
 ## Remaining component work
 
-Update the generic movement hint while following an authored camera. Exercise
-physical keyboard access, live localization, source replacement, invalid animated
-basis recovery and capture-command copy/replay in the actual application.
-Core arithmetic, basis and serialization tests do not substitute for these flows.
+Physical keyboard automation remains unverified because Windows refused foreground
+activation. GUI Save image picker interaction and nonzero-time language changes
+isolated from navigation remain open. Earlier harness failures are retained in
+the canonical component record; they were corrected with exact popup ownership
+and navigation expansion, not application changes.
 
 All previous AWE migration, Granny writer, portrait, quality and platform gates
 remain open. No other application's pin changed, and nothing was published.

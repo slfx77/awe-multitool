@@ -118,16 +118,35 @@ translation(t)    = bindPosition + trackPosition(t) - trackPosition(0)
 
 Scale/shear controls are full row-major 3x3 matrices. `jimmyscratch.grn` carries 29 two-key
 scale/shear channels, including reflected scale and small off-diagonal terms; the old unsigned row
-lengths are retained for inspection only. Native playback and the existing `aweMatrixAnimations`
-GLB sidecar now retain the raw controls on each bone's scale/shear child. Constant controls are exact
-regardless of degree. Varying degree-zero/one controls use the existing next-knot matrix policies;
-varying higher degrees remain an explicit native limitation. Header word five as the scale degree
-is inferred from the observed 2/2/1 position/orientation/scale layout, not verified against the
-Granny 1 runtime. The two scale knots in `jimmyscratch` span its complete playback interval.
+lengths remain available for inspection only. Native playback and the retained matrix-animation
+GLB sidecars preserve the raw controls on each bone's scale/shear child. Constant controls remain
+exact regardless of degree. Varying degree-zero/one controls use the existing next-knot policies.
+Degree-two controls use Shared's existing nonuniform quadratic evaluator, retaining the original
+knots and the **last-minus-first knot span** as the terminal interval, independently of clip duration.
+The existing `GRANNY2_QUADRATIC` serialized identifier denotes that shared interpolation policy;
+the source metadata remains Granny1. Varying degrees above two and varying curves with a zero,
+negative, nonfinite or overflowing knot span remain explicit limitations.
+
+Header word five's scale-degree interpretation and the degree-two mapping were checked against
+a local Granny 1.2b runtime using controlled derivatives with two, three and four controls,
+nonuniform intervals, repeated interior knots and a nonzero first knot. A separate track extended
+the clip beyond the selected scale channel, confirming extrapolation after its last knot and
+distinguishing its terminal interval from clip duration. The two original scale knots in
+`jimmyscratch` span its complete playback interval. The default runtime `AddAnimation` controller
+retained its previously evaluated pose after the extended clip completed; that observation is
+separate from raw curve interpolation. AWE's existing playback-clock policy is unchanged.
 
 The existing RT deformation gate samples authored keys plus 61 uniform times and keeps a dedicated
-`jimmyscratch` edge cap. Separate focused tests exercise signed scale/shear decoding, native matrix
-child deformation, and exact exported matrix controls; that does not establish engine parity.
+`jimmyscratch` edge cap. The quadratic tests additionally exercise the production container and
+animation readers, normalization, matrix-child skin deformation, exact GLB control retention and
+native GLB readback. Captured nine-component matrices are independent expected values, with
+layout-specific observed errors through 0.75 seconds ranging up to approximately `5.54e-5` in the
+largest extrapolated case. These finite-fixture observations are not a universal error bound,
+bit-exact engine-arithmetic claim, RT parity result or portrait acceptance. The private runtime
+and source geometry are not distributed; the regular tests contain owned controls and numerical
+readbacks, while explicit local tests verify the original input hashes.
+
+[Quadratic source, checks and limits](../granny1-quadratic-scale-shear.md).
 
 ### Why separate Granny 1 clips are not retargeted
 

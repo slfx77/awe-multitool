@@ -6,6 +6,7 @@ using System.Text.Json;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Tests.Core.Formats.Mesh;
+using AweMultitool.Tests.Core.Operations;
 using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Tests.Core.Formats.Granny;

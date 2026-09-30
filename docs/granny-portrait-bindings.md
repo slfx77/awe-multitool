@@ -3,7 +3,19 @@
 The Models and Files galleries and `capture --portrait` use the same native offscreen
 capture recipe. AWE resolves the source anatomy; Shared `PortraitAnatomyBinding` measures
 posed landmarks and indexed region geometry, and `PortraitFraming` provides the
-orthographic isometric camera. No live viewport is stored in a tile.
+orthographic camera. Characters use a shallow right-facing three-quarter preset
+(30-degree azimuth, 10-degree elevation). Props and the generic full-model
+fallback use a separate isometric preset with their front facing lower-left.
+Neither preset changes authored eye gaze; aiming supported eyes toward the
+viewer remains an adapter task. No live viewport is stored in a tile.
+
+The September 30 clarification is implemented in canonical Shared `4e89a03e`
+and adopted through the narrow `e558ea72` pin. Both gallery cache identities
+include `PortraitFraming.RecipeVersion`. The new Reporter render and actual
+Models/Files GUI screenshots are in Shared's
+`docs/awe-visual-review-20260930.html`. Historical captures below retain their
+original camera descriptions. `capture --portrait` still requires supported
+character anatomy; prop artwork is produced by the gallery fallback.
 
 Granny 1 retains its authored head, eyelid, lip, neck and shoulder mapping. Its
 extended hair exclusion remains unchanged. Granny 2 admits the measured Winthorp

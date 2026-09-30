@@ -20,7 +20,8 @@ public sealed class AseEncodedInputTests
     {
         var token = TestContext.Current.CancellationToken;
         var text = AseSourceAppearanceFixture.Ase(textured: true, bitmap: "paint.png") +
-            "\n*COMMENT \"encoded source\"\n" + new string(' ', 64 * 1024);
+            "\n*COMMENT \"encoded source, first field\"\n" + new string(' ', 32 * 1024) +
+            "\n*COMMENT \"encoded source, second field\"\n" + new string(' ', 32 * 1024);
         var bytes = Encoding.UTF8.GetBytes("\uFEFF" + text);
         var unmarkedBytes = Encoding.UTF8.GetBytes(text);
         byte[] imageBytes = [137, 80, 78, 71, 13, 10, 26, 10, 7, 9];

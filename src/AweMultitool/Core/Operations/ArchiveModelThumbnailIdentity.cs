@@ -3,6 +3,7 @@ using System.Text;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Sources;
 using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Core.Presentation;
 
 namespace AweMultitool.Core.Operations;
 
@@ -27,7 +28,7 @@ internal static class ArchiveModelThumbnailIdentity
         ArgumentOutOfRangeException.ThrowIfNegative(sceneIndex);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pixels);
         if (prepared.ContentHash is not { Length: 32 }) return null;
-        string[] fields = [Recipe, NativeModelPreviewAdmission.Profile, request.Source.Source.Id,
+        string[] fields = [Recipe, PortraitFraming.RecipeVersion, NativeModelPreviewAdmission.Profile, request.Source.Source.Id,
             request.Source.CatalogFingerprint, request.Reference.SourceId, request.Reference.Path,
             request.Reference.OccurrenceId ?? "", "companions:same-read-v1",
             AseModelAppearanceBuilder.Profile, OmtModelAppearanceBuilder.Profile,

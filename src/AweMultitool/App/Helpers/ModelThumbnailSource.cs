@@ -4,6 +4,7 @@ using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 using Slfx77.Multitool.WinUI.Images;
 
@@ -182,7 +183,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
     private ThumbnailCacheKey? CreateKey(ModelPreviewRequest request, ModelThumbnailPreparation prepared, int sceneIndex, int pixels)
     {
         if (prepared.ContentHash is not { Length: 32 }) return null;
-        string[] fields = [Recipe, NativeModelPreviewAdmission.Profile, _snapshot?.Source.Id ?? _root,
+        string[] fields = [Recipe, PortraitFraming.RecipeVersion, NativeModelPreviewAdmission.Profile, _snapshot?.Source.Id ?? _root,
             Path.GetFullPath(request.Path), request.AnimationPath is { } clip ? Path.GetFullPath(clip) : "",
             prepared.IdleBinding?.AnimationPath ?? "", prepared.IdleBinding?.OwnerIdentity ?? "",
             prepared.IdleBinding?.ExecutableSha256 ?? "", "companions:same-read-v1",

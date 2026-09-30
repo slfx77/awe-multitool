@@ -286,6 +286,7 @@
                                          AutomationProperties.AutomationId="Models.ExportProgress" />
                             <TextBlock x:Name="ExportStatus"
                                        AutomationProperties.AutomationId="Models.ExportStatus"
+                                       AutomationProperties.LiveSetting="Off"
                                        Style="{StaticResource CaptionTextBlockStyle}"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                        TextWrapping="Wrap" />

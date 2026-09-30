@@ -18,6 +18,7 @@ using AweMultitool.Core.Operations;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Models.Export;
@@ -1985,6 +1986,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         try
         {
             if (SelectedRow is not ModelEntry selected || !SupportsSourceConversion(selected)) return;
+            SourceConversionReport.Text = string.Empty;
             var selectedPath = SelectedModelPath(selected);
             var shapeOrdinal = selected.OmtDirectoryOrdinal;
             var animationChoice = (AnimationCombo.SelectedItem as ComboBoxItem)?.Tag as string;
@@ -2036,7 +2038,6 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                     _ => DocumentText.Resource("Models.SourcePackage.Preparing"),
                     _ => DocumentText.Resource("Models.SourcePackage.Preparing"),
                     (job, _) => SourcePackageCaption(packaged, job.CancellationRequested));
-                if (!_disposed && revision == _exportRequestRevision) SourceConversionReport.Text = string.Empty;
                 try
                 {
                     await RunModelExportAsync([new ModelExportJobRequest(packageRequest, result => packaged = result)], packageCaptions);
@@ -2085,11 +2086,22 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 _ => DocumentText.Resource("Models.SourceConversion.Preparing"),
                 _ => DocumentText.Resource("Models.SourceConversion.Preparing"),
                 (job, _) => SourceConversionCaption(completed, job.CancellationRequested));
-            await RunModelExportAsync([new ModelExportJobRequest(request, result => completed = result)], captions);
-            if (_disposed || revision != _exportRequestRevision || completed is null) return;
-            using var report = new StringWriter(CultureInfo.InvariantCulture);
-            ModelConvertTextFormatter.Write(report, completed, CancellationToken.None);
-            SourceConversionReport.Text = report.ToString();
+            try
+            {
+                await RunModelExportAsync([new ModelExportJobRequest(request, result => completed = result)], captions);
+            }
+            finally
+            {
+                // Retirement or native presentation can fail after the completed result is captured.
+                // Preserve its per-item outcomes just as the package action does, while the outer
+                // error handler still reports the independent failure.
+                if (!_disposed && revision == _exportRequestRevision && completed is not null)
+                {
+                    using var report = new StringWriter(CultureInfo.InvariantCulture);
+                    ModelConvertTextFormatter.Write(report, completed, CancellationToken.None);
+                    SourceConversionReport.Text = report.ToString();
+                }
+            }
         }
         catch (Exception error) when (!_disposed) { Report(error, status); }
     }
@@ -2276,9 +2288,33 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         ExportStatusText<ModelExportJobRequest, bool>? statusText = null)
     {
         var export = _export ?? throw new InvalidOperationException("The model export presenter is not bound to a window.");
+        var revision = _exportRequestRevision;
         var presentation = await export.RunAsync(new SequentialOperationRequest<ModelExportJobRequest, bool>(requests), statusText,
             cancellationToken: CancellationToken.None);
-        presentation.ThrowIfUnreportedFailure();
+        try { presentation.ThrowIfUnreportedFailure(); }
+        finally { AnnounceExportTerminal(revision); }
+    }
+
+    /// <summary>Announces the completed export caption once without reading every progress change or the full detail report.</summary>
+    /// <param name="revision">The original admitted action; a replacement or disposed pane cannot announce its result.</param>
+    private void AnnounceExportTerminal(long revision)
+    {
+        if (_disposed || !_presentationActive || !IsLoaded || Visibility != Visibility.Visible ||
+            ExportPane.Visibility != Visibility.Visible || Workspace.InspectorPanel.IsCollapsed ||
+            revision != _exportRequestRevision || string.IsNullOrWhiteSpace(ExportStatus.Text)) return;
+        try
+        {
+            // Leave automatic live announcements off: progress and localization cannot repeat this result.
+            var peer = FrameworkElementAutomationPeer.FromElement(ExportStatus) ??
+                       FrameworkElementAutomationPeer.CreatePeerForElement(ExportStatus);
+            peer?.RaiseNotificationEvent(AutomationNotificationKind.Other,
+                AutomationNotificationProcessing.CurrentThenMostRecent, ExportStatus.Text, "Models.ExportStatus");
+        }
+        catch (Exception error)
+        {
+            // Accessibility failure must not replace a conversion error or reclassify successfully written files.
+            WritePreviewDiagnostic(error);
+        }
     }
 
     /// <summary>Requests export cancellation without releasing prepared input or source leases before work retires.</summary>

@@ -696,7 +696,8 @@ public static class GrnModelBuilder
         if (bones.Length > 65_536)
             throw new NotSupportedException("Granny 1 skeleton exceeds its 65,536-bone preparation limit.");
         var nodes = new List<ModelNode>(checked(bones.Length * 2));
-        var (scaleShear, world, parent, trs, legacyScaleShear, legacyWorld) = ReadBones(bones, cancellationToken);
+        var (scaleShear, world, parent, trs, legacyScaleShear, legacyWorld, rawBindFrames) =
+            ReadBones(bones, cancellationToken);
 
         // A Granny local transform is scale/shear * rotation * translation. glTF cannot animate a
         // matrix node, so split each bone into an animated rotation/translation node and a static
@@ -756,14 +757,18 @@ public static class GrnModelBuilder
                 !legacyInverseBind.AsSpan().SequenceEqual(inverseBind) ? legacyInverseBind : null,
             SkeletonRootNodeIndex = rootBone < 0 ? 0 : rootBone
         };
-        return new GrnSkeletonPreparation([.. nodes], skin, rootBone < 0 ? 0 : rootBone, trs);
+        return new GrnSkeletonPreparation([.. nodes], skin, rootBone < 0 ? 0 : rootBone, trs)
+        {
+            RawBindFrames = rawBindFrames
+        };
     }
 
-    /// <summary>Reads exact bind transforms and separately retains the historical export approximation when needed.</summary>
+    /// <summary>Reads bind transforms, retaining original source values and the historical export approximation separately.</summary>
     /// <param name="bones">Validated source bone payloads in authored index order.</param>
-    /// <returns>Original local/world transforms, parents and animated TRS, plus optional compatibility matrices.</returns>
+    /// <param name="cancellationToken">Cancels decoding and hierarchy composition before publication.</param>
+    /// <returns>Local/world transforms, parents and normalized TRS, optional compatibility matrices, and raw bind values.</returns>
     private static (Matrix4x4[] ScaleShear, Matrix4x4[] World, int[] Parent, ModelTrs[] Trs,
-        Matrix4x4[]? LegacyScaleShear, Matrix4x4[]? LegacyWorld) ReadBones(
+        Matrix4x4[]? LegacyScaleShear, Matrix4x4[]? LegacyWorld, GrnRawBindFrame[] RawBindFrames) ReadBones(
         GrannyRecord[] bones, CancellationToken cancellationToken)
     {
         var scaleShear = new Matrix4x4[bones.Length];
@@ -772,24 +777,28 @@ public static class GrnModelBuilder
         Matrix4x4[]? legacyLocal = null;
         var parent = new int[bones.Length];
         var trs = new ModelTrs[bones.Length];
+        var rawBindFrames = new GrnRawBindFrame[bones.Length];
 
         for (var b = 0; b < bones.Length; b++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var span = bones[b].Payload.Span;
-            var parentIndex = (int)LittleEndian.U32(span, 0);
+            var rawParentIndex = LittleEndian.U32(span, 0);
+            var parentIndex = (int)rawParentIndex;
             parent[b] = parentIndex == b ? -1 : parentIndex; // a bone whose parent is itself is a root
 
             var position = new Vector3(LittleEndian.F32(span, 4), LittleEndian.F32(span, 8),
                 LittleEndian.F32(span, 12));
-            var orientation = NormalizeOrIdentity(new Quaternion(
+            var rawOrientation = new Quaternion(
                 LittleEndian.F32(span, 16), LittleEndian.F32(span, 20),
-                LittleEndian.F32(span, 24), LittleEndian.F32(span, 28)));
+                LittleEndian.F32(span, 24), LittleEndian.F32(span, 28));
             scaleShear[b] = new Matrix4x4(
                 LittleEndian.F32(span, 32), LittleEndian.F32(span, 36), LittleEndian.F32(span, 40), 0,
                 LittleEndian.F32(span, 44), LittleEndian.F32(span, 48), LittleEndian.F32(span, 52), 0,
                 LittleEndian.F32(span, 56), LittleEndian.F32(span, 60), LittleEndian.F32(span, 64), 0,
                 0, 0, 0, 1);
+            rawBindFrames[b] = new GrnRawBindFrame(rawParentIndex, position, rawOrientation, scaleShear[b]);
+            var orientation = NormalizeOrIdentity(rawOrientation);
 
             // Compose scale-shear, then orientation, then position (row-vector convention).
             local[b] = scaleShear[b] * Matrix4x4.CreateFromQuaternion(orientation) *
@@ -810,7 +819,7 @@ public static class GrnModelBuilder
         }
 
         return (scaleShear, ResolveWorldTransforms(local, parent, cancellationToken), parent, trs, legacyScaleShear,
-            legacyLocal is null ? null : ResolveWorldTransforms(legacyLocal, parent, cancellationToken));
+            legacyLocal is null ? null : ResolveWorldTransforms(legacyLocal, parent, cancellationToken), rawBindFrames);
     }
 
     /// <summary>Resolves the source hierarchy identically for exact binds and the separate compatibility projection.</summary>

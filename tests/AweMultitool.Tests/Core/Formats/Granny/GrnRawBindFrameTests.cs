@@ -30,7 +30,8 @@ public sealed class GrnRawBindFrameTests
         var bytes = GrannyModelSourceFixture.Encode(GrnModelBuilderTests.BoneModel([bone]));
         var original = (byte[])bytes.Clone();
         var source = GrannyFile.Parse(bytes, "raw-bind.grn");
-        var prepared = Assert.IsType<GrnPreparedModel>(GrnModelBuilder.PrepareModel(source, "raw bind"));
+        var prepared = Assert.IsType<GrnPreparedModel>(GrnModelBuilder.PrepareModel(source, "raw bind",
+            cancellationToken: TestContext.Current.CancellationToken));
         var frames = Assert.IsAssignableFrom<IReadOnlyList<GrnRawBindFrame>>(prepared.Skeleton.RawBindFrames);
         var raw = Assert.Single(frames);
         Assert.Equal(0u, raw.ParentIndex);
@@ -50,7 +51,7 @@ public sealed class GrnRawBindFrameTests
 
         // The prepared model and compatibility copy cannot depend on the borrowed parser buffer.
         bytes.AsSpan().Clear();
-        var legacy = prepared.ToLegacyDocument();
+        var legacy = prepared.ToLegacyDocument(TestContext.Current.CancellationToken);
         AssertRawLanes(lanes, Assert.Single(frames));
         Assert.Equal(expectedRt, legacy.Nodes[0].Transform);
         Assert.Equal(raw.ScaleShear, legacy.Nodes[1].Transform);
@@ -68,7 +69,8 @@ public sealed class GrnRawBindFrameTests
             GrnModelBuilderTests.BonePayload(1),
             GrnModelBuilderTests.BonePayload(uint.MaxValue)
         ]);
-        var prepared = GrnModelBuilder.PrepareSkeleton(source.Body!.OfCode(0x0506).ToArray(), null);
+        var prepared = GrnModelBuilder.PrepareSkeleton(source.Body!.OfCode(0x0506).ToArray(), null,
+            TestContext.Current.CancellationToken);
         var frames = Assert.IsAssignableFrom<IReadOnlyList<GrnRawBindFrame>>(prepared.RawBindFrames);
         Assert.Equal(new uint[] { 1, 1, uint.MaxValue }, frames.Select(frame => frame.ParentIndex));
         Assert.Equal(1, prepared.RootBone);
@@ -81,7 +83,8 @@ public sealed class GrnRawBindFrameTests
     public void PreparationCopiesOwnRawFrameSnapshot()
     {
         var source = GrnModelBuilderTests.BoneModel([GrnModelBuilderTests.BonePayload(0)]);
-        var prepared = GrnModelBuilder.PrepareSkeleton(source.Body!.OfCode(0x0506).ToArray(), null);
+        var prepared = GrnModelBuilder.PrepareSkeleton(source.Body!.OfCode(0x0506).ToArray(), null,
+            TestContext.Current.CancellationToken);
         var original = Assert.Single(Assert.IsAssignableFrom<IReadOnlyList<GrnRawBindFrame>>(prepared.RawBindFrames));
         GrnRawBindFrame[] callerOwned = [original];
         var replacement = prepared with { RawBindFrames = callerOwned };

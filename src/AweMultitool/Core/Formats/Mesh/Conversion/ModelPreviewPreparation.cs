@@ -171,7 +171,7 @@ internal sealed class ModelPreviewPreparation
             var timeline = AweGlbTimelineReader.Read(scene, cancellationToken);
             var result = new ModelPreviewPreparation(null, 1, bytes)
                 { SharedScene = scene, SourceGlbSha256 = fingerprint, _timeline = timeline };
-            result._triangles = scene.Meshes.Sum(mesh => mesh.Primitives.Sum(primitive => primitive.Indices.Count / 3));
+            result._triangles = SceneValidation.CountSceneTriangles(scene, cancellationToken);
             return result;
         }
         catch (NotSupportedException failure)

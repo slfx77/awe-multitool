@@ -247,7 +247,7 @@ internal static class Gr2NativeSrtRig
             if (group.SourceGroupIndex < 0 || !groups.Add(group.SourceGroupIndex))
                 throw new NotSupportedException("Granny 2 source group controller identity is invalid or duplicated.");
             // In the qualified 2.4.0.10 default controller, masks 0x1 and 0x4 select separate accumulation modes.
-            // Retain the original value; only measured mode-zero flags 0 and 2 are admitted here.
+            // Retain the original value; only qualified mode-zero flags 0 and 2 are admitted here.
             if (group.AccumulationFlags is not (0 or 2))
                 throw new NotSupportedException($"Granny 2 group {group.SourceGroupIndex} accumulation flags " +
                     $"0x{unchecked((uint)group.AccumulationFlags):X8} require qualified root-motion handling.");

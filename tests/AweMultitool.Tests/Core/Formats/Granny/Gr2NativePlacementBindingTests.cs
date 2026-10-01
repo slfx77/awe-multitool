@@ -25,7 +25,7 @@ public sealed class Gr2NativePlacementBindingTests
         var secondEvaluator = ScenePoseEvaluator.CreateSourceSpace(changed, token);
         var first = firstEvaluator.CreateWorkspace(baseline.DefaultSceneIndex, token);
         var second = secondEvaluator.CreateWorkspace(changed.DefaultSceneIndex, token);
-        foreach (var time in new[] { 0d, .5d, 2d, .25d, 0d })
+        foreach (var time in new[] { 0f, .5f, 2f, .25f, 0f })
         {
             firstEvaluator.EvaluateClip(first, 0, time, token);
             secondEvaluator.EvaluateClip(second, 0, time, token);

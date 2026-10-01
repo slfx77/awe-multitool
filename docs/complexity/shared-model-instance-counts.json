@@ -1,24 +1,26 @@
 {
   "schema": "callable-review-v1",
-  "sourceCommit": "9e3bfc2a7477de571a3a2c49d5b301f8a4e5c399",
+  "sourceCommit": "38609b65ac811bd974fc5271e75773c4c8211ca8",
   "sharedSubmoduleCommit": "527ee4adbd26a29786693e45303793f2eb584ea6",
   "scope": "Only the changed ModelPreviewPreparation.FromGlb callable and the two authored methods in ModelPreviewInstanceCountTests.cs. No complete-file, repository, importer or migration-completion claim.",
   "hashDefinition": "sourceSha256 hashes exact committed Git blob bytes (UTF-8 with LF). callableSha256 hashes the exact declaration from its first non-whitespace token through the closing brace, excluding preceding XML/attributes, leading indentation and trailing newline. Zero-based byte offsets and lengths identify each source slice; internal whitespace is unchanged.",
   "validation": {
-    "build": "Portable application Full Release passes at 9e3bfc2a with zero warnings/errors; test build not admitted.",
-    "tests": "pending",
-    "receipt": "Multitool.Shared/TestOutput/archive-waveform-20260914/ModelInstancesPortable01/result.json",
-    "note": "The subsequent test compile times out at 4 GiB admission before starting. No new tests or Windows/GUI acceptance are claimed. Unchanged dependency hashes are retained."
+    "build": "Portable application Full Release passes at 9e3bfc2a; Windows Full Release at38609b6 passes with zero warnings/errors. Test project16 existing warnings; three new constant-array warnings corrected.",
+    "tests": "19 passed, zero failed/skipped in ModelInstancesTests03, including4 corrected encoded-input cases,4 instance cases and11 existing preparation cases.",
+    "receipt": "Multitool.Shared/TestOutput/archive-waveform-20260914/ModelInstancesTests03/result.json",
+    "gui": "ModelInstancesGui01 confirms96 triangles, same-mesh node12/2 picks, history restoration and normal disposal; synthetic only.",
+    "note": "Prior memory-gated run retained. No clean recursive, publish, private-game or release claim. Dependency hashes retained."
   },
   "accounting": [
     "Auxiliary storage includes retained result data when stated; caller-owned GLB backing bytes, RSS, OS caches and delayed GC reclamation are not newly allocated payload.",
-    "The compiler-generated test-class default constructor has no authored body; there are no new authored accessors, local functions or operators. Anonymous predicates are reviewed with the containing method."
+    "The compiler-generated test-class default constructor has no authored body; there are no new authored accessors, local functions or operators. Anonymous predicates are reviewed with the containing method.",
+    "Three private static readonly expected arrays retain five Int32 values plus fixed array headers. Their generated initialization is constant time/space; all three explicit assertion replacements preserve expected values."
   ],
   "callableCount": 3,
   "reviews": [
     {
       "repository": "AweMultitool",
-      "sourceCommit": "9e3bfc2a7477de571a3a2c49d5b301f8a4e5c399",
+      "sourceCommit": "38609b65ac811bd974fc5271e75773c4c8211ca8",
       "path": "src/AweMultitool/Core/Formats/Mesh/Conversion/ModelPreviewPreparation.cs",
       "callable": "internal static ModelPreviewPreparation FromGlb(byte[] bytes, string name, string? sourceIdentity, CancellationToken cancellationToken)",
       "kind": "method",
@@ -31,43 +33,43 @@
       "time": "O(1 + B + N + M + P + R + E) for hashing, bookkeeping and the existing shared count, plus T_import + T_metadata + T_timeline.",
       "auxiliarySpace": "O(1 + N + M + R + E) temporary counting storage plus S_import + S_metadata + S_timeline and the retained normalized result. Original input bytes are referenced, not cloned; the digest is 32 bytes.",
       "externalCosts": "SceneGlbImporter.Read, AweGlbMetadataAdapter.Apply and AweGlbTimelineReader.Read are symbolic external costs, including their parsers, validation and result construction. SHA-256/runtime allocation, exception stack capture and cancellation services use framework implementations. This does not establish complexity of the full importer or file.",
-      "status": "source-reviewed; portable application compiled; test compilation/execution pending",
+      "status": "source-reviewed; Full portable tests and Windows build pass; synthetic GUI instance inspection passes",
       "assumptions": "The imported scene has passed validation before counting. CountSceneTriangles precomputes per-mesh primitive counts, then traverses all declared roots and each visited node once, with checked accumulation; its visited set deduplicates shared roots, not separate nodes referencing one mesh. Unused source meshes/nodes remain in the document. Cancellation and unsupported-feature fallback remain intact. Assumes the normalized collections expose constant-time Count/index access. Source or dependent implementation changes invalidate this review."
     },
     {
       "repository": "AweMultitool",
-      "sourceCommit": "9e3bfc2a7477de571a3a2c49d5b301f8a4e5c399",
+      "sourceCommit": "38609b65ac811bd974fc5271e75773c4c8211ca8",
       "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/ModelPreviewInstanceCountTests.cs",
       "callable": "public void ImportedGlbCountsReachablePlacementsAndPreservesOriginalBytes( bool multipleScenes, bool exportFirst, int expectedTriangles)",
       "kind": "method",
-      "line": 24,
-      "sourceSha256": "e30d279a7be928d478b8456202fedc0244f322dff35eed166c339c55ebb7f0b2",
-      "callableSha256": "9a2a93c55b6a15c922f532d00dc20a04a0123f630e791327d2ae0c60c6d769b2",
-      "callableByteOffset": 1107,
-      "callableByteLength": 2095,
+      "line": 28,
+      "sourceSha256": "1829b6a4ae8544c0a65f62557424bc1633cbfeb524ef21b7728516f8a8957af2",
+      "callableSha256": "88e3b1372310bf95b0b20a87824d71593bb8159a1f47b54a612ed6f13233c26d",
+      "callableByteOffset": 1280,
+      "callableByteLength": 2096,
       "inputVariables": "B = tiny authored GLB length; N = four fixture nodes. Four fixed theory cases select one/two scenes and browser/file cache order; expectedTriangles is independently 2 or 3.",
       "time": "O(B + N) explicit snapshot/hash/byte and node comparisons, plus CreateGlb, one FromGlb call and test-framework work. Cached GetGlb/GetExportGlb requests perform no writer work for these direct GLB inputs.",
       "auxiliarySpace": "O(B) snapshot and fixture/output byte storage plus the imported normalized result, fixture JSON objects and assertion/framework storage.",
       "externalCosts": "FromGlb has the separately reviewed import/metadata/timeline costs. xUnit assertions/reporting, JSON fixture creation, SHA-256, allocation/GC and lock scheduling are external. Failed assertion formatting can incur additional framework work.",
-      "status": "source-reviewed; portable application compiled; test compilation/execution pending",
+      "status": "source-reviewed; Full portable tests and Windows build pass; synthetic GUI instance inspection passes",
       "assumptions": "The fixture has one placed triangle mesh and one retained unused four-triangle mesh; the old mesh-definition sum is 5 in every case. The cases exercise one nested placement, one otherwise unreachable placement, and a scene root shared across two scenes. Both returned GLB references, original bytes, digest, source identity and counts are checked. The anonymous DoesNotContain predicate is reviewed with this method; expected counts do not call the shared counter. Source or dependent implementation changes invalidate this review."
     },
     {
       "repository": "AweMultitool",
-      "sourceCommit": "9e3bfc2a7477de571a3a2c49d5b301f8a4e5c399",
+      "sourceCommit": "38609b65ac811bd974fc5271e75773c4c8211ca8",
       "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/ModelPreviewInstanceCountTests.cs",
       "callable": "private static byte[] CreateGlb(bool multipleScenes)",
       "kind": "method",
-      "line": 67,
-      "sourceSha256": "e30d279a7be928d478b8456202fedc0244f322dff35eed166c339c55ebb7f0b2",
+      "line": 71,
+      "sourceSha256": "1829b6a4ae8544c0a65f62557424bc1633cbfeb524ef21b7728516f8a8957af2",
       "callableSha256": "c3b53f3b11acb54891201094afdf9cf8ecabc89a20d3a02b839741597a1fcfd3",
-      "callableByteOffset": 3607,
+      "callableByteOffset": 3781,
       "callableByteLength": 3506,
       "inputVariables": "J = encoded JSON length in either of two fixed fixture variants; binary payload is 104 bytes with three positions/normals, three active indices and twelve unused-mesh indices.",
       "time": "O(1 + J) explicit encoding/copying/framing work, plus JsonNode parsing/serialization of the fixed authored metadata. Geometry loops have fixed bounds 9, 3 and 12.",
       "auxiliarySpace": "O(1 + J) encoded JSON and final aligned GLB plus the JSON parser/tree/serializer storage. Binary payload remains a fixed 104 bytes.",
       "externalCosts": "System.Text.Json node parsing/serialization, UTF-8 conversion and CLR array allocation are framework dependencies. No model exporter, filesystem source, native renderer or whole-parser guarantee is involved.",
-      "status": "source-reviewed; portable application compiled; test compilation/execution pending",
+      "status": "source-reviewed; Full portable tests and Windows build pass; synthetic GUI instance inspection passes",
       "assumptions": "Only the Boolean-selected bounded fixture variants are produced. Direct GLB framing preserves the unused mesh and unreachable node rather than relying on a writer that could prune them. Chunk lengths and buffer offsets are fixed or derived from this small JSON, so alignment arithmetic is within Int32 bounds. The expected counts are authored separately in test cases. Source or dependent implementation changes invalidate this review."
     }
   ]

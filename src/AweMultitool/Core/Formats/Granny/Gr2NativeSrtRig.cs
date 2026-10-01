@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
-using System.Text.Json;
+using System.Text.Json.Nodes;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Models;
 
@@ -95,10 +95,16 @@ internal static class Gr2NativeSrtRig
                 var bone = retained.Bone;
                 var frame = new SceneGranny2Frame(bone.BindTransform, bone.Components, retained.Rig.RestPrecision);
                 var children = Remap(parts.Nodes[bone.JointNodeIndex].ChildNodeIndices, remap, cancellationToken);
-                nodes.Add(new SceneNode(original.Name, frame, children, extrasJson: JsonSerializer.Serialize(new
+                nodes.Add(new SceneNode(original.Name, frame, children, extrasJson: SceneJson.Serialize(new JsonObject
                 {
-                    aweGr2Bone = new { model = retained.Rig.SourceModelIndex, bone = bone.BoneIndex,
-                        sourceParent = bone.OriginalParentIndex, preparedAnimated = index, preparedJoint = bone.JointNodeIndex }
+                    ["aweGr2Bone"] = new JsonObject
+                    {
+                        ["model"] = retained.Rig.SourceModelIndex,
+                        ["bone"] = bone.BoneIndex,
+                        ["sourceParent"] = bone.OriginalParentIndex,
+                        ["preparedAnimated"] = index,
+                        ["preparedJoint"] = bone.JointNodeIndex
+                    }
                 })));
             }
             else
@@ -211,8 +217,13 @@ internal static class Gr2NativeSrtRig
             var clock = tracks.Count == 0
                 ? new SceneAnimationClock(1, 0, 0, first.Duration, SceneAnimationCycle.Clamp) : null;
             result.Add(new SceneAnimation(first.Name ?? $"animation_{group.Key}", [],
-                extrasJson: JsonSerializer.Serialize(new { aweGr2SourceClip = group.Key, source = first.Source,
-                    timeStep = first.TimeStep, sampling = "single-unit-noncycling" }),
+                extrasJson: SceneJson.Serialize(new JsonObject
+                {
+                    ["aweGr2SourceClip"] = group.Key,
+                    ["source"] = first.Source,
+                    ["timeStep"] = first.TimeStep,
+                    ["sampling"] = "single-unit-noncycling"
+                }),
                 matrixTracks: tracks, durationSeconds: first.Duration, clock: clock));
         }
         return result;

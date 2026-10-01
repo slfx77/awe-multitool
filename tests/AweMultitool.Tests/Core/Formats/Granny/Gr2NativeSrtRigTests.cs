@@ -9,6 +9,21 @@ namespace AweMultitool.Tests.Core.Formats.Granny;
 /// <summary>Checks original GR2 frames through node collapse without changing legacy prepared data.</summary>
 public sealed class Gr2NativeSrtRigTests
 {
+    /// <summary>Bone and clip metadata retain their exact property names, nesting and numeric forms in a reflection-disabled host.</summary>
+    [Fact]
+    public void RetainedMetadataKeepsItsJsonSchema()
+    {
+        var rig = Gr2NativeSrtRig.Prepare(Gr2RetainedRigFixture.Create(), TestContext.Current.CancellationToken);
+        Assert.Equal("{\"aweGr2Bone\":{\"model\":3,\"bone\":0,\"sourceParent\":1,\"preparedAnimated\":0,\"preparedJoint\":2}}",
+            rig.Nodes[Index(rig.Nodes, "child")].ExtrasJson);
+        Assert.Equal("{\"aweGr2Bone\":{\"model\":3,\"bone\":1,\"sourceParent\":-1,\"preparedAnimated\":1,\"preparedJoint\":3}}",
+            rig.Nodes[Index(rig.Nodes, "parent")].ExtrasJson);
+        Assert.Equal("{\"aweGr2SourceClip\":2,\"source\":\"fixture-animation.gr2\",\"timeStep\":0.25,\"sampling\":\"single-unit-noncycling\"}",
+            rig.Animations[0].ExtrasJson);
+        Assert.Equal("{\"aweGr2SourceClip\":4,\"source\":\"fixture-animation.gr2\",\"timeStep\":0.125,\"sampling\":\"single-unit-noncycling\"}",
+            rig.Animations[1].ExtrasJson);
+    }
+
     /// <summary>Each source bone replaces its pair while instances, roots, palette order and authored inverses survive.</summary>
     [Fact]
     public void CombinedBonesPreserveGraphInstancesAndOriginalInverseBits()

@@ -128,10 +128,12 @@ internal static class GrannyModelSourceRead
     internal static ModelReadResult Complete(string format, ModelDocument original, byte[] bytes,
         IReadOnlyList<ModelSourceElement> census, ModelReadContext context, SceneUnits units,
         GrannyModelSourceTextures textures, ModelSourceItem? animation, byte[]? animationBytes,
-        IEnumerable<SceneNativeState>? animationStates, CancellationToken token)
+        IEnumerable<SceneNativeState>? animationStates, CancellationToken token,
+        Gr2SourceAnimationSelection? animationSelection = null)
     {
         token.ThrowIfCancellationRequested();
         var native = original.NativeStates.ToList();
+        if (animationSelection is not null) native.Add(animationSelection.NativeState);
         if (animationStates is not null) native.AddRange(animationStates);
         native.AddRange(textures.NativeStates);
         native.Add(Provenance(context.Item, bytes, "model"));
@@ -145,8 +147,9 @@ internal static class GrannyModelSourceRead
         }
         var diagnostics = original.Diagnostics.Concat(textures.Diagnostics).Append(new SceneDiagnostic(
             "awt.granny.source-interpretation", DocumentText.Raw(
-                "Typed geometry is the existing derived appearance: skin weights are normalized, missing normals are repaired, " +
-                "source basis is represented by the existing Y-up parent transform. " +
+                (format == "awt.gr2"
+                    ? "Typed Granny 2 geometry retains declared raw four-byte skin weights and source normals under its qualified source policy; ordinary vertex data uses existing preparation. Source basis is represented by the existing Y-up parent transform. "
+                    : "Typed geometry is the existing derived appearance: skin weights are normalized, missing normals are repaired, source basis is represented by the existing Y-up parent transform. ") +
                 (context.Purpose == ModelReadPurpose.Inspection
                     ? "Encoded texture candidates are retained without decoding pixels; source materials explicitly retain unresolved texture selection and alpha preparation. "
                     : "Textures use existing decoding, alpha and UV-wrap rules. ") +
@@ -154,6 +157,7 @@ internal static class GrannyModelSourceRead
                 "Only explicitly selected animation is applied. Unknown native declarations are not claims of rendering support. " +
                 (context.NativeDetail == ModelNativeDetail.Full ? "Complete original file bytes are retained in ordered chunks." :
                     "Unparsed file-prefix, table-layout and padding bytes are omitted at metadata detail; select full detail to retain the original file."))));
+        if (animationSelection?.Diagnostic is { } animationDiagnostic) diagnostics = diagnostics.Append(animationDiagnostic);
         var document = new ModelDocument(format, original.Name, original.Scenes, original.Nodes, original.Meshes,
             original.Materials, original.Images, original.Samplers, original.Animations, original.DefaultSceneIndex,
             context.Item.Reference.ToString(), original.ExtrasJson, original.Skins, diagnostics, units, original.SourceBasis,
@@ -162,8 +166,9 @@ internal static class GrannyModelSourceRead
         SceneValidation.ValidateStructure(document, token);
         var coverage = new ModelSourceCoverage(context.Item.Reference,
             "Complete original Granny section/tag-table inventory, independent of successful model and material preparation. " +
-            "NativeOnly describes exact retained source records or section packets; typed appearance remains derived. File layout has its own disposition.",
-            census, census.Select(element => new ModelSourceClassification(element.Identity,
+            "NativeOnly describes exact retained source records or section packets; typed appearance remains derived. File layout has its own disposition." +
+            (animationSelection is null ? string.Empty : " " + animationSelection.Evidence),
+            census, census.Select(element => animationSelection?.Classify(element.Identity) ?? new ModelSourceClassification(element.Identity,
                 element.Identity == "file-layout" && context.NativeDetail != ModelNativeDetail.Full
                     ? ModelSourceCoverageKind.Dropped : ModelSourceCoverageKind.NativeOnly,
                 element.Identity == "file-layout" ? "Complete encoded layout is retained only at full detail." :

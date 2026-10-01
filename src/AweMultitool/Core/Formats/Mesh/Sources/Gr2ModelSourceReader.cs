@@ -54,6 +54,7 @@ public sealed class Gr2ModelSourceReader : IModelSourceReader, IModelSourceForma
         }
         var clips = own || animation is not null ? Gr2AnimationReader.Read(animation ?? source) : null;
         if (clips is { Count: 0 }) throw new InvalidDataException("The selected Granny 2 source contains no supported animation clips.");
+        var selection = Gr2SourceAnimationSelection.Capture(source, context, own, clips?.Count ?? 0, census, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         using var textures = new GrannyModelSourceTextures(context, allowSiblingFallback: false, cancellationToken);
         var name = Path.GetFileNameWithoutExtension(item.Reference.Path);
@@ -71,6 +72,6 @@ public sealed class Gr2ModelSourceReader : IModelSourceReader, IModelSourceForma
             item.Reference.ToString(), animationItem!.Reference.ToString(), cancellationToken)
             .Skip(1 + source.File.Container.Sections.Count);
         return GrannyModelSourceRead.Complete(FormatId, document, bytes, census, context, units, textures,
-            animationItem, animationBytes, animationStates, cancellationToken);
+            animationItem, animationBytes, animationStates, cancellationToken, selection);
     }
 }

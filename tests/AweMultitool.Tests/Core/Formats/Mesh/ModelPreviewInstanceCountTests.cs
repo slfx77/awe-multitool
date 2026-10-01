@@ -12,6 +12,10 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 /// <summary>Checks actual GLB placement counts without discarding unused source meshes or rebuilding original bytes.</summary>
 public sealed class ModelPreviewInstanceCountTests
 {
+    private static readonly int[] NestedChildren = [2];
+    private static readonly int[] PrimaryRoots = [0, 1];
+    private static readonly int[] SecondaryRoots = [0, 3];
+
     /// <summary>Counts reachable mesh placements once across shared scene roots and preserves both original-byte cache paths.</summary>
     /// <param name="multipleScenes">Adds a second scene sharing one root and introducing a third placement.</param>
     /// <param name="exportFirst">Requests file export before browser output to exercise either cache order.</param>
@@ -40,11 +44,11 @@ public sealed class ModelPreviewInstanceCountTests
         Assert.Equal(12, Assert.Single(scene.Meshes[1].Primitives).Indices.Count);
         Assert.DoesNotContain(scene.Nodes, node => node.MeshIndex == 1);
         Assert.Equal(4, scene.Nodes.Count);
-        Assert.Equal(new[] { 2 }, scene.Nodes[1].Children);
+        Assert.Equal(NestedChildren, scene.Nodes[1].Children);
         Assert.Equal(multipleScenes ? 2 : 1, scene.Scenes.Count);
-        Assert.Equal(new[] { 0, 1 }, scene.Scenes[0].RootNodeIndices);
+        Assert.Equal(PrimaryRoots, scene.Scenes[0].RootNodeIndices);
         if (multipleScenes)
-            Assert.Equal(new[] { 0, 3 }, scene.Scenes[1].RootNodeIndices);
+            Assert.Equal(SecondaryRoots, scene.Scenes[1].RootNodeIndices);
         Assert.Equal(expectedTriangles, preparation.Triangles);
         Assert.Equal(SHA256.HashData(original), preparation.SourceGlbSha256.ToArray());
 

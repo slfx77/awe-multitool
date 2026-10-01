@@ -17,13 +17,16 @@ internal static class Gr2RetainedRigFixture
 
     /// <summary>Creates two source bones, two clips with the same name, and ordinary placement and instance nodes.</summary>
     /// <param name="duplicateBinding">Whether the first clip repeats one exact bone binding.</param>
-    /// <param name="differentPlacement">Whether the first binding requires unsupported group-to-model correction.</param>
+    /// <param name="differentPlacement">Whether the first source group has an independent identity placement.</param>
     /// <param name="invalidInverse">Whether one original inverse has a nonaffine homogeneous lane.</param>
     /// <param name="rawPlacementMismatch">Whether equal legacy matrices conceal different original placement quaternions.</param>
     /// <param name="narrowDomain">Whether a varying original channel fails to cover the complete clip.</param>
+    /// <param name="accumulationFlags">The unchanged first group's controller flags.</param>
+    /// <param name="missingGroupFrame">Whether the first track lacks its original group placement.</param>
     /// <returns>Owned compatibility data and separate original records, without game corpus bytes.</returns>
     internal static Gr2PreparedModel Create(bool duplicateBinding = false, bool differentPlacement = false,
-        bool invalidInverse = false, bool rawPlacementMismatch = false, bool narrowDomain = false)
+        bool invalidInverse = false, bool rawPlacementMismatch = false, bool narrowDomain = false,
+        int accumulationFlags = 2, bool missingGroupFrame = false)
     {
         var negativeZero = BitConverter.Int32BitsToSingle(int.MinValue);
         var childBind = new SceneGrannySrt(new Vector3(2, 3, 4), new Quaternion(negativeZero, 0, 0, .95f),
@@ -51,15 +54,20 @@ internal static class Gr2RetainedRigFixture
             ? new SceneGranny2Frame(new SceneGrannySrt(Placement.Translation, new Quaternion(0, 0, 0, .95f),
                 Matrix4x4.Identity), placementFrame.Components, placementFrame.Precision)
             : placementFrame;
+        if (differentPlacement)
+            groupFrame = new SceneGranny2Frame(SceneGrannySrt.Identity, SceneGranny2TransformComponents.None,
+                SceneGranny2Precision.Pc24);
         var first = new Gr2RetainedTrack(0, 0, 0, "skeleton", "source-child",
-            differentPlacement ? Matrix4x4.Identity : Placement, empty, null, groupFrame);
+            differentPlacement ? Matrix4x4.Identity : Placement, empty, null, missingGroupFrame ? null : groupFrame);
         var firstTracks = new List<Gr2RetainedTrack> { first };
         if (duplicateBinding) firstTracks.Add(first with { SourceTrackIndex = 1 });
         Gr2RetainedClip[] clips =
         [
             new(4, "fixture-animation.gr2", "same-name", 2, .125f,
-                [new Gr2RetainedTrack(1, 0, 0, "skeleton", "source-parent", Placement, moving, null, placementFrame)]),
-            new(2, "fixture-animation.gr2", "same-name", 1, .25f, firstTracks)
+                [new Gr2RetainedTrack(1, 0, 0, "skeleton", "source-parent", Placement, moving, null, placementFrame)],
+                [new Gr2RetainedGroup(0, 2)]),
+            new(2, "fixture-animation.gr2", "same-name", 1, .25f, firstTracks,
+                [new Gr2RetainedGroup(0, accumulationFlags)])
         ];
         var retained = new Gr2RetainedRig(3, "skeleton", 0, 6, Placement, SceneGranny2Precision.Pc24,
             bones, clips, placementFrame);

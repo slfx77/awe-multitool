@@ -130,38 +130,80 @@ public sealed class Gr2NativeSrtRigTests
         Assert.Equal(before, parts.Nodes.Select(static node => node.Transform));
     }
 
-    /// <summary>Unqualified placement changes and malformed authored inverses cannot silently use compatibility data.</summary>
-    /// <param name="differentPlacement">Selects placement disagreement instead of a malformed original inverse.</param>
+    /// <summary>Missing source placement frames and malformed authored inverses cannot silently use compatibility data.</summary>
+    /// <param name="missingGroupFrame">Selects missing original group data instead of a malformed inverse.</param>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void UnsupportedSourceHasNoCompatibilitySubstitution(bool differentPlacement)
+    public void UnsupportedSourceHasNoCompatibilitySubstitution(bool missingGroupFrame)
     {
-        var parts = Gr2RetainedRigFixture.Create(differentPlacement: differentPlacement, invalidInverse: !differentPlacement);
+        var parts = Gr2RetainedRigFixture.Create(missingGroupFrame: missingGroupFrame, invalidInverse: !missingGroupFrame);
         Assert.Throws<NotSupportedException>(() => Gr2NativeSrtRig.Prepare(parts, TestContext.Current.CancellationToken));
         Assert.Equal(Matrix4x4.Identity, parts.Skins[0].InverseBindMatrices[0]);
     }
 
-    /// <summary>Equal projected placements cannot hide original-frame differences, and source domains are never extrapolated.</summary>
-    /// <param name="rawMismatch">Selects a concealed raw placement mismatch instead of a short source domain.</param>
+    /// <summary>The qualified local sampler ignores group/model placement differences without modifying retained source bits.</summary>
+    /// <param name="rawMismatch">Selects different inactive quaternion bits instead of a different active placement.</param>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void OriginalPlacementAndCompleteSourceDomainAreRequired(bool rawMismatch)
+    public void OriginalPlacementDifferencesDoNotRebaseLocalTracks(bool rawMismatch)
     {
-        var parts = Gr2RetainedRigFixture.Create(rawPlacementMismatch: rawMismatch, narrowDomain: !rawMismatch);
+        var parts = Gr2RetainedRigFixture.Create(rawPlacementMismatch: rawMismatch, differentPlacement: !rawMismatch);
         var rig = Assert.Single(parts.RetainedRigs);
         var track = Assert.Single(rig.Clips[1].Tracks);
-        Assert.Equal(rig.ModelInitialPlacement, track.GroupInitialPlacement);
         if (rawMismatch)
         {
+            Assert.Equal(rig.ModelInitialPlacement, track.GroupInitialPlacement);
             var model = Assert.IsType<SceneGranny2Frame>(rig.ModelInitialFrame);
             var group = Assert.IsType<SceneGranny2Frame>(track.GroupInitialFrame);
             Assert.NotEqual(model.Transform.Rotation, group.Transform.Rotation);
             Gr2RetainedRigFixture.AssertMatrixBits(model.ToLocalMatrix(TestContext.Current.CancellationToken),
                 group.ToLocalMatrix(TestContext.Current.CancellationToken));
         }
-        Assert.Throws<NotSupportedException>(() => Gr2NativeSrtRig.Prepare(parts, TestContext.Current.CancellationToken));
+        else
+            Assert.NotEqual(rig.ModelInitialPlacement, track.GroupInitialPlacement);
+        var prepared = Gr2NativeSrtRig.Prepare(parts, TestContext.Current.CancellationToken);
+        var bound = Assert.Single(prepared.Animations[0].MatrixTracks);
+        Assert.Same(track.Curve, bound.Granny2Srt);
+        Assert.Empty(prepared.Animations[0].TransformBases);
+        Gr2RetainedRigFixture.AssertMatrixBits(rig.ModelInitialPlacement,
+            prepared.Nodes[Index(prepared.Nodes, "placement")].LocalTransform);
+        Assert.Same(track, rig.Clips[1].Tracks[0]);
+    }
+
+    /// <summary>Admission still requires every varying channel to cover the full noncycling source duration.</summary>
+    [Fact]
+    public void IncompleteSourceDomainIsNotExtrapolated()
+    {
+        var parts = Gr2RetainedRigFixture.Create(narrowDomain: true);
+        var error = Assert.Throws<NotSupportedException>(() =>
+            Gr2NativeSrtRig.Prepare(parts, TestContext.Current.CancellationToken));
+        Assert.Contains("complete noncycling clip", error.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Only qualified nonaccumulating source flags reach local sampling; extraction and unknown bits remain explicit.</summary>
+    /// <param name="flags">The original group bitfield.</param><param name="supported">Whether the native mode is qualified.</param>
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(2, true)]
+    [InlineData(1, false)]
+    [InlineData(4, false)]
+    [InlineData(5, false)]
+    [InlineData(int.MinValue, false)]
+    public void GroupFlagsSelectAdmissionIndependentlyOfPlacement(int flags, bool supported)
+    {
+        var parts = Gr2RetainedRigFixture.Create(differentPlacement: true, accumulationFlags: flags);
+        if (supported)
+            Assert.Equal(2, Gr2NativeSrtRig.Prepare(parts, TestContext.Current.CancellationToken).Animations.Count);
+        else
+        {
+            var error = Assert.Throws<NotSupportedException>(() =>
+                Gr2NativeSrtRig.Prepare(parts, TestContext.Current.CancellationToken));
+            Assert.Contains($"0x{unchecked((uint)flags):X8}", error.Message, StringComparison.Ordinal);
+            Assert.Contains("root-motion", error.Message, StringComparison.Ordinal);
+        }
+        Assert.Equal(flags, Assert.Single(parts.RetainedRigs[0].Clips[1].Groups).AccumulationFlags);
     }
 
     /// <summary>Pre-cancellation leaves the original split hierarchy and inverse palette available for later use.</summary>

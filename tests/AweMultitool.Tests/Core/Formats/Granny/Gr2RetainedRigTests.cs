@@ -152,6 +152,49 @@ public sealed class Gr2RetainedRigTests
         Assert.Equal(parts.Skins[0].InverseBindMatrices, legacy.Skins[0].InverseBindMatrices);
     }
 
+    /// <summary>A matching group retains its controller flags and ordinal even when it contributes no bone track.</summary>
+    /// <param name="unmatchedTrack">Whether to include an unbound track instead of an empty track array.</param>
+    /// <param name="flags">The exact supported or unsupported group policy.</param>
+    [Theory]
+    [InlineData(false, 2)]
+    [InlineData(true, 2)]
+    [InlineData(false, 4)]
+    [InlineData(true, 4)]
+    public void UnboundGroupsRetainControllerAdmission(bool unmatchedTrack, int flags)
+    {
+        var model = Gr2BindShearFixture.Create(skinned: true, Matrix4x4.Identity);
+        var placement = new SceneGranny2Frame(SceneGrannySrt.Identity, SceneGranny2TransformComponents.None,
+            SceneGranny2Precision.Pc24);
+        Gr2AnimationClip[] clips =
+        [
+            new("groups.gr2", "unbound", 2, .25f,
+            [
+                new Gr2AnimationTrackGroup("other-skeleton", Matrix4x4.Identity, []) { AccumulationFlags = 1 },
+                new Gr2AnimationTrackGroup("Bone_00", Matrix4x4.Identity,
+                    unmatchedTrack ? [EmptyTrack("outside-rig")] : [])
+                    { RawInitialPlacement = placement, AccumulationFlags = flags }
+            ])
+        ];
+        var parts = Assert.IsType<Gr2PreparedModel>(Gr2ModelBuilder.PrepareModel(model, "retained",
+            sourceAnimations: clips, cancellationToken: TestContext.Current.CancellationToken));
+        var clip = Assert.Single(Assert.Single(parts.RetainedRigs).Clips);
+        Assert.Equal(new Gr2RetainedGroup(1, flags), Assert.Single(clip.Groups));
+        Assert.Empty(clip.Tracks);
+        if (flags == 2)
+        {
+            var native = Gr2NativeSrtRig.Prepare(parts, TestContext.Current.CancellationToken);
+            Assert.Equal(2f, Assert.Single(native.Animations).DurationSeconds);
+            Assert.Empty(native.Animations[0].MatrixTracks);
+            Assert.NotNull(native.Animations[0].Clock);
+        }
+        else
+        {
+            var error = Assert.Throws<NotSupportedException>(() =>
+                Gr2NativeSrtRig.Prepare(parts, TestContext.Current.CancellationToken));
+            Assert.Contains("group 1 accumulation flags 0x00000004", error.Message, StringComparison.Ordinal);
+        }
+    }
+
     /// <summary>Retained collection ownership does not depend on caller arrays after preparation returns.</summary>
     [Fact]
     public void RetainedCollectionsOwnTheirSourceOrder()
@@ -159,7 +202,8 @@ public sealed class Gr2RetainedRigTests
         var original = Assert.Single(Gr2RetainedRigFixture.Create().RetainedRigs);
         var bones = original.Bones.ToArray();
         var tracks = original.Clips[1].Tracks.ToArray();
-        var clip = new Gr2RetainedClip(9, "owned.gr2", "clip", 1, .1f, tracks);
+        var groups = original.Clips[1].Groups.ToArray();
+        var clip = new Gr2RetainedClip(9, "owned.gr2", "clip", 1, .1f, tracks, groups);
         Gr2RetainedClip[] clips = [clip];
         var retained = new Gr2RetainedRig(0, "skeleton", 0, 6, original.ModelInitialPlacement,
             original.RestPrecision, bones, clips, original.ModelInitialFrame);
@@ -167,6 +211,8 @@ public sealed class Gr2RetainedRigTests
         var firstTrack = tracks[0];
         bones[0] = bones[1];
         tracks[0] = tracks[0] with { BoneIndex = 1 };
+        groups[0] = new Gr2RetainedGroup(99, 4);
+        Assert.Equal(new Gr2RetainedGroup(0, 2), Assert.Single(clip.Groups));
         clips[0] = original.Clips[0];
         Assert.Same(firstBone, retained.Bones[0]);
         Assert.Same(clip, Assert.Single(retained.Clips));

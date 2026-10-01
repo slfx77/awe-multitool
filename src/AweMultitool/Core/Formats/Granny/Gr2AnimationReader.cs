@@ -103,6 +103,7 @@ internal static class Gr2AnimationReader
                 $"{groupPath}/TransformTracks",
                 (track, index) => ReadTransformTrack(track, index, groupPath)))
         {
+            AccumulationFlags = value["AccumulationFlags"].ReadInt32(),
             RawInitialPlacement = rawPlacement,
             RawInitialPlacementLimitation = rawLimitation
         };

@@ -11,8 +11,9 @@ internal sealed class Gr2RetainedClip
     /// <param name="duration">The original duration, not a derived knot extent.</param>
     /// <param name="timeStep">The original sampling hint, retained but never used to replace controls.</param>
     /// <param name="tracks">Exactly matched tracks, including empty and duplicate bindings.</param>
+    /// <param name="groups">All matched group identities and flags, including groups with no bound tracks.</param>
     internal Gr2RetainedClip(int sourceClipIndex, string source, string? name, float duration, float timeStep,
-        IEnumerable<Gr2RetainedTrack> tracks)
+        IEnumerable<Gr2RetainedTrack> tracks, IEnumerable<Gr2RetainedGroup> groups)
     {
         SourceClipIndex = sourceClipIndex;
         Source = source;
@@ -20,6 +21,7 @@ internal sealed class Gr2RetainedClip
         Duration = duration;
         TimeStep = timeStep;
         Tracks = Array.AsReadOnly(tracks.ToArray());
+        Groups = Array.AsReadOnly(groups.ToArray());
     }
 
     /// <summary>The exact original clip ordinal.</summary>
@@ -34,4 +36,6 @@ internal sealed class Gr2RetainedClip
     internal float TimeStep { get; }
     /// <summary>Matched source tracks; missing bones retain rest, while matched empty curves supply identity.</summary>
     internal IReadOnlyList<Gr2RetainedTrack> Tracks { get; }
+    /// <summary>Original matching groups; their controller policy is not inferred from bound tracks or placement equality.</summary>
+    internal IReadOnlyList<Gr2RetainedGroup> Groups { get; }
 }

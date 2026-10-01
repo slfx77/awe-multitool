@@ -39,6 +39,40 @@ public sealed class Gr2AnimationReaderTests
         Assert.Equal(Orientation, orientation);
     }
 
+    /// <summary>Both recognized placement shapes retain every accumulation bit without changing compatibility placement or curves.</summary>
+    /// <param name="initialPlacement">Whether the recognized schema includes the independent placement record.</param>
+    /// <param name="flags">The exact signed bitfield to preserve without interpretation.</param>
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(false, 2)]
+    [InlineData(false, 1)]
+    [InlineData(false, 4)]
+    [InlineData(false, int.MinValue)]
+    [InlineData(true, 0)]
+    [InlineData(true, 2)]
+    [InlineData(true, 1)]
+    [InlineData(true, 4)]
+    [InlineData(true, int.MinValue)]
+    public void ReaderRetainsExactAccumulationFlags(bool initialPlacement, int flags)
+    {
+        var baseline = Assert.Single(Assert.Single(Gr2AnimationReader.Read(AnimationTree(
+            false, activeInitialPlacement: initialPlacement))).TrackGroups);
+        var group = Assert.Single(Assert.Single(Gr2AnimationReader.Read(AnimationTree(
+            false, activeInitialPlacement: initialPlacement, accumulationFlags: flags))).TrackGroups);
+
+        Assert.Equal(flags, group.AccumulationFlags);
+        Assert.Equal(baseline.InitialPlacement, group.InitialPlacement);
+        Assert.Equal(baseline.RawInitialPlacement, group.RawInitialPlacement);
+        Assert.Equal(baseline.RawInitialPlacementLimitation, group.RawInitialPlacementLimitation);
+        var track = Assert.Single(group.TransformTracks);
+        var position = new float[3];
+        var orientation = new float[4];
+        Assert.True(track.PositionCurve.TryEvaluate(1f, position));
+        Assert.True(track.OrientationCurve.TryEvaluate(1f, orientation));
+        Assert.Equal(Position, position);
+        Assert.Equal(Orientation, orientation);
+    }
+
     [Fact]
     public void ReaderComposesActiveTrackGroupInitialPlacement()
     {
@@ -133,7 +167,8 @@ public sealed class Gr2AnimationReaderTests
         bool activeInitialPlacement = false,
         bool nonFiniteInitialPlacement = false,
         bool relocateGroupArray = true,
-        bool relocateGroupEntry = true)
+        bool relocateGroupEntry = true,
+        int accumulationFlags = 0)
     {
         const int rootType = 0;
         const int animationType = 64;
@@ -260,6 +295,7 @@ public sealed class Gr2AnimationReaderTests
         {
             WriteTransform(groupObject + 28, nonFiniteInitialPlacement);
         }
+        Write(data, groupObject + (activeInitialPlacement ? 96 : 28), unchecked((uint)accumulationFlags));
 
         Relocate(trackObject, WriteObjectString("Bone"));
         WriteCurve(trackObject + 4, 0, positionKnots, positionControls, Position);

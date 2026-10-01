@@ -194,17 +194,21 @@ internal static class Gr2NativeSrtRig
                     !StringComparer.Ordinal.Equals(clip.Name, first.Name) || !clip.Duration.Equals(first.Duration) ||
                     !clip.TimeStep.Equals(first.TimeStep) || !float.IsFinite(clip.Duration) || clip.Duration < 0)
                     throw new NotSupportedException("Granny 2 instances disagree on the original clip identity or timing.");
+                var sourceGroups = AdmitGroups(clip, token);
                 foreach (var track in clip.Tracks)
                 {
                     token.ThrowIfCancellationRequested();
+                    if (!sourceGroups.Contains(track.SourceGroupIndex))
+                        throw new NotSupportedException("Granny 2 track lacks its original group controller policy.");
                     if (track.Limitation is { } limitation) throw new NotSupportedException(limitation);
                     if (track.GroupInitialFrameLimitation is { } groupLimitation)
                         throw new NotSupportedException(groupLimitation);
                     if (track.Curve is null || (uint)track.BoneIndex >= (uint)rig.Bones.Count)
                         throw new NotSupportedException("Granny 2 track lacks its original curve or exact bone identity.");
-                    if (track.GroupInitialFrame is null || track.GroupInitialFrame != rig.ModelInitialFrame ||
-                        track.GroupInitialPlacement != rig.ModelInitialPlacement)
-                        throw new NotSupportedException("Granny 2 differing group/model placements require qualified native binding.");
+                    if (track.GroupInitialFrame is null)
+                        throw new NotSupportedException("Granny 2 native preparation requires the original group placement frame.");
+                    // The qualified LCP controlled-sampling path binds by name without group/model placement rebasing.
+                    // Actor-root presentation and root-motion extraction are independent of the sampled local frame.
                     if (track.Curve.BindFrame != rig.Bones[track.BoneIndex].BindTransform)
                         throw new NotSupportedException("Granny 2 source binding must use the retained target bone frame.");
                     ValidateDomain(track.Curve, clip.Duration);
@@ -227,6 +231,28 @@ internal static class Gr2NativeSrtRig
                 matrixTracks: tracks, durationSeconds: first.Duration, clock: clock));
         }
         return result;
+    }
+
+    /// <summary>Admits the qualified nonaccumulating controller policy independently of placement or track coverage.</summary>
+    /// <param name="clip">Original matched groups, including groups with no bound track.</param>
+    /// <param name="token">Cancellation while checking each source group.</param>
+    /// <returns>The exact original group ordinals admitted for this clip.</returns>
+    /// <exception cref="NotSupportedException">Group identity is ambiguous or requires unqualified root-motion behavior.</exception>
+    private static HashSet<int> AdmitGroups(Gr2RetainedClip clip, CancellationToken token)
+    {
+        var groups = new HashSet<int>();
+        foreach (var group in clip.Groups)
+        {
+            token.ThrowIfCancellationRequested();
+            if (group.SourceGroupIndex < 0 || !groups.Add(group.SourceGroupIndex))
+                throw new NotSupportedException("Granny 2 source group controller identity is invalid or duplicated.");
+            // In the qualified 2.4.0.10 default controller, masks 0x1 and 0x4 select separate accumulation modes.
+            // Retain the original value; only measured mode-zero flags 0 and 2 are admitted here.
+            if (group.AccumulationFlags is not (0 or 2))
+                throw new NotSupportedException($"Granny 2 group {group.SourceGroupIndex} accumulation flags " +
+                    $"0x{unchecked((uint)group.AccumulationFlags):X8} require qualified root-motion handling.");
+        }
+        return groups;
     }
 
     /// <summary>Admits the entire advertised playback interval only when every varying original curve covers it.</summary>

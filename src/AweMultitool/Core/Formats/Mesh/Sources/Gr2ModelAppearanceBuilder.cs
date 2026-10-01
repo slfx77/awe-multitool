@@ -15,7 +15,7 @@ namespace AweMultitool.Core.Formats.Mesh.Sources;
 internal static class Gr2ModelAppearanceBuilder
 {
     /// <summary>Invalidates cached appearance when embedded texture decoding or material preparation changes.</summary>
-    internal const string Profile = "awt-gr2-appearance-bink-textures-v4-source-srt-byte-skin";
+    internal const string Profile = "awt-gr2-appearance-bink-textures-v5-source-group-binding";
 
     /// <summary>Identifies the deliberately selected, revision-qualified deformation policy without inferring an engine from file bytes.</summary>
     private const string SkinEvidence = "LCP Granny 2.4.0.10 bf8352a753a7b769faa3fdd4b10ed1b95bf5de2b5432ff5c097a7d87bfb6fb33: " +

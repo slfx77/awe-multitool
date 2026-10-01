@@ -377,13 +377,13 @@ public static class Gr2ModelBuilder
             context.CancellationToken.ThrowIfCancellationRequested();
             var source = context.SourceAnimations[clipIndex];
             var tracks = new List<Gr2RetainedTrack>();
-            var matched = false;
+            var groups = new List<Gr2RetainedGroup>();
             for (var groupIndex = 0; groupIndex < source.TrackGroups.Count; groupIndex++)
             {
                 context.CancellationToken.ThrowIfCancellationRequested();
                 var group = source.TrackGroups[groupIndex];
                 if (!StringComparer.Ordinal.Equals(group.Name, skeleton.Name)) continue;
-                matched = true;
+                groups.Add(new Gr2RetainedGroup(groupIndex, group.AccumulationFlags));
                 for (var trackIndex = 0; trackIndex < group.TransformTracks.Count; trackIndex++)
                 {
                     context.CancellationToken.ThrowIfCancellationRequested();
@@ -392,9 +392,9 @@ public static class Gr2ModelBuilder
                     tracks.Add(RetainTrack(context, source, group, track, bones[bone], groupIndex, trackIndex));
                 }
             }
-            if (!matched) continue;
-            context.ReserveAnimation(1024L + 32L * tracks.Count);
-            clips.Add(new Gr2RetainedClip(clipIndex, source.Source, source.Name, source.Duration, source.TimeStep, tracks));
+            if (groups.Count == 0) continue;
+            context.ReserveAnimation(1024L + 32L * (tracks.Count + (long)groups.Count));
+            clips.Add(new Gr2RetainedClip(clipIndex, source.Source, source.Name, source.Duration, source.TimeStep, tracks, groups));
         }
         return clips;
     }

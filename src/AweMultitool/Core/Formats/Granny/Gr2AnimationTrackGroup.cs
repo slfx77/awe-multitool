@@ -9,6 +9,9 @@ internal sealed record Gr2AnimationTrackGroup(
     Matrix4x4 InitialPlacement,
     IReadOnlyList<Gr2TransformTrack> TransformTracks)
 {
+    /// <summary>Original signed accumulation flags, retained without masking or inferring a playback mode.</summary>
+    internal int AccumulationFlags { get; init; }
+
     /// <summary>Original placement values before normalization or flag-based identity substitution.</summary>
     internal SceneGranny2Frame? RawInitialPlacement { get; init; }
 

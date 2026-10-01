@@ -22,14 +22,15 @@ internal sealed class Gr2RootPlacementFixture
     /// <param name="emptyRootTrack">Whether all position, orientation and scale/shear curves are empty.</param>
     /// <param name="childTrackOnly">Whether to target Bone_28 instead of the Bone_00 root.</param>
     /// <param name="splitRootTracks">Whether separate same-name records supply position and orientation.</param>
+    /// <param name="accumulationFlags">The exact group controller policy, independent of transform component flags.</param>
     /// <returns>Owned file bytes accepted by the production container and animation readers.</returns>
     internal static byte[] Create(Matrix4x4? groupPlacement = null, uint placementFlags = 7,
-        bool emptyRootTrack = false, bool childTrackOnly = false, bool splitRootTracks = false)
+        bool emptyRootTrack = false, bool childTrackOnly = false, bool splitRootTracks = false, int accumulationFlags = 0)
     {
         var fixture = new Gr2RootPlacementFixture();
         fixture.WriteTypes();
         fixture.WriteObjects(groupPlacement ?? Matrix4x4.Identity, placementFlags,
-            emptyRootTrack, childTrackOnly, splitRootTracks);
+            emptyRootTrack, childTrackOnly, splitRootTracks, accumulationFlags);
         return fixture.Serialize();
     }
 
@@ -67,7 +68,8 @@ internal sealed class Gr2RootPlacementFixture
     /// <param name="empty">Whether to leave all curve records empty.</param>
     /// <param name="childOnly">Whether the single target name is Bone_28.</param>
     /// <param name="split">Whether to store position and orientation in separate same-name tracks.</param>
-    private void WriteObjects(Matrix4x4 placement, uint flags, bool empty, bool childOnly, bool split)
+    /// <param name="accumulationFlags">The original controller flags serialized without interpretation.</param>
+    private void WriteObjects(Matrix4x4 placement, uint flags, bool empty, bool childOnly, bool split, int accumulationFlags)
     {
         UInt32(_section, 1024, 1);
         Relocate(1028, 1040);
@@ -82,6 +84,7 @@ internal sealed class Gr2RootPlacementFixture
         UInt32(_section, 1132, split ? 2u : 1u);
         Relocate(1136, 1280);
         Transform(1148, placement, flags);
+        UInt32(_section, 1216, unchecked((uint)accumulationFlags));
         Single(_section, 1444, 2);
         for (var index = 0; index < Position.Length; index++) Single(_section, 1456 + index * 4, Position[index]);
         for (var index = 0; index < Orientation.Length; index++) Single(_section, 1488 + index * 4, Orientation[index]);

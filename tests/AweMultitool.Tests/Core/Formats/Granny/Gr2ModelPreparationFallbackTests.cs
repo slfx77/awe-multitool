@@ -11,23 +11,23 @@ namespace AweMultitool.Tests.Core.Formats.Granny;
 /// <summary>Checks explicit native capability fallback without substituting compatibility arithmetic into a native scene.</summary>
 public sealed class Gr2ModelPreparationFallbackTests
 {
-    private const string PlacementRefusal = "Granny 2 differing group/model placements require qualified native binding.";
+    private const string ControllerRefusal = "Granny 2 group 0 accumulation flags 0x00000004 require qualified root-motion handling.";
 
     /// <summary>Both preparation entry points retain the original compatibility clip and exact new native refusal.</summary>
     /// <param name="parsedAnimation">Whether preparation consumes the parsed clip tree instead of its semantic records.</param>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void PlacementRefusalRetainsCompatibilityPreparation(bool parsedAnimation)
+    public void ControllerRefusalRetainsCompatibilityPreparation(bool parsedAnimation)
     {
         var token = TestContext.Current.CancellationToken;
         var model = Model(true);
-        var animation = Animation();
+        var animation = Animation(4);
         var clips = Gr2AnimationReader.Read(animation);
         var parts = Assert.IsType<Gr2PreparedModel>(Gr2ModelBuilder.PrepareModel(model, "fallback",
             sourceAnimations: clips, cancellationToken: token));
         Assert.Empty(parts.NativePreviewLimitations);
-        Assert.Equal(PlacementRefusal, Assert.Throws<NotSupportedException>(() => Gr2NativeSrtRig.Prepare(parts, token)).Message);
+        Assert.Equal(ControllerRefusal, Assert.Throws<NotSupportedException>(() => Gr2NativeSrtRig.Prepare(parts, token)).Message);
         var expected = parts.ToLegacyDocument(token);
 
         var prepared = Assert.IsType<ModelPreviewPreparation>(parsedAnimation
@@ -35,7 +35,7 @@ public sealed class Gr2ModelPreparationFallbackTests
             : Gr2ModelAppearanceBuilder.Prepare(model, "fallback", animations: clips, cancellationToken: token));
         Assert.Null(prepared.SharedScene);
         var actual = Assert.IsType<LegacyModelDocument>(prepared.Document);
-        Assert.Equal(PlacementRefusal, Assert.Single(actual.NativePreviewLimitations));
+        Assert.Equal(ControllerRefusal, Assert.Single(actual.NativePreviewLimitations));
         Assert.True(prepared.HasContent);
         Assert.Equal(2, prepared.Frames);
         AssertClip(Assert.Single(expected.SkeletalAnimations), Assert.Single(actual.SkeletalAnimations));
@@ -43,7 +43,7 @@ public sealed class Gr2ModelPreparationFallbackTests
         Assert.Empty(expected.NativePreviewLimitations);
     }
 
-    /// <summary>Strict native construction and structural inspection continue to expose the unqualified placement.</summary>
+    /// <summary>Strict native construction and structural inspection continue to expose unqualified root-motion behavior.</summary>
     /// <param name="inspection">Whether the direct structural inspection entry point is selected.</param>
     [Theory]
     [InlineData(false)]
@@ -52,7 +52,7 @@ public sealed class Gr2ModelPreparationFallbackTests
     {
         var token = TestContext.Current.CancellationToken;
         var model = Model(true);
-        var clips = Gr2AnimationReader.Read(Animation());
+        var clips = Gr2AnimationReader.Read(Animation(4));
         var failure = Assert.Throws<NotSupportedException>(() =>
         {
             if (inspection)
@@ -60,7 +60,7 @@ public sealed class Gr2ModelPreparationFallbackTests
             else
                 Gr2ModelAppearanceBuilder.Build(model, "strict", animations: clips, cancellationToken: token);
         });
-        Assert.Equal(PlacementRefusal, failure.Message);
+        Assert.Equal(ControllerRefusal, failure.Message);
     }
 
     /// <summary>Cancellation propagates instead of publishing the otherwise available compatibility preparation.</summary>
@@ -92,11 +92,14 @@ public sealed class Gr2ModelPreparationFallbackTests
         Assert.Contains("non-finite", failure.Message, StringComparison.Ordinal);
     }
 
-    /// <summary>Matching original placements retain a typed native clip and never gain a compatibility limitation.</summary>
-    [Fact]
-    public void QualifiedSourceStillPublishesNativeScene()
+    /// <summary>Qualified controller flags retain native playback whether original model/group placements match or differ.</summary>
+    /// <param name="differentPlacement">Whether only the model contains a nonidentity scale/shear placement.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void QualifiedSourceStillPublishesNativeScene(bool differentPlacement)
     {
-        var prepared = Assert.IsType<ModelPreviewPreparation>(Gr2ModelAppearanceBuilder.Prepare(Model(false),
+        var prepared = Assert.IsType<ModelPreviewPreparation>(Gr2ModelAppearanceBuilder.Prepare(Model(differentPlacement),
             Animation(), "qualified", null, null, null, TestContext.Current.CancellationToken));
         Assert.Null(prepared.Document);
         Assert.Null(prepared.NativeUnsupportedReason);
@@ -118,8 +121,10 @@ public sealed class Gr2ModelPreparationFallbackTests
         shearedPlacement: differentPlacement, includeEmptyTextures: true);
 
     /// <summary>Parses the existing two-sample root clip with an original identity group placement.</summary>
+    /// <param name="accumulationFlags">The original group controller flags.</param>
     /// <returns>An independent parsed animation source with duration two seconds.</returns>
-    private static Gr2TypeTree Animation() => Gr2TypeTree.Parse(Gr2Container.Parse(Gr2RootPlacementFixture.Create(), "idle.gr2"));
+    private static Gr2TypeTree Animation(int accumulationFlags = 0) => Gr2TypeTree.Parse(Gr2Container.Parse(
+        Gr2RootPlacementFixture.Create(accumulationFlags: accumulationFlags), "idle.gr2"));
 
     /// <summary>Checks compatibility animation retention without asserting a native graph or export interpretation.</summary>
     /// <param name="expected">The source owner's existing independent compatibility projection.</param>

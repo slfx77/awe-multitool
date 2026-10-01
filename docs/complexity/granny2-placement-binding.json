@@ -1,0 +1,362 @@
+{
+  "schema": "callable-review-v1",
+  "sourceCommit": "f02e3d2e280654ec0c44455b296909f2eaf7093e",
+  "sharedSubmoduleCommit": "0478fea312891424ab24362e3c696b82168b9e46",
+  "scope": "Changed authored bodies only in fourteen files across 029b4167 through f02e3d2e: ReadTrackGroup, RetainClips, Animations, AdmitGroups, Gr2RetainedClip constructor, changed/new tests and their affected fixture helpers. Contained lambdas/local functions are explicit below. No whole-file review of Gr2ModelBuilder, Gr2NativeSrtRig, the old test classes, parsers, pose arithmetic or Shared is claimed. Follow-up adds only Gr2RootPlacementFixture.Create/WriteObjects and the three changed Gr2ModelPreparationFallbackTests methods plus Animation helper and their four contained lambdas.",
+  "hashDefinition": "sourceSha256 is SHA-256 of exact committed Git blob bytes from git cat-file blob; sourceBlob is the Git object identity. Checkout newline conversion is excluded. Changed containing-file hashes invalidate prior full-file reviews and prior hash-bound reviews of these changed bodies; old reviews remain historical. This record renews only the listed bodies.",
+  "reviewStatus": "source-reviewed; Full corrected test compilation and all 153 selected cases passed",
+  "callableCount": 42,
+  "namedBodyCount": 22,
+  "localFunctionCount": 6,
+  "containedLambdaCount": 14,
+  "productionCallableCount": 10,
+  "testCallableCount": 32,
+  "testMethodCount": 11,
+  "testHelperCount": 6,
+  "testCases": {
+    "changedOrNew": 33,
+    "new": 23,
+    "changedExisting": 10,
+    "executedByThisReview": 0
+  },
+  "generatedMembers": "Gr2AnimationTrackGroup.AccumulationFlags and Gr2RetainedClip.Groups are generated accessors. Gr2RetainedGroup is a positional record with generated constructor/accessors/equality/deconstruction/printing; it has no authored callable body. Gr2ModelAppearanceBuilder.Profile changes a constant only. Existing/generated record members, closures, auto-property assignments and test default constructors are not counted as authored bodies; their allocation/capture costs are included where relevant. The follow-up ControllerRefusal string is a constant, and Gr2RootPlacementFixture retains its existing generated parameterless constructor; neither adds an authored callable.",
+  "validation": {
+    "status": "AweGranny2PlacementTests03 completed Full test compilation with 16 existing warnings and zero errors, then passed all 153 selected cases (41 + 1 + 110 + 1), with zero failures and zero skips. Source/test guards passed for f02e3d2e280654ec0c44455b296909f2eaf7093e. The original 029b4167 application runtime and retained dependencies were unchanged.",
+    "sourceCheck": "Fourteen exact committed Git blob hashes and byte lengths verified at f02e3d2e280654ec0c44455b296909f2eaf7093e. The existing twelve identities are unchanged from f503d4a9; this follow-up adds only the two explicitly scoped test files. Earlier completed selections retain their own source checkpoint and are not presented as execution of the corrected payload.",
+    "limits": "Only source ownership, controller admission and placement-binding changes are reviewed. No new animated GLB/Blender support, root-motion extraction, actor placement, multi-controller blending or new runtime-revision qualification is claimed.",
+    "runtimeReuse": "Production differs from the successful 029b4167 runtime build only by the previously recorded Gr2NativeSrtRig comment (measured to qualified). Both subsequent corrections are test-only; Tests03 reuses the retained application artifact without another runtime build.",
+    "receipts": [
+      "Placement01 (historical attempt)",
+      "Tests02 (historical attempt)",
+      "AweGranny2PlacementTests03"
+    ],
+    "historical": "Placement01 Full application build at 029b4167 passed with zero warnings/errors, but its first test compilation failed with two CS1503 and executed no tests. Tests02 Full test compilation passed with zero errors and 16 existing warnings; its first selection passed 36/40 with four obsolete placement-refusal expectations failing. Separate Tests02 selections passed all 110 raw cases, one corpus case and one weights case. f02e3d2e replaced those obsolete expectations with unsupported controller-flags refusal and added qualified different-placement acceptance.",
+    "executedCases": 153,
+    "failedCases": 0,
+    "skippedCases": 0
+  },
+  "accounting": [
+    "C is source clips, G all visited clip groups, M matching groups, T visited matching-group tracks, B matched/bound tracks, R retained rigs, U distinct retained clip ordinals, H total compared/serialized identity text, and N evaluated nodes. Q is retained curve payload handled by existing preparation dependencies. Hash-table costs assume ordinary hashing.",
+    "Auxiliary space includes newly retained output arrays/lists and transient LINQ grouping buffers where stated. Borrowed source graphs and immutable source curves are not deep-copied merely by retaining references. OS/RSS and delayed GC reclamation are outside algorithmic storage.",
+    "Existing caller/parser/BuildContext budgets remain external admission. RetainClips reserves additional track/group reference storage after each matching clip is assembled; this is not a new preallocation guard on every temporary list append. Gr2RetainedClip accepts caller enumerables, with no independent count limit or cancellation parameter.",
+    "Raw accumulation integers are preserved, including unknown high bits. Only exact flags 0 and 2 are admitted by the new source controller check. Matching empty or entirely unbound groups still participate; unmatched skeleton groups do not. Group/model placement inequality no longer rebases or rejects an otherwise qualified local track, while missing/limited raw frames and invalid source domains still refuse.",
+    "Fixture bounds are stated per signature. The scalar/boolean-only fixture creators build fixed synthetic graphs; those facts do not establish constant bounds for reusable production readers, adapters or constructors consuming arbitrary sequences."
+  ],
+  "sourceFiles": [
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2AnimationReader.cs",
+      "sourceBlob": "e55d9e0899575c352bfdc3cec8aec2ee4fa6382c",
+      "sourceSha256": "f57d928877cd2d67b35f39970973722cc7721af065af437b4f184f47e439810b",
+      "sourceBytes": 20068,
+      "authoredBodiesReviewed": 2
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2AnimationTrackGroup.cs",
+      "sourceBlob": "e173d455eb901a8dbd8af351921ca51345446b57",
+      "sourceSha256": "9c92aa94152aa8373950c9f2c29b20b87a5be98c181230601ee22f0d60c2647e",
+      "sourceBytes": 857,
+      "authoredBodiesReviewed": 0,
+      "scope": "Generated property/record members or constant-only change; no authored callable body reviewed."
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2ModelBuilder.cs",
+      "sourceBlob": "19983f2c0e339bbe9c59ca6983dfdd40a2b468fd",
+      "sourceSha256": "0a6edf3e39f9de9f2fada9b457caffbb6e7a89e180e7d15bf735871539dd9939",
+      "sourceBytes": 108488,
+      "authoredBodiesReviewed": 1
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2NativeSrtRig.cs",
+      "sourceBlob": "eb38f4e40d41ab32a82343b8a65e24378515da8b",
+      "sourceSha256": "3dd8c5ed414310f87203c43fb89628c19d4e21062933df88eb856879db7204d8",
+      "sourceBytes": 17668,
+      "authoredBodiesReviewed": 6
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2RetainedClip.cs",
+      "sourceBlob": "c01eacb10ed373296c1ba977ec6682a0a2fd8572",
+      "sourceSha256": "39cd9a916898a261d09647877b152e0845f9123185c51be71a1ea9f440217892",
+      "sourceBytes": 2435,
+      "authoredBodiesReviewed": 1
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2RetainedGroup.cs",
+      "sourceBlob": "9870be09f68649e4ab3f5809b597821bc9198b8b",
+      "sourceSha256": "c3dd43e8fa910e7dceb820779ff352b2a35ffa5cbcbbc08fe9f04bbb8fb2aede",
+      "sourceBytes": 474,
+      "authoredBodiesReviewed": 0,
+      "scope": "Generated property/record members or constant-only change; no authored callable body reviewed."
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/Gr2ModelAppearanceBuilder.cs",
+      "sourceBlob": "650f302f3191747e026456b3b8341944fd7a0050",
+      "sourceSha256": "b5354a25174a4acb94038113c4112a9a3afe058c9af067b16e26153c70dfa952",
+      "sourceBytes": 21579,
+      "authoredBodiesReviewed": 0,
+      "scope": "Generated property/record members or constant-only change; no authored callable body reviewed."
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2AnimationReaderTests.cs",
+      "sourceBlob": "df32319f1f0e01d0b3f6f4e3b05ecefd9c1f7f89",
+      "sourceSha256": "c2c9146a80ee107c5df6262f53f8f08fe998d7a65f2e411fdce6dd41a5a01177",
+      "sourceBytes": 16468,
+      "authoredBodiesReviewed": 8
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2NativePlacementBindingTests.cs",
+      "sourceBlob": "dfbdb97ebafd1a564159ee893d305bdb838be35e",
+      "sourceSha256": "17f229348506e1aa38236e82d9c3931936cb586b49ce4e2eba960f8e3c2fef84",
+      "sourceBytes": 2920,
+      "authoredBodiesReviewed": 3
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2NativeSrtRigTests.cs",
+      "sourceBlob": "2ec32ae7811a86e106638a48ab1b95e1bf82923b",
+      "sourceSha256": "ec493def729acf9aeed03b62ab97bded7c0a56a79716d5abf73129a234d3b815",
+      "sourceBytes": 14074,
+      "authoredBodiesReviewed": 7
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2RetainedRigFixture.cs",
+      "sourceBlob": "b8af373f00426d994b32f1774d16f001e65b017b",
+      "sourceSha256": "48f1bb9becc3aca7faae9ec56d78b4bad82b6f4cb360d277ec762515bfc777e7",
+      "sourceBytes": 8735,
+      "authoredBodiesReviewed": 1
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2RetainedRigTests.cs",
+      "sourceBlob": "0b56237ddaaf187ca1e2169ca3b38087e69ae798",
+      "sourceSha256": "7051e2c2e59c558b4b4db1e5258394423b3dfcc59e542ad2aed987b00bc03c65",
+      "sourceBytes": 14313,
+      "authoredBodiesReviewed": 3
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2RootPlacementFixture.cs",
+      "sourceBlob": "6cb94d1d20f9de372f862684c5f11b143766e6e1",
+      "sourceSha256": "64754e62c72481cf7b275ef1a686fc43a4a83d2a2b37815bf65f9825ce9c5235",
+      "sourceBytes": 11426,
+      "authoredBodiesReviewed": 2,
+      "scope": "Only the explicitly listed changed fixture/test bodies and their contained lambdas; other class members remain outside scope."
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2ModelPreparationFallbackTests.cs",
+      "sourceBlob": "6b94aef16f18cd2b085439425c32bce5234ee07f",
+      "sourceSha256": "e3e9940361811bc4cedd5ba1da440ac41d25c33141339ae4e969d2e25c23141e",
+      "sourceBytes": 9425,
+      "authoredBodiesReviewed": 8,
+      "scope": "Only the explicitly listed changed fixture/test bodies and their contained lambdas; other class members remain outside scope."
+    }
+  ],
+  "reviews": [
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2AnimationReader.cs",
+      "callables": [
+        "ReadTrackGroup(Gr2Object, int, string)"
+      ],
+      "inputVariables": "One recognized 8-11-member group, its identity text H, T transform tracks and their curve payload Q.",
+      "time": "O(H+T) direct path/schema and projection work plus existing ReadInitialPlacement/ReadObjects/ReadTransformTrack costs; one exact Int32 read adds O(1). Callback local work is O(1), delegating each track decode.",
+      "auxiliarySpace": "O(H+T) retained diagnostic identity and projected track references plus existing decoded curve/output storage; one integer field and closure are constant-size.",
+      "externalCosts": "Existing schema/member lookup, string/raw-frame reading, bounds-checked ReadInt32, array traversal and semantic track/curve decoding.",
+      "assumptions": "Flags are read only after the recognized schema proves the member type/location. No bit mask, default mode or new flags-based refusal is introduced in the reader. Existing synchronous reader cancellation behavior is unchanged.",
+      "status": "source-reviewed; focused Full validation passed",
+      "containedLambdas": [
+        "line 104: transform-track projection"
+      ]
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2ModelBuilder.cs",
+      "callables": [
+        "RetainClips(BuildContext, SkeletonData, Gr2RetainedBone[])"
+      ],
+      "inputVariables": "C clips, G visited groups, M matching groups, T tracks in matching groups, B matched bone tracks and H names.",
+      "time": "O(C+G+T+H) expected scanning/name lookup and owned-list copying, plus sum T_RetainTrack over B matched tracks. Matched groups are retained even when B is zero.",
+      "auxiliarySpace": "O(C+M+B) retained clip/group/track references and current temporary lists plus S_RetainTrack(Q). Constructor snapshots briefly coexist with temporary lists.",
+      "externalCosts": "Ordinal string comparison, skeleton UniqueNames dictionary, unchanged RetainTrack curve preparation, BuildContext.ReserveAnimation and Gr2RetainedClip copying.",
+      "assumptions": "No broad model-builder re-review. Cancellation occurs per clip/group/track; output is returned only when complete. Existing ambiguous-name omissions and original group/track/clip ordinals remain. Reservation now charges 32 bytes per retained group as well as per track.",
+      "status": "source-reviewed; focused Full validation passed"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2NativeSrtRig.cs",
+      "callables": [
+        "Animations(IReadOnlyList<Gr2RetainedRig>, int[], CancellationToken)"
+      ],
+      "inputVariables": "R rigs, C retained clip entries, U distinct source clip ordinals, M retained groups, B bound tracks and H identity/JSON text.",
+      "time": "O(R+C+U log(U+1)+M+B+H) expected direct grouping, sorting, admission and metadata work plus scene track/clip/clock constructor costs. Four lambdas have O(1) local work; inner clip enumeration contributes C.",
+      "auxiliarySpace": "O(C+U+M+B+H) grouping/sort buffers, current group/binding sets, owned clips/tracks and metadata plus delegated constructors. Per-clip source-group sets can retire after that clip.",
+      "externalCosts": "LINQ grouping/sorting, AdmitGroups, unchanged fixed-channel ValidateDomain, retained frame equality, SceneMatrixTrack/SceneAnimation/SceneAnimationClock and generated SceneJson serialization.",
+      "assumptions": "Complete grouping/sorting happens before the existing foreach cancellation checks; loops check each group/clip/track. All groups are admitted before tracks, including empty clips. Bind-frame identity, full noncycling domains, duplicate node binding and missing/limited placement data remain guarded. No compatibility rebase is inserted.",
+      "status": "source-reviewed; focused Full validation passed",
+      "containedLambdas": [
+        "line 182: per-rig clip selection",
+        "line 182: retained rig/clip tuple",
+        "line 183: source ordinal grouping key",
+        "line 183: sorted group key"
+      ]
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2NativeSrtRig.cs",
+      "callables": [
+        "AdmitGroups(Gr2RetainedClip, CancellationToken)"
+      ],
+      "inputVariables": "M original matching group records in one clip.",
+      "time": "O(M) expected hash insertion; each flags test and source ordinal check is O(1). Refusal formatting is bounded by integer text width.",
+      "auxiliarySpace": "O(M) owned source-group ordinal set, returned only after complete admission.",
+      "externalCosts": "HashSet allocation/insertion, cancellation checks and exception formatting.",
+      "assumptions": "Rejects negative/duplicate source ordinals and every exact flags value except 0 or 2. No flags-derived mode is inferred from placement or bound track count. Empty groups collection returns an empty set; a later track membership check still rejects tracks without retained group policy.",
+      "status": "source-reviewed; focused Full validation passed"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2RetainedClip.cs",
+      "callables": [
+        "Gr2RetainedClip(int, string, string?, float, float, IEnumerable<Gr2RetainedTrack>, IEnumerable<Gr2RetainedGroup>)"
+      ],
+      "inputVariables": "B yielded tracks and M yielded groups; identity strings are retained references.",
+      "time": "O(B+M) enumeration/copying plus arbitrary caller iterator work.",
+      "auxiliarySpace": "O(B+M) privately owned reference arrays and two read-only wrappers; source tracks/groups are immutable references, not cloned graphs.",
+      "externalCosts": "Enumerable.ToArray and Array.AsReadOnly allocation/enumeration.",
+      "assumptions": "Finite valid enumerables are a caller premise; this constructor adds neither validation, count budget nor cancellation. Source timing and order are copied exactly. Mutating the input arrays after return cannot change retained array membership.",
+      "status": "source-reviewed; focused Full validation passed"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2AnimationReaderTests.cs",
+      "callables": [
+        "ReaderRetainsExactAccumulationFlags(bool, int)"
+      ],
+      "inputVariables": "Ten fixed cases: five raw signed bitfields crossed with presence/absence of placement; fixed semantic fixture.",
+      "time": "O(1) direct assertions/sampling plus two T_AnimationTree and T_reader calls on fixed fixture data.",
+      "auxiliarySpace": "O(1) direct scalar/3-lane/4-lane buffers plus both fixed fixture graphs and reader results.",
+      "externalCosts": "AnimationTree, actual Gr2AnimationReader, source constant-curve evaluation and xUnit.",
+      "assumptions": "Both recognized layout offsets are exercised. Exact flags and unchanged compatibility/raw placement and numeric curve outputs are asserted; no native mode acceptance is assumed by this reader test.",
+      "status": "source-reviewed; focused Full validation passed"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2AnimationReaderTests.cs",
+      "callables": [
+        "AnimationTree(bool, float, string, string, bool, bool, bool, bool, int)"
+      ],
+      "inputVariables": "H caller-supplied schema member-name text, fixed 4096-byte section and fixed relocation/member/curve counts. Other parameters are scalars.",
+      "time": "O(H) explicit fixture text encoding plus fixed binary writes and T_Gr2TypeTree.Parse. Local writers are O(text length) for names or O(values.Length) for WriteCurve; other scalar writers are O(1). Current supplied curve/value arrays are fixed-width.",
+      "auxiliarySpace": "O(4096+H) fixture/relocation/string work plus parsed type graph; invalid oversized text fails the fixed destination bounds. Local closures retain the shared section/list by reference.",
+      "externalCosts": "Unchanged WriteAscii/WriteSingle/Write helpers, Gr2Container object construction, Gr2TypeTree.Parse and List growth.",
+      "assumptions": "Six unchanged nested writers are included because the changed fixture body owns them; unrelated existing test methods and outer binary helpers are not reviewed. Accumulation bits are written at offset 28 or 96 according to the independent schema layout.",
+      "status": "source-reviewed; focused Full validation passed",
+      "localFunctions": [
+        "line 340: WriteTypeMember",
+        "line 358: EndType",
+        "line 363: WriteObjectString",
+        "line 370: WriteCurve",
+        "line 394: WriteTransform",
+        "line 416: Relocate"
+      ]
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2NativePlacementBindingTests.cs",
+      "callables": [
+        "IndependentGroupPlacementDoesNotAlterNativePose()",
+        "Build(Matrix4x4)"
+      ],
+      "inputVariables": "Two fixed encoded synthetic model/clip inputs; N output nodes and existing pose/geometry workspace size P; five fixed forward/backward sample times.",
+      "time": "Test direct work O(N) per five samples plus two T_Build and ten T_EvaluateClip; Build uses fixed local assertions plus fixture encoding, actual container/type/animation parsing and appearance preparation.",
+      "auxiliarySpace": "Two owned models and O(P) pose workspaces plus encoded fixture/parser outputs; test direct loop scratch is O(1).",
+      "externalCosts": "Gr2BindShearFixture, Gr2RootPlacementFixture, actual reader/appearance builder, ScenePoseEvaluator.CreateSourceSpace/workspaces, AssertMatrixBits and xUnit.",
+      "assumptions": "One synthetic integration case compares every published world-matrix lane bit during backward seeking. This is placement-independence evidence under qualified local playback, not a new native DLL or root-motion oracle. Build accepts only one fixed-size matrix, not arbitrary scene sequences.",
+      "status": "source-reviewed; focused Full validation passed",
+      "containedLambdas": [
+        "line 21: typed-node count predicate"
+      ]
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2NativeSrtRigTests.cs",
+      "callables": [
+        "UnsupportedSourceHasNoCompatibilitySubstitution(bool)",
+        "OriginalPlacementDifferencesDoNotRebaseLocalTracks(bool)",
+        "IncompleteSourceDomainIsNotExtrapolated()",
+        "GroupFlagsSelectAdmissionIndependentlyOfPlacement(int, bool)"
+      ],
+      "inputVariables": "Eleven fixed synthetic cases from the bounded retained-rig fixture; output node count N and limited diagnostic text H.",
+      "time": "O(N+H) direct scans/comparisons where used plus a bounded number of T_fixture/T_Prepare calls; exception lambdas delegate Prepare without extra traversal.",
+      "auxiliarySpace": "O(1) direct locals plus fixture/adapter outputs and xUnit exception/failure storage.",
+      "externalCosts": "Gr2RetainedRigFixture.Create/AssertMatrixBits, existing Index, actual Gr2NativeSrtRig.Prepare and xUnit.",
+      "assumptions": "Covers missing raw placement/invalid inverse, active and inactive placement disagreement without curve replacement, unchanged domain refusal and exact supported/unsupported controller bitfields. Existing unrelated rig tests/helpers are outside scope.",
+      "status": "source-reviewed; focused Full validation passed",
+      "containedLambdas": [
+        "line 141: missing source/inverse refusal",
+        "line 180: incomplete domain refusal",
+        "line 201: unsupported flags refusal"
+      ]
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2RetainedRigFixture.cs",
+      "callables": [
+        "Create(bool, bool, bool, bool, bool, int, bool)"
+      ],
+      "inputVariables": "Seven scalar options; always ten prepared nodes, two bones, two clips and at most one duplicate track, with fixed one/two-control source curves.",
+      "time": "O(1) local construction for this fixed fixture plus fixed-input retained/model/curve constructor and existing Node helper work.",
+      "auxiliarySpace": "O(1) bounded synthetic graph and curve arrays for this signature; no caller-sized collection is accepted.",
+      "externalCosts": "SceneGrannySrt/Frame/Curve/SrtCurve validation, retained record/clip/rig constructors, unchanged Node helper and Gr2PreparedModel ownership.",
+      "assumptions": "Raw differing/absent placement and exact group flags are independent fixture controls. No private corpus data is retained. Constant fixture bounds do not describe the general constructors or production adapters it invokes.",
+      "status": "source-reviewed; focused Full validation passed"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2RetainedRigTests.cs",
+      "callables": [
+        "UnboundGroupsRetainControllerAdmission(bool, int)",
+        "RetainedCollectionsOwnTheirSourceOrder()"
+      ],
+      "inputVariables": "Four fixed empty/unmatched-track group cases plus one collection ownership case; output group/track/bone counts M/B/N.",
+      "time": "O(M+B+N) direct copying/assertions plus fixed fixture encoding and actual PrepareModel/Prepare or retained constructor work. Refusal lambda delegates Prepare.",
+      "auxiliarySpace": "O(M+B+N) explicit copied test arrays and owned constructor results plus fixture/parser/adapter output.",
+      "externalCosts": "Gr2BindShearFixture, unchanged EmptyTrack, Gr2ModelBuilder.PrepareModel, Gr2NativeSrtRig.Prepare, retained constructors and xUnit.",
+      "assumptions": "Matching groups retain original ordinal/flags with zero bound tracks; unsupported matched policy refuses despite empty track coverage, while unmatched skeleton policy is excluded. Input array replacement cannot alter retained Groups/Tracks/Bones membership.",
+      "status": "source-reviewed; focused Full validation passed",
+      "containedLambdas": [
+        "line 192: unsupported unbound-group policy refusal"
+      ]
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2RootPlacementFixture.cs",
+      "callables": [
+        "Create(Matrix4x4?, uint, bool, bool, bool, int)",
+        "WriteObjects(Matrix4x4, uint, bool, bool, bool, int)"
+      ],
+      "inputVariables": "Scalar options and one fixed-size placement matrix; fixed 4096-byte fixture section, one group, one or two transform records, six position controls and eight quaternion controls.",
+      "time": "Create has O(1) direct work plus fixed-input WriteTypes/WriteObjects/Serialize. WriteObjects has O(1) bounded binary writes and loops (six/eight controls, at most two tracks), plus fixed-size existing writer helpers.",
+      "auxiliarySpace": "Create owns the fixed section, bounded relocation list and serialized output; WriteObjects uses O(1) loop scratch and adds a fixed number of relocations/strings. No caller-sized collection is accepted.",
+      "externalCosts": "Existing WriteTypes, Serialize, Relocate/String/Transform/Curve, UInt32 and Single helpers; those unchanged bodies are dependencies rather than renewed reviews.",
+      "assumptions": "Accumulation flags are an independent exact signed field written as unchanged UInt32 bits at the schema-defined offset 1216. The default remains zero; transform flags/placement and all existing curve data are unchanged. These fixture-specific constant bounds do not describe production encoding or parsing arbitrary files.",
+      "status": "source-reviewed; focused Full validation passed"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2ModelPreparationFallbackTests.cs",
+      "callables": [
+        "ControllerRefusalRetainsCompatibilityPreparation(bool)",
+        "DirectNativeEntryPointsRetainRefusal(bool)",
+        "QualifiedSourceStillPublishesNativeScene(bool)"
+      ],
+      "containedLambdas": [
+        "line 30: direct adapter controller refusal",
+        "line 56: strict native entry-point refusal",
+        "line 59: inspection empty texture resolver",
+        "line 108: typed native-node predicate"
+      ],
+      "inputVariables": "Six fixed cases: two fallback entry paths, two strict native entry paths and matching/differing placements under qualified zero flags. N is prepared nodes; K is compared compatibility clip track/key data.",
+      "time": "O(N+K) direct/assertion traversal plus a bounded number of actual model/animation fixture, PrepareModel, adapter and appearance preparation calls. Refusal lambdas delegate those costs; resolver is O(1), node predicate O(1) per scanned node.",
+      "auxiliarySpace": "Fixed direct test locals plus retained fixture/parser/compatibility/native preparation outputs and assertion storage; dependencies can retain O(N+K) or their documented model/geometry buffers.",
+      "externalCosts": "Existing Model/AssertClip helpers, Animation helper, actual Gr2AnimationReader/Gr2ModelBuilder/Gr2NativeSrtRig/Gr2ModelAppearanceBuilder and xUnit. Unchanged cancellation/nonfinite tests and old comparison helper are outside this body scope.",
+      "assumptions": "Four historical placement-mismatch refusals now use genuinely unsupported accumulation flags 4, preserving fallback output and strict refusal assertions. Qualified zero-flag native acceptance now covers independent nonidentity model placement as well as matching placement. No export/native-numerical tolerance is weakened.",
+      "status": "source-reviewed; focused Full validation passed"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2ModelPreparationFallbackTests.cs",
+      "callables": [
+        "Animation(int)"
+      ],
+      "inputVariables": "One exact signed accumulation bitfield and the existing fixed two-control, two-second root clip fixture.",
+      "time": "O(1) local forwarding plus fixed-input fixture serialization, Gr2Container.Parse and Gr2TypeTree.Parse.",
+      "auxiliarySpace": "Fixed synthetic file bytes, expanded container and parsed type views from existing dependencies; O(1) direct local scratch.",
+      "externalCosts": "Gr2RootPlacementFixture.Create, production container/type parsing and managed allocation.",
+      "assumptions": "Default zero flags preserve all prior callers. The encoded bitfield is consumed by the real animation reader in tests, rather than injected only into a retained object. No private corpus or original DLL execution.",
+      "status": "source-reviewed; focused Full validation passed"
+    }
+  ]
+}

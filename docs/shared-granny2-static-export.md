@@ -42,6 +42,8 @@ and [source/payload receipts](../../Multitool.Shared/docs/validation/awe-static-
 identify the separate runs. Historical 129-case and nine-case runs overlap these
 cases; their totals are not additive.
 
-Animated raw Granny 2 export, independent Blender conversion, differing original
-group/model bindings, rigid attachments and the remaining application/release
-gates stay open. This completes a static consumer increment, not AWE migration.
+The later [native placement-binding correction](granny2-native-placement-binding.md)
+admits differing group/model placements on the qualified ordinary control path
+and retains source accumulation flags. Animated raw Granny 2 export, independent
+Blender conversion, other controller modes, rigid attachments and the remaining
+application/release gates stay open. This static increment does not complete AWE migration.

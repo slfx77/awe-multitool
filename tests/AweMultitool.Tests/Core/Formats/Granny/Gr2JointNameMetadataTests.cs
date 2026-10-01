@@ -25,7 +25,9 @@ public sealed class Gr2JointNameMetadataTests
         var source = WithRootName(rootName);
         var model = Build(source);
         Assert.Null(Assert.Single(model.Skins).JointNames);
-        Assert.Null(Assert.Single(Native(source).Skins).ExtrasJson);
+        var native = Native(source);
+        Assert.Null(Assert.Single(native.Skins).ExtrasJson);
+        AssertNativePalette(source, native, 0, null);
         Assert.True(NativeModelPreviewAdmission.TryAdapt(model, out var adapted, out var reason,
             TestContext.Current.CancellationToken), reason);
         Assert.Null(Assert.Single(adapted.Skins).ExtrasJson);
@@ -40,7 +42,7 @@ public sealed class Gr2JointNameMetadataTests
         var model = Build(source);
         string[] expected = [" bone_00 ", "Bone_28"];
         Assert.Equal(expected, Assert.Single(model.Skins).JointNames);
-        AssertPalette(model, Native(source), 0, expected);
+        AssertNativePalette(source, Native(source), 0, expected);
         Assert.True(NativeModelPreviewAdmission.TryAdapt(model, out var adapted, out var reason,
             TestContext.Current.CancellationToken), reason);
         AssertPalette(model, adapted, 0, expected);
@@ -57,7 +59,7 @@ public sealed class Gr2JointNameMetadataTests
         Assert.Equal(expected, skin.JointNames);
         Assert.NotEqual(skin.JointNodeIndices[0], skin.JointNodeIndices[2]);
         Assert.NotEqual(model.Nodes[skin.JointNodeIndices[0]].Name, model.Nodes[skin.JointNodeIndices[2]].Name);
-        AssertPalette(model, Native(source), 0, expected);
+        AssertNativePalette(source, Native(source), 0, expected);
     }
 
     /// <summary>Repeated rig names preserve each placed instance's palette and global node correspondence.</summary>
@@ -65,11 +67,10 @@ public sealed class Gr2JointNameMetadataTests
     public void MultipleRigsKeepIndependentNamedPalettes()
     {
         var source = Gr2ModelAppearanceBuilderTests.MultipleModels(true);
-        var model = Build(source);
         var scene = Native(source);
         Assert.Equal(2, scene.Skins.Count);
         string[] expected = ["Bone_00", "Bone_28"];
-        for (var index = 0; index < scene.Skins.Count; index++) AssertPalette(model, scene, index, expected);
+        for (var index = 0; index < scene.Skins.Count; index++) AssertNativePalette(source, scene, index, expected);
         Assert.Empty(scene.Skins[0].JointNodeIndices.Intersect(scene.Skins[1].JointNodeIndices));
         Assert.NotEqual(scene.Nodes[scene.Skins[0].JointNodeIndices[0]].Name,
             scene.Nodes[scene.Skins[1].JointNodeIndices[0]].Name);
@@ -122,6 +123,76 @@ public sealed class Gr2JointNameMetadataTests
         }
     }
 
+    /// <summary>Requires each direct-scene palette ordinal to identify one complete original bone rather than its old helper pair.</summary>
+    /// <param name="source">The same original synthetic source used to prepare the direct scene.</param>
+    /// <param name="scene">The direct typed Granny 2 scene.</param>
+    /// <param name="skinIndex">The independently placed source rig.</param>
+    /// <param name="expected">Exact authored names, or null when the complete palette lacks source names.</param>
+    private static void AssertNativePalette(Gr2TypeTree source, ModelDocument scene, int skinIndex, string[]? expected)
+    {
+        var parts = Assert.IsType<Gr2PreparedModel>(Gr2ModelBuilder.PrepareModel(source, "authored-names",
+            sourceIdentity: source.File.Container.Name, cancellationToken: TestContext.Current.CancellationToken));
+        var rig = Assert.Single(parts.RetainedRigs, value => value.SkinIndex == skinIndex);
+        var skin = scene.Skins[skinIndex];
+        Assert.Equal(source.File.Container.Name, scene.SourceIdentity);
+        Assert.Equal(parts.SourceIdentity, scene.SourceIdentity);
+        Assert.Equal("Granny2", scene.SourceFormat);
+        Assert.Equal(parts.Nodes.Count - parts.RetainedRigs.Sum(value => value.Bones.Count), scene.Nodes.Count);
+        Assert.Equal(parts.RetainedRigs.Sum(value => value.Bones.Count),
+            scene.Nodes.Count(node => node.Granny2Transform is not null));
+        Assert.Equal(rig.Bones.Count, skin.JointNodeIndices.Count);
+        Assert.Equal(rig.Bones.Count, skin.JointNodeIndices.Distinct().Count());
+        if (expected is null)
+        {
+            Assert.Null(parts.Skins[skinIndex].JointNames);
+            Assert.Null(skin.ExtrasJson);
+        }
+        else
+        {
+            Assert.Equal(expected, parts.Skins[skinIndex].JointNames);
+            using var names = JsonDocument.Parse(Assert.IsType<string>(skin.ExtrasJson));
+            Assert.Equal(expected, names.RootElement.GetProperty("aweJointNames").EnumerateArray()
+                .Select(value => value.GetString()));
+        }
+        for (var ordinal = 0; ordinal < rig.Bones.Count; ordinal++)
+        {
+            var bone = rig.Bones[ordinal];
+            var nodeIndex = skin.JointNodeIndices[ordinal];
+            var node = scene.Nodes[nodeIndex];
+            var frame = Assert.IsType<SceneGranny2Frame>(node.Granny2Transform);
+            Assert.Equal(ordinal, bone.BoneIndex);
+            Assert.Equal(parts.Nodes[bone.AnimatedNodeIndex].Name, node.Name);
+            Assert.Null(node.LocalTrs);
+            Assert.Equal(bone.Components, frame.Components);
+            Assert.Equal(rig.RestPrecision, frame.Precision);
+            AssertRawFrameBits(bone.BindTransform, frame.Transform);
+            Gr2RetainedRigFixture.AssertMatrixBits(bone.StoredInverse, skin.InverseBindMatrices[ordinal]);
+            using var metadata = JsonDocument.Parse(Assert.IsType<string>(node.ExtrasJson));
+            var identity = metadata.RootElement.GetProperty("aweGr2Bone");
+            Assert.Equal(rig.SourceModelIndex, identity.GetProperty("model").GetInt32());
+            Assert.Equal(ordinal, identity.GetProperty("bone").GetInt32());
+            Assert.Equal(bone.OriginalParentIndex, identity.GetProperty("sourceParent").GetInt32());
+            Assert.Equal(bone.AnimatedNodeIndex, identity.GetProperty("preparedAnimated").GetInt32());
+            Assert.Equal(bone.JointNodeIndex, identity.GetProperty("preparedJoint").GetInt32());
+            if (bone.ParentIndex >= 0)
+                Assert.Contains(nodeIndex, scene.Nodes[skin.JointNodeIndices[bone.ParentIndex]].Children);
+        }
+    }
+
+    /// <summary>Compares original position, quaternion and complete shear encodings without tolerance or normalization.</summary>
+    /// <param name="expected">The independently retained source bone.</param>
+    /// <param name="actual">The typed node's retained raw frame.</param>
+    private static void AssertRawFrameBits(SceneGrannySrt expected, SceneGrannySrt actual)
+    {
+        ReadOnlySpan<float> first = [expected.Translation.X, expected.Translation.Y, expected.Translation.Z,
+            expected.Rotation.X, expected.Rotation.Y, expected.Rotation.Z, expected.Rotation.W];
+        ReadOnlySpan<float> second = [actual.Translation.X, actual.Translation.Y, actual.Translation.Z,
+            actual.Rotation.X, actual.Rotation.Y, actual.Rotation.Z, actual.Rotation.W];
+        for (var lane = 0; lane < first.Length; lane++)
+            Assert.Equal(BitConverter.SingleToInt32Bits(first[lane]), BitConverter.SingleToInt32Bits(second[lane]));
+        Gr2RetainedRigFixture.AssertMatrixBits(expected.ScaleShear, actual.ScaleShear);
+    }
+
     /// <summary>Builds the ordinary legacy entry point without corpus assets or image resolvers.</summary>
     private static LegacyModelDocument Build(Gr2TypeTree source) =>
         Assert.IsType<LegacyModelDocument>(Gr2ModelBuilder.Build(source, "authored-names",
@@ -130,6 +201,7 @@ public sealed class Gr2JointNameMetadataTests
     /// <summary>Builds the direct native entry point from the same synthetic source.</summary>
     private static ModelDocument Native(Gr2TypeTree source) =>
         Assert.IsType<ModelDocument>(Gr2ModelAppearanceBuilder.Build(source, "authored-names",
+            sourceIdentity: source.File.Container.Name,
             cancellationToken: TestContext.Current.CancellationToken));
 
     /// <summary>Changes only synthetic source names and optionally adds an unbound duplicate root.</summary>

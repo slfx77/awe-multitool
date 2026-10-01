@@ -1,9 +1,17 @@
 # Static Granny 2 conversion and source animation selection
 
-AWE runtime `ec771637` adopts Shared `0478fea3`. Eligible static Granny 2 models
+AWE runtime `b3613aa` adopts Shared `056372df`. Eligible static Granny 2 models
 now pass through the application CLI to the shared GLB writer. Original raw
 transforms, influence bytes and normals remain in bounded source metadata;
 the writer checks the prepared output against source-space evaluation.
+
+Rigid attachments retain their original palette binding in the prepared scene.
+For eligible static conversion, Shared lowers that binding into the destination
+candidate and checks its complete position/normal bounds. Source metadata uses
+version 2 when a rigid binding is present, preserving original node, skin,
+palette ordinal, joint identity and exact inverse-bind bits. Documents without
+rigid bindings retain version 1. The original trashcan corpus writer passes
+with the new adapter and verifies this metadata; no source clip is discarded.
 
 The existing animation options retain their defaults. The reader independently
 counts original root animation declarations before selection, records each clip
@@ -21,7 +29,7 @@ SHA-256 `1f1f4f2b053f80480b23b5ff71b868269bcc366a997f56ddebc2a113601e24d8`.
 Its original root declares zero clips. The corpus test writes and reopens the
 GLB, checking 240 vertices, 324 triangles, UVs, embedded texture, unlit material,
 original normal bits and bounded positions after input retirement. No clips were
-removed. The CLI report bounds position displacement at `3.815846468107123e-6`
+removed. The earlier recorded CLI run bounds position displacement at `3.815846468107123e-6`
 against the unchanged `0.0005` allowance and normal direction at
 `0.00040615291508183535` degrees against `0.1` degrees. These bounds do not establish
 original-game lighting or pixel equivalence. The missing authored network-path
@@ -32,7 +40,8 @@ that the test host had allowed. Both calls now use Shared's generated primitive
 JSON contracts; tests disable reflection like the portable application. The
 bone/clip metadata schema is unchanged. Earlier failures remain in the receipts.
 
-Current checks: locked Full portable build has zero warnings/errors; the test
+For the earlier `ec771637` / `0478fea3` visual checks, the locked Full portable
+build has zero warnings/errors; the test
 build has sixteen existing warnings, zero errors, and all 130 selected cases pass
 without skips. Windows Release compilation and actual native offscreen capture
 of the saved CLI output pass. The capture is not an interactive GUI check.
@@ -44,6 +53,10 @@ cases; their totals are not additive.
 
 The later [native placement-binding correction](granny2-native-placement-binding.md)
 admits differing group/model placements on the qualified ordinary control path
-and retains source accumulation flags. Animated raw Granny 2 export, independent
-Blender conversion, other controller modes, rigid attachments and the remaining
-application/release gates stay open. This static increment does not complete AWE migration.
+and retains source accumulation flags. The later rigid-binding adoption passes
+all 154 focused application cases with a full locked portable dependency build;
+[exact results](../../Multitool.Shared/docs/validation/rigid-skin-binding-20261001.json)
+keep this separate from the earlier rendered output. Animated raw Granny 2
+export, independent Blender conversion, other controller modes, original rigid
+GPU fidelity and the remaining application/release gates stay open. This static
+increment does not complete AWE migration.

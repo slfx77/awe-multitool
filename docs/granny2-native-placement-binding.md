@@ -12,7 +12,7 @@ Native admission accepts the qualified mode-zero values `0` and `2`; other
 values report the original group ordinal and hexadecimal flags. Root-motion
 extraction, other accumulation modes and unknown flags are not silently treated
 as ordinary playback. The existing explicitly limited compatibility preview
-remains available. Native appearance cache keys use the new v5 binding profile.
+remains available. Native appearance cache keys use the v6 rigid-palette profile.
 
 Raw placement presence remains required for bound tracks. An unbound group
 contributes no local track; native mode zero finalizes untouched bones from their
@@ -63,7 +63,23 @@ links exact implementation, payload and check results. Source review is in
 
 ## Focused application validation
 
-The implementation is `029b4167`; current test/comment corrections are
+Current AWE implementation `b3613aa` pins Shared `056372df`. Rigid attachments
+now declare an exact skin and palette ordinal through `SceneRigidSkinBinding`.
+Their identity-local nodes receive the current selected skin-composite matrix
+before descendants are composed. Stored inverse binds remain in the source
+palette; the adapter does not manufacture vertex weights for rigid geometry.
+
+The locked Full portable graph builds successfully. All 154 focused application
+cases pass without skips, including the original static corpus export and a
+reader-to-evaluator rigid-binding case with backward and repeated seeking.
+The graph emits 552 dependency warnings; the application has no warnings, and
+the test build retains sixteen existing warnings. Neither build has errors.
+[Rigid-binding receipts and limits](../../Multitool.Shared/docs/validation/rigid-skin-binding-20261001.json)
+identify the committed source and actual payloads. Original CPU matrix and
+buffer evidence does not establish D3D8 GPU point/normal or rendered-pixel parity.
+No Windows rebuild or new GUI/capture is included in this increment.
+
+The earlier placement-only implementation is `029b4167`; test/comment corrections are
 `f02e3d2`, with the same Shared pin `0478fea3`. Full isolated portable Release
 compilation has zero application warnings/errors. The corrected Full test build
 has sixteen existing warnings, zero errors, and all 153 focused cases pass with

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: 0BSD
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Text.Json;
 using AweMultitool.Core.Formats.Mesh.Conversion;
@@ -147,13 +148,13 @@ internal static class Gr2NativeSrtRig
     /// <param name="token">Cancellation while copying references.</param>
     /// <returns>Owned remapped identities in their original order.</returns>
     /// <exception cref="NotSupportedException">A reference is outside the prepared node domain.</exception>
-    private static int[] Remap(IReadOnlyList<int> source, IReadOnlyList<int> remap, CancellationToken token)
+    private static int[] Remap(IReadOnlyList<int> source, int[] remap, CancellationToken token)
     {
         var result = new int[source.Count];
         for (var index = 0; index < result.Length; index++)
         {
             token.ThrowIfCancellationRequested();
-            if ((uint)source[index] >= (uint)remap.Count)
+            if ((uint)source[index] >= (uint)remap.Length)
                 throw new NotSupportedException("Granny 2 retained graph reference is outside the prepared node domain.");
             result[index] = remap[source[index]];
         }
@@ -166,8 +167,10 @@ internal static class Gr2NativeSrtRig
     /// <param name="token">Cancellation before each group, clip and track.</param>
     /// <returns>Clips ordered by original ordinal; repeated names are independent identities.</returns>
     /// <exception cref="NotSupportedException">A clip has inconsistent identity, conflicting bindings or unqualified source semantics.</exception>
-    private static IReadOnlyList<SceneAnimation> Animations(IReadOnlyList<Gr2RetainedRig> rigs,
-        IReadOnlyList<int> remap, CancellationToken token)
+    [SuppressMessage("Major Code Smell", "S1244:Floating point numbers should not be tested for equality",
+        Justification = "Clip duration and time step are exact retained source identity fields; a tolerance would admit different source clips.")]
+    private static List<SceneAnimation> Animations(IReadOnlyList<Gr2RetainedRig> rigs,
+        int[] remap, CancellationToken token)
     {
         var result = new List<SceneAnimation>();
         var groups = rigs.SelectMany(rig => rig.Clips.Select(clip => (Rig: rig, Clip: clip)))

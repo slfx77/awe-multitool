@@ -1,0 +1,346 @@
+{
+  "schema": "callable-review-v1",
+  "sourceCommit": "ec7716370cd9599b92634c151c0921bd97334291",
+  "sharedSubmoduleCommit": "0478fea312891424ab24362e3c696b82168b9e46",
+  "scope": "Only changed Gr2ModelSourceReader.Read and GrannyModelSourceRead.Complete, all authored Gr2SourceAnimationSelection bodies, and the two new test classes. This does not renew whole-file reviews of the two existing runtime files or review their unchanged helpers, Shared reporting, the pin, parsers, writers or the rest of the repository. The reflection-disabled-host follow-up additionally reviews only Gr2NativeSrtRig.Prepare and Animations, their five contained lambdas, and RetainedMetadataKeepsItsJsonSchema. Unchanged methods in those containing files and the test-project configuration are outside callable scope.",
+  "hashDefinition": "sourceSha256 is SHA-256 of exact committed Git blob bytes obtained with git cat-file blob, without checkout newline conversion. sourceBlob is the Git object identity. Line references name contained lambdas in those exact blobs. Changed containing-file hashes invalidate earlier whole-file reviews; this record covers only the listed bodies.",
+  "reviewStatus": "source-reviewed; focused reflection-disabled application build and all 130 cases passed",
+  "callableCount": 51,
+  "namedBodyCount": 22,
+  "containedLambdaCount": 29,
+  "productionCallableCount": 14,
+  "testCallableCount": 37,
+  "testMethodCount": 8,
+  "testHelperCount": 6,
+  "testCases": {
+    "synthetic": 9,
+    "explicitCorpus": 1
+  },
+  "generatedMembers": "The helper's three auto-property getters, implicit/default constructors, the corpus test primary constructor and its captured TestPaths field, closure classes and async state-machine members have no separate authored bodies here. Generated assignment/getter work is constant; captured references, task/state-machine allocation and contained lambda work are accounted for below. Existing expression-bodied properties in Gr2ModelSourceReader are unchanged and outside scope. The follow-up adds no authored constructor or property bodies; JsonObject indexer and primitive-to-JsonNode conversions and serializer-generated contracts are library/generated work, not additional authored callables.",
+  "validation": {
+    "status": "AweGranny2StaticAdoption02: locked Full application build at 3c72d7a has zero warnings/errors, test build has 18 warnings including two test-only style findings; all 129 focused cases pass with no skips. Test-only 1fb2f5b clears the two findings: Full test build has 16 existing warnings and zero errors; AweGranny2StaticTests04 passes all 9 affected cases with the exact retained 3c72d7a runtime and dependencies.",
+    "sourceCheck": "Scoped git diff --check passed before the implementation checkpoint. Exact committed identities are recorded below.",
+    "limits": "Evidence is portable Windows-hosted execution. No new original DLL, Blender, native capture, GUI, Linux or macOS result is claimed in this scoped review.",
+    "historical": "Adoption01 passed 40 source/selection cases but skipped the explicit corpus test due to harness selection; Corpus01 enabled it and passed. Three runtime style findings were fixed at 3c72d7a. Tests03 compiled successfully but its shell redirection captured the zero return value into build.stdout.txt, causing the harness to report failure; Tests04 checks that completed build value, exact test DLL hash/version and unchanged runtime, then runs tests without recompiling.",
+    "receipts": [
+      "AweGranny2StaticAdoption01",
+      "AweGranny2StaticCorpus01",
+      "AweGranny2StaticAdoption02",
+      "AweGranny2StaticTests03",
+      "AweGranny2StaticTests04"
+    ],
+    "followUp": {
+      "sourceCommit": "ec7716370cd9599b92634c151c0921bd97334291",
+      "status": "AweGranny2ReflectionAdoption01 passes locked Full application/tests compilation and all 130 cases with reflection disabled, zero skips. Application has zero warnings/errors; tests have 16 existing warnings and zero errors.",
+      "reason": "AweJsonReflectionProbe01 reproduced the application failure at Gr2NativeSrtRig.Prepare with reflection disabled. The two anonymous-object generic serialization calls now use explicit primitive JsonObject payloads and Shared SceneJson.Serialize.",
+      "sourceCheck": "Exact committed Git blob hashes verified; the previous five scoped source identities remain unchanged. Scoped implementation diff check passed. Historical 129-case and nine-case receipts above remain evidence for their recorded payloads, not validation of this follow-up.",
+      "receipt": "AweGranny2ReflectionAdoption01"
+    }
+  },
+  "accounting": [
+    "Auxiliary space includes newly retained output/census arrays where stated. Borrowed parser/input/source arrays, OS caches, RSS and delayed GC reclamation are not additional algorithmic working arrays. Expected dictionary/hash-set costs assume ordinary hashing; dependencies keep their own validation and budgets.",
+    "B and A are original model and optional selected external bytes; X is expanded payload. Q is pre-existing census rows, C is independently declared root clips, R is root members, D is diagnostic rows, K is native-state rows, P is retained native payload, G is owned scene data, I is source-identity text length and H is relevant text length. Numeric limits do not replace parameter-dependent bounds.",
+    "Existing reads bound encoded/expanded input at 512 MiB, full original source detail at aggregate 128 MiB, coverage at 65,536 rows and 16 Mi UTF-16 characters. Capture checks C against remaining row capacity before appending. Root definitions have an existing 65,536-member bound. Clip ordinal strings have at most five digits under admitted coverage.",
+    "Unselected clip counting reads only a unique supported root array header. It does not dereference clip pointers or parse clip schemas. Missing root declaration means zero under the existing reader contract; unsupported, duplicate or negative-count declarations remain unknown. Declared ordinal identity does not establish valid or supported clip contents.",
+    "Default bind-pose behavior, explicit false, own and external choices remain distinct in reporting. Coverage is source accounting, not target fidelity admission. Unknown or empty prepared animations do not establish that an original file is static; the corpus test separately checks the original root before reading its bind pose.",
+    "For the metadata follow-up, N is prepared nodes, B retained bones, E all traversed/copied child, palette and scene-root references, S skins/scenes/rig records, C retained clip entries across rigs, U distinct source clip ordinals, T retained tracks, and H copied/compared identity and JSON text. Hash-table bounds assume ordinary hashing; ordered clip groups cost O(U log(U+1)). These symbols describe admitted input, not fixed-fixture assumptions.",
+    "Only the two serialization expressions changed production behavior: explicit int/string/float JsonNode values retain the existing bone/clip schema through generated SceneJson contracts. The following callable bounds include each named body and delegate unchanged helper/constructor validation costs explicitly; they do not renew a whole-class review or change skeleton, source-clip, placement, curve-domain, or numerical admission."
+  ],
+  "sourceFiles": [
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/Gr2ModelSourceReader.cs",
+      "sourceBlob": "afb43492b30bcfa1018e1bae91eed8400f742b20",
+      "sourceSha256": "7bfcd62ec487c887c19b454539c13bfb3611b939a9fe5fe72661d9d8a6c1537b",
+      "sourceBytes": 5464,
+      "authoredBodiesReviewed": 1
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/GrannyModelSourceRead.cs",
+      "sourceBlob": "1889a51e3bb75ef31bbf39c1dad3274589e6f314",
+      "sourceSha256": "ef369661426f4963e8260ca3e22c948f8c16e8b8de5fe7d66137364b46096ad0",
+      "sourceBytes": 13955,
+      "authoredBodiesReviewed": 2
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/Gr2SourceAnimationSelection.cs",
+      "sourceBlob": "a110fa3e69b16de02be809ae301e09409f9f0cc7",
+      "sourceSha256": "d37b0296978126a69f5ddd60920597cab9671178d0d37b645d7516b418cca9e6",
+      "sourceBytes": 8385,
+      "authoredBodiesReviewed": 4
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2SourceAnimationSelectionTests.cs",
+      "sourceBlob": "bbe6b86ed26919d167fd70417a58948dbc8a2951",
+      "sourceSha256": "37c72ea38b5d0f0858b4e4099f7511e6a4601f3af9a678b7bf9af98c183804d1",
+      "sourceBytes": 13397,
+      "authoredBodiesReviewed": 26
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Granny2StaticCorpusWriterTests.cs",
+      "sourceBlob": "c7a84b4582161aaa65895438b8c649d21c3f5b3f",
+      "sourceSha256": "d22a2169efe9a214cbd13bdec044f85a72e886de91c036cda3a3182b82421c08",
+      "sourceBytes": 10820,
+      "authoredBodiesReviewed": 10
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2NativeSrtRig.cs",
+      "sourceBlob": "b722373337ecef0f9df433683609a3fae74b89d3",
+      "sourceSha256": "9243f3e1bad99ab97b1119c36564291a4ae3c422f1e3e7285cf250c5737f634f",
+      "sourceBytes": 15807,
+      "authoredBodiesReviewed": 7,
+      "scope": "Only the explicitly listed follow-up bodies and their contained lambdas; unchanged containing-file callables remain outside this review."
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2NativeSrtRigTests.cs",
+      "sourceBlob": "361fca38ce287981ea79449ee6af884f8e63f5ef",
+      "sourceSha256": "efdb8cc246e65bd4c35ca073e2fc4d0304f8e02ff8694bf38d135c4dd718ac01",
+      "sourceBytes": 11810,
+      "authoredBodiesReviewed": 1,
+      "scope": "Only the explicitly listed follow-up bodies and their contained lambdas; unchanged containing-file callables remain outside this review."
+    }
+  ],
+  "reviews": [
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/Gr2ModelSourceReader.cs",
+      "callables": [
+        "Read(ModelSourceItem, ModelReadContext, CancellationToken)"
+      ],
+      "inputVariables": "B, A, R, C and source/selected animation container and scene sizes; optional external selection resolves existing retained sources.",
+      "time": "O(R + C log(C+1) + I) new selection work, plus T_read + T_parse + T_census + T_companion + T_selectedClipDecode + T_appearance + T_complete. Container/native section enumeration is included in those delegated calls.",
+      "auxiliarySpace": "O(C log(C+1) + I) new reporting/census retention plus retained B+A, parsed expanded inputs, appearance output and Complete's result storage. No additional unselected clip object graph is materialized.",
+      "externalCosts": "GrannyModelSourceRead, Gr2AnimationReader, Gr2ModelAppearanceBuilder, texture preparation and metadata capture retain their existing codec, I/O, validation, allocation and cancellation costs. Complete and the new helper are reviewed separately; other callees are not re-audited.",
+      "assumptions": "Existing own/external parsing and clip-count equality refusal precede publication. Selection capture cannot turn unselected unsupported clip schemas into a semantic decode. Borrowed input and source lifetime rules are unchanged.",
+      "status": "source-reviewed; focused validation passed"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/GrannyModelSourceRead.cs",
+      "callables": [
+        "Complete(..., CancellationToken, Gr2SourceAnimationSelection?)"
+      ],
+      "containedLambdas": [
+        "line 171: census.Select classification"
+      ],
+      "inputVariables": "B+A bytes, K native rows, D diagnostics, Q+C census rows, identity/reason text H and owned scene G.",
+      "time": "O(B+A+K+D+Q+C+H) explicit/deferred enumeration, hashing, optional full-byte retention and coverage classification, plus T_documentCopy + T_structureValidation. The one classification lambda costs O(identity/reason length) per invocation.",
+      "auxiliarySpace": "O(K+D+Q+C+H) newly owned row/reference/coverage storage, plus optional O(B+A) full-byte chunks and S_documentCopy + S_structureValidation. Existing scene and native payload objects are borrowed/referenced rather than uniformly deep-copied; new raw chunks are real copies.",
+      "externalCosts": "Existing Provenance/AddRaw, SHA-256, ModelDocument construction, SceneValidation, coverage text/index validation and JSON/text framework services. LINQ wrappers and the classification closure have constant structural size; their enumeration work is included.",
+      "assumptions": "Only this changed method and its contained lambda are reviewed in this old file. Optional reporting leaves Granny 1 coverage/wording unchanged. Granny 2 wording now describes declared raw weights/normals, with ordinary vertex preparation separate. Native retention does not claim exported animation behavior.",
+      "status": "source-reviewed; focused validation passed"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/Gr2SourceAnimationSelection.cs",
+      "callables": [
+        "Gr2SourceAnimationSelection(bool, string, string, SceneNativeState, SceneDiagnostic?)"
+      ],
+      "inputVariables": "Five already owned immutable values/references.",
+      "time": "O(1).",
+      "auxiliarySpace": "O(1) object fields; payloads are referenced without recopying.",
+      "externalCosts": "Managed allocation and generated auto-property assignment only.",
+      "assumptions": "No tree, context, stream or mutable list is retained by the result.",
+      "status": "source-reviewed; focused validation passed"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/Gr2SourceAnimationSelection.cs",
+      "callables": [
+        "Capture(Gr2TypeTree, ModelReadContext, bool, int, List<ModelSourceElement>, CancellationToken)"
+      ],
+      "inputVariables": "R root members, C declared clip ordinals and I original source identity text; existing census has Q rows.",
+      "time": "O(R + C log(C+1) + I); ordinal formatting becomes O(C) under the admitted five-digit bound. Remaining census capacity is checked before the append loop.",
+      "auxiliarySpace": "O(C log(C+1) + I) retained census rows/identities and a constant-field metadata/diagnostic record; O(1) traversal scratch apart from output/list growth.",
+      "externalCosts": "DeclaredCount, List growth, ModelSourceElement text validation, source-reference formatting, JsonObject serialization and SceneNativeState/SceneDiagnostic construction. Exceptions and cancellation use runtime services.",
+      "assumptions": "Token checks occur before work, per root member/ordinal and before result return. Unknown counts add no invented clip rows. Failure can leave the reader-local census partially filled, but no ModelReadResult has been published. Only count/header bytes are read; no clip pointers or referenced schemas are traversed.",
+      "status": "source-reviewed; focused validation passed"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/Gr2SourceAnimationSelection.cs",
+      "callables": [
+        "Classify(string)"
+      ],
+      "inputVariables": "One census identity and retained disposition text, bounded by existing source-coverage text contracts.",
+      "time": "O(identity/reason length) on a matching row for classification validation; O(1) fixed-prefix rejection otherwise.",
+      "auxiliarySpace": "O(1) classification object referencing existing immutable strings, or no result allocation.",
+      "externalCosts": "Ordinal prefix comparison and ModelSourceClassification validation.",
+      "assumptions": "The caller supplies the census captured by this reader; the distinct root:Animations/ prefix cannot collide with its file/header/section identities. Own-selected rows are Typed; unselected original bytes remain NativeOnly with the explicit selection reason.",
+      "status": "source-reviewed; focused validation passed"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/Gr2SourceAnimationSelection.cs",
+      "callables": [
+        "DeclaredCount(Gr2TypeTree, CancellationToken)"
+      ],
+      "inputVariables": "R already bounded root members and one possible eight-byte array header.",
+      "time": "O(R); fixed-name/schema comparisons and an at-most-eight-byte read.",
+      "auxiliarySpace": "O(1) live scratch; the lazy member collection creates up to O(R) short-lived member wrappers over the traversal, without retaining them all.",
+      "externalCosts": "Existing lazy root-member views and bounds-checked ReadRaw; no referenced type resolution.",
+      "assumptions": "Duplicates, wrong kind/width/size and negative counts are unknown, not zero. An absent Animations member is zero under Gr2AnimationReader's existing contract. This is a declaration census, not pointer-target or animation-schema validation.",
+      "status": "source-reviewed; focused validation passed"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2SourceAnimationSelectionTests.cs",
+      "callables": [
+        "UnselectedUnsupportedClipsAreCountedWithoutDecoding(string?, string)",
+        "EmptyOriginalAnimationDeclarationIsRecorded(int?)",
+        "OwnSelectionPreservesTypedClipAndExistingSchemaRefusal()",
+        "ExternalSelectionRetainsItsOccurrenceAndReportsUnselectedEmbeddedClips()",
+        "UnsupportedRootDeclarationRemainsUnknown()",
+        "DeclaredCensusBudgetAndCancellationRemainBounded()"
+      ],
+      "containedLambdas": [
+        "lines 27, 36, 48, 49, 62, 63, 79, 80, 95, 97, 110, 112, 119, 123"
+      ],
+      "inputVariables": "Returned census Q+C, diagnostics D, native rows K, fixture bytes F and metadata JSON J; eight current cases select counts absent/0/1/2/65,536 and fixed schema/selection variants.",
+      "time": "O(F+Q+C+D+K+J) direct scans, comparisons and metadata parsing per test, plus the bounded number of ModelBytes/ReadAsync/Gr2AnimationReader calls. Predicate lambdas are O(1) per visited row; exception lambdas delegate their named helper/decoder costs.",
+      "auxiliarySpace": "O(F+C+J) explicit raw comparison copy, selected-row array and parsed metadata, plus returned models, fixture/helper/decode and xUnit storage. The oversized-count test refuses before allocating C census rows.",
+      "externalCosts": "Actual registered source reader, retained fixture builders, JsonNode, xUnit assertions/exception capture and async disposal. Failed assertion rendering can add framework work.",
+      "assumptions": "No corpus or native DLL is used. The tests assert unsupported unselected clips remain readable, distinct ordinal accounting, own/external semantics, original-byte/occurrence retention, unknown declaration behavior and existing budgets/cancellation. Fixed current fixtures do not establish constant bounds for the general reader.",
+      "status": "source-reviewed; focused validation passed"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2SourceAnimationSelectionTests.cs",
+      "callables": [
+        "ReadAsync(byte[], CancellationToken, string?, bool)"
+      ],
+      "inputVariables": "Borrowed B model bytes and optional fixed external clip bytes, selected options and produced scene/coverage size.",
+      "time": "O(1) local setup/assertions plus optional T_fixture and T_Gr2ModelSourceReader.Read.",
+      "auxiliarySpace": "O(1) local source/stream/cache/options wrappers plus optional fixture bytes and S_reader/output. MemoryStream borrows its byte array; full-detail reading subsequently copies retained original chunks.",
+      "externalCosts": "Virtual source registration, source reader, fixture encoding, xUnit and asynchronous resource disposal.",
+      "assumptions": "Does not assume arbitrary byte[] inputs are constant-size. Input remains readable during the call; source/cache/stream retire before the owned result is returned. Exact external occurrence is retained.",
+      "status": "source-reviewed; focused validation passed"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2SourceAnimationSelectionTests.cs",
+      "callables": [
+        "Selection(ModelDocument)"
+      ],
+      "containedLambdas": [
+        "line 160: exact native-kind predicate"
+      ],
+      "inputVariables": "K native rows and J bytes/characters in the selected metadata JSON.",
+      "time": "O(K+J), with O(1) predicate work per row.",
+      "auxiliarySpace": "O(J) parsed JsonNode tree plus assertion framework storage.",
+      "externalCosts": "xUnit complete single-match scan and System.Text.Json parsing.",
+      "assumptions": "Requires one exact selection row bound to original-model occurrence; it never infers clip presence from document.Animations.",
+      "status": "source-reviewed; focused validation passed"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2SourceAnimationSelectionTests.cs",
+      "callables": [
+        "ModelBytes(int?, bool, bool)"
+      ],
+      "containedLambdas": [
+        "line 185: shifted relocation projection",
+        "line 187: root name/schema relocation predicate"
+      ],
+      "inputVariables": "F existing fixture bytes and L existing relocation rows; current sections are 8,192 and 4,096 bytes. The declared count only changes a header and whether one extra relocation is stored.",
+      "time": "O(F+L) explicit copying/relocation traversal plus T_fixture + T_containerParse + T_typeRootParse + T_encode; both lambdas are O(1) per relocation.",
+      "auxiliarySpace": "O(F+L) combined section, relocation list and encoded result plus delegated fixture/parser storage. No O(count) clip construction is hidden in this helper.",
+      "externalCosts": "Existing independent Gr2BindShearFixture, Gr2RootPlacementFixture, GrannyModelSourceFixture.Encode and production container/root parsing.",
+      "assumptions": "Only test bytes are combined; no production reader duplicate or private source copy is created. Unsupported Duration retains the original storage extent. Repeated root references intentionally retain distinct declaration ordinals.",
+      "status": "source-reviewed; focused validation passed"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Granny2StaticCorpusWriterTests.cs",
+      "callables": [
+        "LcpTrashcanWritesStaticGlbWithoutDroppingOriginalClips()"
+      ],
+      "containedLambdas": [
+        "lines 51 and 87: typed-node predicates",
+        "line 78: index projection",
+        "line 79: UV projection"
+      ],
+      "inputVariables": "B original bytes, N source nodes, V vertices, T indices, J saved GLB bytes and metadata; the admitted hash-pinned asset has B=77,527, V=240, T=972 and one image.",
+      "time": "O(B+N+V+T+J) direct hashing/snapshots/readback/metadata work plus T_originalRootParse + T_ReadAsync + T_writer + T_SharpGLTFLoad + T_CheckDeformation. Each contained predicate/projection is O(1) per element.",
+      "auxiliarySpace": "O(B+N+V+T) explicit source and comparison snapshots plus loaded source/tree, saved GLB graph, writer preparation and delegated deformation workspaces. Output file and image decoder buffers are real additional external storage.",
+      "externalCosts": "Single retained corpus-file I/O, existing TestPaths lookup, SHA-256, managed GR2/texture preparation, Shared GLB planning/writing, SharpGLTF readback, temporary-file cleanup and xUnit.",
+      "assumptions": "Requires exact original SHA-256 1f1f4f2b053f80480b23b5ff71b868269bcc366a997f56ddebc2a113601e24d8 and independently empty root animation array before default reading. Fixture is rigid/unlit: it checks saved positions, indices, UVs, texture/material presence and retained normal bits, not lit normal equivalence, raw skinning, Blender behavior or a new original-runtime oracle. Corpus absence explicitly skips.",
+      "status": "source-reviewed; focused validation passed"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Granny2StaticCorpusWriterTests.cs",
+      "callables": [
+        "ReadAsync(CorpusBuild, string, string, ModelConvertOptions, CancellationToken)"
+      ],
+      "containedLambdas": [
+        "line 122: native source occurrence predicate"
+      ],
+      "inputVariables": "Source path text I, original bytes B and returned native rows K/owned scene G.",
+      "time": "O(I+K*I) worst-case direct identity/assertion work plus T_folderSource + T_workflowRequest + T_open + T_reader. Predicate work includes source-reference identity comparison per matching-kind row.",
+      "auxiliarySpace": "O(I) local identity/options wrappers plus existing folder/cache/read/output storage; returned document is retained after source disposal.",
+      "externalCosts": "FolderAssetSource, ModelWorkflow, actual registered awt.gr2 reader and disposal/I/O. No independent whole-corpus enumeration is authored here.",
+      "assumptions": "Uses exact original occurrence, explicit source units and full native detail; no synthetic animation removal or document reconstruction establishes static admission.",
+      "status": "source-reviewed; focused validation passed"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Granny2StaticCorpusWriterTests.cs",
+      "callables": [
+        "CheckDeformation(ModelDocument, ModelRoot, ModelFidelityReport, CancellationToken)"
+      ],
+      "inputVariables": "N source nodes, V posed instance vertices, F fidelity rows and saved-node hierarchy depth h.",
+      "time": "O(V+F) explicit per-vertex comparison and bound searches plus T_posePreparation/evaluation + T_normalEvaluation + V*T_SharpGLTFWorldMatrix. Saved WorldMatrix is accessed in the vertex loop; its hierarchy/property cost is not assumed constant.",
+      "auxiliarySpace": "O(1) direct loop scratch plus source pose/normal workspaces and SharpGLTF accessor/property storage. Source published position spans are borrowed.",
+      "externalCosts": "Actual ScenePoseEvaluator.CreateSourceSpace, SceneNormalEvaluator, SharpGLTF position access/world composition and xUnit. Numerical certificate preparation belongs to the writer, outside this callable.",
+      "assumptions": "Single rigid source instance, no skin. Every saved vertex is compared with source document-space pose, under an identity-unit source/output setup. Unlit normal status is checked explicitly; the normal certificate row is checked for its limit, not claimed as an independent lighting measurement.",
+      "status": "source-reviewed; focused validation passed"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Granny2StaticCorpusWriterTests.cs",
+      "callables": [
+        "RequireBound(ModelFidelityReport, string, double)"
+      ],
+      "containedLambdas": [
+        "line 167: exact feature-ID match"
+      ],
+      "inputVariables": "F fidelity rows and compared feature-ID text length H.",
+      "time": "O(F*H) worst-case exact-match scan; current feature identifiers are fixed-length.",
+      "auxiliarySpace": "O(1) loop/delegate scratch plus assertion reporting; returns the existing bounds object.",
+      "externalCosts": "xUnit Single and assertions; failed assertion rendering is framework-dependent.",
+      "assumptions": "Requires exactly one completed in-limit bound with the unchanged .0005 position or .1 degree allowance. Does not recompute or weaken writer evidence.",
+      "status": "source-reviewed; focused validation passed"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2NativeSrtRig.cs",
+      "callables": [
+        "Prepare(Gr2PreparedModel, CancellationToken)"
+      ],
+      "containedLambdas": [
+        "line 124: stored inverse projection"
+      ],
+      "inputVariables": "N prepared nodes, B retained bones, E traversed/copied graph and palette references, S rig/skin/scene records, plus animation sizes C/U/T and output metadata text H.",
+      "time": "O(N+B+E+S+H) expected direct work and fixed-field bone JSON serialization, plus T_Animations and existing preparation/node/frame/skin/scene constructor and Remap costs. The inverse projection is O(1) per bone. Enumeration/copying inside dependencies is charged to those calls rather than assumed free.",
+      "auxiliarySpace": "O(N+B+S+E+H) representative/remap arrays, lookup tables, owned node/skin/scene lists and metadata/edge copies, plus S_Animations and delegated preparation/constructor storage. Each bone builds a constant-node-count JSON tree and serializes bounded integer fields; retained output strings count toward H.",
+      "externalCosts": "ModelRigPreparation.Node/Skin, Remap, CopyNode, SceneGranny2Frame, SceneNode/SceneSkin/SceneDefinition constructors, finite-affine checks, LINQ and SceneJson generated-contract serialization. No parser, file I/O or original DLL execution is introduced.",
+      "assumptions": "Existing retained-rig identity, distinct palette/bone ownership, graph bounds, placement and inverse validity refusals remain. Cancellation is checked throughout existing loops and before tuple publication. Local partially built objects are not published on failure. Dictionary/hash-set operations use expected ordinary hashing. The new JSON payload preserves all five nested bone integer fields.",
+      "status": "source-reviewed; reflection-disabled Full validation pending"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2NativeSrtRig.cs",
+      "callables": [
+        "Animations(IReadOnlyList<Gr2RetainedRig>, int[], CancellationToken)"
+      ],
+      "containedLambdas": [
+        "line 182: outer per-rig clip enumeration",
+        "line 182: inner retained rig/clip tuple projection",
+        "line 183: source clip ordinal grouping key",
+        "line 183: ordered group key"
+      ],
+      "inputVariables": "S rigs, C retained clip entries, U distinct source ordinals, T total tracks and H identity comparison/metadata text. Each retained SRT track has at most five source channels: translation, rotation and three scale rows.",
+      "time": "O(S+C+U log(U+1)+T+H) expected direct grouping, sorting, identity/binding checks, fixed-channel domain checks and JSON serialization, plus SceneMatrixTrack/SceneAnimation/SceneAnimationClock constructor work. Each grouping/order/projection invocation has O(1) local work; the outer lambda creates an inner Select wrapper whose eventual O(clip count) enumeration is included in C.",
+      "auxiliarySpace": "O(C+U+T+H) grouping/order buffers, per-clip binding set, track lists, result clips and metadata, plus delegated constructor storage. JSON has four fields per output clip; source string length is retained in H. Grouping materializes C entries before the existing foreach cancellation check.",
+      "externalCosts": "LINQ SelectMany/Select/GroupBy/OrderBy, ValidateDomain, ordinal string comparisons, exact retained-frame/timing comparisons, scene animation constructors and SceneJson generated-contract serialization. Hash-group and binding-set lookup bounds are expected, not collision-adversarial guarantees.",
+      "assumptions": "No new normalization, timing tolerance, binding repair or source curve resampling. Duplicate names retain ordinal identity; duration, placement, bind-frame, missing/limited curve and duplicate-node refusals remain. Cancellation is checked per group/clip/track; synchronous grouping/sort/string serialization is not newly interruptible. Result publication occurs only after the complete method succeeds. Integer clip ordinal, source string, Float32 timeStep and sampling string schema/types are retained.",
+      "status": "source-reviewed; reflection-disabled Full validation pending"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2NativeSrtRigTests.cs",
+      "callables": [
+        "RetainedMetadataKeepsItsJsonSchema()"
+      ],
+      "inputVariables": "The existing synthetic two-bone/two-clip fixture, produced node count N and returned JSON text H. No parameterized input or corpus/native dependency is introduced.",
+      "time": "O(N+H) for two existing Index scans and four exact string assertions, plus T_Gr2RetainedRigFixture.Create and T_Prepare. Current literal fixture cardinalities are fixed; this does not claim constant bounds for the reusable fixture builder or production adapter.",
+      "auxiliarySpace": "O(1) direct test locals and fixed expected literals, plus fixture/prepared output and xUnit assertion storage. Failure formatting can allocate in proportion to compared JSON text.",
+      "externalCosts": "Existing Gr2RetainedRigFixture.Create and Index helpers, actual Gr2NativeSrtRig.Prepare, xUnit and reflection-disabled test-host configuration. Those unchanged test helpers are dependencies, not newly reviewed bodies.",
+      "assumptions": "Four independent literal expectations cover both bone identities/parent indices and clip order/source/timestep/type representation. No implementation-source assertion, anonymous serializer oracle, native DLL, private corpus or asset mutation is used. The test-host setting supplies the reflection-disabled condition; its configuration is outside callable counting.",
+      "status": "source-reviewed; reflection-disabled Full validation pending"
+    }
+  ]
+}

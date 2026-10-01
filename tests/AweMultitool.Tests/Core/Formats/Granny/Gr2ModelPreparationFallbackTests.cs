@@ -129,7 +129,15 @@ public sealed class Gr2ModelPreparationFallbackTests
         Assert.NotSame(expected, actual);
         Assert.Equal(expected.Name, actual.Name);
         Assert.Equal(expected.Duration, actual.Duration);
-        Assert.Equal(expected.TransformBases, actual.TransformBases);
+        Assert.NotSame(expected.TransformBases, actual.TransformBases);
+        Assert.Equal(expected.TransformBases.Count, actual.TransformBases.Count);
+        for (var index = 0; index < expected.TransformBases.Count; index++)
+        {
+            var before = expected.TransformBases[index];
+            var after = actual.TransformBases[index];
+            Assert.Equal(before.NodeIndex, after.NodeIndex);
+            Assert.Equal(before.PostTransform, after.PostTransform);
+        }
         Assert.Equal(expected.Tracks.Count, actual.Tracks.Count);
         for (var index = 0; index < expected.Tracks.Count; index++)
         {

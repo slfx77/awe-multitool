@@ -15,7 +15,12 @@ namespace AweMultitool.Core.Formats.Mesh.Sources;
 internal static class Gr2ModelAppearanceBuilder
 {
     /// <summary>Invalidates cached appearance when embedded texture decoding or material preparation changes.</summary>
-    internal const string Profile = "awt-gr2-appearance-bink-textures-v3-source-srt";
+    internal const string Profile = "awt-gr2-appearance-bink-textures-v4-source-srt-byte-skin";
+
+    /// <summary>Identifies the deliberately selected, revision-qualified deformation policy without inferring an engine from file bytes.</summary>
+    private const string SkinEvidence = "LCP Granny 2.4.0.10 bf8352a753a7b769faa3fdd4b10ed1b95bf5de2b5432ff5c097a7d87bfb6fb33: " +
+        "this preparation explicitly selects the qualified four-weight SSE deformation policy for retained NormalUInt8[4] weights and UInt8[4] joints. " +
+        "Named reflected fields determine source offsets. Container revision 6 does not identify the game, DLL version or CPU dispatch; this is a prepared policy, not a format-wide engine default.";
 
     /// <summary>Builds a native appearance from one borrowed model tree and optional semantic animation clips.</summary>
     /// <param name="model">The original parsed model, borrowed until preparation returns.</param>
@@ -195,12 +200,12 @@ internal static class Gr2ModelAppearanceBuilder
             foreach (var primitive in mesh.Primitives)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var vertices = ModelAppearanceGeometry.Vertices(primitive, cancellationToken);
+                var vertices = SourceVertices(primitive, cancellationToken);
                 var material = (uint)primitive.MaterialIndex < (uint)parts.Materials.Count
                     ? primitive.MaterialIndex : fallback;
                 primitives.Add(new ScenePrimitive(primitive.Name, vertices, primitive.Indices, material,
                     SceneColorEncoding.UnsignedByteNormalized, extrasJson: primitive.ExtrasJson,
-                    skinInfluences: ModelRigPreparation.SkinInfluences(primitive.VertexSkin, vertices.Length, cancellationToken)));
+                    skinInfluences: SourceSkinInfluences(primitive, vertices.Length, cancellationToken)));
             }
             meshes.Add(new SceneMesh(mesh.Name, primitives));
         }
@@ -209,9 +214,10 @@ internal static class Gr2ModelAppearanceBuilder
             ?? throw new InvalidDataException("Model source metadata must be an object.") : new JsonObject();
         extras.Add("aweGr2AppearanceProfile", Profile);
         extras.Add("aweGr2PrecisionEvidence", Gr2RetainedRig.PrecisionEvidence);
+        extras.Add("aweGr2SkinEvidence", SkinEvidence);
         if (parts.AnimationSourceIdentity is { } animationIdentity) extras.Add("aweAnimationSource", animationIdentity);
         var diagnostics = parts.Diagnostics.Concat([new SceneDiagnostic("awt.gr2.derived-appearance", DocumentText.Raw(
-            "Prepared appearance retains original bone frames, authored inverse binds and selected noncycling source curves. Outer presentation placements, vertex-weight preparation and external-first texture rules remain separate from native pose arithmetic. Original encoded sections and parsed tables remain separate; unparsed header and gap bytes are not reconstructed."))]);
+            "Prepared appearance retains original bone frames, authored inverse binds, selected noncycling source curves and original four-byte skin weights with all ordered mapped slots and unchanged source normals under its explicit qualified SSE preparation policy. Outer presentation placements and external-first texture rules remain separate from native pose arithmetic. Original encoded sections and parsed tables remain separate; unparsed header and gap bytes are not reconstructed."))]);
         var result = new ModelDocument("Granny2", parts.Name, scenes, nodes, meshes, materials, parts.SourceImages ?? images.Images,
             samplers, animations, sourceIdentity: parts.SourceIdentity, skins: skins, extrasJson: extras.ToJsonString(),
             units: SceneUnits.Unknown, sourceBasis: new SceneSourceBasis(Vector3.UnitY, Vector3.UnitZ,
@@ -219,7 +225,51 @@ internal static class Gr2ModelAppearanceBuilder
                 evidence: "Prepared presentation preserves exact source-local geometry, rigs and instance placements under the existing outer Z-up to Y-up rotation. Physical source units remain unknown."),
             nativeStates: nativeStates.Concat(parts.NativeStates), diagnostics: diagnostics);
         if (parts.IsInspection || parts.UnresolvedMaterials.Count != 0) SceneValidation.ValidateStructure(result, cancellationToken);
-        else SceneValidation.Validate(result, cancellationToken);
+        else SceneValidation.ValidatePose(result, cancellationToken);
+        return result;
+    }
+
+    /// <summary>Copies original finite normals for the retained source kernel; ordinary geometry keeps its existing normal preparation.</summary>
+    /// <param name="primitive">Owned vertices that still contain the original reader values.</param>
+    /// <param name="cancellationToken">Cancellation checked before allocation and between vertex batches.</param>
+    /// <returns>Owned vertices in unchanged order, without normal repair or normalization for retained source skinning.</returns>
+    /// <exception cref="OperationCanceledException">Source copying was canceled.</exception>
+    private static SceneVertex[] SourceVertices(ModelPrimitive primitive, CancellationToken cancellationToken)
+    {
+        if (primitive.Granny2SkinSource is null) return ModelAppearanceGeometry.Vertices(primitive, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        var vertices = new SceneVertex[primitive.Vertices.Length];
+        for (var index = 0; index < vertices.Length; index++)
+        {
+            if ((index & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
+            var vertex = primitive.Vertices[index];
+            vertices[index] = new SceneVertex(vertex.Position, vertex.Normal, vertex.Color, vertex.TexCoord);
+        }
+        return vertices;
+    }
+
+    /// <summary>Uses retained byte influences directly under the explicit prepared SSE policy, without interpreting the legacy projection.</summary>
+    /// <param name="primitive">An owned prepared primitive with independent native and compatibility skin data.</param>
+    /// <param name="vertexCount">The unchanged source vertex domain.</param>
+    /// <param name="cancellationToken">Cancellation checked before and after immutable source copying.</param>
+    /// <returns>The complete tagged four-slot source influences, or null for rigid geometry.</returns>
+    /// <exception cref="NotSupportedException">Only the historical projected skin remains available.</exception>
+    /// <exception cref="InvalidDataException">Retained source rows do not cover the unchanged vertex domain.</exception>
+    /// <exception cref="OperationCanceledException">Preparation was canceled.</exception>
+    private static SceneSkinInfluences? SourceSkinInfluences(ModelPrimitive primitive, int vertexCount,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (primitive.Granny2SkinSource is not { } source)
+        {
+            if (primitive.VertexSkin is not null)
+                throw new NotSupportedException("Native Granny 2 skinning requires original byte weights and all ordered mapped slots.");
+            return null;
+        }
+        if (source.VertexCount != vertexCount)
+            throw new InvalidDataException("Original Granny 2 skin rows must match every source vertex.");
+        var result = SceneSkinInfluences.FromGranny2FourWeightSse(source.JointIndices, source.Weights);
+        cancellationToken.ThrowIfCancellationRequested();
         return result;
     }
 }

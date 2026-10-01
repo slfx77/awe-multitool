@@ -480,6 +480,7 @@ public static class Gr2ModelBuilder
                 skeleton,
                 out var vertices,
                 out var vertexSkin,
+                out var sourceSkin,
                 out var requiresSkin,
                 out var rigidBone, context))
         {
@@ -529,7 +530,8 @@ public static class Gr2ModelBuilder
             var materialIndex = context.MaterialIndex(material);
             // Native primitives own each material group's vertex and complete-influence buffers,
             // even though the prepared source and lazy compatibility copy share their vertex arrays.
-            context.ReserveGeometry(checked(512L * vertices.Length + 8L * indexCount));
+            // The tagged factory also retains four original weight bytes beside its int/Float32 lanes.
+            context.ReserveGeometry(checked((sourceSkin is null ? 512L : 516L) * vertices.Length + 8L * indexCount));
             var groupIndices = indices.AsSpan(firstIndex, indexCount).ToArray();
             result.Primitives.Add(new ModelPrimitive
             {
@@ -537,7 +539,8 @@ public static class Gr2ModelBuilder
                 MaterialIndex = materialIndex,
                 Vertices = vertices,
                 Indices = groupIndices,
-                VertexSkin = vertexSkin
+                VertexSkin = vertexSkin,
+                Granny2SkinSource = sourceSkin
             });
         }
 
@@ -550,6 +553,7 @@ public static class Gr2ModelBuilder
     /// <param name="meshName">The mesh label used in failures.</param><param name="source">Borrowed typed vertex rows.</param>
     /// <param name="boneBindings">Optional mesh-local bone names.</param><param name="skeleton">Resolved model palette.</param>
     /// <param name="vertices">Owned unchanged source vertices.</param><param name="vertexSkin">Owned normalized bindings or null for rigid geometry.</param>
+    /// <param name="sourceSkin">Owned original byte weights and complete mapped slots, independent of normalized bindings.</param>
     /// <param name="requiresSkin">Whether the declared layout requires a skin.</param><param name="rigidBone">The resolved rigid attachment, when applicable.</param>
     /// <param name="context">Cancellation and allocation admission.</param>
     /// <returns>Whether the existing layout and palette can produce usable vertices.</returns>
@@ -560,6 +564,7 @@ public static class Gr2ModelBuilder
         SkeletonData? skeleton,
         out ModelVertex[] vertices,
         out IReadOnlyList<ModelVertexSkin>? vertexSkin,
+        out ModelGranny2SkinSource? sourceSkin,
         out bool requiresSkin,
         out int? rigidBone, BuildContext context)
     {
@@ -583,10 +588,15 @@ public static class Gr2ModelBuilder
                 $"Mesh '{meshName}' has unsupported vertex stride {stride}.");
         }
 
-        context.ReserveGeometry(192L * source.Count);
+        // The original and immutable copied four-slot source buffers coexist during preparation.
+        context.ReserveGeometry((skinnedLayout ? 232L : 192L) * source.Count);
         var bytes = source.ReadRaw().Span;
         vertices = new ModelVertex[source.Count];
         ModelVertexSkin[]? skin = null;
+        int[]? sourceJoints = null;
+        byte[]? sourceWeights = null;
+        sourceSkin = null;
+        var unmappedSourceVertex = -1;
         var palette = BonePalette(boneBindings, skeleton);
         requiresSkin = skinnedLayout;
         rigidBone = null;
@@ -610,6 +620,8 @@ public static class Gr2ModelBuilder
             }
 
             skin = new ModelVertexSkin[source.Count];
+            sourceJoints = new int[checked(source.Count * 4)];
+            sourceWeights = new byte[sourceJoints.Length];
         }
 
         for (var vertex = 0; vertex < vertices.Length; vertex++)
@@ -637,9 +649,40 @@ public static class Gr2ModelBuilder
                 vertexSkin = null;
                 return false;
             }
+            if (unmappedSourceVertex < 0 && !TryReadSourceSkin(row, weights!, boneIndices!, palette!,
+                    sourceJoints!.AsSpan(vertex * 4, 4), sourceWeights!.AsSpan(vertex * 4, 4)))
+                unmappedSourceVertex = vertex;
         }
 
         vertexSkin = skin;
+        if (skin is not null)
+        {
+            if (unmappedSourceVertex >= 0)
+                context.NativePreviewLimitations.Add($"Mesh '{meshName}' vertex {unmappedSourceVertex} has an unmapped original Granny 2 skin slot, including zero-weight slots; only its historical projected skin is available.");
+            else
+                sourceSkin = new ModelGranny2SkinSource(sourceJoints, sourceWeights, context.CancellationToken);
+        }
+        return true;
+    }
+
+    /// <summary>Retains every original slot without applying the independent legacy skin projection.</summary>
+    /// <param name="row">One bounds-checked source vertex row.</param>
+    /// <param name="weights">The verified four-byte normalized-unsigned source member.</param>
+    /// <param name="indices">The verified four-byte unsigned joint member.</param>
+    /// <param name="palette">The unchanged mesh-binding to skeleton-bone mapping.</param>
+    /// <param name="sourceJoints">Four private destination slots; partial writes are never published after failure.</param>
+    /// <param name="sourceWeights">Four private destination bytes in unchanged source order.</param>
+    /// <returns>Whether all four original slots have valid mappings, including those with zero weight.</returns>
+    private static bool TryReadSourceSkin(ReadOnlySpan<byte> row, Gr2TypeMember weights, Gr2TypeMember indices,
+        int[] palette, Span<int> sourceJoints, Span<byte> sourceWeights)
+    {
+        for (var lane = 0; lane < 4; lane++)
+        {
+            var paletteIndex = row[indices.ObjectOffset + lane];
+            if (paletteIndex >= (uint)palette.Length || palette[paletteIndex] < 0) return false;
+            sourceJoints[lane] = palette[paletteIndex];
+            sourceWeights[lane] = row[weights.ObjectOffset + lane];
+        }
         return true;
     }
 

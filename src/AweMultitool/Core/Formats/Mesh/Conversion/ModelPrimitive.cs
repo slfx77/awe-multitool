@@ -19,6 +19,10 @@ public sealed class ModelPrimitive
     /// </summary>
     public IReadOnlyList<ModelVertexSkin>? VertexSkin { get; init; }
 
+    /// <summary>Original Granny 2 byte influences retained separately from the legacy normalized skin projection.</summary>
+    /// <remarks>Native source composition consumes these immutable rows; legacy copies continue using <see cref="VertexSkin" />.</remarks>
+    internal ModelGranny2SkinSource? Granny2SkinSource { get; init; }
+
     /// <summary>
     ///     Vertex position deltas from the rest pose, one array per animation frame after the first.
     ///     Each inner array runs parallel to <see cref="Vertices" />.

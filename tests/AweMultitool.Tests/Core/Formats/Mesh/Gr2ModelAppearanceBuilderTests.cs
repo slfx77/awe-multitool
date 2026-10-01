@@ -61,25 +61,48 @@ public sealed class Gr2ModelAppearanceBuilderTests
             Assert.Equal(retainedSource[index], actual.NativeStates[index].CopyRawContent());
     }
 
-    /// <summary>Every stored byte lane contributes before duplicate joints merge and weights normalize.</summary>
+    /// <summary>Native skinning retains every ordered byte lane while the independent legacy projection still merges and normalizes.</summary>
     [Fact]
     public void FourStoredWeightLanesRetainPaletteAndDuplicateJointBehavior()
     {
         var source = FourLaneModel();
-        var expected = Legacy(FourLaneModel());
+        var parts = Assert.IsType<Gr2PreparedModel>(Gr2ModelBuilder.PrepareModel(FourLaneModel(), "model",
+            cancellationToken: TestContext.Current.CancellationToken));
+        var legacy = parts.ToLegacyDocument(TestContext.Current.CancellationToken);
+        var legacyBindings = Assert.IsAssignableFrom<IReadOnlyList<ModelVertexSkin>>(
+            Assert.Single(Assert.Single(legacy.Meshes).Primitives).VertexSkin);
+        var expected = Native(legacy);
         var actual = Build(source);
-        AssertAppearance(expected, actual);
-        var influences = Assert.Single(Assert.Single(actual.Meshes).Primitives).SkinInfluences!;
+        SceneValidation.ValidatePose(actual, TestContext.Current.CancellationToken);
+        var before = Assert.Single(Assert.Single(expected.Meshes).Primitives);
+        var after = Assert.Single(Assert.Single(actual.Meshes).Primitives);
+        Assert.Equal(before.Vertices, after.Vertices);
+        Assert.Equal(before.Indices, after.Indices);
+        Assert.Equal(before.MaterialIndex, after.MaterialIndex);
+        var influences = Assert.IsType<SceneSkinInfluences>(after.SkinInfluences);
+        Assert.Equal(4, influences.InfluencesPerVertex);
+        var rawWeights = Assert.IsAssignableFrom<IReadOnlyList<byte>>(influences.Granny2FourWeightBytes);
+        ReadOnlySpan<int> expectedJoints = [1, 0, 1, 0];
+        ReadOnlySpan<byte> expectedWeights = [64, 32, 16, 8];
+        ReadOnlySpan<int> expectedBits = [0x3e808081, 0x3e008081, 0x3d808081, 0x3d008081];
         for (var vertex = 0; vertex < 3; vertex++)
         {
             var offset = vertex * influences.InfluencesPerVertex;
-            Assert.Equal(1, influences.JointIndices[offset]);
-            Assert.Equal(0, influences.JointIndices[offset + 1]);
-            Assert.Equal(2f / 3, influences.Weights[offset], 6);
-            Assert.Equal(1f / 3, influences.Weights[offset + 1], 6);
+            for (var slot = 0; slot < 4; slot++)
+            {
+                Assert.Equal(expectedJoints[slot], influences.JointIndices[offset + slot]);
+                Assert.Equal(expectedWeights[slot], rawWeights[offset + slot]);
+                Assert.Equal(expectedBits[slot], BitConverter.SingleToInt32Bits(influences.Weights[offset + slot]));
+            }
+            Assert.Equal(new Vector4(1, 0, 0, 0), legacyBindings[vertex].Joints);
+            Assert.Equal(2f / 3, legacyBindings[vertex].Weights.X, 6);
+            Assert.Equal(1f / 3, legacyBindings[vertex].Weights.Y, 6);
+            Assert.Equal(0f, legacyBindings[vertex].Weights.Z);
+            Assert.Equal(0f, legacyBindings[vertex].Weights.W);
         }
+        var retainedPositions = Positions(actual);
         ClearPayloads(source);
-        AssertPositions(Positions(expected), Positions(actual));
+        AssertPositions(retainedPositions, Positions(actual));
     }
 
     /// <summary>Sparse root transforms and quadratic shear retain native curves, explicit clip identity and backward seeking.</summary>

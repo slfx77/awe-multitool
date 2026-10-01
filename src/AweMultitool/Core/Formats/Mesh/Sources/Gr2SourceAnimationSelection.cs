@@ -72,8 +72,8 @@ internal sealed class Gr2SourceAnimationSelection
             ? "This original root animation ordinal was explicitly selected and its supported channels are represented in typed animation."
             : $"This original root animation ordinal was not selected ({selection}); its source bytes remain in native sections, without typed animation or an export-fidelity claim.";
         var evidence = count is { } declared
-            ? FormattableString.Invariant($"Original model declares {declared} embedded root animation(s); selection is {selection}; {selectedClipCount} selected typed clip(s).")
-            : FormattableString.Invariant($"Original model's embedded animation count is unknown because the root declaration is unsupported or invalid; selection is {selection}; {selectedClipCount} selected typed clip(s).");
+            ? string.Create(CultureInfo.InvariantCulture, $"Original model declares {declared} embedded root animation(s); selection is {selection}; {selectedClipCount} selected typed clip(s).")
+            : string.Create(CultureInfo.InvariantCulture, $"Original model's embedded animation count is unknown because the root declaration is unsupported or invalid; selection is {selection}; {selectedClipCount} selected typed clip(s).");
         SceneDiagnostic? diagnostic = null;
         if (count is null)
             diagnostic = new SceneDiagnostic("awt.gr2.animation-declaration-unresolved", DocumentText.Raw(evidence +
@@ -101,9 +101,12 @@ internal sealed class Gr2SourceAnimationSelection
     /// <summary>Classifies only the independently declared root clip rows added by this capture.</summary>
     /// <param name="identity">An original census identity, never a clip display name.</param>
     /// <returns>The selected/native-only clip disposition, or null for existing container rows.</returns>
-    internal ModelSourceClassification? Classify(string identity) => identity.StartsWith(ClipPrefix, StringComparison.Ordinal)
-        ? new ModelSourceClassification(identity, _own ? ModelSourceCoverageKind.Typed : ModelSourceCoverageKind.NativeOnly, _clipReason)
-        : null;
+    internal ModelSourceClassification? Classify(string identity)
+    {
+        if (!identity.StartsWith(ClipPrefix, StringComparison.Ordinal)) return null;
+        var kind = _own ? ModelSourceCoverageKind.Typed : ModelSourceCoverageKind.NativeOnly;
+        return new ModelSourceClassification(identity, kind, _clipReason);
+    }
 
     /// <summary>Reads only a unique root array header; absent means zero and unsupported declarations remain unknown.</summary>
     /// <param name="tree">The bounded, already parsed root; referenced clip types are deliberately not resolved.</param>

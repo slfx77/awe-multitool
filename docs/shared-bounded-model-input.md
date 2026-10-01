@@ -25,8 +25,11 @@ borrowed ownership across three paired trials. Allocated reader bytes fall from
 This is allocation measurement, not peak memory or a timing benchmark. The probe
 uses an explicit 1 GiB threshold; normal compilation retains 4 GiB admission.
 
-Next: normal test-only Full build of the corrected fixture and its four cases,
-then the Windows application build. Do not rerun unchanged passing reader suites
+Follow-up `ModelInstancesPortable01` builds AWE runtime `9e3bfc2a` with zero
+warnings/errors, including a separate imported-GLB placement-count repair. Its
+test build times out before compilation at 4 GiB admission. Next: normal Full
+AWE.Tests build, the corrected input and new placement-count cases, then the
+Windows application build. See [placement-count scope](shared-model-instance-counts.md). Do not rerun unchanged passing reader suites
 or expand the abandoned Fast-profile workaround. No UI layout change or new GUI
 capture is claimed here; latest actual screenshots remain in canonical Shared
 `docs/awe-visual-review-20260930.html#native-commands`.

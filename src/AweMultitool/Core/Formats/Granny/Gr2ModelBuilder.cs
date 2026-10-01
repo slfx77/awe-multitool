@@ -198,7 +198,8 @@ public static class Gr2ModelBuilder
         return new Gr2PreparedModel(name, sourceIdentity, animationSourceIdentity, context.Nodes, context.Skins,
             context.Meshes, context.Materials, context.Textures, context.Scenes, context.SkeletalAnimations,
             context.ExtrasJson, context.Diagnostics, context.RequiresLegacyBindExport, context.NativePreviewLimitations,
-            inspection?.Images, inspection?.Materials, inspection?.NativeStates, context.UnresolvedMaterials);
+            inspection?.Images, inspection?.Materials, inspection?.NativeStates, context.UnresolvedMaterials,
+            context.RetainedRigs);
     }
 
     /// <summary>Prepares one model's indexed placement, rigid attachments and optional skeleton through the existing rules.</summary>
@@ -325,7 +326,109 @@ public static class Gr2ModelBuilder
             context.ExtrasJson = GrannyBindCompatibility.RecordPlacement(context.ExtrasJson, placementIndex,
                 placementTransform, legacyPlacement);
         }
+        if (skeleton is not null && skeletonNodes is not null)
+            RetainRig(context, skeleton, skeletonNodes, modelIndex, placementIndex, placementTransform, sourcePlacement);
         return placementIndex;
+    }
+
+    /// <summary>Retains one original hierarchy beside the unchanged split rig, using exact prepared indices.</summary>
+    /// <param name="context">The bounded transient owner.</param>
+    /// <param name="skeleton">Original bones and untouched stored inverse candidates.</param>
+    /// <param name="nodes">Exact compatibility helper and palette identities.</param>
+    /// <param name="modelIndex">The original model ordinal.</param>
+    /// <param name="placementIndex">The completed outer model node.</param>
+    /// <param name="placement">The separate compatibility placement matrix.</param>
+    /// <param name="sourcePlacement">Original placement components, or null for an absent identity placement.</param>
+    private static void RetainRig(BuildContext context, SkeletonData skeleton, SkeletonNodes nodes, int modelIndex,
+        int placementIndex, Matrix4x4 placement, TransformData? sourcePlacement)
+    {
+        context.ReserveGeometry(512L * skeleton.Bones.Length);
+        var bones = new Gr2RetainedBone[skeleton.Bones.Length];
+        for (var index = 0; index < bones.Length; index++)
+        {
+            context.CancellationToken.ThrowIfCancellationRequested();
+            var bone = skeleton.Bones[index];
+            var raw = new SceneGrannySrt(bone.Transform.Translation, bone.Transform.RawRotation,
+                Matrix4x4.Transpose(bone.Transform.ScaleShear));
+            bones[index] = new Gr2RetainedBone(index, bone.Name, bone.AuthoredName, bone.OriginalParent, bone.Parent,
+                nodes.AnimatedBoneNodeIndices[index], nodes.SkinJointNodeIndices[index], raw,
+                unchecked((SceneGranny2TransformComponents)bone.Transform.OriginalFlags), bone.StoredInverse);
+        }
+        var clips = RetainClips(context, skeleton, bones);
+        var rawPlacement = sourcePlacement is null
+            ? new SceneGranny2Frame(SceneGrannySrt.Identity, SceneGranny2TransformComponents.None, SceneGranny2Precision.Pc24)
+            : sourcePlacement.RawFrame;
+        context.CancellationToken.ThrowIfCancellationRequested();
+        context.RetainedRigs.Add(new Gr2RetainedRig(modelIndex, skeleton.Name, nodes.SkinIndex, placementIndex,
+            placement, SceneGranny2Precision.Pc24, bones, clips, rawPlacement, sourcePlacement?.RawFrameLimitation));
+    }
+
+    /// <summary>Preserves source ordinals and every exact name binding, including empty and duplicate tracks.</summary>
+    /// <param name="context">The bounded source-animation owner.</param>
+    /// <param name="skeleton">The same unambiguous exact-name lookup used by compatibility preparation.</param>
+    /// <param name="bones">Original complete raw target frames.</param>
+    /// <returns>Owned source-order clips having an exactly matching skeleton group.</returns>
+    private static List<Gr2RetainedClip> RetainClips(BuildContext context, SkeletonData skeleton,
+        Gr2RetainedBone[] bones)
+    {
+        var clips = new List<Gr2RetainedClip>();
+        for (var clipIndex = 0; clipIndex < context.SourceAnimations.Count; clipIndex++)
+        {
+            context.CancellationToken.ThrowIfCancellationRequested();
+            var source = context.SourceAnimations[clipIndex];
+            var tracks = new List<Gr2RetainedTrack>();
+            var matched = false;
+            for (var groupIndex = 0; groupIndex < source.TrackGroups.Count; groupIndex++)
+            {
+                context.CancellationToken.ThrowIfCancellationRequested();
+                var group = source.TrackGroups[groupIndex];
+                if (!StringComparer.Ordinal.Equals(group.Name, skeleton.Name)) continue;
+                matched = true;
+                for (var trackIndex = 0; trackIndex < group.TransformTracks.Count; trackIndex++)
+                {
+                    context.CancellationToken.ThrowIfCancellationRequested();
+                    var track = group.TransformTracks[trackIndex];
+                    if (track.Name is not { } name || !skeleton.UniqueNames.TryGetValue(name, out var bone)) continue;
+                    tracks.Add(RetainTrack(context, source, group, track, bones[bone], groupIndex, trackIndex));
+                }
+            }
+            if (!matched) continue;
+            context.ReserveAnimation(1024L + 32L * tracks.Count);
+            clips.Add(new Gr2RetainedClip(clipIndex, source.Source, source.Name, source.Duration, source.TimeStep, tracks));
+        }
+        return clips;
+    }
+
+    /// <summary>Copies raw controls under an explicit policy, retaining admission failures without changing legacy output.</summary>
+    /// <param name="context">The aggregate animation allocation allowance.</param>
+    /// <param name="clip">The original source timing.</param>
+    /// <param name="group">The original independent group placement.</param>
+    /// <param name="track">The exactly matched source track, including an all-empty track.</param>
+    /// <param name="bone">The exact original target and raw bind frame.</param>
+    /// <param name="groupIndex">The original group ordinal.</param>
+    /// <param name="trackIndex">The original transform-track ordinal.</param>
+    /// <returns>An immutable retained binding or an explicit raw-preparation limitation.</returns>
+    private static Gr2RetainedTrack RetainTrack(BuildContext context, Gr2AnimationClip clip,
+        Gr2AnimationTrackGroup group, Gr2TransformTrack track, Gr2RetainedBone bone, int groupIndex, int trackIndex)
+    {
+        context.ReserveAnimation(1024L + 128L * (track.PositionCurve.KnotCount +
+            (long)track.OrientationCurve.KnotCount + track.ScaleShearCurve.KnotCount));
+        SceneGranny2SrtCurve? curve = null;
+        string? limitation = null;
+        try
+        {
+            // See Gr2RetainedRig.PrecisionEvidence: explicit prepared policies qualified against the retained LCP DLL,
+            // not an inference from a GR2 revision or a default for other games.
+            curve = Gr2SrtCurvePreparation.Create(track, bone.BindTransform, clip.Duration,
+                SceneGranny2Precision.Pc53, SceneGranny2Precision.Pc24, context.CancellationToken);
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidDataException or
+            NotSupportedException or ArithmeticException)
+        {
+            limitation = $"{clip.Source}: group {groupIndex}, track {trackIndex}, bone {bone.BoneIndex}: {exception.Message}";
+        }
+        return new Gr2RetainedTrack(bone.BoneIndex, groupIndex, trackIndex, group.Name, track.Name!,
+            group.InitialPlacement, curve, limitation, group.RawInitialPlacement, group.RawInitialPlacementLimitation);
     }
 
     /// <summary>Prepares original material groups over one shared vertex domain without changing topology or palette interpretation.</summary>
@@ -707,7 +810,8 @@ public static class Gr2ModelBuilder
                 ambiguous.Add(boneName);
             }
 
-            var parent = RequiredMember(bone, "ParentIndex").ReadInt32();
+            var originalParent = RequiredMember(bone, "ParentIndex").ReadInt32();
+            var parent = originalParent;
             if (parent == index)
             {
                 parent = -1;
@@ -721,7 +825,7 @@ public static class Gr2ModelBuilder
 
             var transform = ReadTransform(RequiredMember(bone, "Transform"));
             var storedInverse = ReadMatrix(RequiredMember(bone, "InverseWorldTransform"));
-            bones[index] = new BoneData(boneName, authoredName, parent, transform, storedInverse);
+            bones[index] = new BoneData(boneName, authoredName, parent, transform, storedInverse, originalParent);
         }
 
         foreach (var name in ambiguous)
@@ -1367,7 +1471,8 @@ public static class Gr2ModelBuilder
         }
 
         var bytes = member.ReadRaw().Span;
-        var flags = respectFlags ? BinaryPrimitives.ReadUInt32LittleEndian(bytes) : 7;
+        var originalFlags = BinaryPrimitives.ReadUInt32LittleEndian(bytes);
+        var flags = respectFlags ? originalFlags : 7;
         var translation = (flags & 1) != 0 ? new Vector3(F32(bytes, 4), F32(bytes, 8), F32(bytes, 12)) : Vector3.Zero;
         var rawRotation = (flags & 2) != 0 ? new Quaternion(
             F32(bytes, 16), F32(bytes, 20), F32(bytes, 24), F32(bytes, 28)) : Quaternion.Identity;
@@ -1384,7 +1489,17 @@ public static class Gr2ModelBuilder
         var rotation = NormalizeOrIdentity(rawRotation);
         var matrix = scaleShear * Matrix4x4.CreateFromQuaternion(rotation) *
                      Matrix4x4.CreateTranslation(translation);
-        return new TransformData(translation, rotation, scaleShear, matrix);
+        SceneGranny2Frame? rawFrame = null;
+        string? rawLimitation = null;
+        try
+        {
+            rawFrame = Gr2SrtCurvePreparation.ReadFrame(bytes, SceneGranny2Precision.Pc24);
+        }
+        catch (ArgumentException exception)
+        {
+            rawLimitation = $"Original transform '{member.Definition.Name}' cannot form a native frame: {exception.Message}";
+        }
+        return new TransformData(translation, rotation, scaleShear, matrix, rawRotation, originalFlags, rawFrame, rawLimitation);
     }
 
     private static Matrix4x4 ReadMatrix(Gr2ObjectMember member)
@@ -1645,6 +1760,8 @@ public static class Gr2ModelBuilder
         public List<ModelScene> Scenes { get; } = [];
         /// <summary>Gets prepared native and compatibility channels.</summary>
         public List<ModelSkeletalAnimation> SkeletalAnimations { get; } = [];
+        /// <summary>Gets original complete Granny 2 sources without compatibility helper-node interpretation.</summary>
+        public List<Gr2RetainedRig> RetainedRigs { get; } = [];
         /// <summary>Gets existing immutable source diagnostic rows.</summary>
         public List<SceneDiagnostic> Diagnostics { get; } = [];
         /// <summary>Gets or sets existing source compatibility metadata.</summary>
@@ -2041,11 +2158,16 @@ public static class Gr2ModelBuilder
         string? AuthoredName,
         int Parent,
         TransformData Transform,
-        Matrix4x4 StoredInverse);
+        Matrix4x4 StoredInverse,
+        int OriginalParent);
 
     private sealed record TransformData(
         Vector3 Translation,
         Quaternion Rotation,
         Matrix4x4 ScaleShear,
-        Matrix4x4 Matrix);
+        Matrix4x4 Matrix,
+        Quaternion RawRotation,
+        uint OriginalFlags,
+        SceneGranny2Frame? RawFrame,
+        string? RawFrameLimitation);
 }

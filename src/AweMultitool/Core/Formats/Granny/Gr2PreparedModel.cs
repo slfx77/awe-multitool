@@ -28,6 +28,7 @@ internal sealed class Gr2PreparedModel
     /// <param name="sourceMaterials">Inspection-only surfaces in the same indices as materials.</param>
     /// <param name="nativeStates">Owned original-address and constituent mappings.</param>
     /// <param name="unresolvedMaterials">Conversion-only material overrides keyed by exact prepared slot, retaining failed authored texture preparation.</param>
+    /// <param name="retainedRigs">Original Granny 2 frames and controls, independent of the compatibility split rig.</param>
     /// <exception cref="ArgumentException">Inspection collections are incomplete, or unresolved overrides have invalid slots, labels or requirements.</exception>
     internal Gr2PreparedModel(string name, string? sourceIdentity, string? animationSourceIdentity,
         IEnumerable<ModelNode> nodes, IEnumerable<ModelSkin> skins, IEnumerable<ModelMesh> meshes,
@@ -36,7 +37,8 @@ internal sealed class Gr2PreparedModel
         IEnumerable<SceneDiagnostic> diagnostics, bool requiresLegacyBindExport,
         IEnumerable<string> nativePreviewLimitations, IEnumerable<SceneImage>? sourceImages = null,
         IEnumerable<SceneMaterial>? sourceMaterials = null, IEnumerable<SceneNativeState>? nativeStates = null,
-        IReadOnlyDictionary<int, SceneMaterial>? unresolvedMaterials = null)
+        IReadOnlyDictionary<int, SceneMaterial>? unresolvedMaterials = null,
+        IEnumerable<Gr2RetainedRig>? retainedRigs = null)
     {
         Name = name;
         SourceIdentity = sourceIdentity;
@@ -48,6 +50,7 @@ internal sealed class Gr2PreparedModel
         Textures = Array.AsReadOnly(textures.ToArray());
         Scenes = Array.AsReadOnly(scenes.ToArray());
         SkeletalAnimations = Array.AsReadOnly(skeletalAnimations.ToArray());
+        RetainedRigs = Array.AsReadOnly(retainedRigs?.ToArray() ?? []);
         ExtrasJson = extrasJson;
         Diagnostics = Array.AsReadOnly(diagnostics.ToArray());
         RequiresLegacyBindExport = requiresLegacyBindExport;
@@ -96,6 +99,8 @@ internal sealed class Gr2PreparedModel
     internal IReadOnlyList<ModelScene> Scenes { get; }
     /// <summary>Gets exact and historical animation channels in original prepared order.</summary>
     internal IReadOnlyList<ModelSkeletalAnimation> SkeletalAnimations { get; }
+    /// <summary>Original owned rigs and exact bindings, retained without changing legacy document output.</summary>
+    internal IReadOnlyList<Gr2RetainedRig> RetainedRigs { get; }
     /// <summary>Gets existing compatibility provenance without replacing source matrices.</summary>
     internal string? ExtrasJson { get; }
     /// <summary>Gets immutable source diagnostic rows.</summary>

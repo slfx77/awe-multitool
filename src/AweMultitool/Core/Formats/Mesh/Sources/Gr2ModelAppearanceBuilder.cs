@@ -15,7 +15,7 @@ namespace AweMultitool.Core.Formats.Mesh.Sources;
 internal static class Gr2ModelAppearanceBuilder
 {
     /// <summary>Invalidates cached appearance when embedded texture decoding or material preparation changes.</summary>
-    internal const string Profile = "awt-gr2-appearance-bink-textures-v2-authored-palette-v1";
+    internal const string Profile = "awt-gr2-appearance-bink-textures-v3-source-srt";
 
     /// <summary>Builds a native appearance from one borrowed model tree and optional semantic animation clips.</summary>
     /// <param name="model">The original parsed model, borrowed until preparation returns.</param>
@@ -204,16 +204,14 @@ internal static class Gr2ModelAppearanceBuilder
             }
             meshes.Add(new SceneMesh(mesh.Name, primitives));
         }
-        var nodes = parts.Nodes.Select(node => ModelRigPreparation.Node(node, true)).ToArray();
-        var skins = parts.Skins.Select(skin => ModelRigPreparation.Skin(skin, cancellationToken)).ToArray();
-        var animations = ModelRigPreparation.SkeletalAnimations(parts.SkeletalAnimations, false, cancellationToken);
-        var scenes = parts.Scenes.Select(scene => new SceneDefinition(scene.Name, scene.RootNodeIndices)).ToArray();
+        var (nodes, skins, animations, scenes) = Gr2NativeSrtRig.Prepare(parts, cancellationToken);
         var extras = parts.ExtrasJson is { } json ? JsonNode.Parse(json) as JsonObject
             ?? throw new InvalidDataException("Model source metadata must be an object.") : new JsonObject();
         extras.Add("aweGr2AppearanceProfile", Profile);
+        extras.Add("aweGr2PrecisionEvidence", Gr2RetainedRig.PrecisionEvidence);
         if (parts.AnimationSourceIdentity is { } animationIdentity) extras.Add("aweAnimationSource", animationIdentity);
         var diagnostics = parts.Diagnostics.Concat([new SceneDiagnostic("awt.gr2.derived-appearance", DocumentText.Raw(
-            "Prepared appearance preserves the existing model placements, exact rigs, selected animation and external-first texture rules. Original encoded sections and parsed tables remain separate; unparsed header and gap bytes are not reconstructed."))]);
+            "Prepared appearance retains original bone frames, authored inverse binds and selected noncycling source curves. Outer presentation placements, vertex-weight preparation and external-first texture rules remain separate from native pose arithmetic. Original encoded sections and parsed tables remain separate; unparsed header and gap bytes are not reconstructed."))]);
         var result = new ModelDocument("Granny2", parts.Name, scenes, nodes, meshes, materials, parts.SourceImages ?? images.Images,
             samplers, animations, sourceIdentity: parts.SourceIdentity, skins: skins, extrasJson: extras.ToJsonString(),
             units: SceneUnits.Unknown, sourceBasis: new SceneSourceBasis(Vector3.UnitY, Vector3.UnitZ,

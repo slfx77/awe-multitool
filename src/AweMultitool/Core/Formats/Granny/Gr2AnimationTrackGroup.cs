@@ -1,4 +1,5 @@
 using System.Numerics;
+using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Core.Formats.Granny;
 
@@ -6,4 +7,11 @@ namespace AweMultitool.Core.Formats.Granny;
 internal sealed record Gr2AnimationTrackGroup(
     string? Name,
     Matrix4x4 InitialPlacement,
-    IReadOnlyList<Gr2TransformTrack> TransformTracks);
+    IReadOnlyList<Gr2TransformTrack> TransformTracks)
+{
+    /// <summary>Original placement values before normalization or flag-based identity substitution.</summary>
+    internal SceneGranny2Frame? RawInitialPlacement { get; init; }
+
+    /// <summary>Explicit retained-frame refusal, independent of the existing compatibility matrix.</summary>
+    internal string? RawInitialPlacementLimitation { get; init; }
+}

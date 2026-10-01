@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Numerics;
+using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Core.Formats.Granny;
 
@@ -93,25 +94,53 @@ internal static class Gr2AnimationReader
 
         var name = ReadString(value["Name"], indexedPath);
         var groupPath = $"{clipPath}/{PathSegment("group", groupIndex, name)}";
+        var placement = ReadInitialPlacement(value, groupPath, out var rawPlacement, out var rawLimitation);
         return new Gr2AnimationTrackGroup(
             name,
-            ReadInitialPlacement(value, groupPath),
+            placement,
             ReadObjects(
                 value["TransformTracks"],
                 $"{groupPath}/TransformTracks",
-                (track, index) => ReadTransformTrack(track, index, groupPath)));
+                (track, index) => ReadTransformTrack(track, index, groupPath)))
+        {
+            RawInitialPlacement = rawPlacement,
+            RawInitialPlacementLimitation = rawLimitation
+        };
     }
 
-    private static Matrix4x4 ReadInitialPlacement(Gr2Object value, string groupPath)
+    /// <summary>Preserves the compatibility placement and separately retains original native components when qualified.</summary>
+    /// <param name="value">The existing reflected track group.</param>
+    /// <param name="groupPath">The original diagnostic identity.</param>
+    /// <param name="rawPlacement">Original components, or null on explicit native retention refusal.</param>
+    /// <param name="rawLimitation">The native retention refusal, without changing legacy acceptance.</param>
+    /// <returns>The unchanged compatibility placement matrix.</returns>
+    private static Matrix4x4 ReadInitialPlacement(Gr2Object value, string groupPath,
+        out SceneGranny2Frame? rawPlacement, out string? rawLimitation)
     {
+        rawPlacement = null;
+        rawLimitation = null;
         var member = FindMember(value, "InitialPlacement");
-        if (member is null || member.Definition.Type != Gr2MemberType.Transform ||
-            member.Definition.Size != 68)
+        if (member is null)
         {
+            rawPlacement = new SceneGranny2Frame(SceneGrannySrt.Identity, SceneGranny2TransformComponents.None,
+                SceneGranny2Precision.Pc24);
+            return Matrix4x4.Identity;
+        }
+        if (member.Definition.Type != Gr2MemberType.Transform || member.Definition.Size != 68)
+        {
+            rawLimitation = $"{groupPath}: original group placement has an unsupported reflected layout.";
             return Matrix4x4.Identity;
         }
 
         var bytes = member.ReadRaw().Span;
+        try
+        {
+            rawPlacement = Gr2SrtCurvePreparation.ReadFrame(bytes, SceneGranny2Precision.Pc24);
+        }
+        catch (ArgumentException exception)
+        {
+            rawLimitation = $"{groupPath}: original group placement cannot form a native frame: {exception.Message}";
+        }
         var flags = BinaryPrimitives.ReadUInt32LittleEndian(bytes);
         var translation = Vector3.Zero;
         var rotation = Quaternion.Identity;

@@ -49,6 +49,10 @@ public sealed class Granny2StaticCorpusWriterTests(TestPaths paths)
         var source = await ReadAsync(build, path, output, options, token);
         Assert.Empty(source.Animations);
         Assert.Contains(source.Nodes, static node => node.Granny2Transform is not null);
+        var rigidNode = Assert.Single(source.Nodes, static node => node.RigidSkinBinding is not null);
+        var rigidBinding = Assert.IsType<SceneRigidSkinBinding>(rigidNode.RigidSkinBinding);
+        Assert.Null(rigidNode.SkinIndex);
+        Assert.True(rigidNode.LocalTransform.IsIdentity);
         Assert.Equal(SourceHash, source.SourceProvenance!.Sha256);
         Assert.Equal(1, source.Units!.MetersPerUnit);
         Assert.Equal(Vector3.UnitY, source.SourceBasis!.Up);
@@ -82,6 +86,12 @@ public sealed class Granny2StaticCorpusWriterTests(TestPaths paths)
         Assert.NotNull(written.Material);
         Assert.True(written.Material.Unlit);
         var retained = graph.Extras["multitoolGranny2StaticSources"]!;
+        Assert.Equal(2, retained["version"]!.GetValue<int>());
+        var retainedBinding = Assert.Single(retained["rigidBindings"]!.AsArray())!;
+        Assert.Equal(rigidBinding.SkinIndex, retainedBinding["sourceSkin"]!.GetValue<int>());
+        Assert.Equal(rigidBinding.JointIndex, retainedBinding["jointIndex"]!.GetValue<int>());
+        Assert.Equal(source.Skins[rigidBinding.SkinIndex].JointNodeIndices[rigidBinding.JointIndex],
+            retainedBinding["jointNode"]!.GetValue<int>());
         Assert.Equal("sourceMetadataOnly", retained["execution"]!.GetValue<string>());
         Assert.Equal(0, retained["sourceAnimationCount"]!.GetValue<int>());
         Assert.Equal(source.Nodes.Count(static node => node.Granny2Transform is not null),

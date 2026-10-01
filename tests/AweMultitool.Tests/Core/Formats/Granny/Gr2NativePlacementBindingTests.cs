@@ -34,12 +34,42 @@ public sealed class Gr2NativePlacementBindingTests
         }
     }
 
+    /// <summary>Original rigid bindings select their exact palette through the reader, adapter and animated pose.</summary>
+    [Fact]
+    public void RigidReaderBindingPublishesTheSelectedCompositeWithoutVertexWeights()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var document = Build(Matrix4x4.Identity, skinned: false);
+        var rigid = Assert.Single(document.Nodes, static node => node.RigidSkinBinding is not null);
+        var binding = Assert.IsType<SceneRigidSkinBinding>(rigid.RigidSkinBinding);
+        Assert.Equal(new SceneRigidSkinBinding(0, 1), binding);
+        Assert.Null(rigid.SkinIndex);
+        Assert.True(rigid.LocalTransform.IsIdentity);
+        var meshIndex = Assert.IsType<int>(rigid.MeshIndex);
+        Assert.All(document.Meshes[meshIndex].Primitives, static primitive => Assert.Null(primitive.SkinInfluences));
+        var rigidIndex = document.Nodes.ToList().IndexOf(rigid);
+        var joint = document.Skins[binding.SkinIndex].JointNodeIndices[binding.JointIndex];
+        Assert.Contains(rigidIndex, document.Nodes[joint].Children);
+        var evaluator = ScenePoseEvaluator.CreateSourceSpace(document, token);
+        var pose = evaluator.CreateWorkspace(document.DefaultSceneIndex, token);
+        foreach (var time in new[] { 0f, .5f, 2f, .25f, 0f })
+        {
+            evaluator.EvaluateClip(pose, 0, time, token);
+            Gr2RetainedRigFixture.AssertMatrixBits(pose.GetSkinMatrices(binding.SkinIndex).Span[binding.JointIndex],
+                pose.WorldMatrices.Span[rigidIndex]);
+        }
+        evaluator.EvaluateRest(pose, token);
+        Gr2RetainedRigFixture.AssertMatrixBits(pose.GetSkinMatrices(binding.SkinIndex).Span[binding.JointIndex],
+            pose.WorldMatrices.Span[rigidIndex]);
+    }
+
     /// <summary>Builds the actual native scene from encoded group data and an independently sheared model placement.</summary>
     /// <param name="placement">The authored group placement, preserved by the production animation reader.</param>
+    /// <param name="skinned">Whether the reflected mesh uses byte influences instead of a single rigid bone binding.</param>
     /// <returns>An owned native model with one complete selected source clip.</returns>
-    private static ModelDocument Build(Matrix4x4 placement)
+    private static ModelDocument Build(Matrix4x4 placement, bool skinned = true)
     {
-        var model = Gr2BindShearFixture.Create(true, Matrix4x4.Identity, shearedPlacement: true);
+        var model = Gr2BindShearFixture.Create(skinned, Matrix4x4.Identity, shearedPlacement: true);
         var animation = Gr2TypeTree.Parse(Gr2Container.Parse(Gr2RootPlacementFixture.Create(placement), "binding.gr2"));
         var clips = Gr2AnimationReader.Read(animation);
         Assert.Equal(placement, Assert.Single(Assert.Single(clips).TrackGroups).InitialPlacement);

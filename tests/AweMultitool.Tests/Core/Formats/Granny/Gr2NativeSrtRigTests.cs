@@ -70,7 +70,8 @@ public sealed class Gr2NativeSrtRigTests
             Assert.Null(rig.Nodes[skin.JointNodeIndices[bone]].LocalTrs);
             Gr2RetainedRigFixture.AssertMatrixBits(source.Bones[bone].StoredInverse, skin.InverseBindMatrices[bone]);
         }
-        Gr2RetainedRigFixture.AssertMatrixBits(source.Bones[0].StoredInverse, rig.Nodes[rigid].LocalTransform);
+        Gr2RetainedRigFixture.AssertMatrixBits(Matrix4x4.Identity, rig.Nodes[rigid].LocalTransform);
+        Assert.Equal(new SceneRigidSkinBinding(0, 0), rig.Nodes[rigid].RigidSkinBinding);
         Gr2RetainedRigFixture.AssertMatrixBits(Gr2RetainedRigFixture.Placement, rig.Nodes[placement].LocalTransform);
         Gr2RetainedRigFixture.AssertMatrixBits(Gr2RetainedRigFixture.Basis, rig.Nodes[basis].LocalTransform);
         using var names = JsonDocument.Parse(Assert.IsType<string>(skin.ExtrasJson));

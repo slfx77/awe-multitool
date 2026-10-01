@@ -29,7 +29,7 @@ internal static class Gr2NativeSrtRig
         var bones = new Dictionary<int, (Gr2RetainedRig Rig, Gr2RetainedBone Bone)>();
         var rigs = new Dictionary<int, Gr2RetainedRig>();
         var occupied = new HashSet<int>();
-        var rigidBinds = new Dictionary<int, Matrix4x4>();
+        var rigidBinds = new Dictionary<int, SceneRigidSkinBinding>();
         foreach (var rig in parts.RetainedRigs)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -65,7 +65,7 @@ internal static class Gr2NativeSrtRig
                     if ((uint)child >= (uint)parts.Nodes.Count)
                         throw new NotSupportedException("Granny 2 joint child is outside the retained hierarchy.");
                     if (parts.Nodes[child].MeshIndex is not null && parts.Nodes[child].SkinIndex is null &&
-                        !rigidBinds.TryAdd(child, bone.StoredInverse))
+                        !rigidBinds.TryAdd(child, new SceneRigidSkinBinding(rig.SkinIndex, bone.BoneIndex)))
                         throw new NotSupportedException("Granny 2 rigid attachment has more than one source bone.");
                 }
             }
@@ -111,7 +111,7 @@ internal static class Gr2NativeSrtRig
             {
                 var prepared = ModelRigPreparation.Node(original, true);
                 var children = Remap(original.ChildNodeIndices, remap, cancellationToken);
-                nodes.Add(CopyNode(prepared, children, rigidBinds.GetValueOrDefault(index, prepared.LocalTransform)));
+                nodes.Add(CopyNode(prepared, children, rigidBinds.GetValueOrDefault(index)));
             }
         }
         var skins = new List<SceneSkin>(parts.Skins.Count);
@@ -135,17 +135,19 @@ internal static class Gr2NativeSrtRig
         return (nodes, skins, animations, scenes);
     }
 
-    /// <summary>Copies an ordinary presentation or attachment node with remapped children and its selected exact matrix.</summary>
+    /// <summary>Copies presentation nodes and binds rigid attachments to the original exact palette ordinal.</summary>
     /// <param name="source">The independent prepared node.</param>
     /// <param name="children">The complete remapped child sequence.</param>
-    /// <param name="transform">The existing presentation matrix or original rigid-attachment inverse.</param>
-    /// <returns>An ordinary matrix node; no source-bone arithmetic is inferred for presentation content.</returns>
-    private static SceneNode CopyNode(SceneNode source, IReadOnlyList<int> children, Matrix4x4 transform) =>
-        new(source.Name, transform, children, source.MeshIndex, source.ExtrasJson, source.SkinIndex,
+    /// <param name="rigidBinding">The source palette selection, or null to retain an ordinary presentation matrix.</param>
+    /// <returns>A node with the exact original binding; the authored inverse remains owned by its skin.</returns>
+    private static SceneNode CopyNode(SceneNode source, IReadOnlyList<int> children, SceneRigidSkinBinding? rigidBinding) =>
+        new(source.Name, rigidBinding is null ? source.LocalTransform : Matrix4x4.Identity,
+            children, source.MeshIndex, source.ExtrasJson, source.SkinIndex,
             source.Presentation, source.MorphWeights, source.CameraIndex)
         {
             Visible = source.Visible, RestPoseProvenance = source.RestPoseProvenance,
-            Role = source.Role, Billboard = source.Billboard, WorldComposition = source.WorldComposition
+            Role = source.Role, Billboard = source.Billboard, WorldComposition = source.WorldComposition,
+            RigidSkinBinding = rigidBinding
         };
 
     /// <summary>Copies ordered graph identities through the complete old-to-new map without deduplicating malformed edges.</summary>

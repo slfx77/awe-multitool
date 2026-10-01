@@ -116,6 +116,10 @@ internal static class Gr2ModelAppearanceBuilder
     /// <param name="animationSourceIdentity">Exact selected animation identity.</param>
     /// <param name="cancellationToken">Cancels source boundaries, copying and validation.</param>
     /// <returns>Owned prepared content, or null without renderable geometry.</returns>
+    /// <remarks>Unsupported native composition retains the existing compatibility viewer data with the exact
+    /// limitation. This does not admit the source through direct native Build or Inspect operations.</remarks>
+    /// <exception cref="InvalidDataException">The source or its prepared structure is invalid.</exception>
+    /// <exception cref="OperationCanceledException">Preparation or compatibility copying was canceled.</exception>
     private static ModelPreviewPreparation? PrepareCore(Gr2TypeTree model, Gr2TypeTree? animation,
         string name, Func<string, ModelTexture?>? resolver,
         Func<Gr2Object, string, ModelTexture?>? proprietaryDecoder,
@@ -129,8 +133,20 @@ internal static class Gr2ModelAppearanceBuilder
             .Concat(clip.MatrixTracks.Select(track => track.Times.Count))).DefaultIfEmpty(1).Max();
         if (UnsupportedReason(parts) is not null)
             return new ModelPreviewPreparation(parts.ToLegacyDocument(cancellationToken), frames);
-        var scene = Compose(parts, Gr2AppearanceMetadata.Capture(model, animation, sourceIdentity,
-            animationSourceIdentity, cancellationToken), cancellationToken);
+        var nativeStates = Gr2AppearanceMetadata.Capture(model, animation, sourceIdentity,
+            animationSourceIdentity, cancellationToken);
+        ModelDocument scene;
+        try
+        {
+            scene = Compose(parts, nativeStates, cancellationToken);
+        }
+        catch (NotSupportedException exception)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var legacy = parts.ToLegacyDocument(cancellationToken);
+            legacy.NativePreviewLimitations.Add(exception.Message);
+            return new ModelPreviewPreparation(legacy, frames);
+        }
         return parts.UnresolvedMaterials.Count == 0
             ? ModelPreviewPreparation.FromScene(scene, frames, token => EncodeBrowser(parts, token), cancellationToken)
             : ModelPreviewPreparation.FromSourceScene(scene, frames, token => EncodeBrowser(parts, token), cancellationToken);

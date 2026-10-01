@@ -18,4 +18,3 @@ namespace AweMultitool.Core.Formats.Granny;
 internal sealed record Gr2RetainedBone(int BoneIndex, string Name, string? AuthoredName, int OriginalParentIndex,
     int ParentIndex, int AnimatedNodeIndex, int JointNodeIndex, SceneGrannySrt BindTransform,
     SceneGranny2TransformComponents Components, Matrix4x4 StoredInverse);
-

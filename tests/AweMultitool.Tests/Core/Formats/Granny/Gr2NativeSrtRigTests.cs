@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: 0BSD
+using System.Numerics;
+using System.Text.Json;
+using AweMultitool.Core.Formats.Granny;
+using Slfx77.Multitool.Core.Models;
+
+namespace AweMultitool.Tests.Core.Formats.Granny;
+
+/// <summary>Checks original GR2 frames through node collapse without changing legacy prepared data.</summary>
+public sealed class Gr2NativeSrtRigTests
+{
+    /// <summary>Each source bone replaces its pair while instances, roots, palette order and authored inverses survive.</summary>
+    [Fact]
+    public void CombinedBonesPreserveGraphInstancesAndOriginalInverseBits()
+    {
+        var parts = Gr2RetainedRigFixture.Create();
+        var beforeMatrices = parts.Nodes.Select(static node => node.Transform).ToArray();
+        var beforeChildren = parts.Nodes.Select(static node => node.ChildNodeIndices.ToArray()).ToArray();
+        var beforeInverse = parts.Skins[0].InverseBindMatrices.ToArray();
+        var source = Assert.Single(parts.RetainedRigs);
+        var rig = Gr2NativeSrtRig.Prepare(parts, TestContext.Current.CancellationToken);
+        Assert.Equal(8, rig.Nodes.Count);
+        var child = Index(rig.Nodes, "child");
+        var parent = Index(rig.Nodes, "parent");
+        var rigid = Index(rig.Nodes, "rigid-mesh");
+        var skinned = Index(rig.Nodes, "skinned-mesh");
+        var second = Index(rig.Nodes, "second-instance");
+        var placement = Index(rig.Nodes, "placement");
+        var basis = Index(rig.Nodes, "basis");
+        Assert.Equal(2, rig.Nodes.Count(static node => node.Granny2Transform is not null));
+        Assert.DoesNotContain(rig.Nodes, static node => node.Name.EndsWith("_scaleShear", StringComparison.Ordinal));
+        Assert.Equal(child, Assert.Single(rig.Nodes[parent].Children));
+        Assert.Equal(rigid, Assert.Single(rig.Nodes[child].Children));
+        Assert.Equal(new[] { parent, skinned, second }, rig.Nodes[placement].Children);
+        Assert.Equal(placement, Assert.Single(rig.Nodes[basis].Children));
+        Assert.Equal(basis, Assert.Single(rig.Scenes[0].RootNodeIndices));
+        Assert.Equal(Index(rig.Nodes, "other-root"), Assert.Single(rig.Scenes[1].RootNodeIndices));
+        Assert.Equal("main", rig.Scenes[0].Name);
+        Assert.Equal("other", rig.Scenes[1].Name);
+        Assert.Equal(0, rig.Nodes[rigid].MeshIndex);
+        Assert.Null(rig.Nodes[rigid].SkinIndex);
+        Assert.Equal(1, rig.Nodes[skinned].MeshIndex);
+        Assert.Equal(rig.Nodes[skinned].MeshIndex, rig.Nodes[second].MeshIndex);
+        Assert.Equal(0, rig.Nodes[skinned].SkinIndex);
+        Assert.Equal(rig.Nodes[skinned].SkinIndex, rig.Nodes[second].SkinIndex);
+        var skin = Assert.Single(rig.Skins);
+        Assert.Equal(new[] { child, parent }, skin.JointNodeIndices);
+        Assert.Equal(parent, skin.SkeletonRootNodeIndex);
+        for (var bone = 0; bone < source.Bones.Count; bone++)
+        {
+            var frame = Assert.IsType<SceneGranny2Frame>(rig.Nodes[skin.JointNodeIndices[bone]].Granny2Transform);
+            Assert.Equal(source.Bones[bone].BindTransform, frame.Transform);
+            Assert.Equal(source.Bones[bone].Components, frame.Components);
+            Assert.Equal(source.RestPrecision, frame.Precision);
+            Assert.Null(rig.Nodes[skin.JointNodeIndices[bone]].LocalTrs);
+            Gr2RetainedRigFixture.AssertMatrixBits(source.Bones[bone].StoredInverse, skin.InverseBindMatrices[bone]);
+        }
+        Gr2RetainedRigFixture.AssertMatrixBits(source.Bones[0].StoredInverse, rig.Nodes[rigid].LocalTransform);
+        Gr2RetainedRigFixture.AssertMatrixBits(Gr2RetainedRigFixture.Placement, rig.Nodes[placement].LocalTransform);
+        Gr2RetainedRigFixture.AssertMatrixBits(Gr2RetainedRigFixture.Basis, rig.Nodes[basis].LocalTransform);
+        using var names = JsonDocument.Parse(Assert.IsType<string>(skin.ExtrasJson));
+        Assert.Equal("source-child", names.RootElement.GetProperty("aweJointNames")[0].GetString());
+        Assert.Equal("source-parent", names.RootElement.GetProperty("aweJointNames")[1].GetString());
+        Assert.Equal(beforeMatrices, parts.Nodes.Select(static node => node.Transform));
+        Assert.Equal(beforeInverse, parts.Skins[0].InverseBindMatrices);
+        for (var node = 0; node < beforeChildren.Length; node++)
+            Assert.Equal(beforeChildren[node], parts.Nodes[node].ChildNodeIndices);
+    }
+
+    /// <summary>Repeated clip names retain ordinal order and matched empty tracks remain distinct from omitted bones.</summary>
+    [Fact]
+    public void DuplicateNamesAndEmptyBindingsPreserveSourceIdentity()
+    {
+        var parts = Gr2RetainedRigFixture.Create();
+        var source = Assert.Single(parts.RetainedRigs);
+        var rig = Gr2NativeSrtRig.Prepare(parts, TestContext.Current.CancellationToken);
+        Assert.Equal(2, rig.Animations.Count);
+        Assert.Equal("same-name", rig.Animations[0].Name);
+        Assert.Equal(rig.Animations[0].Name, rig.Animations[1].Name);
+        Assert.Equal(1f, rig.Animations[0].DurationSeconds);
+        Assert.Equal(2f, rig.Animations[1].DurationSeconds);
+        var empty = Assert.Single(rig.Animations[0].MatrixTracks);
+        var moving = Assert.Single(rig.Animations[1].MatrixTracks);
+        Assert.Equal(Index(rig.Nodes, "child"), empty.NodeIndex);
+        Assert.Equal(Index(rig.Nodes, "parent"), moving.NodeIndex);
+        Assert.Same(source.Clips[1].Tracks[0].Curve, empty.Granny2Srt);
+        Assert.Same(source.Clips[0].Tracks[0].Curve, moving.Granny2Srt);
+        Assert.Equal(SceneMatrixInterpolation.Granny2Srt, empty.Interpolation);
+        Assert.Empty(empty.Times);
+        Assert.Empty(empty.Matrices);
+        Assert.Empty(rig.Animations[0].TransformTracks);
+        Assert.Empty(rig.Animations[0].TransformBases);
+        Assert.Null(rig.Animations[0].Clock);
+        var sampled = Assert.IsType<SceneGranny2SrtCurve>(empty.Granny2Srt)
+            .SampleFrame(.5, TestContext.Current.CancellationToken);
+        Assert.Equal(SceneGranny2TransformComponents.None, sampled.Components);
+        Assert.Equal(SceneGrannySrt.Identity, sampled.Transform);
+        Assert.NotEqual(source.Bones[0].BindTransform, sampled.Transform);
+        using var first = JsonDocument.Parse(Assert.IsType<string>(rig.Animations[0].ExtrasJson));
+        using var second = JsonDocument.Parse(Assert.IsType<string>(rig.Animations[1].ExtrasJson));
+        Assert.Equal(2, first.RootElement.GetProperty("aweGr2SourceClip").GetInt32());
+        Assert.Equal(4, second.RootElement.GetProperty("aweGr2SourceClip").GetInt32());
+    }
+
+    /// <summary>Two source tracks for one bone are refused without modifying their retained records.</summary>
+    [Fact]
+    public void DuplicateBindingIsRefusedExplicitly()
+    {
+        var parts = Gr2RetainedRigFixture.Create(duplicateBinding: true);
+        var before = parts.Nodes.Select(static node => node.Transform).ToArray();
+        var exception = Assert.Throws<NotSupportedException>(() =>
+            Gr2NativeSrtRig.Prepare(parts, TestContext.Current.CancellationToken));
+        Assert.Contains("multiple source tracks", exception.Message, StringComparison.Ordinal);
+        Assert.Equal(2, parts.RetainedRigs[0].Clips[1].Tracks.Count);
+        Assert.Equal(before, parts.Nodes.Select(static node => node.Transform));
+    }
+
+    /// <summary>Unqualified placement changes and malformed authored inverses cannot silently use compatibility data.</summary>
+    /// <param name="differentPlacement">Selects placement disagreement instead of a malformed original inverse.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void UnsupportedSourceHasNoCompatibilitySubstitution(bool differentPlacement)
+    {
+        var parts = Gr2RetainedRigFixture.Create(differentPlacement: differentPlacement, invalidInverse: !differentPlacement);
+        Assert.Throws<NotSupportedException>(() => Gr2NativeSrtRig.Prepare(parts, TestContext.Current.CancellationToken));
+        Assert.Equal(Matrix4x4.Identity, parts.Skins[0].InverseBindMatrices[0]);
+    }
+
+    /// <summary>Equal projected placements cannot hide original-frame differences, and source domains are never extrapolated.</summary>
+    /// <param name="rawMismatch">Selects a concealed raw placement mismatch instead of a short source domain.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void OriginalPlacementAndCompleteSourceDomainAreRequired(bool rawMismatch)
+    {
+        var parts = Gr2RetainedRigFixture.Create(rawPlacementMismatch: rawMismatch, narrowDomain: !rawMismatch);
+        var rig = Assert.Single(parts.RetainedRigs);
+        var track = Assert.Single(rig.Clips[1].Tracks);
+        Assert.Equal(rig.ModelInitialPlacement, track.GroupInitialPlacement);
+        if (rawMismatch)
+        {
+            var model = Assert.IsType<SceneGranny2Frame>(rig.ModelInitialFrame);
+            var group = Assert.IsType<SceneGranny2Frame>(track.GroupInitialFrame);
+            Assert.NotEqual(model.Transform.Rotation, group.Transform.Rotation);
+            Gr2RetainedRigFixture.AssertMatrixBits(model.ToLocalMatrix(TestContext.Current.CancellationToken),
+                group.ToLocalMatrix(TestContext.Current.CancellationToken));
+        }
+        Assert.Throws<NotSupportedException>(() => Gr2NativeSrtRig.Prepare(parts, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Pre-cancellation leaves the original split hierarchy and inverse palette available for later use.</summary>
+    [Fact]
+    public void CancellationDoesNotMutatePreparedInput()
+    {
+        var parts = Gr2RetainedRigFixture.Create();
+        var before = parts.Nodes.Select(static node => node.Transform).ToArray();
+        Assert.Throws<OperationCanceledException>(() => Gr2NativeSrtRig.Prepare(parts, new CancellationToken(true)));
+        Assert.Equal(before, parts.Nodes.Select(static node => node.Transform));
+        Assert.Equal(10, parts.Nodes.Count);
+        Assert.Equal(Matrix4x4.Identity, parts.Skins[0].InverseBindMatrices[0]);
+    }
+
+    /// <summary>Resolves a unique synthetic node label without assuming the adapter's chosen dense output order.</summary>
+    /// <param name="nodes">The complete adapted node domain.</param><param name="name">A unique fixture label.</param>
+    /// <returns>The exact new node index.</returns>
+    private static int Index(IReadOnlyList<SceneNode> nodes, string name)
+    {
+        var node = Assert.Single(nodes, value => StringComparer.Ordinal.Equals(value.Name, name));
+        for (var index = 0; index < nodes.Count; index++)
+            if (ReferenceEquals(node, nodes[index])) return index;
+        throw new InvalidOperationException("The selected fixture node was not in its own source list.");
+    }
+}

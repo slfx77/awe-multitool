@@ -63,4 +63,3 @@ internal sealed class Gr2RetainedRig
     /// <summary>Original clips having an exactly named matching skeleton group, including empty groups.</summary>
     internal IReadOnlyList<Gr2RetainedClip> Clips { get; }
 }
-

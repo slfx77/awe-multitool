@@ -35,4 +35,3 @@ internal sealed class Gr2RetainedClip
     /// <summary>Matched source tracks; missing bones retain rest, while matched empty curves supply identity.</summary>
     internal IReadOnlyList<Gr2RetainedTrack> Tracks { get; }
 }
-

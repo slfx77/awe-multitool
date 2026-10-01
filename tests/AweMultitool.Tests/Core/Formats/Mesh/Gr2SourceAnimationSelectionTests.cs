@@ -119,7 +119,7 @@ public sealed class Gr2SourceAnimationSelectionTests
         await Assert.ThrowsAsync<NotSupportedException>(() => ReadAsync(ModelBytes(ModelSourceCoverage.MaximumElements),
             TestContext.Current.CancellationToken));
         using var canceled = new CancellationTokenSource();
-        canceled.Cancel();
+        await canceled.CancelAsync();
         await Assert.ThrowsAsync<OperationCanceledException>(() => ReadAsync(ModelBytes(1), canceled.Token));
     }
 

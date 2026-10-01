@@ -90,9 +90,11 @@ public sealed class Granny2StaticCorpusWriterTests(TestPaths paths)
         var normalOffset = retainedPrimitive["normalByteOffset"]!.GetValue<int>();
         var sourceBytes = graph.LogicalBufferViews[retained["binaryBufferView"]!.GetValue<int>()].Content.AsSpan();
         for (var vertex = 0; vertex < originalVertices.Length; vertex++)
-        for (var axis = 0; axis < 3; axis++)
-            Assert.Equal(BitConverter.SingleToInt32Bits(originalVertices[vertex].Normal[axis]),
-                BinaryPrimitives.ReadInt32LittleEndian(sourceBytes.Slice(normalOffset + (vertex * 3 + axis) * sizeof(float), sizeof(float))));
+        {
+            for (var axis = 0; axis < 3; axis++)
+                Assert.Equal(BitConverter.SingleToInt32Bits(originalVertices[vertex].Normal[axis]),
+                    BinaryPrimitives.ReadInt32LittleEndian(sourceBytes.Slice(normalOffset + (vertex * 3 + axis) * sizeof(float), sizeof(float))));
+        }
         CheckDeformation(source, graph, result.Fidelity, token);
         Assert.Equal(originalNodes, source.Nodes);
         Assert.Equal(originalVertices, primitive.Vertices);

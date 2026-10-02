@@ -45,12 +45,15 @@ public sealed class ModelDetailsPresentationTests
     }
 
     /// <summary>Animation labels depend on captured workflow options rather than combo-box indices or unrelated rows.</summary>
-    [Fact]
-    public void BindOwnAndExplicitChoicesAreReportedFromTheRequest()
+    /// <param name="source">Either supported Granny generation with the same explicit own-clip choice.</param>
+    [Theory]
+    [InlineData(ModelSource.Granny1)]
+    [InlineData(ModelSource.Granny2)]
+    public void BindOwnAndExplicitChoicesAreReportedFromTheRequest(ModelSource source)
     {
         var prepared = Preparation(textured: true);
         var domain = Domain(prepared);
-        var request = new ModelPreviewRequest(ModelSource.Granny1, "absent/body.grn", "body");
+        var request = new ModelPreviewRequest(source, "absent/body.grn", "body");
         Assert.Equal("Bind pose", Values(ModelDetailsPresentation.Create(domain, request, prepared).Facts)["Animation"]);
         var own = ModelDetailsPresentation.Create(domain, request with { AnimateOwnAnimation = true }, prepared);
         Assert.Equal("Own file", Values(own.Facts)["Animation"]);

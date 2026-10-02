@@ -409,12 +409,25 @@ public sealed class CaptureCommandTests
         Assert.Contains("mutually exclusive", Validate(
             "model.grn",
             animation: new CaptureCommand.CaptureAnimation(true, "idle.gr2", 0)));
-        Assert.Contains("Granny 1", Validate(
-            "model.gr2",
+        Assert.Contains("Granny", Validate(
+            "model.glb",
             animation: new CaptureCommand.CaptureAnimation(true, null, 0)));
         Assert.Contains("Granny 2", Validate(
             "model.grn",
             animation: new CaptureCommand.CaptureAnimation(false, "idle.gr2", 0)));
+    }
+
+    /// <summary>Embedded Granny 2 clips are admitted through native capture and cannot fall back to compatibility encoding.</summary>
+    [Fact]
+    public void Granny2OwnCaptureRequiresTheNativePath()
+    {
+        var own = new CaptureCommand.CaptureAnimation(true, null, 0.5);
+        Assert.Null(Validate("model.GR2", animation: own, renderer: "auto"));
+        Assert.Null(Validate("model.gr2", animation: own, renderer: "native"));
+        Assert.Contains("requires native", Validate("model.gr2", animation: own, renderer: "web"));
+        Assert.Null(Validate("model.grn", animation: own, renderer: "web"));
+        Assert.Contains("mutually exclusive", Validate("model.gr2",
+            animation: own with { AnimationPath = "idle.gr2" }));
     }
 
     [Fact]

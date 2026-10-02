@@ -455,6 +455,7 @@
   "Status.TexturesTabxaml.1": "Scanning for images…",
   "Status.TexturesTabxaml.2": "Found {0} image(s) across {1} container(s) and loose files.",
   "NativeModels.Loaded": "Loaded {0}.",
+  "NativeModels.OwnGranny2Unsupported": "The native renderer cannot display this Granny 2 model's embedded animation: {0}",
   "NativeModels.InspectionPrompt": "Drag to orbit or look; middle or right drag to pan. Click a model part to inspect it.",
   "NativeModels.InspectionResult": "{0} — node {1}, primitive {2}, triangle {3}. Geometric selection; visibility parity remains under review.",
   "AudioBrowser.DurationUnknown": "Duration unknown",

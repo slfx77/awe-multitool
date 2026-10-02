@@ -6,7 +6,7 @@ namespace AweMultitool.Core.Formats.Mesh.Conversion;
 /// <param name="DisplayName">The model label used by the existing reader.</param>
 /// <param name="ChunkId">The OMT shape occurrence, or -1 for a standalone source.</param>
 /// <param name="IncludeCollision">Whether the selected OMT shape includes collision geometry.</param>
-/// <param name="AnimateOwnAnimation">Whether the selected Granny 1 file uses its own animation.</param>
+/// <param name="AnimateOwnAnimation">Whether the selected Granny file uses its own animation clips.</param>
 /// <param name="AnimationPath">An explicitly selected same-generation Granny animation, never inferred from nearby files.</param>
 /// <param name="PrepareNativeGlb">Whether direct GLB bytes also need shared scene import; false preserves raw batch export.</param>
 /// <param name="OmtDirectoryOrdinal">An exact all-entry OMT directory position; null preserves the legacy first-ID selection policy.</param>

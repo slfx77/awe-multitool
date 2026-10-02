@@ -119,7 +119,8 @@ public sealed partial class ModelsTab
         var path = SelectedModelPath(selected);
         var ordinal = selected.OmtDirectoryOrdinal;
         var animationChoice = (AnimationCombo.SelectedItem as ComboBoxItem)?.Tag as string;
-        var ownAnimation = selected.Source == ModelSource.Granny1 && animationChoice == "Models.Animation.Own";
+        var ownAnimation = selected.Source is ModelSource.Granny1 or ModelSource.Granny2 &&
+                           animationChoice == "Models.Animation.Own";
         var animation = selected.Source is ModelSource.Granny1 or ModelSource.Granny2 &&
             animationChoice == "Models.Animation.Clip" ? selected.ExplicitAnimationPath : null;
         double? units = double.IsNaN(SourceCheckUnits.Value) ? null : SourceCheckUnits.Value;

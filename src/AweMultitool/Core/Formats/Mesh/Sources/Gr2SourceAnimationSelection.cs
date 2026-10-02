@@ -50,11 +50,14 @@ internal sealed class Gr2SourceAnimationSelection
     /// <param name="token">Cancellation checked during root and ordinal traversal.</param>
     /// <returns>Owned reporting data; it makes no claim that an unselected clip's channels are supported.</returns>
     /// <exception cref="NotSupportedException">The independent declared census exceeds its existing row budget.</exception>
+    /// <exception cref="InvalidDataException">Own selection cannot account for every original declared clip.</exception>
     internal static Gr2SourceAnimationSelection Capture(Gr2TypeTree tree, ModelReadContext context, bool own,
         int selectedClipCount, List<ModelSourceElement> census, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var count = DeclaredCount(tree, token);
+        if (own && (count is null || count != selectedClipCount))
+            throw new InvalidDataException("Own Granny 2 animation selection must retain every original declared clip; an unknown or mismatched count cannot be reported as typed animation.");
         if (count > ModelSourceCoverage.MaximumElements - census.Count)
             throw new NotSupportedException("Granny 2 declared animation count exceeds the source census budget.");
         for (var ordinal = 0; ordinal < count; ordinal++)
@@ -112,7 +115,7 @@ internal sealed class Gr2SourceAnimationSelection
     /// <param name="tree">The bounded, already parsed root; referenced clip types are deliberately not resolved.</param>
     /// <param name="token">Cancels root-member traversal.</param>
     /// <returns>The nonnegative declared count, or null when the declaration cannot establish that count.</returns>
-    private static int? DeclaredCount(Gr2TypeTree tree, CancellationToken token)
+    internal static int? DeclaredCount(Gr2TypeTree tree, CancellationToken token)
     {
         Gr2ObjectMember? animations = null;
         foreach (var member in tree.RootObject.Members)

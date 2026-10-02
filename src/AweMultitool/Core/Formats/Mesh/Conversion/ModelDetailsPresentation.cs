@@ -94,7 +94,8 @@ internal static class ModelDetailsPresentation
     {
         var clip = result.Document?.AnimationSourceIdentity ?? request.AnimationPath;
         if (clip is not null) return DocumentText.Raw(Path.GetFileName(clip));
-        return Text(request.Source == ModelSource.Granny1 && request.AnimateOwnAnimation ? "OwnAnimation" : "BindPose");
+        return Text(request.Source is ModelSource.Granny1 or ModelSource.Granny2 && request.AnimateOwnAnimation
+            ? "OwnAnimation" : "BindPose");
     }
 
     /// <summary>Retains missing-art and direct-GLB guidance without asserting that an unassociated file is unused.</summary>

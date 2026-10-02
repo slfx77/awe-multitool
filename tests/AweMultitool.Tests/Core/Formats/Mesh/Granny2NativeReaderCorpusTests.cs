@@ -18,7 +18,8 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 /// <remarks>Set AWT_LCP_NATIVE_VERTEX_CAPTURE to the original LcpNativeVertex03/samples.json. The capture
 /// supplies expected values only; no captured frame or vertex constructs the evaluated document. Exact source
 /// and sampled-frame checks qualify PC24 observations under the reader's PC53-binding/PC24-sampling policy.
-/// Post-Y-up mesh differences are diagnostics, not bitwise parity or an export certificate. PC53 output rows,
+/// Post-Y-up mesh differences are diagnostics, not bitwise parity or an export certificate. Unlit materials
+/// retain exact original normal checks but have no evaluated-normal diagnostic under the production policy. PC53 output rows,
 /// eight rigid attachments, original triangle topology and unsampled playback remain outside this gate.</remarks>
 public sealed class Granny2NativeReaderCorpusTests(TestPaths paths, ITestOutputHelper output)
 {
@@ -260,10 +261,22 @@ public sealed class Granny2NativeReaderCorpusTests(TestPaths paths, ITestOutputH
         double maximumPosition = 0, maximumNormal = 0, maximumLength = 0;
         var positionVertex = -1;
         var normalVertex = -1;
+        var normalPrimitives = 0;
+        var unlitPrimitives = 0;
         foreach (var instance in instances)
         {
             Assert.Equal(0, pose.Instances[instance].SkinIndex);
-            Assert.Equal(SceneNormalStatus.Defined, normals.GetStatus(instance));
+            var status = normals.GetStatus(instance);
+            Assert.True(status is SceneNormalStatus.Defined or SceneNormalStatus.Unlit,
+                $"Unexpected normal diagnostic for instance {instance}: {status}.");
+            if (status == SceneNormalStatus.Unlit)
+            {
+                var identity = pose.Instances[instance];
+                var primitive = pose.Document.Meshes[identity.MeshIndex].Primitives[identity.PrimitiveIndex];
+                Assert.True(primitive.MaterialIndex is { } material && pose.Document.Materials[material].Unlit);
+                unlitPrimitives++;
+            }
+            else normalPrimitives++;
             var positions = pose.GetWorldPositions(instance).Span;
             var directions = normals.GetWorldNormals(instance).Span;
             Assert.Equal(VertexCount, positions.Length);
@@ -272,16 +285,22 @@ public sealed class Granny2NativeReaderCorpusTests(TestPaths paths, ITestOutputH
             {
                 token.ThrowIfCancellationRequested();
                 var point = Vector3.Transform(ReadVector(expected, vertex * 8), outer);
-                var normal = Vector3.TransformNormal(ReadVector(expected, vertex * 8 + 3), outer);
                 var positionError = Distance(point, positions[vertex]);
-                var normalError = Distance(normal, directions[vertex]);
-                Assert.True(double.IsFinite(positionError) && double.IsFinite(normalError));
+                Assert.True(double.IsFinite(positionError));
                 if (positionError > maximumPosition) { maximumPosition = positionError; positionVertex = vertex; }
+                if (status == SceneNormalStatus.Unlit) continue;
+                var normal = Vector3.TransformNormal(ReadVector(expected, vertex * 8 + 3), outer);
+                var normalError = Distance(normal, directions[vertex]);
+                Assert.True(double.IsFinite(normalError));
                 if (normalError > maximumNormal) { maximumNormal = normalError; normalVertex = vertex; }
                 maximumLength = Math.Max(maximumLength, Math.Abs(Distance(normal, Vector3.Zero) - Distance(directions[vertex], Vector3.Zero)));
             }
         }
-        output.WriteLine($"PC24 sample {sample}: {instances.Length} original primitives x {VertexCount} vertices; post-Y-up diagnostic maximum position={maximumPosition:R} at vertex {positionVertex}, normal-vector={maximumNormal:R} at vertex {normalVertex}, normal-length={maximumLength:R}. No numerical mesh-parity acceptance is asserted.");
+        output.WriteLine($"PC24 sample {sample}: {instances.Length} original primitives x {VertexCount} vertices; post-Y-up diagnostic maximum position={maximumPosition:R} at vertex {positionVertex}. No numerical mesh-parity acceptance is asserted.");
+        if (normalPrimitives > 0)
+            output.WriteLine($"Evaluated normal diagnostics for {normalPrimitives} primitives: maximum normal-vector={maximumNormal:R} at vertex {normalVertex}, normal-length={maximumLength:R}.");
+        if (unlitPrimitives > 0)
+            output.WriteLine($"Evaluated normal diagnostics unavailable for {unlitPrimitives} original unlit primitives: production normal evaluation bypasses their normals. Exact original source-normal checks remain required.");
     }
 
     /// <summary>Maps actual immutable hierarchy edges without changing the presentation or source document.</summary>

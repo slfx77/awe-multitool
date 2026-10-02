@@ -101,7 +101,7 @@ public static class CaptureCommand
         };
         var animateOption = new Option<bool>("-a", "--animate")
         {
-            Description = "Apply a self-contained Granny 1 model's own animation"
+            Description = "Apply a Granny model's own animation (Granny 2 requires native rendering)"
         };
         var animationOption = new Option<string?>("--animation")
         {
@@ -318,6 +318,7 @@ public static class CaptureCommand
         try
         {
             source = BuildSource(input, layers, animation, renderer != WebRenderer, viewState, cancellationToken);
+            renderer = ResolvePreparedRenderer(renderer, source.SharedScene, animation);
         }
         catch (Exception ex) when (
             ex is InvalidDataException or InvalidOperationException or NotSupportedException or
@@ -477,6 +478,20 @@ public static class CaptureCommand
     internal static string ResolveRenderer(string renderer, SceneCaptureState? viewState, bool portrait) =>
         portrait || viewState is not null ? NativeRenderer : renderer;
 
+    /// <summary>Uses the parsed format to keep original Granny 2 own clips on the native renderer, including renamed inputs.</summary>
+    /// <param name="renderer">The validated renderer choice after native view-state and portrait selection.</param>
+    /// <param name="scene">The scene produced from the input bytes, independent of its filename extension.</param>
+    /// <param name="animation">The explicitly selected source animation.</param>
+    /// <returns>Native rendering for own Granny 2 clips, or the unchanged renderer for other selections.</returns>
+    /// <exception cref="NotSupportedException">An explicit web request cannot represent the selected native own-clip path.</exception>
+    internal static string ResolvePreparedRenderer(string renderer, ModelDocument? scene, CaptureAnimation animation)
+    {
+        if (!animation.AnimateOwn || scene?.SourceFormat != "Granny2") return renderer;
+        if (renderer == WebRenderer)
+            throw new NotSupportedException("A Granny 2 model's own animation requires native rendering; use --renderer native or auto.");
+        return NativeRenderer;
+    }
+
     /// <summary>Reports retained source limitations before either capture backend renders its available content.</summary>
     /// <param name="diagnostics">Warnings from the prepared source, in their original order.</param>
     /// <param name="destination">Borrowed diagnostic output; ordinary capture output and exit codes are unchanged.</param>
@@ -627,10 +642,12 @@ public static class CaptureCommand
             return "--scenario must name an entity-file stem.";
         }
 
-        if (animation.AnimateOwn && !isGrn)
+        if (animation.AnimateOwn && !isGrn && !isGr2)
         {
-            return "--animate can only be used with a self-contained Granny 1 .grn model.";
+            return "--animate can only be used with a self-contained Granny .grn/.gr2 model.";
         }
+        if (animation.AnimateOwn && isGr2 && renderer == WebRenderer)
+            return "A Granny 2 model's own animation requires native rendering; use --renderer native or auto.";
 
         if (animation.AnimationPath is not null && (!isGr2 && !isGrn ||
             !Path.GetExtension(animation.AnimationPath).Equals(extension, StringComparison.OrdinalIgnoreCase)))

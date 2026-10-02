@@ -277,7 +277,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <summary>Uses the existing folder scan, companion resolution, selection conversion, and native presenter for one explicit fixture.</summary>
     /// <param name="path">The model file in the current workspace folder to select and present.</param>
     /// <exception cref="InvalidOperationException">The source has not been opened, its catalog did not load, or the explicit row cannot be selected.</exception>
-    /// <param name="animateOwnAnimation">Explicitly selects this Granny 1 file's own clip.</param>
+    /// <param name="animateOwnAnimation">Explicitly selects this Granny file's own clips.</param>
     /// <param name="animationPath">Explicit Granny 2 clip; never inferred from nearby files.</param>
     /// <param name="shapeId">The explicitly selected OMT shape chunk; containers are not combined into one prop.</param>
     internal async Task OpenParitySourceAsync(string path, bool animateOwnAnimation = false, string? animationPath = null,
@@ -545,7 +545,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
     /// <summary>Opens one independent prepared model through the same picker and diagnostic-route workflow.</summary>
     /// <param name="filePath">An explicit Granny or GLB file; the owning Explore source remains independent.</param>
-    /// <param name="animateOwnAnimation">Whether this Granny 1 source's own clip was explicitly requested.</param>
+    /// <param name="animateOwnAnimation">Whether this Granny source's own clips were explicitly requested.</param>
     /// <param name="animationPath">An explicitly selected Granny 2 clip, never guessed from adjacent files.</param>
     /// <param name="propagateFailure">Whether a failed initial presentation must fail the diagnostic route.</param>
     /// <returns>Completion after the latest admitted selection has prepared and adopted its preview.</returns>
@@ -589,8 +589,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             };
         }
 
-        if (animateOwnAnimation && (entry.Source != ModelSource.Granny1 || !entry.HasOwnAnimation || animationPath is not null))
-            throw new ArgumentException("Own animation requires a Granny 1 model with a self-contained clip.");
+        if (animateOwnAnimation && (entry.Source is not (ModelSource.Granny1 or ModelSource.Granny2) ||
+                                    !entry.HasOwnAnimation || animationPath is not null))
+            throw new ArgumentException("Own animation requires a Granny model with self-contained clips.");
         if (animationPath is not null && entry.Source is not (ModelSource.Granny1 or ModelSource.Granny2))
             throw new ArgumentException("An explicit animation file requires a Granny model.");
         entry.ExplicitAnimationPath = animationPath;
@@ -1245,7 +1246,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             else if (entry?.Source is ModelSource.Granny1 or ModelSource.Granny2)
             {
                 AddAnimationOption("Models.Animation.BindPose");
-                if (entry.Source == ModelSource.Granny1 && entry.HasOwnAnimation)
+                if (entry.HasOwnAnimation)
                 {
                     AddAnimationOption("Models.Animation.Own");
                 }
@@ -1518,7 +1519,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         var path = SelectedModelPath(entry);
 
         var animationOption = (AnimationCombo.SelectedItem as ComboBoxItem)?.Tag as string;
-        var animateOwnAnimation = entry.Source == ModelSource.Granny1 && animationOption == "Models.Animation.Own";
+        var animateOwnAnimation = entry.Source is ModelSource.Granny1 or ModelSource.Granny2 &&
+                                  animationOption == "Models.Animation.Own";
         var animationPath = entry.Source is ModelSource.Granny1 or ModelSource.Granny2 &&
                             animationOption == "Models.Animation.Clip"
             ? entry.ExplicitAnimationPath
@@ -1635,6 +1637,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 // A real native resource failure is not a capability fallback and must remain visible.
                 if (_nativePresenter.ImportedUnsupportedReason is not { } unsupported)
                     throw new InvalidDataException("The native renderer could not prepare the shared model. See diagnostics for the native failure.");
+                if (entry.Source == ModelSource.Granny2 && animateOwnAnimation)
+                    throw new NotSupportedException(string.Format(CultureInfo.CurrentCulture,
+                        Workflow.Window.Localization.Language.Catalog.GetString("NativeModels.OwnGranny2Unsupported"), unsupported));
                 _parityTrace?.Record("native-fallback", new { reason = unsupported, source = result.SourceGlbSha256.IsEmpty ? "shared-model-admission" : "glb-admission" });
                 await ShowPreparedBrowserAsync(result, entry, path, cts, sourceLease?.Snapshot, propagateFailure, status, token, browserCameraRevision);
                 return;
@@ -1914,7 +1919,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="includeCollision">Whether the OMT shape includes collision geometry.</param>
     /// <param name="textures">Source-bound game texture resolver used during preparation.</param>
     /// <param name="grannyTextures">Source-bound Granny texture resolver used during preparation.</param>
-    /// <param name="companions">Captured ASE companion index.</param><param name="animateOwnAnimation">Selected Granny 1 animation flag.</param>
+    /// <param name="companions">Captured ASE companion index.</param><param name="animateOwnAnimation">Selected Granny own-animation choice.</param>
     /// <param name="animationPath">Explicit selected Granny 2 clip, when present.</param>
     /// <param name="prepareNativeGlb">Whether direct GLB bytes need native import; raw batch export leaves this false.</param>
     /// <param name="cancellationToken">Source and selected-row cancellation observed during shared GLB import.</param>
@@ -1990,7 +1995,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             var selectedPath = SelectedModelPath(selected);
             var shapeOrdinal = selected.OmtDirectoryOrdinal;
             var animationChoice = (AnimationCombo.SelectedItem as ComboBoxItem)?.Tag as string;
-            var ownAnimation = selected.Source == ModelSource.Granny1 && animationChoice == "Models.Animation.Own";
+            var ownAnimation = selected.Source is ModelSource.Granny1 or ModelSource.Granny2 &&
+                               animationChoice == "Models.Animation.Own";
             var animationPath = selected.Source is ModelSource.Granny1 or ModelSource.Granny2 &&
                                 animationChoice == "Models.Animation.Clip" ? selected.ExplicitAnimationPath : null;
             var options = dump ? null : SourceConversionOptions.CaptureOptions();

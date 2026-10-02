@@ -1,18 +1,35 @@
 # Static Granny 2 conversion and source animation selection
 
-Current application source is AWE `ed35184`, retaining Shared `7d3793e1`.
+Current application source is AWE `d8d8911`, adopting Shared `2767dae2`.
 The registered GLB and Blender writers have independent tests for the original
-Reporter model and external idle clip. GLB now clears the affine-factor
-continuity checks, but fails its computed rest-position bound:
+Reporter model and external idle clip. The earlier GLB run cleared affine-factor
+continuity checks, then failed its computed rest-position bound:
 `0.0005606039184917348` meters against `0.0005`. Blender's last computed
 rest-position bound remains `0.03554255959368865` meters against `0.0005`;
 that conversion was not rerun. These are bound failures, not measured
-displacements in saved files; no output was published.
+displacements in saved files. After adopting the optional rest-position refinement,
+the GLB case timed out at two minutes with no completed case or published output.
+A bounded fifteen-second profile of the same payload located repeated four-joint
+palette preparation in the rest-pose check. This does not establish that rest or
+animation conversion passed. Shared `02539b45` adds a bounded 128-entry palette
+cache; its focused checks and consumer adoption are separate pending steps.
 
 All 43 focused affine-conversion cases and the portable consumer builds pass.
-Canonical Shared's optional rest-position refinement (`fa4bcfed`, corrected
-tests `366e9d79`) is not adopted. Its four focused tests now pass against the
-retained Full build; original-asset conversion with that refinement remains next.
+The adopted optional rest-position refinement (`fa4bcfed`, corrected tests
+`366e9d79`) has four passing focused tests. The new consumer's Full Media,
+application and test builds pass with 201, zero and sixteen existing warnings,
+respectively, and zero errors. Independent Blender rest-point refinement
+`8020f285` remains in Shared until its own checks and deliberate adoption.
+
+The corpus check explicitly assumes one meter per source unit; it does not infer
+that value from parsing. The original model and idle both carry
+`ArtToolInfo.UnitsPerMeter = 39.370079040527344` (`0x421d7af6`), from 3D Studio
+MAX 7.0 authoring metadata. Its reciprocal is `0.02539999980621338` meters per
+authored unit. AWE currently leaves typed scene units unknown until the caller
+supplies a conversion scale. Retaining and exposing the authored unit metadata is
+an adapter gap; it must remain distinct from verified game-world physical scale.
+The existing explicit scale and regression assertions were not changed to make
+the export pass.
 
 AWE's actual-reader comparison against the retained original game-DLL capture
 now passes: source vertices, normals, ordered skin influences and hierarchy

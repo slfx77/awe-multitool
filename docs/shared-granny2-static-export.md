@@ -12,22 +12,27 @@ the GLB case timed out at two minutes with no completed case or published output
 A bounded fifteen-second profile of the same payload located repeated four-joint
 palette preparation in the rest-pose check. This does not establish that rest or
 animation conversion passed. Shared `02539b45` adds a bounded 128-entry palette
-cache; its focused checks and consumer adoption are separate pending steps.
+cache; its six focused cases pass. Consumer adoption and measured corpus
+performance remain pending.
 
 All 43 focused affine-conversion cases and the portable consumer builds pass.
 The adopted optional rest-position refinement (`fa4bcfed`, corrected tests
 `366e9d79`) has four passing focused tests. The new consumer's Full Media,
 application and test builds pass with 201, zero and sixteen existing warnings,
 respectively, and zero errors. Independent Blender rest-point refinement
-`8020f285` remains in Shared until its own checks and deliberate adoption.
+`8020f285`, with analyzer corrections through `a718fc1e`, passes all 21 affected
+Blender cases. Full Shared Media/tests and Blender/tests retain their existing
+201/254 and 103/112 warnings, zero errors. Both changes remain outside AWE's pin
+until deliberate adoption and the next original-asset check.
 
 The corpus check explicitly assumes one meter per source unit; it does not infer
 that value from parsing. The original model and idle both carry
 `ArtToolInfo.UnitsPerMeter = 39.370079040527344` (`0x421d7af6`), from 3D Studio
 MAX 7.0 authoring metadata. Its reciprocal is `0.02539999980621338` meters per
 authored unit. AWE currently leaves typed scene units unknown until the caller
-supplies a conversion scale. Retaining and exposing the authored unit metadata is
-an adapter gap; it must remain distinct from verified game-world physical scale.
+supplies a conversion scale. Projecting the authored metadata into the shared
+unit model is an adapter gap; it must remain distinct from verified game-world
+physical scale.
 The existing explicit scale and regression assertions were not changed to make
 the export pass.
 

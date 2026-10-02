@@ -1,19 +1,30 @@
 # Static Granny 2 conversion and source animation selection
 
-Current application source is AWE `d8d8911`, adopting Shared `2767dae2`.
+Current application source is AWE `dc10e59`, with test-comment correction
+`330d533`, retaining exact Shared `535f8b87` adopted at `62bb92c`.
 The registered GLB and Blender writers have independent tests for the original
-Reporter model and external idle clip. The earlier GLB run cleared affine-factor
+Reporter model and external idle clip. The latest original-file check at
+`62bb92c` still aborts GLB at two minutes with zero completed cases and no output.
+Blender fails its rest-position bound at `0.03386333840846049` meters against
+`0.0005`; the normal bound is `0.008861619812132307` degrees against `0.1`.
+The small position-bound improvement is not a completed conversion. Neither
+writer reached saved-file readback. Both checks retain the original model,
+idle clip, explicit scale and assertions. Full Media/Blender/application/test
+builds pass with 201/103/0/16 existing warnings and zero errors.
+
+The earlier GLB run cleared affine-factor
 continuity checks, then failed its computed rest-position bound:
-`0.0005606039184917348` meters against `0.0005`. Blender's last computed
-rest-position bound remains `0.03554255959368865` meters against `0.0005`;
-that conversion was not rerun. These are bound failures, not measured
+`0.0005606039184917348` meters against `0.0005`. Blender's earlier computed
+rest-position bound was `0.03554255959368865` meters against `0.0005`.
+These are bound failures, not measured
 displacements in saved files. After adopting the optional rest-position refinement,
 the GLB case timed out at two minutes with no completed case or published output.
 A bounded fifteen-second profile of the same payload located repeated four-joint
 palette preparation in the rest-pose check. This does not establish that rest or
 animation conversion passed. Shared `02539b45` adds a bounded 128-entry palette
-cache; its six focused cases pass. Consumer adoption and measured corpus
-performance remain pending.
+cache; its six focused cases pass, and it is included in the current consumer pin.
+The later timeout does not establish a whole-export speedup or identify the
+current bottleneck; the profile predates this cache.
 
 All 43 focused affine-conversion cases and the portable consumer builds pass.
 The adopted optional rest-position refinement (`fa4bcfed`, corrected tests
@@ -22,19 +33,42 @@ application and test builds pass with 201, zero and sixteen existing warnings,
 respectively, and zero errors. Independent Blender rest-point refinement
 `8020f285`, with analyzer corrections through `a718fc1e`, passes all 21 affected
 Blender cases. Full Shared Media/tests and Blender/tests retain their existing
-201/254 and 103/112 warnings, zero errors. Both changes remain outside AWE's pin
-until deliberate adoption and the next original-asset check.
+201/254 and 103/112 warnings, zero errors. Both changes are now in AWE's pin.
 
 The corpus check explicitly assumes one meter per source unit; it does not infer
 that value from parsing. The original model and idle both carry
 `ArtToolInfo.UnitsPerMeter = 39.370079040527344` (`0x421d7af6`), from 3D Studio
 MAX 7.0 authoring metadata. Its reciprocal is `0.02539999980621338` meters per
-authored unit. AWE currently leaves typed scene units unknown until the caller
-supplies a conversion scale. Projecting the authored metadata into the shared
-unit model is an adapter gap; it must remain distinct from verified game-world
-physical scale.
+authored unit. AWE now retains this value, its exact Float32 bits and bounded
+authoring-tool identity inside each existing container metadata row. Model and
+animation metadata remain independent; raw packets and row order/count are
+unchanged. All 23 focused metadata cases pass. The first test compilation added
+three invalid XML-comment warnings on local functions; `330d533` changes those
+comments only. Runtime compilation has zero warnings/errors.
+The corrected test build restores the sixteen-warning baseline with zero errors;
+the passing behavior tests were not repeated for comment-only changes.
+
+Typed scene units remain unknown until the caller supplies a conversion scale.
+Authoring metadata does not qualify game-world physical scale or override an
+explicit conversion setting. Invalid/nonpositive values retain their bits without
+inventing a valid reciprocal. Omitted conversion units still fail explicitly.
 The existing explicit scale and regression assertions were not changed to make
 the export pass.
+
+Canonical Shared `0696a733` removes duplicate native position-range calculation
+from GLB animation comparison. Its new defined-range API preserves the separate
+successful-output API and all original slot/finite checks; source and destination
+arithmetic and work limits are unchanged. Twenty-seven Core and fourteen Media
+cases pass, with Full Core/tests and Media/tests builds retaining 197/314 and
+201/254 warnings, zero errors. This increment is not yet in AWE's pin, and no
+whole-export speedup is claimed. The existing rest cache remains independent.
+
+Next: identify the current post-cache GLB phase before further optimization,
+close the independent Blender rest bound, and adopt the tested range reuse.
+Raw animated source/destination comparisons currently bound independent ranges
+over matching time windows; stronger motion correlation needs qualified source
+arithmetic. This is a code-level limitation, not the measured cause of the latest
+timeout. Saved readback and actual own-animation GUI acceptance remain open.
 
 AWE's actual-reader comparison against the retained original game-DLL capture
 now passes: source vertices, normals, ordered skin influences and hierarchy

@@ -133,6 +133,13 @@ exported independently. Within a bound mesh:
 
 ### Animation mapping
 
+The mapping below describes the retained compatibility pipeline. The qualified
+native path preserves raw source transforms and follows the captured game-DLL
+controller behavior instead; in particular, its ordinary control path does not
+apply the placement correction below. See [native placement binding](../granny2-native-placement-binding.md)
+and [current conversion and reader validation](../shared-granny2-static-export.md)
+for the applicable revisions, checkpoints, and outstanding acceptance work.
+
 Animation is opt-in and may come from the model file itself or a separately parsed Granny 2 file.
 The mapping uses the identities stored by Granny: `TrackGroup.Name` must equal the target skeleton
 name, and each `TransformTrack.Name` must equal one exact, unique bone name. Matching uses ordinal,

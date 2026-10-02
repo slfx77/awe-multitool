@@ -1,15 +1,29 @@
 # Static Granny 2 conversion and source animation selection
 
-Current adoption is AWE `519d063` with Shared `11008b63`. The registered GLB
-and Blender writers now have independent tests for the original Reporter model
-and external idle clip. Both real-asset conversions still fail: GLB cannot
-certify a stable-to-SVD factor transition, and Blender's computed rest-position
-bound is `0.03554255959368865` meters against `0.0005`. This is a bound failure,
-not a measured displacement in a saved file; no output was published. The
-separate Blender CLI attempt stopped at memory admission before conversion.
+Current adoption is AWE pin commit `f759a5e` with Shared `7d3793e1`.
+The registered GLB and Blender writers have independent tests for the original
+Reporter model and external idle clip. GLB now clears the affine-factor
+continuity checks, but fails its computed rest-position bound:
+`0.0005606039184917348` meters against `0.0005`. Blender's last computed
+rest-position bound remains `0.03554255959368865` meters against `0.0005`;
+that conversion was not rerun. These are bound failures, not measured
+displacements in saved files; no output was published.
 
-Shared's 14 focused affine-conversion cases pass, including the mixed-magnitude
-regressions. They do not complete Reporter conversion, Granny 2 own-animation
+All 43 focused affine-conversion cases and the portable consumer builds pass.
+Canonical Shared's optional rest-position refinement (`fa4bcfed`, corrected
+tests `366e9d79`) is not adopted: its builds pass, but the corrected tests have
+not run because the 4 GiB build-admission threshold was not met.
+
+AWE `58ad78d` adds an actual-reader comparison against the retained original
+game-DLL capture. Its build and execution also remain unattempted because of
+memory admission. This is the next gate before further export tuning: the prior
+native vertex comparison constructed its managed input from captured native
+values and therefore did not establish AWE reader correctness. The new check
+covers original source fields and sampled local frames, keeping the PC24/PC53
+arithmetic qualification and AWE's Y-up presentation root explicit. Its mesh
+differences are diagnostic; eight rigid attachments remain outside that capture.
+
+These checks do not complete Reporter conversion, Granny 2 own-animation
 preview support, or GUI and release acceptance. The existing four Granny 1
 corpus cases are preserved. Exact checkpoints and retained failures are in the
 [current foundation record](../../Multitool.Shared/WORKING-STATE.md).

@@ -1,6 +1,6 @@
 # Static Granny 2 conversion and source animation selection
 
-Current adoption is AWE pin commit `f759a5e` with Shared `7d3793e1`.
+Current application source is AWE `ed35184`, retaining Shared `7d3793e1`.
 The registered GLB and Blender writers have independent tests for the original
 Reporter model and external idle clip. GLB now clears the affine-factor
 continuity checks, but fails its computed rest-position bound:
@@ -11,20 +11,32 @@ displacements in saved files; no output was published.
 
 All 43 focused affine-conversion cases and the portable consumer builds pass.
 Canonical Shared's optional rest-position refinement (`fa4bcfed`, corrected
-tests `366e9d79`) is not adopted: its builds pass, but the corrected tests have
-not run because the 4 GiB build-admission threshold was not met.
+tests `366e9d79`) is not adopted. Its four focused tests now pass against the
+retained Full build; original-asset conversion with that refinement remains next.
 
-AWE `58ad78d` adds an actual-reader comparison against the retained original
-game-DLL capture. Its build and execution also remain unattempted because of
-memory admission. This is the next gate before further export tuning: the prior
-native vertex comparison constructed its managed input from captured native
-values and therefore did not establish AWE reader correctness. The new check
-covers original source fields and sampled local frames, keeping the PC24/PC53
-arithmetic qualification and AWE's Y-up presentation root explicit. Its mesh
-differences are diagnostic; eight rigid attachments remain outside that capture.
+AWE's actual-reader comparison against the retained original game-DLL capture
+now passes: source vertices, normals, ordered skin influences and hierarchy
+match, and all 16,704 counted source/frame/matrix lanes match exactly. This
+exercises the current registered reader, unlike the earlier comparison built
+from captured native values. The qualified Reporter samples are rest, zero and
+0.5 seconds, with PC53 binding and PC24 sampling kept explicit. All 1,395 posed
+vertices are compared after AWE's Y-up presentation root; the largest diagnostic
+position difference is `3.259278772475254e-5` in source coordinate units. That
+is not a mesh-parity tolerance or export certificate. The original material is
+unlit, so evaluated normals are explicitly unavailable; raw source-normal checks
+still pass. Eight rigid attachments and other revisions remain outside this gate.
 
-These checks do not complete Reporter conversion, Granny 2 own-animation
-preview support, or GUI and release acceptance. The existing four Granny 1
+Native preparation and Models now support explicitly selecting Granny 2 embedded
+clips, including source inspection/export, details and copied capture commands.
+Every original declared clip must parse and bind; unsupported native preparation
+fails explicitly. Capture uses the parsed generation even for a renamed `.grn`
+input and cannot fall back to the web renderer for this new path. Legacy Granny
+conversion behavior remains unchanged. Sixty focused cases pass, and portable
+and Windows Full Release builds have zero warnings/errors (tests retain sixteen
+existing warnings). Interactive own-clip playback still needs verification.
+
+These checks do not complete Reporter conversion, own-animation GUI acceptance,
+or release acceptance. The existing four Granny 1
 corpus cases are preserved. Exact checkpoints and retained failures are in the
 [current foundation record](../../Multitool.Shared/WORKING-STATE.md).
 

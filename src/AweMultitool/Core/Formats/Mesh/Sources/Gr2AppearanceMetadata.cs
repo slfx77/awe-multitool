@@ -42,9 +42,9 @@ internal static class Gr2AppearanceMetadata
             AdmitRaw(animationSource, animationIdentity, ref bytes, cancellationToken);
 
         var plans = new List<(string Json, int RawLength)>((int)rows);
-        Plan(modelSource, "model", 0, sourceIdentity, plans, ref bytes, cancellationToken);
-        if (animationSource is not null)
-            Plan(animationSource, "animation", 1, animationIdentity, plans, ref bytes, cancellationToken);
+        Plan(model, "model", 0, sourceIdentity, plans, ref bytes, cancellationToken);
+        if (animation is not null)
+            Plan(animation, "animation", 1, animationIdentity, plans, ref bytes, cancellationToken);
 
         var states = new List<SceneNativeState>((int)rows);
         var planIndex = 0;
@@ -82,14 +82,16 @@ internal static class Gr2AppearanceMetadata
         12L * section.Relocations.Count + 16L * section.Marshalling.Count;
 
     /// <summary>Admits bounded UTF-16 metadata for every row before any raw packet is allocated.</summary>
-    private static void Plan(Gr2Container source, string role, int sourceOrdinal, string? identity,
+    private static void Plan(Gr2TypeTree tree, string role, int sourceOrdinal, string? identity,
         List<(string Json, int RawLength)> plans, ref long bytes, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        var source = tree.File.Container;
         AddPlan(new JsonObject
         {
             ["role"] = role, ["sourceOrdinal"] = sourceOrdinal, ["sourceName"] = source.Name,
             ["sourceIdentity"] = identity, ["formatVersion"] = source.Version,
+            ["artToolInfo"] = AuthoringMetadata(tree, token),
             ["headerFormat"] = source.HeaderFormat, ["headerSize"] = source.HeaderSize,
             ["totalSize"] = source.TotalSize, ["crc"] = source.Crc,
             ["sectionArrayOffset"] = source.SectionArrayOffset, ["sectionCount"] = source.Sections.Count,
@@ -119,6 +121,67 @@ internal static class Gr2AppearanceMetadata
                 ["retention"] = "Exact parsed descriptor, stored section bytes and original table order; expanded section bytes are not copied."
             }, checked((int)SectionLength(section)), plans, ref bytes, token);
         }
+    }
+
+    /// <summary>Projects bounded authoring metadata without selecting physical units for the scene.</summary>
+    private static JsonObject? AuthoringMetadata(Gr2TypeTree tree, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var declaration = tree.RootObject.Members.FirstOrDefault(
+            member => member.Definition.Name == "ArtToolInfo");
+        if (declaration is null || declaration.Definition.ElementCount != 1 ||
+            declaration.Definition.Type is not (Gr2MemberType.Reference or
+                Gr2MemberType.Inline or Gr2MemberType.VariantReference))
+            return null;
+        var source = declaration.ReadObject();
+        if (source is null) return null;
+
+        var payload = new JsonObject
+        {
+            ["interpretation"] = "Original ArtToolInfo authoring metadata; this does not establish game-world physical scale or select ModelDocument.Units."
+        };
+        var name = Scalar(source, "FromArtToolName", Gr2MemberType.String);
+        if (name is not null) payload["fromArtToolName"] = ToolName(name, token);
+        var major = Scalar(source, "ArtToolMajorRevision", Gr2MemberType.Int32);
+        if (major is not null) payload["artToolMajorRevision"] = major.ReadInt32();
+        var minor = Scalar(source, "ArtToolMinorRevision", Gr2MemberType.Int32);
+        if (minor is not null) payload["artToolMinorRevision"] = minor.ReadInt32();
+        var units = Scalar(source, "UnitsPerMeter", Gr2MemberType.Real32);
+        if (units is not null)
+        {
+            // Read the original word before floating arithmetic, preserving NaN payloads and signed zero.
+            var bits = tree.File.ReadUInt32(units.Address);
+            payload["unitsPerMeterFloat32Bits"] = bits;
+            var value = BitConverter.UInt32BitsToSingle(bits);
+            if (float.IsFinite(value))
+            {
+                payload["unitsPerMeter"] = value;
+                if (value > 0)
+                    payload["authoredMetersPerUnit"] = 1d / value;
+            }
+        }
+        token.ThrowIfCancellationRequested();
+        return payload;
+    }
+
+    /// <summary>Selects only a matching scalar declaration; other original schemas remain in the raw packets.</summary>
+    private static Gr2ObjectMember? Scalar(Gr2Object source, string name, Gr2MemberType type) =>
+        source.Members.FirstOrDefault(member => member.Definition.Name == name &&
+            member.Definition.Type == type && member.Definition.ElementCount == 1);
+
+    /// <summary>Bounds the original Windows-1252 name before allocating its decoded representation.</summary>
+    private static string? ToolName(Gr2ObjectMember member, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var file = member.Owner.Tree.File;
+        if (file.ReadPointer(member.Address) is not { } target) return null;
+        var remaining = file.Sections[target.Section].Data.Span[target.Offset..];
+        var bounded = remaining[..Math.Min(remaining.Length, MaximumIdentityCharacters + 1)];
+        if (bounded.IndexOf((byte)0) < 0 && remaining.Length > MaximumIdentityCharacters)
+            throw new NotSupportedException("Granny 2 authoring tool name exceeds 32,768 characters.");
+        var name = file.ReadString(target);
+        token.ThrowIfCancellationRequested();
+        return name;
     }
 
     /// <summary>Reserves the actual metadata text in addition to previously admitted raw bytes.</summary>

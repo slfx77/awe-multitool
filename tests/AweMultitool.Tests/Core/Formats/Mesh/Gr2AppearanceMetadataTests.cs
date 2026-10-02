@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: 0BSD
 using System.Buffers.Binary;
+using System.Numerics;
+using System.Text;
 using System.Text.Json.Nodes;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Sources;
+using AweMultitool.Tests.Core.Formats.Granny;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Models.Sources;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
@@ -130,6 +134,180 @@ public sealed class Gr2AppearanceMetadataTests
         canceled.Cancel();
         Assert.Throws<OperationCanceledException>(() => Gr2AppearanceMetadata.Capture(tree, null, null, null, canceled.Token));
         Assert.Equal(before, file);
+    }
+
+    /// <summary>Authoring units retain every original Float32 bit pattern without inventing a usable reciprocal.</summary>
+    [Theory]
+    [InlineData(0x421d7af6u)]
+    [InlineData(0x00000001u)]
+    [InlineData(0x00000000u)]
+    [InlineData(0x80000000u)]
+    [InlineData(0xbf800000u)]
+    [InlineData(0x7f800000u)]
+    [InlineData(0x7fc00123u)]
+    [InlineData(0x7f800001u)]
+    public void PreservesAuthoringUnitsBitsAndOnlyDerivesPositiveFiniteReciprocals(uint bits)
+    {
+        var tree = AuthoredFixture(bits);
+        var states = Gr2AppearanceMetadata.Capture(tree, null, null, null,
+            TestContext.Current.CancellationToken);
+        Assert.Equal(1 + tree.File.Container.Sections.Count, states.Count);
+        var metadata = JsonNode.Parse(states[0].PayloadJson)!["artToolInfo"]!.AsObject();
+        Assert.Equal(bits, metadata["unitsPerMeterFloat32Bits"]!.GetValue<uint>());
+        Assert.Equal("3D Studio MAX", metadata["fromArtToolName"]!.GetValue<string>());
+        Assert.Equal(7, metadata["artToolMajorRevision"]!.GetValue<int>());
+        Assert.Equal(2, metadata["artToolMinorRevision"]!.GetValue<int>());
+        Assert.Contains("does not establish game-world physical scale",
+            metadata["interpretation"]!.GetValue<string>());
+        var value = BitConverter.UInt32BitsToSingle(bits);
+        if (float.IsFinite(value))
+            Assert.Equal(value, metadata["unitsPerMeter"]!.GetValue<float>());
+        else
+            Assert.False(metadata.ContainsKey("unitsPerMeter"));
+        if (float.IsFinite(value) && value > 0)
+            Assert.Equal(1d / value, metadata["authoredMetersPerUnit"]!.GetValue<double>());
+        else
+            Assert.False(metadata.ContainsKey("authoredMetersPerUnit"));
+        var section = Assert.Single(tree.File.Container.Sections);
+        Assert.Equal(section.Data.ToArray(),
+            states[1].CopyRawContent().AsSpan(52, section.Data.Length).ToArray());
+    }
+
+    /// <summary>Each original input retains its own authoring values in the existing container row.</summary>
+    [Fact]
+    public void KeepsModelAndAnimationAuthoringMetadataIndependent()
+    {
+        var model = AuthoredFixture(0x421d7af6, "Model tool");
+        var animation = AuthoredFixture(0x42c80000, "Animation tool");
+        var states = Gr2AppearanceMetadata.Capture(model, animation, "model:1", "animation:2",
+            TestContext.Current.CancellationToken);
+        Assert.Equal(4, states.Count);
+        Assert.Equal(["awt.gr2.appearance-container", "awt.gr2.appearance-section",
+            "awt.gr2.appearance-container", "awt.gr2.appearance-section"],
+            states.Select(state => state.Kind));
+        var modelPayload = JsonNode.Parse(states[0].PayloadJson)!;
+        var animationPayload = JsonNode.Parse(states[2].PayloadJson)!;
+        Assert.Equal("model", modelPayload["role"]!.GetValue<string>());
+        Assert.Equal("animation", animationPayload["role"]!.GetValue<string>());
+        Assert.Equal("Model tool", modelPayload["artToolInfo"]!["fromArtToolName"]!.GetValue<string>());
+        Assert.Equal("Animation tool", animationPayload["artToolInfo"]!["fromArtToolName"]!.GetValue<string>());
+        Assert.Equal(0x421d7af6u, modelPayload["artToolInfo"]!["unitsPerMeterFloat32Bits"]!.GetValue<uint>());
+        Assert.Equal(.01, animationPayload["artToolInfo"]!["authoredMetersPerUnit"]!.GetValue<double>());
+    }
+
+    /// <summary>Absent authoring metadata and incompatible unit declarations never imply meter units.</summary>
+    [Theory]
+    [InlineData(Gr2MemberType.UInt32, 0)]
+    [InlineData(Gr2MemberType.Real32, 2)]
+    public void DoesNotInterpretAbsentOrNonScalarAuthoringUnits(Gr2MemberType type, int width)
+    {
+        var (absent, _) = Fixture();
+        var absentStates = Gr2AppearanceMetadata.Capture(absent, null, null, null,
+            TestContext.Current.CancellationToken);
+        Assert.Null(JsonNode.Parse(absentStates[0].PayloadJson)!["artToolInfo"]);
+        var tree = AuthoredFixture(0x421d7af6, unitsType: type, unitsWidth: width);
+        var states = Gr2AppearanceMetadata.Capture(tree, null, null, null,
+            TestContext.Current.CancellationToken);
+        var metadata = JsonNode.Parse(states[0].PayloadJson)!["artToolInfo"]!.AsObject();
+        Assert.False(metadata.ContainsKey("unitsPerMeterFloat32Bits"));
+        Assert.False(metadata.ContainsKey("authoredMetersPerUnit"));
+        Assert.Equal("3D Studio MAX", metadata["fromArtToolName"]!.GetValue<string>());
+    }
+
+    /// <summary>Tool-name retention admits the stated boundary and refuses oversized metadata without truncation.</summary>
+    [Fact]
+    public void BoundsAuthoringToolNames()
+    {
+        var name = new string('x', 32768);
+        var states = Gr2AppearanceMetadata.Capture(AuthoredFixture(0x3f800000, name), null, null, null,
+            TestContext.Current.CancellationToken);
+        Assert.Equal(name, JsonNode.Parse(states[0].PayloadJson)!["artToolInfo"]!["fromArtToolName"]!.GetValue<string>());
+        Assert.Throws<NotSupportedException>(() => Gr2AppearanceMetadata.Capture(
+            AuthoredFixture(0x3f800000, name + "x"), null, null, null, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Authored scale remains metadata while the registered reader preserves explicit and unknown unit policies.</summary>
+    [Theory]
+    [InlineData(ModelReadPurpose.Inspection, false)]
+    [InlineData(ModelReadPurpose.Preview, false)]
+    [InlineData(ModelReadPurpose.Preview, true)]
+    [InlineData(ModelReadPurpose.Conversion, true)]
+    [InlineData(ModelReadPurpose.Conversion, false)]
+    public async Task AuthoringMetadataDoesNotSelectSceneUnits(ModelReadPurpose purpose, bool explicitUnits)
+    {
+        var bytes = GrannyModelSourceFixture.Encode(AuthoredFixture(0x421d7af6));
+        await using var source = new GrannyModelSourceTestSource();
+        var entry = source.Add("authored.gr2", bytes);
+        var item = new ModelSourceItem(source, entry);
+        using var input = new MemoryStream(bytes, writable: false);
+        await using var cache = new AseModelReadCache();
+        var options = explicitUnits
+            ? new Dictionary<string, string> { [AseModelUnits.OptionName] = "2" }
+            : null;
+        var context = new ModelReadContext(item, input, cache, ModelNativeDetail.Full, options, purpose: purpose);
+        var reader = new Gr2ModelSourceReader();
+        if (purpose == ModelReadPurpose.Conversion && !explicitUnits)
+        {
+            Assert.Throws<NotSupportedException>(() => reader.Read(item, context,
+                TestContext.Current.CancellationToken));
+            return;
+        }
+        var result = reader.Read(item, context, TestContext.Current.CancellationToken);
+        Assert.Equal(explicitUnits ? 2d : 1d, result.Document.Units!.MetersPerUnit);
+        Assert.Equal(explicitUnits ? SceneValueProvenance.Assumed : SceneValueProvenance.Unknown,
+            result.Document.Units.Provenance);
+        var row = Assert.Single(result.Document.NativeStates,
+            state => state.Kind == "awt.gr2.appearance-container");
+        Assert.Equal(0x421d7af6u,
+            JsonNode.Parse(row.PayloadJson)!["artToolInfo"]!["unitsPerMeterFloat32Bits"]!.GetValue<uint>());
+        Assert.Empty(source.Opened);
+        Assert.True(input.CanRead);
+    }
+
+    /// <summary>Adds independent authoring fields in unused regions of the existing triangle fixture.</summary>
+    private static Gr2TypeTree AuthoredFixture(uint bits, string toolName = "3D Studio MAX",
+        Gr2MemberType unitsType = Gr2MemberType.Real32, int unitsWidth = 0)
+    {
+        var template = Gr2BindShearFixture.Create(true, Matrix4x4.Identity).File.Container;
+        var original = Assert.Single(template.Sections);
+        var data = new byte[original.Data.Length + 256 + toolName.Length + 1];
+        original.Data.Span.CopyTo(data);
+        var relocations = original.Relocations.ToList();
+        var nextString = original.Data.Length;
+        Member(32, Gr2MemberType.Reference, "ArtToolInfo");
+        Relocate(40, 1632);
+        Member(1632, Gr2MemberType.String, "FromArtToolName");
+        Member(1664, Gr2MemberType.Int32, "ArtToolMajorRevision");
+        Member(1696, Gr2MemberType.Int32, "ArtToolMinorRevision");
+        Member(1728, unitsType, "UnitsPerMeter");
+        Put(data, 1740, [(uint)unitsWidth]);
+        Relocate(2056, 3600);
+        Relocate(3600, String(toolName));
+        Put(data, 3604, [7, 2, bits]);
+        return Gr2TypeTree.Parse(Container([new Gr2Section
+        {
+            Index = 0, Compression = Gr2Compression.None, DataOffset = 0, DataSize = data.Length,
+            ExpandedDataSize = data.Length, Alignment = 4, First16Bit = data.Length, First8Bit = data.Length,
+            RelocationsOffset = 0, Relocations = relocations, MarshallingOffset = 0, Marshalling = [], Data = data
+        }], template));
+
+        /// <summary>Appends ASCII fixture text after the original section without changing existing names.</summary>
+        int String(string value)
+        {
+            var offset = nextString;
+            nextString += Encoding.ASCII.GetBytes(value, data.AsSpan(offset)) + 1;
+            return offset;
+        }
+
+        /// <summary>Records fixture names and object pointers using the production relocation representation.</summary>
+        void Relocate(int source, int target) => relocations.Add(new(source, new(0, target)));
+
+        /// <summary>Authors fixed-width schema records independently of parsed objects.</summary>
+        void Member(int offset, Gr2MemberType type, string name)
+        {
+            Put(data, offset, [(uint)type]);
+            Relocate(offset + 4, String(name));
+        }
     }
 
     /// <summary>Builds a valid two-section encoded container with high-bit values and deliberately unsorted relocation entries.</summary>

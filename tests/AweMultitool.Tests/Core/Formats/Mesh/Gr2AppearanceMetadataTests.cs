@@ -291,7 +291,7 @@ public sealed class Gr2AppearanceMetadataTests
             RelocationsOffset = 0, Relocations = relocations, MarshallingOffset = 0, Marshalling = [], Data = data
         }], template));
 
-        /// <summary>Appends ASCII fixture text after the original section without changing existing names.</summary>
+        // Appends ASCII fixture text after the original section without changing existing names.
         int String(string value)
         {
             var offset = nextString;
@@ -299,10 +299,10 @@ public sealed class Gr2AppearanceMetadataTests
             return offset;
         }
 
-        /// <summary>Records fixture names and object pointers using the production relocation representation.</summary>
+        // Records fixture names and object pointers using the production relocation representation.
         void Relocate(int source, int target) => relocations.Add(new(source, new(0, target)));
 
-        /// <summary>Authors fixed-width schema records independently of parsed objects.</summary>
+        // Authors fixed-width schema records independently of parsed objects.
         void Member(int offset, Gr2MemberType type, string name)
         {
             Put(data, offset, [(uint)type]);

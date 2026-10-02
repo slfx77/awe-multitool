@@ -1,6 +1,20 @@
 # Static Granny 2 conversion and source animation selection
 
-AWE runtime `b3613aa` adopts Shared `056372df`. Eligible static Granny 2 models
+Current adoption is AWE `519d063` with Shared `11008b63`. The registered GLB
+and Blender writers now have independent tests for the original Reporter model
+and external idle clip. Both real-asset conversions still fail: GLB cannot
+certify a stable-to-SVD factor transition, and Blender's computed rest-position
+bound is `0.03554255959368865` meters against `0.0005`. This is a bound failure,
+not a measured displacement in a saved file; no output was published. The
+separate Blender CLI attempt stopped at memory admission before conversion.
+
+Shared's 14 focused affine-conversion cases pass, including the mixed-magnitude
+regressions. They do not complete Reporter conversion, Granny 2 own-animation
+preview support, or GUI and release acceptance. The existing four Granny 1
+corpus cases are preserved. Exact checkpoints and retained failures are in the
+[current foundation record](../../Multitool.Shared/WORKING-STATE.md).
+
+The earlier static checkpoint `b3613aa` adopted Shared `056372df`. Eligible static Granny 2 models
 now pass through the application CLI to the shared GLB writer. Original raw
 transforms, influence bytes and normals remain in bounded source metadata;
 the writer checks the prepared output against source-space evaluation.

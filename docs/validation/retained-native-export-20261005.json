@@ -1,7 +1,7 @@
 {
   "schema": "component-validation-v1",
   "date": "2026-10-05",
-  "status": "portable-static-integration-passed-animation-and-Windows-pending",
+  "status": "portable-static-and-Windows-integration-passed-animation-open",
   "baseCommit": "cfd32d4d2696f5b16af18f4fd2766cbfcfb2bdef",
   "sharedPin": "5ebb7fe6e2b3fe5d59850cf778b7e5835d3c882a",
   "source": [
@@ -109,9 +109,22 @@
         "sha256": "41b6a568fa695b2e704a476a9412b1f8050a56234f67134e6c5765d0681b6233"
       },
       "note": "A separate run excludes only the two unresolved animation rows; it verifies static rigs, image ownership/material selection, unresolved material diagnostics, cancellation and singular-bind compatibility."
+    },
+    "windowsBuild": {
+      "exitCode": 0,
+      "warnings": 762,
+      "errors": 0,
+      "elapsed": "00:05:10.85",
+      "applicationCommit": "901ad106d935c983876e0556afd8924dd245300f",
+      "sharedPin": "d57bdab3a707cfd07f5711fe8757476bd6a2f879",
+      "evidence": {
+        "path": "TestOutput/native-export-integration-20261005/windows1.log",
+        "sha256": "0d9c3a2772c7d44c08bb0b6845f671cad9a45728ccff3881c671cefa6d0d2317"
+      },
+      "note": "Full isolated one-node Windows build. No changed-file diagnostics. Aggregate warnings include rebuilt dependencies; this is not a whole-repository warning-remediation claim or GUI interaction check."
     }
   },
-  "winuiReview": "Export formatting runs in the serialized worker observer; native report controls update only after retirement on the captured action/source. Source/context and shutdown checks preserve existing lifecycle. No XAML/style change. Actual Windows compilation and GUI interaction are still pending.",
+  "winuiReview": "Export formatting runs in the serialized worker observer; report controls update only after retirement on the captured action/source. Source/context and shutdown checks preserve existing lifecycle. No XAML/style change. Full Windows compilation passes; actual GUI interaction remains open.",
   "open": [
     "Native quadratic animation refinement refuses an unresolved destination candidate.",
     "Sparse native animation did not complete within the bounded check.",

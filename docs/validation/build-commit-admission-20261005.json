@@ -1,7 +1,7 @@
 {
   "schema": "consumer-adoption-v1",
   "date": "2026-10-05",
-  "status": "coordinator-adopted-dry-run-passed",
+  "status": "coordinator-adopted-dry-run-and-Windows-build-passed",
   "sharedCommit": "d57bdab3a707cfd07f5711fe8757476bd6a2f879",
   "wrapper": {
     "path": "tools/scripts/build.ps1",
@@ -14,6 +14,19 @@
   "dryRunExitCode": 0,
   "policy": "Windows default physical floor1GiB and current commit headroom4GiB; automatic low-RAM builds use one node. Explicit MinFreeGB remains physical. No Windows page-file setting changes.",
   "sourceCorrespondence": "Installed wrapper exactly matches the pinned Shared application-build.ps1 template. This pin changes tools/tests/docs from5ebb7fe6; managed runtime sources used by the41 operation and9 static appearance passes remain unchanged.",
-  "validation": "Shared coordinator has25 unique passing real-mutex/fake-SDK cases. AWE wrapper resolves the correct module, defaults, target and memory snapshot in an observational dry run. Actual Windows compile of pending model report integration remains outstanding.",
-  "open": "The two native animation appearance rows remain failed/incomplete. Other consumer pins stay unchanged until deliberate adoption."
+  "validation": "All 25 Shared coordination cases pass. AWE resolves its exact pinned coordinator and completed a Full isolated Windows build after admission at 5.23 GiB physical available and 62.58 GiB commit headroom, using the new 1/4 GiB policy.",
+  "open": "The two native animation appearance rows remain failed/incomplete. Other consumer pins stay unchanged until deliberate adoption.",
+  "windowsBuild": {
+    "exitCode": 0,
+    "warnings": 762,
+    "errors": 0,
+    "elapsed": "00:05:10.85",
+    "applicationCommit": "901ad106d935c983876e0556afd8924dd245300f",
+    "sharedPin": "d57bdab3a707cfd07f5711fe8757476bd6a2f879",
+    "evidence": {
+      "path": "TestOutput/native-export-integration-20261005/windows1.log",
+      "sha256": "0d9c3a2772c7d44c08bb0b6845f671cad9a45728ccff3881c671cefa6d0d2317"
+    },
+    "note": "Full isolated one-node Windows build. No changed-file diagnostics. Aggregate warnings include rebuilt dependencies; this is not a whole-repository warning-remediation claim or GUI interaction check."
+  }
 }

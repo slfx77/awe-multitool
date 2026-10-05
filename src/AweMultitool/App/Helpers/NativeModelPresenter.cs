@@ -7,7 +7,6 @@ using Slfx77.Multitool.Core.Models.Composition;
 using Slfx77.Multitool.Core.Models.Inspection;
 using Slfx77.Multitool.Core.Maps;
 using Slfx77.Multitool.Core.Models;
-using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.WinUI.Direct3D12;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 using Slfx77.Multitool.WinUI.Workflows;
@@ -122,7 +121,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <param name="cancellationToken">The source and selection lifetime retained by inspection.</param>
     /// <returns>Whether Shared adopted the prepared scene.</returns>
     /// <exception cref="ArgumentException">A timeline or composition belongs to another document.</exception>
-    internal Task<bool> TryShowAsync(ModelDocument scene, BrowserSnapshot? snapshot,
+    internal async Task<bool> TryShowAsync(ModelDocument scene, BrowserSnapshot? snapshot,
         bool preserveCamera, float? eyeHeight, NativeSceneCameraState? retainedCamera,
         NativeCaptureCommand? captureCommand, MapCoordinateSpace? mapCoordinates,
         SceneAnimationTimeline? animationTimeline, ModelCompositionResult? composition, CancellationToken cancellationToken)
@@ -136,23 +135,30 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
         _inspectionComposition = composition;
         _inspectionLifetime = cancellationToken;
         ImportedUnsupportedReason = null;
-        return _presenter.TryShowAsync(async token =>
+        bool shown;
+        try
         {
-            try
-            {
-                return await PrepareSharedSceneAsync(scene, scene.DefaultSceneIndex, snapshot, captureCommand,
-                    mapCoordinates, animationTimeline, token);
-            }
-            catch (NotSupportedException failure)
-            {
-                token.ThrowIfCancellationRequested();
-                ImportedUnsupportedReason = failure.Message;
-                _trace?.Record("admission", new { profile = SharedProfile(scene), Accepted = false,
-                    Reason = failure.Message, scene.SourceIdentity, producer = scene.SourceFormat,
-                    sourceGeneration = snapshot?.Generation });
-                return null;
-            }
-        }, snapshot, preserveCamera, eyeHeight, retainedCamera, cancellationToken);
+            shown = await _presenter.TryShowAsync(async token =>
+                await PrepareSharedSceneAsync(scene, scene.DefaultSceneIndex, captureCommand,
+                    mapCoordinates, animationTimeline, token),
+                snapshot, preserveCamera, eyeHeight, retainedCamera, cancellationToken);
+        }
+        catch (NativeSceneCapabilityException failure)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            ImportedUnsupportedReason = failure.Message;
+            shown = false;
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        _trace?.Record("admission", new
+        {
+            profile = SharedProfile(scene), Accepted = shown, Reason = ImportedUnsupportedReason,
+            scene.SourceIdentity, sourceGeneration = snapshot?.Generation,
+            documentFlow = "Retained ModelDocument -> NativeSceneInput", producer = scene.SourceFormat,
+            scene.DefaultSceneIndex, sceneIndex = scene.DefaultSceneIndex, clips = scene.Animations.Count,
+            visualParity = "not-assessed"
+        });
+        return shown;
     }
 
     /// <summary>Adapts the application document inside the shared current-request boundary, then presents its owned scene.</summary>
@@ -198,7 +204,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <param name="mapCoordinates">The selected level scenario's normalized coordinates, or null to omit the overview.</param>
     /// <param name="cancellationToken">The replacement selection and source lifetime.</param>
     /// <returns>The existing shared adoption operation, including the optional shared map presentation.</returns>
-    internal Task<bool> TryShowAsync(LegacyModelDocument document, BrowserSnapshot? snapshot,
+    internal async Task<bool> TryShowAsync(LegacyModelDocument document, BrowserSnapshot? snapshot,
         bool preserveCamera, float? eyeHeight, NativeSceneCameraState? retainedCamera,
         NativeCaptureCommand? captureCommand, MapCoordinateSpace? mapCoordinates, CancellationToken cancellationToken)
     {
@@ -207,100 +213,99 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
         _inspectionComposition = null;
         _inspectionLifetime = cancellationToken;
         ImportedUnsupportedReason = null;
-        return _presenter.TryShowAsync(async token =>
+        ModelDocument? adaptedScene = null;
+        bool shown;
+        try
         {
-            var admitted = await Task.Run(() =>
+            shown = await _presenter.TryShowAsync(async token =>
             {
-                var accepted = NativeModelPreviewAdmission.TryAdapt(document, 0, out var scene, out var reason, token);
-                var bounds = accepted ? NativeModelPreviewAdmission.Measure(scene!, token) : null;
-                return (Accepted: accepted, Scene: scene, Reason: reason, Bounds: bounds);
-            }, token);
-            token.ThrowIfCancellationRequested();
-            if (!admitted.Accepted) ImportedUnsupportedReason = admitted.Reason;
-            _trace?.Record("admission", new
-            {
-                profile = NativeModelPreviewAdmission.Profile, admitted.Accepted, admitted.Reason,
-                document.SourceIdentity, sourceGeneration = snapshot?.Generation,
-                additiveMaterials = document.Materials.Count(static material => material.AlphaMode == ModelAlphaMode.Add),
-                nativeAdditiveMaterials = admitted.Scene?.Materials.Count(static material =>
-                    material.AlphaMode == Slfx77.Multitool.Core.Models.SceneAlphaMode.Additive),
-                documentFlow = "LegacyModelDocument -> ModelNeutralSceneAdapter -> NativeSceneInput",
-                producer = document.SourceKind.ToString(), visualParity = "not-assessed"
-            });
-            if (!admitted.Accepted) return null;
-            return CreateModelPresentation(document, admitted.Scene!, admitted.Bounds!, 0, snapshot,
-                captureCommand, mapCoordinates);
-        }, snapshot, preserveCamera, eyeHeight, retainedCamera, cancellationToken);
+                var admitted = await Task.Run(() =>
+                {
+                    var accepted = NativeModelPreviewAdmission.TryAdapt(document, 0, out var scene, out var reason, token);
+                    return (Accepted: accepted, Scene: scene, Reason: reason);
+                }, token);
+                token.ThrowIfCancellationRequested();
+                if (!admitted.Accepted)
+                {
+                    ImportedUnsupportedReason = admitted.Reason;
+                    return null;
+                }
+                adaptedScene = admitted.Scene;
+                return CreateModelPresentation(document, admitted.Scene!, 0, snapshot, captureCommand, mapCoordinates);
+            }, snapshot, preserveCamera, eyeHeight, retainedCamera, cancellationToken);
+        }
+        catch (NativeSceneCapabilityException failure)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            ImportedUnsupportedReason = failure.Message;
+            shown = false;
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        _trace?.Record("admission", new
+        {
+            profile = NativeModelPreviewAdmission.Profile, Accepted = shown, Reason = ImportedUnsupportedReason,
+            document.SourceIdentity, sourceGeneration = snapshot?.Generation,
+            additiveMaterials = document.Materials.Count(static material => material.AlphaMode == ModelAlphaMode.Add),
+            nativeAdditiveMaterials = adaptedScene?.Materials.Count(static material =>
+                material.AlphaMode == Slfx77.Multitool.Core.Models.SceneAlphaMode.Additive),
+            documentFlow = "LegacyModelDocument -> ModelNeutralSceneAdapter -> NativeSceneInput",
+            producer = document.SourceKind.ToString(), visualParity = "not-assessed"
+        });
+        return shown;
     }
 
     /// <summary>Retains one normalized game document while Shared changes its selected roots and native input.</summary>
     /// <param name="document">The original application identity used by fallback and source navigation.</param>
     /// <param name="scene">The complete owned scene, converted once for this source preparation.</param>
-    /// <param name="bounds">The measured geometry of the requested scene.</param>
     /// <param name="sceneIndex">The exact authored scene ordinal.</param>
     /// <param name="snapshot">The borrowed source snapshot retained by Shared's native input.</param>
     /// <param name="captureCommand">The unchanged source recipe used with the selected native capture state.</param>
     /// <param name="mapCoordinates">Optional world coordinates shared by the source's scene variants.</param>
     /// <returns>A presentation whose selection callback borrows the same normalized arrays and source identity.</returns>
-    private NativeScenePresentation CreateModelPresentation(LegacyModelDocument document, ModelDocument scene, Bounds3 bounds,
+    private NativeScenePresentation CreateModelPresentation(LegacyModelDocument document, ModelDocument scene,
         int sceneIndex, BrowserSnapshot? snapshot, NativeCaptureCommand? captureCommand, MapCoordinateSpace? mapCoordinates) =>
-        new(scene, bounds, document, NativeModelPreviewAdmission.Frame, sceneIndex)
+        new(scene, document, NativeModelPreviewAdmission.Frame, sceneIndex)
         {
             ResolveVisualWalls = true,
             CreateCaptureCommand = captureCommand is null ? null : captureCommand.Format,
             MapCoordinates = mapCoordinates,
-            PrepareSceneAsync = async (index, token) =>
+            PrepareSceneAsync = (index, token) =>
             {
-                var selectedBounds = await Task.Run(() => NativeModelPreviewAdmission.Measure(scene, index, token), token);
                 token.ThrowIfCancellationRequested();
                 _trace?.Record("scene-admission", new
                 {
+                    phase = "descriptor-created", admissionPending = true,
                     profile = NativeModelPreviewAdmission.Profile, sceneIndex = index, document.SourceIdentity,
                     sourceGeneration = snapshot?.Generation, documentFlow = "Retained ModelDocument -> NativeSceneInput",
                     visualParity = "not-assessed"
                 });
-                return CreateModelPresentation(document, scene, selectedBounds, index, snapshot, captureCommand, mapCoordinates);
+                return Task.FromResult(CreateModelPresentation(document, scene, index, snapshot, captureCommand, mapCoordinates));
             }
         };
 
-    /// <summary>Admits and measures retained shared roots without decoding again or changing the export document.</summary>
+    /// <summary>Describes retained shared roots for Shared's owned native preparation without resampling the document.</summary>
     /// <param name="scene">The complete directly prepared or imported document.</param>
     /// <param name="sceneIndex">The requested scene ordinal; duplicate labels do not affect selection.</param>
-    /// <param name="snapshot">The existing borrowed browser snapshot retained by shared native input.</param>
     /// <param name="captureCommand">The immutable source recipe, or null when command replay is unavailable.</param>
     /// <param name="mapCoordinates">Optional world coordinates retained across authored scene selection.</param>
     /// <param name="animationTimeline">The exact document's independent timing policy, or null for existing single-clip presentation.</param>
     /// <param name="cancellationToken">Shared preparation and source lifetime.</param>
-    /// <returns>The selected scene's bounds, source identity, capture recipe and repeatable admission callback.</returns>
-    /// <exception cref="NotSupportedException">The requested roots or materials cannot be rendered faithfully.</exception>
-    private async Task<NativeScenePresentation> PrepareSharedSceneAsync(ModelDocument scene, int sceneIndex,
-        BrowserSnapshot? snapshot, NativeCaptureCommand? captureCommand, MapCoordinateSpace? mapCoordinates,
+    /// <returns>The source identity, capture recipe and repeatable selection callback; Shared measures its own prepared sample.</returns>
+    /// <exception cref="OperationCanceledException">The source or selection is canceled.</exception>
+    private static Task<NativeScenePresentation> PrepareSharedSceneAsync(ModelDocument scene, int sceneIndex,
+        NativeCaptureCommand? captureCommand, MapCoordinateSpace? mapCoordinates,
         SceneAnimationTimeline? animationTimeline, CancellationToken cancellationToken)
     {
-        var bounds = await Task.Run(() =>
-        {
-            if (!NativeGlbAdmission.TryAdmit(scene, sceneIndex, false, out var admittedBounds, out var reason, cancellationToken))
-                throw new NotSupportedException(reason);
-            NativeCapture.ValidateImportedMaterials(scene, sceneIndex, cancellationToken);
-            return admittedBounds;
-        }, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        _trace?.Record("admission", new
-        {
-            profile = SharedProfile(scene), Accepted = true, Reason = (string?)null,
-            scene.SourceIdentity, sourceGeneration = snapshot?.Generation,
-            documentFlow = "Retained ModelDocument -> NativeSceneInput", producer = scene.SourceFormat,
-            scene.DefaultSceneIndex, sceneIndex, clips = scene.Animations.Count, visualParity = "not-assessed"
-        });
-        return new NativeScenePresentation(scene, bounds, scene, NativeModelPreviewAdmission.Frame, sceneIndex)
+        return Task.FromResult(new NativeScenePresentation(scene, scene, NativeModelPreviewAdmission.Frame, sceneIndex)
         {
             ResolveVisualWalls = true,
             CreateCaptureCommand = captureCommand is null ? null : captureCommand.Format,
             MapCoordinates = mapCoordinates,
             AnimationTimeline = animationTimeline,
-            PrepareSceneAsync = (index, token) => PrepareSharedSceneAsync(scene, index, snapshot, captureCommand,
+            PrepareSceneAsync = (index, token) => PrepareSharedSceneAsync(scene, index, captureCommand,
                 mapCoordinates, animationTimeline, token)
-        };
+        });
     }
 
     /// <summary>Preserves the GLB diagnostic identifier while distinguishing scenes prepared directly by game adapters.</summary>

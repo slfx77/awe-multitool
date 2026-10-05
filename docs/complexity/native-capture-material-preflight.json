@@ -1,0 +1,21 @@
+{
+  "schema": "callable-review-v1",
+  "scope": "AWE native capture and thumbnail material preflight only. This removes the additional application-owned pose workspace; portable source framing and the renderer's one owned capture preparation remain. Full callable coverage, renderer parity and release acceptance remain open.",
+  "hashDefinition": "SHA-256 of exact current full source-file bytes. Any edit to the file invalidates these entries. Paths are relative to canonical AweMultitool. This source review is not a build or runtime-test receipt.",
+  "files": [
+    {
+      "path": "src/AweMultitool/App/NativeCapture.cs",
+      "sourceSha256": "6a54a92a63be300b0d0a9fd6d38e8f3b57c2a4d6588a08f062a4be87750f783b",
+      "callable": "ValidateImportedMaterials(ModelDocument, SceneCaptureState?, CancellationToken); ValidateImportedMaterials(ModelDocument, int, CancellationToken)",
+      "time": "O(V_structure + N + E + D + V_pose)",
+      "auxiliarySpace": "O(V_structure_space + N + V_pose_space)",
+      "assumptionsAndExternalCosts": "V_structure is Shared SceneValidation.ValidateStructure inside document-level native admission; V_pose is SceneValidation.ValidatePose retained from the earlier evaluator constructor. Both depend on full source graph, geometry, skin, animation and material domains, not only the selected draw count. N/E are selected hierarchy traversal nodes/edges and D selected primitive/material checks. Validation may visit ancestry for sky transmission. NativeSceneMaterialAdmission's document and pose overloads both inspect the immutable document materials and selected node/mesh/skin declarations; neither consumes evaluated material overlays or sampled positions. The document path preserves early native capability rejection for CLI auto-fallback and thumbnail diagnostics, including selected descendants, authored-front skin culling and selected sky transmission. The redundant ScenePoseEvaluator, 128 MiB pose workspace, rest evaluation and second material scan are removed. Actual capture still validates its retained sampled pose through SceneTexturePixels before image decode/device acquisition. Source adaptation and actual rendering retain their separate budgets and cancellation; geometric arithmetic and sample-budget failures remain errors, not renderer fallback. This method acquires no owner, decoder, image, GPU resource or output file. Exceptions/diagnostic strings have ordinary runtime costs; source data remains borrowed.",
+      "status": "reviewed"
+    }
+  ],
+  "retainedEvidence": [
+    "Existing Shared NativeSceneReflectionAdmissionTests compare document and pose admission for selected/unselected scenes, explicit and missing materials, mixed skin primitives, legacy/drawn winding and cancellation.",
+    "Existing Shared NativeSceneMaterialAdmissionTests cover selected descendants, unresolved source requirements, unused materials, cancellation, supported lighting maps and admission on a workspace whose HasPose is false.",
+    "Existing AWE CaptureCommandTests retain source/material preflight, NotSupported-only fallback, cancellation and no fallback after native execution starts. No assertion was removed or relaxed."
+  ]
+}

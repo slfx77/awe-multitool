@@ -120,15 +120,13 @@ internal static class NativeCapture
     /// <exception cref="InvalidDataException">The document contains malformed source data.</exception>
     /// <exception cref="NotSupportedException">A material used by the selected scene requires the existing viewer.</exception>
     /// <exception cref="OperationCanceledException">Validation is canceled.</exception>
+    /// <remarks>Material admission reads source declarations and selected placements, not evaluated material values.
+    /// Shared capture validates its actual prepared pose before decoding images or acquiring a GPU device;
+    /// this preflight keeps capability fallback early without allocating a separate pose workspace.</remarks>
     internal static void ValidateImportedMaterials(ModelDocument scene, int sceneIndex, CancellationToken cancellationToken)
     {
         NativeSceneMaterialAdmission.Validate(scene, sceneIndex, cancellationToken);
-        var evaluator = new ScenePoseEvaluator(scene, cancellationToken);
-        if ((uint)sceneIndex >= (uint)scene.Scenes.Count)
-            throw new ArgumentOutOfRangeException(nameof(sceneIndex), sceneIndex, "The requested scene does not exist in the source.");
-        var pose = evaluator.CreateWorkspace(sceneIndex, 128L * 1024 * 1024, cancellationToken);
-        evaluator.EvaluateRest(pose, cancellationToken);
-        NativeSceneMaterialAdmission.Validate(pose, cancellationToken);
+        SceneValidation.ValidatePose(scene, cancellationToken);
     }
 
     /// <summary>Shares GPU ownership, failure propagation and PNG commit for legacy framing and copied native state.</summary>

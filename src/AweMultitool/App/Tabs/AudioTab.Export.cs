@@ -194,26 +194,18 @@ public sealed partial class AudioTab
             .OrderBy(item => item.SourcePath, StringComparer.OrdinalIgnoreCase)
             .ThenBy(item => item.Offset)
             .ToList();
-        var containerNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        var takenContainerNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "loose" };
-        foreach (var sourcePath in ordered
-                     .Where(item => item.Origin != AudioOrigin.LooseFile)
-                     .Select(item => item.SourcePath)
-                     .Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            containerNames.Add(
-                sourcePath, AudioExportLayout.ContainerName(sourcePath, takenContainerNames));
-        }
-
         var export = _export ?? throw new InvalidOperationException("The audio export presenter has not been bound to its window.");
         var reader = new AudioExportReadSession();
         Task<ExportPresentationResult<AudioExportRequest, OperationAttempt<bool>>> execution;
         try
         {
-            var looseNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var soundNames = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
-            var requests = ordered.Select(item => PlanExport(reader, folder, item,
-                looseNames, containerNames, soundNames));
+            var plan = new AudioExportPlan(reader, folder);
+            foreach (var sourcePath in ordered
+                         .Where(item => item.Origin != AudioOrigin.LooseFile)
+                         .Select(item => item.SourcePath)
+                         .Distinct(StringComparer.OrdinalIgnoreCase))
+                plan.ReserveContainer(sourcePath);
+            var requests = ordered.Select(plan.Plan);
             execution = export.RunAsync(new SequentialOperationRequest<AudioExportRequest, OperationAttempt<bool>>(requests),
                 RecoverableExportStatus.Create<AudioExportRequest, bool>(static written => written,
                     request => ExportInputName(request, sourceRoot)),
@@ -240,53 +232,5 @@ public sealed partial class AudioTab
         if (request.Reference is not { } reference) return Path.Combine(request.OutputDirectory, request.OutputName);
         var path = sourceRoot is null ? reference.SourcePath : Path.GetRelativePath(sourceRoot, reference.SourcePath);
         return reference.Origin == AudioOrigin.LooseFile ? path : $"{path}::{reference.Name} @0x{reference.Offset:X}";
-    }
-
-    /// <summary>Preserves the GUI's collision order and recovered/loose output layout without reading a payload.</summary>
-    /// <param name="reader">The job's exclusive reader, transferred on admission.</param>
-    /// <param name="folder">The captured destination root.</param>
-    /// <param name="item">The original sound occurrence, including recovered provenance.</param>
-    /// <param name="looseNames">Reserved relative loose-file names for this plan.</param>
-    /// <param name="containerNames">The stable source-path to output-folder map.</param>
-    /// <param name="soundNames">Separate collision namespaces for each container and origin.</param>
-    /// <returns>A request consumed by the same raw-WAVE operation as the CLI.</returns>
-    private static AudioExportRequest PlanExport(
-        AudioExportReadSession reader,
-        string folder,
-        AudioRef item,
-        HashSet<string> looseNames,
-        Dictionary<string, string> containerNames,
-        Dictionary<string, HashSet<string>> soundNames)
-    {
-        string directory;
-        string name;
-        if (item.Origin == AudioOrigin.LooseFile)
-        {
-            directory = Path.Combine(folder, "loose");
-            name = AudioExportLayout.LooseName(item, looseNames);
-        }
-        else
-        {
-            directory = Path.Combine(folder, containerNames[item.SourcePath]);
-            if (item.Origin == AudioOrigin.Recovered)
-            {
-                directory = Path.Combine(directory, "recovered");
-            }
-
-            // Live and recovered sounds write to different directories, so each needs its own
-            // collision namespace. Reserve the already-sanitised destination identity before the
-            // writer sees it; distinct metadata such as CON/_CON or bad?/bad* can otherwise map to
-            // the same portable filename and silently overwrite.
-            var scope = $"{item.SourcePath}|{(int)item.Origin}";
-            if (!soundNames.TryGetValue(scope, out var taken))
-            {
-                taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                soundNames.Add(scope, taken);
-            }
-
-            name = AudioExportLayout.SoundName(item.Name, taken);
-        }
-
-        return new AudioExportRequest(reader, item, directory, name);
     }
 }

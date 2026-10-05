@@ -87,10 +87,8 @@ public static class AudioCommand
         var failed = 0;
         var duration = TimeSpan.Zero;
         var looping = 0;
-        var looseNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var containerNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "loose" };
-
         using var reader = new AudioExportReadSession();
+        var plan = new AudioExportPlan(reader, output, StringComparer.Ordinal);
         Span<byte> header = stackalloc byte[12];
         foreach (var file in files)
         {
@@ -104,9 +102,6 @@ public static class AudioCommand
             if (WaveFile.IsWave(header[..probed]))
             {
                 var name = Path.GetFileNameWithoutExtension(file);
-                var displayName = name;
-                var looseDestination = output;
-
                 if (source.Length > int.MaxValue)
                     throw new IOException("The audio payload exceeds the supported signed 32-bit length.");
                 var reference = new AudioRef
@@ -114,15 +109,11 @@ public static class AudioCommand
                     Origin = AudioOrigin.LooseFile, SourcePath = file, Name = name,
                     RelativePath = Path.GetRelativePath(input, file), Length = (int)source.Length
                 };
-                if (directoryInput)
-                {
-                    displayName = reference.RelativePath;
-                    name = AudioExportLayout.LooseName(reference, looseNames);
-                    looseDestination = Path.Combine(output, "loose");
-                }
+                var displayName = directoryInput ? reference.RelativePath : name;
+                var request = directoryInput ? plan.Plan(reference) : plan.PlanDirectLoose(reference);
 
                 failed += Report(
-                    source, new AudioExportRequest(reader, reference, looseDestination, name),
+                    source, request,
                     displayName, list, metadata, ref total, ref duration, ref looping, cancellationToken);
                 continue;
             }
@@ -151,9 +142,7 @@ public static class AudioCommand
             AnsiConsole.MarkupLine(
                 $"[green]{Markup.Escape(Path.GetFileName(file))}[/] [grey]{entries.Count} sound(s)[/]");
 
-            var destination = Path.Combine(
-                output, AudioExportLayout.ContainerName(file, containerNames));
-            var soundNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            plan.ReserveContainer(file);
             foreach (var entry in entries)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -163,10 +152,10 @@ public static class AudioCommand
                     ChunkId = entry.Id, Offset = (int)entry.Offset, Length = (int)entry.Size
                 };
                 using var payload = reader.OpenRead(reference);
-                failed += Report(payload, new AudioExportRequest(reader, reference, destination,
-                    AudioExportLayout.SoundName(entry.Name, soundNames)), entry.Name, list, metadata,
+                failed += Report(payload, plan.Plan(reference), entry.Name, list, metadata,
                     ref total, ref duration, ref looping, cancellationToken);
             }
+            plan.ReleaseContainerNames(file);
         }
 
         stopwatch.Stop();

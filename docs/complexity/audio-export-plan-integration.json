@@ -1,0 +1,78 @@
+{
+  "schema": "callable-review-v1",
+  "scope": "Changed GUI/CLI audio planning call sites and independent CLI container integration fixture only. Planner reviews are in audio-export-plan.json; unchanged methods retain their previous review status.",
+  "hashDefinition": "Exact source bytes and declaration-token-through-closing-brace callable bytes, excluding XML/attributes/leading indentation. Byte offsets are recorded; changed source/dependencies invalidate affected reviews.",
+  "callableCount": 5,
+  "reviews": [
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Export.cs",
+      "callable": "ExportAsync",
+      "kind": "method",
+      "line": 176,
+      "sourceSha256": "469cbbc288c4f3aab1a25d786f3fd38de531d2851a3d083ed848deacf12fc73b",
+      "callableSha256": "b0cf1d29ce11d5ef85d10202fb58a313d89685f36aabe6fd413c98de6fd89fc2",
+      "callableByteOffset": 9650,
+      "callableByteLength": 2666,
+      "time": "O(N log N * P) sorting plus name-reservation costs and H",
+      "auxiliarySpace": "O(N * P) retained plan/selection plus H",
+      "assumptionsAndExternalCosts": "N selected occurrences; P maximum path/name length. Existing source lease, picker, sequential owned job and cancellation behavior remain. Container reservations occur in the same sorted distinct source order; lazy requests keep independent loose/live/recovered namespaces. Hash operations are expected amortized and can degrade under collisions; suffix selection is bounded by already reserved names. H includes filesystem/UI scheduling, borrowed input reads, staged export and asynchronous source/reader retirement. No payload work moves to the dispatcher.",
+      "status": "source-reviewed; build and behavioral execution pending normal memory admission"
+    },
+    {
+      "path": "src/AweMultitool/CLI/AudioCommand.cs",
+      "callable": "Execute",
+      "kind": "method",
+      "line": 63,
+      "sourceSha256": "0eb20ade5aae9943d71034a60281aa5fefdca44214b9ea10cc705c04fea23c45",
+      "callableSha256": "a1d8dda0f9e33ebf979f8e0e51f9c2322c30d25c4f8d89ebcbb8bfc49e513937",
+      "callableByteOffset": 2976,
+      "callableByteLength": 4416,
+      "time": "O(D + C + S + name-reservation costs + H)",
+      "auxiliarySpace": "O(F * P + L * P + Smax * P + Cmax) plus H",
+      "assumptionsAndExternalCosts": "D existing directory traversal/sorting; F discovered files; C parsed metadata; S total sounds; P pathname/name size; L loose names; Smax largest container sound count; Cmax largest retained container metadata. CLI keeps discovery/chunk order and ordinal source identity. Empty OMTs never reserve folders; direct loose inputs retain flat output. ReleaseContainerNames drops per-container sound sets after completion. Existing reader bounds, parsing, counters, output messages, return codes and cancellation remain. H is filesystem/native console/framework and output I/O; arbitrary external timing is not bounded here.",
+      "status": "source-reviewed; build and behavioral execution pending normal memory admission"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/CLI/AudioCommandContainerPlanTests.cs",
+      "callable": "ContainerDiscoveryPreservesLayoutAndListing",
+      "kind": "method",
+      "line": 16,
+      "sourceSha256": "f7cd11661180036d9d4a76bcc3c95e22a9a75261bf8e88b2b46a99b39c8c1e66",
+      "callableSha256": "bb5bf375ffb98376239c773b8467ed21dbf1495d70701ffebce0fba989cf2c1d",
+      "callableByteOffset": 636,
+      "callableByteLength": 1509,
+      "time": "O(1) fixed fixture excluding external I/O/framework",
+      "auxiliarySpace": "O(1) fixed fixture excluding framework",
+      "assumptionsAndExternalCosts": "Two cases run the real CLI over one empty and two populated revision-two containers. Three literal payload expectations verify original container discovery, sound sanitization collisions and output count; list-only creates no output. Temporary source/output cleanup occurs in finally. This is source review only, not an executed pass.",
+      "status": "source-reviewed; build and behavioral execution pending normal memory admission"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/CLI/AudioCommandContainerPlanTests.cs",
+      "callable": "WriteContainer",
+      "kind": "method",
+      "line": 54,
+      "sourceSha256": "f7cd11661180036d9d4a76bcc3c95e22a9a75261bf8e88b2b46a99b39c8c1e66",
+      "callableSha256": "af4909f5de511ef670ca41a8f9e27edc965c3c3dd9307f4b40860a717e0b9533",
+      "callableByteOffset": 2534,
+      "callableByteLength": 1178,
+      "time": "O(B + N + P)",
+      "auxiliarySpace": "O(B + N + P)",
+      "assumptionsAndExternalCosts": "B total fixture payload/name bytes; N sound occurrences; P output path length. Builds independent big-endian metadata and copies bytes into a tiny test-only MemoryStream/array. Production writer/parser is not used to construct expectations. Directory creation and file writing are external I/O costs.",
+      "status": "source-reviewed; build and behavioral execution pending normal memory admission"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/CLI/AudioCommandContainerPlanTests.cs",
+      "callable": "WriteWord",
+      "kind": "method",
+      "line": 85,
+      "sourceSha256": "f7cd11661180036d9d4a76bcc3c95e22a9a75261bf8e88b2b46a99b39c8c1e66",
+      "callableSha256": "8117445ee180cf756049f1668cd7590464c6fe4e8906a4565011ec5640318709",
+      "callableByteOffset": 3973,
+      "callableByteLength": 208,
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Writes one four-byte big-endian value. Stream.Write costs are external; actual caller uses the test MemoryStream.",
+      "status": "source-reviewed; build and behavioral execution pending normal memory admission"
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "schema": "callable-review-v1",
+  "scope": "Only new/modified material-selection integration callables; full program review coverage remains open.",
+  "hashDefinition": "SHA-256 of exact whole-file bytes; any edit invalidates affected rows.",
+  "files": [
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2MaterialTextureMetadata.cs",
+      "sourceSha256": "3c081c822e593ac1a1a3754da2c3dd79c0888a12903c1cd8f431937f0f0dedfd",
+      "callable": "Create; Address",
+      "time": "O(P)",
+      "auxiliarySpace": "O(P)",
+      "assumptionsAndExternalCosts": "P is the selected map-occurrence path length, capped by selector admission. Address emits constant-size section/offset values. Create borrows the result and allocates owned JSON nodes; it does not decode images or retain source objects. Cancellation is checked per path entry. Caller bounds aggregate serialized metadata.",
+      "status": "reviewed"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2ModelBuilder.cs",
+      "sourceSha256": "414b7d221625704004307d52cd641937f24aff31f9e37fcd846a875872393e0d",
+      "callable": "PrepareModel; InspectModel; PrepareCore; BuildContext constructor; BuildContext.MaterialIndex; BuildContext.CompleteWrap; BuildContext.RetainMaterialSelection",
+      "time": "O(B + S + U + J)",
+      "auxiliarySpace": "O(B_space + C + J)",
+      "assumptionsAndExternalCosts": "B/B_space are the existing model/rig/animation preparation and optional decoder/resolver costs. S is bounded source material/map selection work across uncached material roots; successful generic descendants are cached under original address identity. C is retained cache storage, bounded by the selector. U is existing UV-wrap traversal. J is cumulative retained selection JSON, capped at 16 Mi characters and charged against the existing 512 MiB geometry estimate. Each selected path is copied into provenance once per prepared material, with another inspection mapping when applicable. CompleteWrap serializes existing Extras plus new bounded rows. Public legacy Build signatures remain unchanged. No source callbacks escape prepared output; budgets and malformed-source/cancellation failures propagate.",
+      "status": "reviewed"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2MaterialInspection.cs",
+      "sourceSha256": "278c1f679ae43ae7d5ca3fd7b93331d5dc4cf5071b203302142f75208e9842fc",
+      "callable": "AddMaterial",
+      "time": "O(G + E + P + J)",
+      "auxiliarySpace": "O(G_space + E_space + P + J)",
+      "assumptionsAndExternalCosts": "G is original material-graph retention; E is existing external/embedded encoded image retention. P is bounded selected occurrence path; J is serialization of the original graph plus additive lookup evidence. Per-row native payload and 16 Mi-character aggregate mapping limits remain. No pixel decoding is introduced. Existing generic interpretation string and textureSelection fields remain; qualified LCP records its different interpretation explicitly.",
+      "status": "reviewed"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/Gr2ModelAppearanceBuilder.cs",
+      "sourceSha256": "d1778dce6c2fee77d9b032d73c77523d2fa68fd5cc4c82b3a837372e902b0f28",
+      "callable": "Build; Inspect overloads; Prepare overloads; PrepareCore",
+      "time": "O(B + A + V)",
+      "auxiliarySpace": "O(B_space + A_space + V_space)",
+      "assumptionsAndExternalCosts": "Forwards qualified material evidence through the existing single preparation. B includes builder and selected texture decoding; A is original source-state capture and immutable scene composition; V is existing scene validation. Generic forwarding overloads add O(1) work. No second model read, scene sampler, cache owner or rendering backend is introduced. Compatibility GLB remains deferred and independent.",
+      "status": "reviewed"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/GrannyModelLoader.cs",
+      "sourceSha256": "74ff57c480a09ce531743f05acdd55cc057c3fdf935155d6a3e659fe021bcca6",
+      "callable": "Load overload with texture library; LoadPrepared; BuildGranny2; PrepareOwnGranny2",
+      "time": "O(R + D + B)",
+      "auxiliarySpace": "O(R_space + D_space + B_space)",
+      "assumptionsAndExternalCosts": "R is existing model/explicit-animation read and parse. D is exact material revision discovery, capped at 256 physical ancestors with fixed admitted executable/DLL extents. B is existing model preparation, animation parsing, texture resolution and compatibility projection where requested. Profile hashing executes only in Granny 2 callbacks. Shared SourceReadFingerprint observes consumed evidence. Own-animation clip counts and explicit-animation matching are preserved; no game process is started.",
+      "status": "reviewed"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/Gr2ModelSourceReader.cs",
+      "sourceSha256": "f182e0576ca907e2ea3b849812cec1a2a54804c772056222ac4f56be7199d405",
+      "callable": "Read",
+      "time": "O(R + E*L + H + B + V)",
+      "auxiliarySpace": "O(R_space + A*L + buffer + B_space + V_space)",
+      "assumptionsAndExternalCosts": "R is original model/animation parsing and census. E is retained-source catalog entries up to 100000; L is source path length and comparer cost; A up to 256 ancestors. H hashes exactly the admitted engine/DLL extents through a 64 KiB buffer. Existing read purpose, source occurrence, cache and lease ownership remain. Qualification is repeated per preparation rather than advertised as a cached index. B/V cover existing preparation, original-source retention and validation. Discovery refuses incomplete bounded scans. No arbitrary physical lookup supplies archive evidence.",
+      "status": "reviewed"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2MaterialTextureIntegrationTests.cs",
+      "sourceSha256": "9f6f3b1e2d59019e9ef36dd1790c2ab5c79c70ba94750dbbc0ffb5a8e889ed90",
+      "callable": "PreparedPreviewConversionAndInspectionUseQualifiedLookup; SelectedMapOccurrenceSurvivesMetadataSerialization; QualifiedProfile",
+      "time": "O(B + V + J)",
+      "auxiliarySpace": "O(B_space + V_space + J)",
+      "assumptionsAndExternalCosts": "Tiny deterministic reflected fixtures exercise actual model builder, preview and inspection paths. B/V are production preparation/validation; J is test JSON serialization/parsing. Known digest constants exercise the pure Match seam without fabricating or executing an installation. Assertions compare image selection, geometry indices and provenance. No private corpus, GUI, subprocess or external decoder is needed.",
+      "status": "reviewed"
+    }
+  ]
+}

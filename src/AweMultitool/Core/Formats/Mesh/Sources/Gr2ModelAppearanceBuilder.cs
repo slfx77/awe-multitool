@@ -15,7 +15,7 @@ namespace AweMultitool.Core.Formats.Mesh.Sources;
 internal static class Gr2ModelAppearanceBuilder
 {
     /// <summary>Invalidates cached appearance when embedded texture decoding or material preparation changes.</summary>
-    internal const string Profile = "awt-gr2-appearance-bink-textures-v6-rigid-palette-binding";
+    internal const string Profile = "awt-gr2-appearance-v7-qualified-material-selection";
 
     /// <summary>Identifies the deliberately selected, revision-qualified deformation policy without inferring an engine from file bytes.</summary>
     private const string SkinEvidence = "LCP Granny 2.4.0.10 bf8352a753a7b769faa3fdd4b10ed1b95bf5de2b5432ff5c097a7d87bfb6fb33: " +
@@ -31,20 +31,33 @@ internal static class Gr2ModelAppearanceBuilder
     /// <param name="sourceIdentity">Exact model identity, when known.</param>
     /// <param name="animationSourceIdentity">Exact selected animation identity, when known.</param>
     /// <param name="cancellationToken">Cancels preparation, copying and validation.</param>
+    /// <param name="materialProfile">Exact source-qualified texture lookup, or null for generic reader behavior.</param>
     /// <returns>An owned Shared scene, or null when no renderable model exists.</returns>
     /// <exception cref="NotSupportedException">The existing native profile cannot represent the prepared source.</exception>
     internal static ModelDocument? Build(Gr2TypeTree model, string name,
         Func<string, ModelTexture?>? resolver = null,
         Func<Gr2Object, string, ModelTexture?>? proprietaryDecoder = null,
         IReadOnlyList<Gr2AnimationClip>? animations = null, string? sourceIdentity = null,
-        string? animationSourceIdentity = null, CancellationToken cancellationToken = default)
+        string? animationSourceIdentity = null, Gr2MaterialTextureProfile? materialProfile = null,
+        CancellationToken cancellationToken = default)
     {
         var parts = Gr2ModelBuilder.PrepareModel(model, name, resolver, proprietaryDecoder, animations,
-            sourceIdentity, animationSourceIdentity, cancellationToken);
+            sourceIdentity, animationSourceIdentity, materialProfile, cancellationToken);
         return parts is null ? null : Compose(parts,
             Gr2AppearanceMetadata.Capture(model, null, sourceIdentity, animationSourceIdentity, cancellationToken),
             cancellationToken);
     }
+
+    /// <summary>Preserves the generic inspection entry point for callers without qualified installation evidence.</summary>
+    /// <param name="model">Borrowed model.</param><param name="name">Presentation label.</param>
+    /// <param name="resolver">Encoded-image resolver.</param><param name="animations">Explicit clips.</param>
+    /// <param name="sourceIdentity">Model identity.</param><param name="animationSourceIdentity">Clip identity.</param>
+    /// <param name="cancellationToken">Preparation lifetime.</param>
+    /// <returns>The unchanged generic inspection document, or null without drawable geometry.</returns>
+    internal static ModelDocument? Inspect(Gr2TypeTree model, string name,
+        Func<string, IReadOnlyList<SceneImage>> resolver, IReadOnlyList<Gr2AnimationClip>? animations,
+        string? sourceIdentity, string? animationSourceIdentity, CancellationToken cancellationToken) =>
+        Inspect(model, name, resolver, animations, sourceIdentity, animationSourceIdentity, null, cancellationToken);
 
     /// <summary>Retains the complete prepared model with encoded texture constituents and unresolved material selection.</summary>
     /// <param name="model">Borrowed reflected model tables.</param>
@@ -54,18 +67,31 @@ internal static class Gr2ModelAppearanceBuilder
     /// <param name="sourceIdentity">The exact model source occurrence.</param>
     /// <param name="animationSourceIdentity">The exact separate animation occurrence, when selected.</param>
     /// <param name="cancellationToken">Cancels preparation and source-state copying.</param>
+    /// <param name="materialProfile">Exact source-qualified texture lookup, or null for generic reader behavior.</param>
     /// <returns>A complete structural inspection document, or null when no drawable model exists.</returns>
     /// <exception cref="NotSupportedException">The retained source exceeds budgets or supported geometry/animation interpretation.</exception>
     internal static ModelDocument? Inspect(Gr2TypeTree model, string name,
         Func<string, IReadOnlyList<SceneImage>> resolver, IReadOnlyList<Gr2AnimationClip>? animations,
-        string? sourceIdentity, string? animationSourceIdentity, CancellationToken cancellationToken)
+        string? sourceIdentity, string? animationSourceIdentity, Gr2MaterialTextureProfile? materialProfile = null,
+        CancellationToken cancellationToken = default)
     {
         var parts = Gr2ModelBuilder.InspectModel(model, name, resolver, animations,
-            sourceIdentity, animationSourceIdentity, cancellationToken);
+            sourceIdentity, animationSourceIdentity, materialProfile, cancellationToken);
         return parts is null ? null : Compose(parts,
             Gr2AppearanceMetadata.Capture(model, null, sourceIdentity, animationSourceIdentity, cancellationToken),
             cancellationToken);
     }
+
+    /// <summary>Preserves the generic explicit-animation preview entry point without assuming a game revision.</summary>
+    /// <param name="model">Borrowed model.</param><param name="animation">Optional explicit clip tree.</param>
+    /// <param name="name">Presentation label.</param><param name="resolver">Existing external texture resolver.</param>
+    /// <param name="sourceIdentity">Model identity.</param><param name="animationSourceIdentity">Clip identity.</param>
+    /// <param name="cancellationToken">Preparation lifetime.</param>
+    /// <returns>The unchanged generic preview preparation, or null without drawable geometry.</returns>
+    internal static ModelPreviewPreparation? Prepare(Gr2TypeTree model, Gr2TypeTree? animation, string name,
+        Func<string, ModelTexture?>? resolver, string? sourceIdentity, string? animationSourceIdentity,
+        CancellationToken cancellationToken) =>
+        Prepare(model, animation, name, resolver, sourceIdentity, animationSourceIdentity, null, cancellationToken);
 
     /// <summary>Prepares a native scene and a deferred browser projection from the same source-independent parts.</summary>
     /// <param name="model">Borrowed model type tree.</param>
@@ -76,14 +102,16 @@ internal static class Gr2ModelAppearanceBuilder
     /// <param name="sourceIdentity">Exact model identity.</param>
     /// <param name="animationSourceIdentity">Exact selected clip identity.</param>
     /// <param name="cancellationToken">Cancels preparation and publication.</param>
+    /// <param name="materialProfile">Exact source-qualified texture lookup, or null for generic reader behavior.</param>
     /// <returns>Owned preparation; known native limitations retain the existing explicit compatibility path.</returns>
     internal static ModelPreviewPreparation? Prepare(Gr2TypeTree model, string name,
         Func<string, ModelTexture?>? resolver = null,
         Func<Gr2Object, string, ModelTexture?>? proprietaryDecoder = null,
         IReadOnlyList<Gr2AnimationClip>? animations = null, string? sourceIdentity = null,
-        string? animationSourceIdentity = null, CancellationToken cancellationToken = default) =>
+        string? animationSourceIdentity = null, Gr2MaterialTextureProfile? materialProfile = null,
+        CancellationToken cancellationToken = default) =>
         PrepareCore(model, null, name, resolver, proprietaryDecoder, animations, sourceIdentity,
-            animationSourceIdentity, cancellationToken);
+            animationSourceIdentity, materialProfile, cancellationToken);
 
     /// <summary>Consumes the explicitly selected parsed animation and retains its original section data separately.</summary>
     /// <param name="model">The borrowed model tree.</param>
@@ -93,16 +121,17 @@ internal static class Gr2ModelAppearanceBuilder
     /// <param name="sourceIdentity">Exact model identity.</param>
     /// <param name="animationSourceIdentity">Exact selected animation identity.</param>
     /// <param name="cancellationToken">Cancels source boundaries, preparation and copying.</param>
+    /// <param name="materialProfile">Exact source-qualified texture lookup, or null for generic reader behavior.</param>
     /// <returns>An owned native preparation or the existing explicitly limited compatibility preparation.</returns>
     internal static ModelPreviewPreparation? Prepare(Gr2TypeTree model, Gr2TypeTree? animation, string name,
         Func<string, ModelTexture?>? resolver, string? sourceIdentity, string? animationSourceIdentity,
-        CancellationToken cancellationToken)
+        Gr2MaterialTextureProfile? materialProfile = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var animations = animation is null ? null : Gr2AnimationReader.Read(animation);
         cancellationToken.ThrowIfCancellationRequested();
         return PrepareCore(model, animation, name, resolver, null, animations, sourceIdentity,
-            animationSourceIdentity, cancellationToken);
+            animationSourceIdentity, materialProfile, cancellationToken);
     }
 
     /// <summary>Completes source interpretation once before retaining native or compatibility content.</summary>
@@ -115,6 +144,7 @@ internal static class Gr2ModelAppearanceBuilder
     /// <param name="sourceIdentity">Exact model identity.</param>
     /// <param name="animationSourceIdentity">Exact selected animation identity.</param>
     /// <param name="cancellationToken">Cancels source boundaries, copying and validation.</param>
+    /// <param name="materialProfile">Exact source-qualified texture lookup, or null for generic reader behavior.</param>
     /// <returns>Owned prepared content, or null without renderable geometry.</returns>
     /// <remarks>Unsupported native composition retains the existing compatibility viewer data with the exact
     /// limitation. This does not admit the source through direct native Build or Inspect operations.</remarks>
@@ -124,10 +154,10 @@ internal static class Gr2ModelAppearanceBuilder
         string name, Func<string, ModelTexture?>? resolver,
         Func<Gr2Object, string, ModelTexture?>? proprietaryDecoder,
         IReadOnlyList<Gr2AnimationClip>? animations, string? sourceIdentity, string? animationSourceIdentity,
-        CancellationToken cancellationToken)
+        Gr2MaterialTextureProfile? materialProfile, CancellationToken cancellationToken)
     {
         var parts = Gr2ModelBuilder.PrepareModel(model, name, resolver, proprietaryDecoder, animations,
-            sourceIdentity, animationSourceIdentity, cancellationToken);
+            sourceIdentity, animationSourceIdentity, materialProfile, cancellationToken);
         if (parts is null) return null;
         var frames = parts.SkeletalAnimations.SelectMany(clip => clip.Tracks.Select(track => track.Times.Count)
             .Concat(clip.MatrixTracks.Select(track => track.Times.Count))).DefaultIfEmpty(1).Max();

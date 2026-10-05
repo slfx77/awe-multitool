@@ -57,13 +57,15 @@ public sealed class Gr2ModelSourceReader : IModelSourceReader, IModelSourceForma
         var selection = Gr2SourceAnimationSelection.Capture(source, context, own, clips?.Count ?? 0, census, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         using var textures = new GrannyModelSourceTextures(context, allowSiblingFallback: false, cancellationToken);
+        var materialProfile = Gr2MaterialTextureProfile.Find(context, cancellationToken);
         var name = Path.GetFileNameWithoutExtension(item.Reference.Path);
         var document = context.Purpose == ModelReadPurpose.Inspection
             ? Gr2ModelAppearanceBuilder.Inspect(source, name, textures.Inspect, clips,
-                item.Reference.ToString(), animationItem?.Reference.ToString(), cancellationToken)
+                item.Reference.ToString(), animationItem?.Reference.ToString(), materialProfile, cancellationToken)
             : Gr2ModelAppearanceBuilder.Build(source, name,
                 textures.Resolve, animations: clips, sourceIdentity: item.Reference.ToString(),
-                animationSourceIdentity: animationItem?.Reference.ToString(), cancellationToken: cancellationToken);
+                animationSourceIdentity: animationItem?.Reference.ToString(), cancellationToken: cancellationToken,
+                materialProfile: materialProfile);
         if (document is null)
             throw new InvalidDataException("The Granny 2 source has no supported model geometry; animation-only inputs require an explicit model.");
         if (clips is not null && document.Animations.Count != clips.Count)

@@ -1,0 +1,411 @@
+{
+  "schema": "callable-review-v1",
+  "scope": "Only the new Granny 2 material-texture selector, its source-local positive cache and real reflected fixture/tests. Root profile/production-integration reviews are separate. This is source complexity review, not execution or broader material-fidelity acceptance.",
+  "hashDefinition": "SHA-256 of exact current full source-file bytes; any edit to a file invalidates all its entries. Paths are relative to canonical AweMultitool. Auto-property accessors and generated state are excluded; all explicit methods, constructor bodies and authored lambdas are listed.",
+  "costVariables": {
+    "K": "Total charged material/map occurrences actually visited. Combined caller allowance is at most 65,536. Repeated DAG visits count separately.",
+    "D": "Maximum active descendant depth; at most visited material occurrences.",
+    "S": "Maximum source schema declarations scanned per member lookup. Schema and lazy-reader costs are not bounded solely by the occurrence cap.",
+    "U": "Sum of inspected/decoded usage lengths across visited maps; Umax is largest single accepted usage allocation (at most 65,536 characters).",
+    "P": "Returned root-to-texture map path length, at most D plus the LCP top-level edge.",
+    "X": "External Gr2 typed-object/pointer/array/string access and any lazy schema-cache work, plus cancellation/exception dispatch. Relocation lookup is expected constant time; pathological dictionary behavior and parser-owned caches remain external X/Xspace.",
+    "N": "Fixture material count.",
+    "M": "Fixture total map occurrence count.",
+    "T": "Fixture explicit texture index domain (maximum index plus one).",
+    "F": "Allocated fixture source byte-section length.",
+    "R": "Fixture relocation count.",
+    "Parse": "Original Gr2TypeTree.Parse/expanded-file validation and lazy schema construction; depends on schemas, relocations and source bytes. ParseSpace is its retained/scratch storage.",
+    "Assert": "xUnit/assertion formatting, collection comparisons and exception capture; report-generation/storage costs may depend on failure diagnostics.",
+    "C": "Previously cached successful generic material addresses (at most 65,536 per source preparation).",
+    "Q": "Total charged integers across distinct shared successful path arrays (at most 65,536, or 256 KiB payload). Ancestor results retain read-only slices, not separate full-path copies. Result/dictionary headers, source buffers and parser caches are separate."
+  },
+  "authoredCallableCount": 63,
+  "testMethods": 16,
+  "definedTestCases": 27,
+  "executionStatus": "Not executed by this review; root owns the serialized build and test receipts.",
+  "reviews": [
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2MaterialTextureSelection.cs",
+      "sourceSha256": "681368bbcb3dc0da7787e595c6cb62c1ce3b9de50e60a54b9748dae99382084e",
+      "callables": [
+        "Gr2MaterialTextureSelection(string, Gr2Object?, Gr2Object?, int[], int, int)"
+      ],
+      "time": "O(1)",
+      "auxiliarySpace": "O(1) additional; retains O(P) owned path plus borrowed texture/type-tree references",
+      "assumptionsAndExternalCosts": "A ReadOnlyCollection over ArraySegment wraps the supplied path range without copying it. Successful ancestor results share one array; even an empty leaf slice retains that array. It transfers no source ownership; callers retain the original type tree. Auto-property accessors are compiler-generated and not authored bodies.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2MaterialTextureSelection.cs",
+      "sourceSha256": "681368bbcb3dc0da7787e595c6cb62c1ce3b9de50e60a54b9748dae99382084e",
+      "callables": [
+        "SelectGenericDiffuse(Gr2Object, CancellationToken)",
+        "SelectLcpType2(Gr2Object, CancellationToken)"
+      ],
+      "time": "Same as Select: expected O(K*S + U + P + X); conservative hash-collision case O(K*(S+D) + U + P + X)",
+      "auxiliarySpace": "O(D + Umax + P + Xspace)",
+      "assumptionsAndExternalCosts": "Each delegates once to the common policy implementation with the fixed 65,536 material/map-occurrence budget; no independent source or recursive search is added.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2MaterialTextureSelection.cs",
+      "sourceSha256": "681368bbcb3dc0da7787e595c6cb62c1ce3b9de50e60a54b9748dae99382084e",
+      "callables": [
+        "Select(Gr2Object, bool, int, CancellationToken)"
+      ],
+      "time": "Expected O(K*S + U + P + X); conservative hash-collision case O(K*(S+D) + U + P + X)",
+      "auxiliarySpace": "O(D + Umax + P + Xspace)",
+      "assumptionsAndExternalCosts": "K counts actual visited occurrences, including repeated visits in a shared DAG, not merely unique objects. Generic mode uses one traversal. LCP invokes the same traversal for source-ordered top-level children, then checks the parent usage, sharing the same combined K allowance. A returned LCP path appends the top-level ordinal with one O(P) copy. No cross-material memoization changes cycle/context behavior. Failure does not return partial art; exception construction and lazy reader work are external X.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2MaterialTextureSelection.cs",
+      "sourceSha256": "681368bbcb3dc0da7787e595c6cb62c1ce3b9de50e60a54b9748dae99382084e",
+      "callables": [
+        "FindTexture(Gr2Object, bool, int, ref int, ref int, Gr2MaterialTextureCache?, CancellationToken)"
+      ],
+      "time": "Expected/amortized O(K*S + U + P + D + X); pathological active/cache hash collisions can add O(K*(D+C)), and a cache-table resize can add O(C)",
+      "auxiliarySpace": "O(D + Umax + P + Xspace) transient, with possible O(C) cache-table growth; positive cache retains O(C+Q)",
+      "assumptionsAndExternalCosts": "Explicit DFS holds one continuation per active material and one path ordinal per depth. Generic cache lookup precedes its address-only active guard, retaining old cross-root cyclic selection semantics; qualified LCP uses typed active identity and no generic cache. K charges actual traversed occurrences, not unique objects. Positive publication delegates to Complete once on success; negative results are never cached. Cache hits may short-circuit at the root; borrowed parser/source storage remains separate.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2MaterialTextureSelection.cs",
+      "sourceSha256": "681368bbcb3dc0da7787e595c6cb62c1ce3b9de50e60a54b9748dae99382084e",
+      "callables": [
+        "MatchesUsage(Gr2Object, bool, CancellationToken)"
+      ],
+      "time": "O(S + u + X)",
+      "auxiliarySpace": "O(u + Xspace)",
+      "assumptionsAndExternalCosts": "u is the inspected usage length, with the raw terminator search limited to 65,537 bytes and accepted string length limited to 65,536. Windows-1252 string decoding is O(u) allocation/work; comparison is linear in compared length. LCP compares three fixed aliases with ASCII-only folding; generic retains OrdinalIgnoreCase. Pointer/schema/reference failures propagate; a wrong member kind is not treated as an absent value.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2MaterialTextureSelection.cs",
+      "sourceSha256": "681368bbcb3dc0da7787e595c6cb62c1ce3b9de50e60a54b9748dae99382084e",
+      "callables": [
+        "AsciiEquals(string?, string)"
+      ],
+      "time": "O(L) for equal-length values; O(1) for null/length mismatch",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "L is the compared character count; current aliases have fixed maximum length 13. Only A-Z are folded, so no culture, normalization or variable-width expansion occurs.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2MaterialTextureSelection.cs",
+      "sourceSha256": "681368bbcb3dc0da7787e595c6cb62c1ce3b9de50e60a54b9748dae99382084e",
+      "callables": [
+        "Member(Gr2Object, string, CancellationToken)"
+      ],
+      "time": "O(S*Lname + X)",
+      "auxiliarySpace": "O(1) plus Xspace",
+      "assumptionsAndExternalCosts": "Scans exact source declarations in order, checking cancellation per declaration and Ordinal names. Lname is name comparison length; fixed requested names cap successful comparisons, while mismatched lengths short-circuit. A selected lazy member view may allocate through the reader. It does not scan referenced objects.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2MaterialTextureSelection.cs",
+      "sourceSha256": "681368bbcb3dc0da7787e595c6cb62c1ce3b9de50e60a54b9748dae99382084e",
+      "callables": [
+        "Reserve(ref int, int, CancellationToken)"
+      ],
+      "time": "O(1) excluding exception/cancellation dispatch",
+      "auxiliarySpace": "O(1) excluding exception allocation",
+      "assumptionsAndExternalCosts": "Charges a single material/map occurrence before further traversal. A bounded K count is not a whole-application or source-decoder memory bound.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2MaterialTextureFixture.cs",
+      "sourceSha256": "dbb6b799b8641e2b02fd2301989bf79138de3ab8fe77d9ca1f4552d156b75b9d",
+      "callables": [
+        "Gr2MaterialTextureFixture(int?[], (string? Usage, int? Child)[][])"
+      ],
+      "time": "O(F + N + M + T + U + Parse)",
+      "auxiliarySpace": "O(F + N + M + T + R + ParseSpace)",
+      "assumptionsAndExternalCosts": "F is the zero-initialized byte section. Material, map and texture ordinals allocate and populate literal schemas/relocations; string encoding scans U characters. T derives from maximum explicit texture index plus one and can exceed the number of referenced textures. Gr2TypeTree.Parse/expanded-file relocation validation has its own Parse cost and retained dictionaries; it is not assumed constant. Fixture inputs are controlled finite arrays with in-range indices and checked allocation arithmetic.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2MaterialTextureFixture.cs",
+      "sourceSha256": "dbb6b799b8641e2b02fd2301989bf79138de3ab8fe77d9ca1f4552d156b75b9d",
+      "callables": [
+        "MaterialAddress(int)",
+        "TextureAddress(int)",
+        "CorruptTexturePointer(int)",
+        "Write(int, int)"
+      ],
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Fixed-width address arithmetic/indexing and little-endian writes; arguments are controlled fixture indices. The corruption method intentionally changes borrowed source bytes before selection.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2MaterialTextureFixture.cs",
+      "sourceSha256": "dbb6b799b8641e2b02fd2301989bf79138de3ab8fe77d9ca1f4552d156b75b9d",
+      "callables": [
+        "String(string)"
+      ],
+      "time": "O(u)",
+      "auxiliarySpace": "O(1) additional beyond already allocated section",
+      "assumptionsAndExternalCosts": "Latin-1 encoding writes u bytes directly to admitted fixture storage; no intermediate encoded byte array is created. The section's existing zero supplies the terminator.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2MaterialTextureFixture.cs",
+      "sourceSha256": "dbb6b799b8641e2b02fd2301989bf79138de3ab8fe77d9ca1f4552d156b75b9d",
+      "callables": [
+        "Relocate(int, int)"
+      ],
+      "time": "Amortized O(1); O(R) on List growth",
+      "auxiliarySpace": "Amortized O(1) per added row; O(R) retained relocation list",
+      "assumptionsAndExternalCosts": "Writes one fixed pointer marker and adds one original-address relocation. Runtime list growth copies the existing rows.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2MaterialTextureFixture.cs",
+      "sourceSha256": "dbb6b799b8641e2b02fd2301989bf79138de3ab8fe77d9ca1f4552d156b75b9d",
+      "callables": [
+        "Member(int, Gr2MemberType, string, int?)"
+      ],
+      "time": "O(Lname) plus amortized relocation insertion",
+      "auxiliarySpace": "O(1) additional plus retained encoded name/relocation rows",
+      "assumptionsAndExternalCosts": "Writes a constant number of source words and one source field name. Optional target schema adds another relocation; list-growth costs are retained in Relocate.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2MaterialTextureFixture.cs",
+      "sourceSha256": "dbb6b799b8641e2b02fd2301989bf79138de3ab8fe77d9ca1f4552d156b75b9d",
+      "callables": [
+        "Gr2MaterialTextureFixture constructor: textures.Where(static value => value.HasValue)",
+        "Gr2MaterialTextureFixture constructor: textures.Select(static value => value!.Value)",
+        "Gr2MaterialTextureFixture constructor: maps.Sum(static list => list.Length * 8)",
+        "Gr2MaterialTextureFixture constructor: inner usage list.Sum(static entry => (entry.Usage?.Length ?? 0) + 1)",
+        "Gr2MaterialTextureFixture constructor: texture address Select(index => textureStart + index * 4)"
+      ],
+      "time": "O(1) per callback invocation",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Callbacks read lengths, nullable values or calculate one source offset; enumeration/allocation is charged to the enclosing constructor. They do not parse or decode source data.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2MaterialTextureFixture.cs",
+      "sourceSha256": "dbb6b799b8641e2b02fd2301989bf79138de3ab8fe77d9ca1f4552d156b75b9d",
+      "callables": [
+        "Gr2MaterialTextureFixture constructor: outer maps.Sum(static list => list.Sum(...))"
+      ],
+      "time": "O(m) for that material's map count",
+      "auxiliarySpace": "O(1) additional iterator state",
+      "assumptionsAndExternalCosts": "The nested Sum walks each occurrence once. String.Length is constant time; subsequent actual encoding is separately charged to String.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2MaterialTextureSelectionTests.cs",
+      "sourceSha256": "9517e21dc56dac510e8fbe745ed1cb3f244bb2515a05316e5cd645062ebc7c9f",
+      "callables": [
+        "RootTextureAndMappedTextureRemainDifferentDeclaredPolicies()",
+        "TopLevelAliasesRetainTheirExactSourcePolicy(string?, bool, bool)",
+        "NestedOpacityTexturePrecedesLaterDiffuseTextureOnlyForLcp()",
+        "FirstTexturedDescendantUsesDepthFirstOccurrenceOrder()",
+        "RepeatedChildRetainsSelectedTopLevelOccurrence()",
+        "CycleSuppressionIsExplicitAndEngineSelectionRefuses()",
+        "UnmatchedTopLevelUsageDoesNotHideMalformedDescendant()",
+        "RootTextureCanBeReachedThroughAnOrdinaryDescendant()",
+        "NoMapProducesExplicitAbsentType2Selection()",
+        "SourceOccurrenceBudgetHasAnExactBoundary(bool)"
+      ],
+      "time": "Fixture + constant-count Select calls + O(P + Assert)",
+      "auxiliarySpace": "FixtureSpace + SelectSpace + O(P + AssertSpace)",
+      "assumptionsAndExternalCosts": "These methods construct small literal reflected graphs and inspect exact selected identities/paths. The alias theory expands to 11 cases and the work-boundary theory to two; execution is not claimed here. Source costs inherit the fixture/parser/selector definitions above, rather than treating library calls as constant. Assertions compare paths, scalar identities, original labels and explicit failures; xUnit formatting/exception capture and scheduler costs are external.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2MaterialTextureSelectionTests.cs",
+      "sourceSha256": "9517e21dc56dac510e8fbe745ed1cb3f244bb2515a05316e5cd645062ebc7c9f",
+      "callables": [
+        "UsageAdmissionRetainsTheHelpersDescendantFirstOrdering()",
+        "UsageStorageAndCancellationRemainExplicitFailures()"
+      ],
+      "time": "O(U + Fixture + Select + Assert)",
+      "auxiliarySpace": "O(U + FixtureSpace + SelectSpace + AssertSpace)",
+      "assumptionsAndExternalCosts": "Constructs usage strings at the 65,536-byte boundary and one byte beyond, preserving descendant-before-Usage semantics. The cancellation case requests cancellation before selection and verifies failure before malformed pointer access; it does not claim mid-traversal concurrency coverage.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2MaterialTextureSelectionTests.cs",
+      "sourceSha256": "9517e21dc56dac510e8fbe745ed1cb3f244bb2515a05316e5cd645062ebc7c9f",
+      "callables": [
+        "DeepMaterialChainUsesBoundedIterativeTraversal()"
+      ],
+      "time": "O(N + Fixture + Select + P + Assert)",
+      "auxiliarySpace": "O(N + FixtureSpace + SelectSpace + P + AssertSpace)",
+      "assumptionsAndExternalCosts": "N=2,048 in the executed-case definition, with N-1 map edges/path entries. It builds one source chain and verifies the complete selected path. Gr2 parsing and selector calls retain their nonconstant costs; absence of source recursion is established by implementation plus the deep fixture, not a general runtime stack measurement.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2MaterialTextureSelectionTests.cs",
+      "sourceSha256": "9517e21dc56dac510e8fbe745ed1cb3f244bb2515a05316e5cd645062ebc7c9f",
+      "callables": [
+        "RepeatedChildRetainsSelectedTopLevelOccurrence: Assert.Throws callback assigning MapOccurrences[0]",
+        "CycleSuppressionIsExplicitAndEngineSelectionRefuses: Assert.Throws SelectLcpType2 callback",
+        "UnmatchedTopLevelUsageDoesNotHideMalformedDescendant: Assert.Throws SelectLcpType2 callback",
+        "SourceOccurrenceBudgetHasAnExactBoundary: Assert.Throws Select callback",
+        "UsageStorageAndCancellationRemainExplicitFailures: Assert.Throws oversized SelectLcpType2 callback",
+        "UsageStorageAndCancellationRemainExplicitFailures: Assert.Throws canceled SelectGenericDiffuse callback",
+        "UsageStorageAndCancellationRemainExplicitFailures: Assert.Throws canceled SelectLcpType2 callback"
+      ],
+      "time": "Delegated Select cost for selection callbacks; O(1) for read-only setter/pre-canceled validation, excluding failure dispatch",
+      "auxiliarySpace": "Delegated SelectSpace or O(1), plus exception/assertion storage",
+      "assumptionsAndExternalCosts": "Each callback is explicitly included in callable coverage. The read-only setter throws without modifying the path. Cancellation and malformed-input branches may short-circuit, but are not assumed to have performed successful traversal. Framework diagnostic formatting is outside the algorithmic storage estimate.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2MaterialTextureSelectionTests.cs",
+      "sourceSha256": "9517e21dc56dac510e8fbe745ed1cb3f244bb2515a05316e5cd645062ebc7c9f",
+      "callables": [
+        "DeepMaterialChainUsesBoundedIterativeTraversal: Enumerable.Range.Select index callback",
+        "DeepMaterialChainUsesBoundedIterativeTraversal: Assert.All occurrence callback"
+      ],
+      "time": "O(1) per invocation excluding assertion reporting",
+      "auxiliarySpace": "O(1) per invocation; one retained edge array per nonterminal node",
+      "assumptionsAndExternalCosts": "The Select callback allocates a one-entry tuple array or returns an empty array; the assertion callback compares one integer. Enclosing enumeration and all retained arrays/path entries are counted by the deep test.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2MaterialTextureSelection.cs",
+      "sourceSha256": "681368bbcb3dc0da7787e595c6cb62c1ce3b9de50e60a54b9748dae99382084e",
+      "callables": [
+        "SelectGenericDiffuse(Gr2Object, Gr2MaterialTextureCache, CancellationToken)"
+      ],
+      "time": "Same as FindTexture with its source-local cache; expected O(1) on an already cached root",
+      "auxiliarySpace": "O(1) on cache hit, otherwise FindTexture/Complete workspace plus retained positive cache",
+      "assumptionsAndExternalCosts": "Initial null/cancellation checks and exact source/policy checks remain. Reuses the original reader's successful descendant answers across prepared material roots; it does not start a separate parser, lifetime or decoded image owner.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2MaterialTextureSelection.cs",
+      "sourceSha256": "681368bbcb3dc0da7787e595c6cb62c1ce3b9de50e60a54b9748dae99382084e",
+      "callables": [
+        "Cached(Gr2Object, Gr2MaterialTextureCache?)"
+      ],
+      "time": "Expected O(1); O(C) in a pathological dictionary bucket",
+      "auxiliarySpace": "O(1) excluding argument-failure allocation",
+      "assumptionsAndExternalCosts": "Checks one original address, successful generic policy and exact source-tree object identity. It does not enumerate or rebuild the cache. Results borrow their source tree.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2MaterialTextureSelection.cs",
+      "sourceSha256": "681368bbcb3dc0da7787e595c6cb62c1ce3b9de50e60a54b9748dae99382084e",
+      "callables": [
+        "Complete(Gr2Object, Gr2MaterialTextureSelection, IEnumerable<(Gr2Object, Gr2ObjectList, int)>, int[], Gr2MaterialTextureCache?, int, CancellationToken)"
+      ],
+      "time": "Expected/amortized O(D + P); cache resize O(C), pathological membership/insertion collisions O(D*C)",
+      "auxiliarySpace": "O(D + P) temporary/result storage, possible O(C) table growth; adds O(D) result wrappers and one O(P) shared array to the cache",
+      "assumptionsAndExternalCosts": "Concatenates one current prefix and cached tail; Reverse/Select/Append materializes the active ancestors only. Preflights new material count and monotonic path payload in O(1), not by scanning existing cache contents. The first actual new result charges the array once; remaining ancestors retain read-only ArraySegment slices. Cancellation before that add charges nothing; after it, retained published successes keep the array charge. Checked cycle accounting preserves previously cached suppression provenance plus new suppression. The cumulative Q bound is payload-only.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2MaterialTextureSelection.cs",
+      "sourceSha256": "681368bbcb3dc0da7787e595c6cb62c1ce3b9de50e60a54b9748dae99382084e",
+      "callables": [
+        "Complete: frames.Reverse().Select(static frame => frame.Material) callback",
+        "Complete: ancestors.Count(material => !cache.ContainsKey(material.Address)) callback"
+      ],
+      "time": "O(1) per frame selection; expected O(1) per membership callback, pathological O(C)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Enclosing Reverse/ToArray/Count traversal and retained result costs belong to Complete. No full-cache enumeration is introduced.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2MaterialTextureSelectionTests.cs",
+      "sourceSha256": "9517e21dc56dac510e8fbe745ed1cb3f244bb2515a05316e5cd645062ebc7c9f",
+      "callables": [
+        "GenericSuccessfulDescendantsRetainCrossRootSelectionOrder()",
+        "GenericCacheRetainsOnlyPositiveSameSourceResults()"
+      ],
+      "time": "Fixture + constant-count Select/cache calls + O(P + Assert)",
+      "auxiliarySpace": "FixtureSpace + SelectSpace + O(C+Q + AssertSpace)",
+      "assumptionsAndExternalCosts": "Literal cyclic and acyclic graphs distinguish cached and uncached cross-root texture choices, completed descendant-relative paths, absence of negative entries, exact source-tree isolation and qualified-policy independence. Identical texture labels do not substitute for original address assertions.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2MaterialTextureSelectionTests.cs",
+      "sourceSha256": "9517e21dc56dac510e8fbe745ed1cb3f244bb2515a05316e5cd645062ebc7c9f",
+      "callables": [
+        "CachedPathsUseSharedSlicesAndBoundCumulativeStorage()"
+      ],
+      "time": "O(N + Fixture + Select + P + Assert), with three source-root lookups and bounded positive publication",
+      "auxiliarySpace": "O(N + FixtureSpace + SelectSpace + C + Q + P + AssertSpace)",
+      "assumptionsAndExternalCosts": "N=32,768 initial chain materials plus two additional roots. Initial work is 65,535 material/map occurrences, within the existing 65,536 allowance. One path array stores 32,767 ordinals shared by all initial ancestors; the next root adds 32,768, totaling 65,535. The third distinct path exceeds Q and refuses before cache mutation. Tests assert actual cache counts/path payload and outcomes, not source-text structure. Fixture/source parser and failure-report costs remain external.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2MaterialTextureSelectionTests.cs",
+      "sourceSha256": "9517e21dc56dac510e8fbe745ed1cb3f244bb2515a05316e5cd645062ebc7c9f",
+      "callables": [
+        "GenericCacheRetainsOnlyPositiveSameSourceResults: Assert.Throws foreign-tree SelectGenericDiffuse callback",
+        "CachedPathsUseSharedSlicesAndBoundCumulativeStorage: Assert.Throws cumulative-storage SelectGenericDiffuse callback"
+      ],
+      "time": "Delegated cache lookup or Select/Complete cost, including failure dispatch",
+      "auxiliarySpace": "Delegated SelectSpace plus assertion/exception storage",
+      "assumptionsAndExternalCosts": "The foreign-tree lookup fails after one addressed cache hit. The cumulative refusal still constructs the bounded candidate path/ancestor list before publication; no partial result is accepted as success.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2MaterialTextureSelectionTests.cs",
+      "sourceSha256": "9517e21dc56dac510e8fbe745ed1cb3f244bb2515a05316e5cd645062ebc7c9f",
+      "callables": [
+        "CachedPathsUseSharedSlicesAndBoundCumulativeStorage: Enumerable.Range.Select index callback"
+      ],
+      "time": "O(1) per index",
+      "auxiliarySpace": "O(1) per index; one empty or single-edge tuple array",
+      "assumptionsAndExternalCosts": "The enclosing fixture retains all generated arrays and the deep test accounts for their total O(N) storage.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2MaterialTextureCache.cs",
+      "sourceSha256": "4d61f8074c3c5c576d5bdec27f047cfe8a018e3f02c6b92e87e549b7f057156b",
+      "callables": [
+        "Count.get",
+        "StoredPathEntries.get"
+      ],
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Explicit expression-bodied accessors read monotonic counters; no dictionary enumeration occurs.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2MaterialTextureCache.cs",
+      "sourceSha256": "4d61f8074c3c5c576d5bdec27f047cfe8a018e3f02c6b92e87e549b7f057156b",
+      "callables": [
+        "this[Gr2Address].get",
+        "ContainsKey(Gr2Address)",
+        "TryGetValue(Gr2Address, out Gr2MaterialTextureSelection)"
+      ],
+      "time": "Expected O(1); pathological O(C) dictionary lookup",
+      "auxiliarySpace": "O(1) excluding missing-index exception allocation",
+      "assumptionsAndExternalCosts": "The source-preparation owner uses exact original addresses. Dictionary complexity is expected/amortized, not a worst-case constant guarantee.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2MaterialTextureCache.cs",
+      "sourceSha256": "4d61f8074c3c5c576d5bdec27f047cfe8a018e3f02c6b92e87e549b7f057156b",
+      "callables": [
+        "Admit(int, int)"
+      ],
+      "time": "O(1)",
+      "auxiliarySpace": "O(1) excluding exception allocation",
+      "assumptionsAndExternalCosts": "Compares proposed new successes and one new path-array length with separate unchanged 65,536 bounds; it performs no publication or retained-storage charge.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2MaterialTextureCache.cs",
+      "sourceSha256": "4d61f8074c3c5c576d5bdec27f047cfe8a018e3f02c6b92e87e549b7f057156b",
+      "callables": [
+        "Add(Gr2Address, Gr2MaterialTextureSelection, int)"
+      ],
+      "time": "Expected/amortized O(1); O(C) for resize or pathological insertion",
+      "auxiliarySpace": "Amortized O(1) metadata per result, occasional O(C) table allocation; retained path charge recorded without copying pixels or paths",
+      "assumptionsAndExternalCosts": "Requires a nonnull positive generic result, admits one key and the caller-declared newly retained path payload, inserts the key, then increments the monotonic payload counter. Complete alone supplies first-array charging followed by zero for shared ancestor slices. Failed insertion does not increment the charge; no negative result or separate source owner is stored.",
+      "status": "source-reviewed; execution recorded separately"
+    }
+  ]
+}

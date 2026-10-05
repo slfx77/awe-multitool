@@ -62,7 +62,7 @@ public static class GrannyModelLoader
             (model, animation) => BuildGranny1(model, animation, modelPath, textureLibrary,
                 animateOwnAnimation, animationPath, cancellationToken),
             (model, animation) => BuildGranny2(model, animation, modelPath, textureLibrary,
-                animationPath, cancellationToken), HasAnimationChannels, cancellationToken);
+                animationPath, cancellationToken, content: content), HasAnimationChannels, cancellationToken);
     }
 
     /// <summary>Prepares both Granny generations directly for Shared through their existing source interpretation.</summary>
@@ -93,10 +93,10 @@ public static class GrannyModelLoader
                 Path.GetFileNameWithoutExtension(modelPath),
                 textureName => textureLibrary.Resolve(modelPath, textureName, false, cancellationToken),
                 Path.GetFullPath(modelPath), animationPath is null ? null : Path.GetFullPath(animationPath),
-                cancellationToken),
+                Gr2MaterialTextureProfile.Find(modelPath, content, cancellationToken), cancellationToken),
             HasPreparedAnimationChannels, cancellationToken,
             prepareGranny2Own: (model, clips) => PrepareOwnGranny2(model, clips, modelPath,
-                textureLibrary, cancellationToken));
+                textureLibrary, content, cancellationToken));
     }
 
     /// <summary>Prepares legacy conversion through the same readers and builders as interactive loading.</summary>
@@ -240,19 +240,24 @@ public static class GrannyModelLoader
     }
 
     /// <summary>Preserves Granny 2 composition and texture fallback for both legacy and preview callers.</summary>
+    /// <param name="model">Borrowed parsed model.</param><param name="animation">Explicit borrowed animation, if selected.</param>
+    /// <param name="path">Original model path used for source-local revision and texture resolution.</param>
+    /// <param name="textures">Borrowed installed-art resolver.</param><param name="animationPath">Original selected clip path.</param>
+    /// <param name="cancellationToken">Cancels source evidence and prepared output work.</param>
+    /// <param name="includeSourceIdentity">Retains the existing legacy conversion identity policy.</param>
+    /// <param name="content">Optional fingerprint for the exact material-revision companion reads.</param>
+    /// <returns>The same prepared source projected to the legacy document, or null without drawable geometry.</returns>
     private static LegacyModelDocument? BuildGranny2(Gr2TypeTree model, Gr2TypeTree? animation, string path,
         GrannyTextureLibrary textures, string? animationPath, CancellationToken cancellationToken,
-        bool includeSourceIdentity = true)
+        bool includeSourceIdentity = true, SourceReadFingerprint? content = null)
     {
         var sourceIdentity = includeSourceIdentity ? Path.GetFullPath(path) : null;
-        if (animation is null)
-            return Gr2ModelBuilder.Build(model, Path.GetFileNameWithoutExtension(path),
-                name => textures.Resolve(path, name, false, cancellationToken), sourceIdentity: sourceIdentity,
-                cancellationToken: cancellationToken);
-        var animationSourceIdentity = includeSourceIdentity ? Path.GetFullPath(animationPath!) : null;
-        return Gr2ModelBuilder.Build(model, animation, Path.GetFileNameWithoutExtension(path),
+        var animationSourceIdentity = includeSourceIdentity && animation is not null ? Path.GetFullPath(animationPath!) : null;
+        var clips = animation is null ? null : Gr2AnimationReader.Read(animation);
+        return Gr2ModelBuilder.PrepareModel(model, Path.GetFileNameWithoutExtension(path),
             name => textures.Resolve(path, name, false, cancellationToken), sourceIdentity: sourceIdentity,
-            animationSourceIdentity: animationSourceIdentity, cancellationToken: cancellationToken);
+            sourceAnimations: clips, animationSourceIdentity: animationSourceIdentity, cancellationToken: cancellationToken,
+            materialProfile: Gr2MaterialTextureProfile.Find(path, content, cancellationToken))?.ToLegacyDocument(cancellationToken);
     }
 
     /// <summary>Prepares own Granny 2 clips from the original model read, without treating it as a second external source.</summary>
@@ -261,16 +266,18 @@ public static class GrannyModelLoader
     /// <param name="path">The original model path and source identity.</param>
     /// <param name="textures">The same source-bound texture resolver.</param>
     /// <param name="cancellationToken">Cancels preparation and publication.</param>
+    /// <param name="content">Same-read fingerprint for exact material-revision companions.</param>
     /// <returns>A complete native scene, or null when the original source has no model geometry.</returns>
     /// <exception cref="NotSupportedException">The selected source requires a legacy approximation instead of native preparation.</exception>
     /// <exception cref="InvalidDataException">Some selected original clips cannot bind the model.</exception>
     private static ModelPreviewPreparation? PrepareOwnGranny2(Gr2TypeTree model,
         IReadOnlyList<Gr2AnimationClip> clips, string path, GrannyTextureLibrary textures,
-        CancellationToken cancellationToken)
+        SourceReadFingerprint? content, CancellationToken cancellationToken)
     {
         var prepared = AweMultitool.Core.Formats.Mesh.Sources.Gr2ModelAppearanceBuilder.Prepare(model,
             Path.GetFileNameWithoutExtension(path), name => textures.Resolve(path, name, false, cancellationToken),
-            animations: clips, sourceIdentity: Path.GetFullPath(path), cancellationToken: cancellationToken);
+            animations: clips, sourceIdentity: Path.GetFullPath(path), cancellationToken: cancellationToken,
+            materialProfile: Gr2MaterialTextureProfile.Find(path, content, cancellationToken));
         if (prepared is null) return null;
         if (prepared.SharedScene is not { } scene)
             throw new NotSupportedException("Self-contained Granny 2 animation preview requires complete native scene preparation. " +

@@ -127,9 +127,42 @@ exported independently. Within a bound mesh:
   parent without losing the bind matrix.
 - A rigid mesh with one bone binding is parented beneath that bone with an inverse-bind local
   transform. This cancels exactly at rest and follows the bone without inventing vertex weights.
-- Materials follow a direct `Texture` reference or a cycle-safe base-colour map chain. Both
-  `Diffuse Color` and the Maya-exported `color` usage are explicit aliases; opacity, reflection, UV,
-  and other map usages are not mistaken for albedo.
+- Generic materials follow a direct `Texture` reference or a cycle-safe base-color map chain.
+  `Diffuse Color` and `color` are explicit aliases at every traversed level. Successful
+  cross-material cache reuse retains the existing behavior, including cyclic graphs.
+- An exact LCP installation selects its measured type-2 texture lookup instead. It ignores
+  a direct root texture, examines top-level maps in source order, and accepts `color`,
+  `Diffuse Color`, or `BaseColor` with ASCII case folding. Within each child, the first
+  textured descendant wins regardless of nested usage. Descendant lookup precedes the
+  top-level usage check. Cycles in this qualified policy have no established engine
+  outcome and are refused. This rule concerns texture identity only; it does not establish
+  alpha, culling, lighting, or the interpretation of arbitrary extended material fields.
+
+### Material revision selection
+
+Physical loading, native preparation, source inspection and conversion use the same
+material selector. LCP qualification requires the nearest installation-local pair:
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `sb_lcp.exe` | 860160 | `c2c0d2c87ac55971c60a2741f83cabd7336c3737b512f651377d2a9aaa4d6742` |
+| `granny2.dll` | 369719 | `bf8352a753a7b769faa3fdd4b10ed1b95bf5de2b5432ff5c097a7d87bfb6fb33` |
+
+Names and container revision alone never qualify the rule. Missing, ambiguous or different
+evidence preserves generic selection. An incomplete nearer installation prevents borrowing
+evidence from an outer installation. Archives retain exact source and occurrence identity;
+no external filesystem fallback supplies missing archive evidence. Discovery limits refuse
+explicitly. Physical and archive reads contribute to their existing content fingerprints.
+
+Prepared metadata records the selected policy, original material/texture addresses, ordered
+map occurrence path, and qualified engine evidence. Inspection still leaves image decoding
+and pixel-dependent alpha unresolved. The source graph and original encoded sections remain
+separate. The appearance recipe version changes so older thumbnail interpretations are not reused.
+
+The rule uses the retained evidence in canonical Shared
+`docs/validation/awe-granny-material-engine-20261005.json`. No new executable analysis is
+required by discovery: it reads and hashes bounded evidence files without executing them.
+This qualification does not establish other game revisions or complete rendered parity.
 
 ### Animation mapping
 

@@ -2,6 +2,7 @@ using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Documents;
 using System.Buffers.Binary;
 using System.Numerics;
+using System.Text.Json.Nodes;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 
 namespace AweMultitool.Core.Formats.Granny;
@@ -87,7 +88,7 @@ public static class Gr2ModelBuilder
         IReadOnlyList<Gr2AnimationClip>? sourceAnimations, string? sourceIdentity = null,
         string? animationSourceIdentity = null, CancellationToken cancellationToken = default) =>
         PrepareModel(tree, name, resolveTexture, decodeProprietaryTexture, sourceAnimations, sourceIdentity,
-            animationSourceIdentity, cancellationToken)?.ToLegacyDocument(cancellationToken);
+            animationSourceIdentity, cancellationToken: cancellationToken)?.ToLegacyDocument(cancellationToken);
 
     /// <summary>Builds canonical instances while retaining explicit producer and supplied source identities.</summary>
     /// <param name="tree">Parsed model objects.</param>
@@ -98,6 +99,7 @@ public static class Gr2ModelBuilder
     /// <param name="sourceIdentity">Exact model identity, when supplied by the owner.</param>
     /// <param name="animationSourceIdentity">Exact selected animation identity, when available.</param>
     /// <param name="cancellationToken">Cancellation between models and throughout embedded texture decoding.</param>
+    /// <param name="materialProfile">Exact source-qualified texture selection, or null for generic reader behavior.</param>
     /// <returns>Owned prepared values without a document, or null without renderable geometry.</returns>
     /// <remarks>No type tree, address cache or decoder delegate survives in the returned preparation.</remarks>
     internal static Gr2PreparedModel? PrepareModel(
@@ -107,9 +109,10 @@ public static class Gr2ModelBuilder
         Func<Gr2Object, string, ModelTexture?>? decodeProprietaryTexture = null,
         IReadOnlyList<Gr2AnimationClip>? sourceAnimations = null,
         string? sourceIdentity = null,
-        string? animationSourceIdentity = null, CancellationToken cancellationToken = default)
+        string? animationSourceIdentity = null, Gr2MaterialTextureProfile? materialProfile = null,
+        CancellationToken cancellationToken = default)
         => PrepareCore(tree, name, resolveTexture, decodeProprietaryTexture, sourceAnimations, sourceIdentity,
-            animationSourceIdentity, null, cancellationToken);
+            animationSourceIdentity, null, materialProfile, cancellationToken);
 
     /// <summary>Prepares the same geometry, placements and animation while retaining undecoded material inputs.</summary>
     /// <param name="tree">Borrowed parsed objects.</param><param name="name">Document label.</param>
@@ -117,14 +120,16 @@ public static class Gr2ModelBuilder
     /// <param name="sourceAnimations">Optional explicitly selected semantic clips.</param>
     /// <param name="sourceIdentity">Exact model identity.</param><param name="animationSourceIdentity">Exact animation identity.</param>
     /// <param name="cancellationToken">Cancels preparation and source-image copies before publication.</param>
+    /// <param name="materialProfile">Exact source-qualified texture selection, or null for generic reader behavior.</param>
     /// <returns>Inspection-only owned preparation, or null without drawable geometry.</returns>
     /// <remarks>Referenced textures remain unresolved even when their encoded constituents are available.</remarks>
     internal static Gr2PreparedModel? InspectModel(Gr2TypeTree tree, string name,
         Func<string, IReadOnlyList<SceneImage>>? resolveTexture = null,
         IReadOnlyList<Gr2AnimationClip>? sourceAnimations = null, string? sourceIdentity = null,
-        string? animationSourceIdentity = null, CancellationToken cancellationToken = default)
+        string? animationSourceIdentity = null, Gr2MaterialTextureProfile? materialProfile = null,
+        CancellationToken cancellationToken = default)
         => PrepareCore(tree, name, null, null, sourceAnimations, sourceIdentity, animationSourceIdentity,
-            new Gr2MaterialInspection(resolveTexture, sourceIdentity, cancellationToken), cancellationToken);
+            new Gr2MaterialInspection(resolveTexture, sourceIdentity, cancellationToken), materialProfile, cancellationToken);
 
     /// <summary>Shares all model, rig, geometry and animation interpretation between material purposes.</summary>
     /// <param name="tree">Borrowed parsed model objects.</param><param name="name">Document label.</param>
@@ -134,11 +139,12 @@ public static class Gr2ModelBuilder
     /// <param name="animationSourceIdentity">Animation identity.</param>
     /// <param name="inspection">Transient undecoded material owner, or null for unchanged conversion.</param>
     /// <param name="cancellationToken">Preparation lifetime.</param>
+    /// <param name="materialProfile">Exact source-qualified material lookup; source owners establish its evidence.</param>
     /// <returns>Owned preparation without callbacks or source-tree references.</returns>
     private static Gr2PreparedModel? PrepareCore(Gr2TypeTree tree, string name,
         Func<string, ModelTexture?>? resolveTexture, Func<Gr2Object, string, ModelTexture?>? decodeProprietaryTexture,
         IReadOnlyList<Gr2AnimationClip>? sourceAnimations, string? sourceIdentity, string? animationSourceIdentity,
-        Gr2MaterialInspection? inspection, CancellationToken cancellationToken)
+        Gr2MaterialInspection? inspection, Gr2MaterialTextureProfile? materialProfile, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(tree);
@@ -157,7 +163,7 @@ public static class Gr2ModelBuilder
         }
 
         var context = new BuildContext(
-            tree, resolveTexture, decodeProprietaryTexture, sourceAnimations, inspection, cancellationToken);
+            tree, resolveTexture, decodeProprietaryTexture, sourceAnimations, inspection, materialProfile, cancellationToken);
         context.AdmitEntries(models.Count, "models");
         context.AdmitEntries(context.SourceAnimations.Count, "animations");
         context.ReserveGeometry(512L * models.Count);
@@ -1763,12 +1769,13 @@ public static class Gr2ModelBuilder
     /// <param name="proprietaryTexture">Original game-specific fallback decoder.</param>
     /// <param name="sourceAnimations">Borrowed explicit semantic clips.</param><param name="cancellationToken">Preparation lifetime.</param>
     /// <param name="inspection">Optional undecoded source-material collector.</param>
+    /// <param name="materialProfile">Exact source-qualified lookup, or null for generic direct/diffuse selection.</param>
     private sealed class BuildContext(
         Gr2TypeTree tree,
         Func<string, ModelTexture?>? externalTexture,
         Func<Gr2Object, string, ModelTexture?>? proprietaryTexture,
         IReadOnlyList<Gr2AnimationClip>? sourceAnimations, Gr2MaterialInspection? inspection,
-        CancellationToken cancellationToken)
+        Gr2MaterialTextureProfile? materialProfile, CancellationToken cancellationToken)
     {
         private const int MaximumAnimationIntervals = 1_000_000;
         private const long MaximumPreparedBytes = 512L * 1024 * 1024;
@@ -1780,7 +1787,9 @@ public static class Gr2ModelBuilder
         private readonly Dictionary<Gr2AnimationClip, ModelSkeletalAnimation> animations = [];
         private readonly Dictionary<Gr2AnimationClip, float[]> animationTimes = [];
         private readonly Dictionary<Gr2Address, int> materials = [];
-        private readonly Dictionary<Gr2Address, Gr2Object?> materialTextures = [];
+        private readonly Gr2MaterialTextureCache materialTextures = new();
+        private readonly JsonArray materialSelections = [];
+        private int materialSelectionCharacters;
         private readonly HashSet<string> nodeNames = new(StringComparer.Ordinal);
         private readonly Dictionary<Gr2Address, int?> textures = [];
 
@@ -1871,6 +1880,11 @@ public static class Gr2ModelBuilder
                 cancellationToken);
             for (var index = 0; index < Materials.Count; index++) Materials[index].RepeatTexture = repeat[index];
             inspection?.CompleteWrap(Materials);
+            var extras = ExtrasJson is null ? new JsonObject() : JsonNode.Parse(ExtrasJson)!.AsObject();
+            extras["aweGr2MaterialTextureSelections"] = materialSelections;
+            if (materialProfile is not null)
+                extras["aweGr2MaterialTextureEvidence"] = JsonNode.Parse(materialProfile.SourceEvidenceJson);
+            ExtrasJson = extras.ToJsonString();
         }
 
         /// <summary>Reuses one prepared clip per original semantic source object and preserves naming order.</summary>
@@ -2013,7 +2027,10 @@ public static class Gr2ModelBuilder
             cancellationToken.ThrowIfCancellationRequested();
             AdmitEntries(materials.Count + 1, "materials");
             ReserveGeometry(512);
-            var textureObject = ResolveTextureObject(material, []);
+            var selection = materialProfile is null
+                ? Gr2MaterialTextureSelection.SelectGenericDiffuse(material, materialTextures, cancellationToken)
+                : Gr2MaterialTextureSelection.SelectLcpType2(material, cancellationToken);
+            var textureObject = selection.Texture;
             var textureIndex = textureObject is null || inspection is not null ? null : TextureIndex(textureObject);
             var materialName = ReadString(material, "Name");
             if (string.IsNullOrWhiteSpace(materialName))
@@ -2046,7 +2063,8 @@ public static class Gr2ModelBuilder
             }
 
             var result = Materials.Count;
-            inspection?.AddMaterial(result, material.Address, materialName, textureObject, material);
+            RetainMaterialSelection(result, material.Address, selection);
+            inspection?.AddMaterial(result, material.Address, materialName, textureObject, material, selection);
             if (inspection is null && textureObject is not null && textureIndex is null)
             {
                 ReserveGeometry(2048);
@@ -2112,69 +2130,23 @@ public static class Gr2ModelBuilder
             return result;
         }
 
-        /// <summary>Traverses existing diffuse map bindings with exact-address reuse and cycle suppression.</summary>
-        /// <param name="material">Borrowed original material node.</param><param name="active">Current traversal addresses.</param>
-        /// <returns>The borrowed selected texture object, or null under existing absent/cyclic-map rules.</returns>
-        private Gr2Object? ResolveTextureObject(
-            Gr2Object material, HashSet<Gr2Address> active)
+        /// <summary>Retains the selected source path and policy without retaining borrowed reflected objects.</summary>
+        /// <param name="index">Global prepared material index.</param>
+        /// <param name="address">Original material occurrence.</param>
+        /// <param name="selection">Bounded selection result consumed before the source owner retires.</param>
+        /// <exception cref="NotSupportedException">Selection metadata exceeds the existing 16 Mi-character admission.</exception>
+        private void RetainMaterialSelection(int index, Gr2Address address, Gr2MaterialTextureSelection selection)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (materialTextures.TryGetValue(material.Address, out var cached))
-            {
-                return cached;
-            }
-
-            AdmitEntries(active.Count + 1, "nested material maps");
-            if (!active.Add(material.Address))
-            {
-                return null;
-            }
-
-            try
-            {
-                var direct = ReadObject(material, "Texture");
-                if (direct is not null)
-                {
-                    materialTextures[material.Address] = direct;
-                    return direct;
-                }
-
-                var mapsMember = FindMember(material, "Maps");
-                if (mapsMember is null)
-                {
-                    return null;
-                }
-
-                var maps = mapsMember.ReadObjects();
-                for (var index = 0; index < maps.Count; index++)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    var mapBinding = maps[index];
-                    var usage = mapBinding is null ? null : ReadString(mapBinding, "Usage");
-                    var baseColor = string.Equals(
-                                        usage, "Diffuse Color", StringComparison.OrdinalIgnoreCase) ||
-                                    string.Equals(usage, "color", StringComparison.OrdinalIgnoreCase);
-                    if (mapBinding is null || !baseColor ||
-                        ReadObject(mapBinding, "Map") is not { } nested)
-                    {
-                        continue;
-                    }
-
-                    var found = ResolveTextureObject(nested, active);
-                    if (found is not null)
-                    {
-                        materialTextures[material.Address] = found;
-                        return found;
-                    }
-                }
-
-                return null;
-            }
-            finally
-            {
-                active.Remove(material.Address);
-            }
+            var row = Gr2MaterialTextureMetadata.Create(index, address, selection, cancellationToken);
+            var characters = checked(row.ToJsonString().Length + 1);
+            if (characters > 16 * 1024 * 1024 - materialSelectionCharacters)
+                throw new NotSupportedException("Granny 2 material selections exceed their retained-text budget.");
+            ReserveGeometry(checked(6L * characters));
+            materialSelectionCharacters += characters;
+            materialSelections.Add(row);
         }
+
     }
 
     private sealed record BuiltMesh(ModelMesh Mesh, bool RequiresSkin, int? RigidBone);

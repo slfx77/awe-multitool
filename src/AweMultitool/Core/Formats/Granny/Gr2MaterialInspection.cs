@@ -39,9 +39,11 @@ internal sealed class Gr2MaterialInspection(Func<string, IReadOnlyList<SceneImag
     /// <param name="index">The global prepared material index.</param><param name="address">Original material address.</param>
     /// <param name="name">Existing presentation label.</param><param name="texture">Existing diffuse-map interpretation, if any.</param>
     /// <param name="source">Original material for ordered property retention; omitted by address-only callers.</param>
+    /// <param name="selection">Exact lookup result, when prepared by the shared builder path.</param>
     /// <exception cref="InvalidDataException">Indices disagree or the encoded resolver returns invalid source images.</exception>
     /// <exception cref="NotSupportedException">An image, material or mapping budget is exceeded.</exception>
-    internal void AddMaterial(int index, Gr2Address address, string name, Gr2Object? texture, Gr2Object? source = null)
+    internal void AddMaterial(int index, Gr2Address address, string name, Gr2Object? texture, Gr2Object? source = null,
+        Gr2MaterialTextureSelection? selection = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (index != Materials.Count) throw new InvalidDataException("Granny 2 inspection material indices diverged.");
@@ -55,8 +57,11 @@ internal sealed class Gr2MaterialInspection(Func<string, IReadOnlyList<SceneImag
             ["diffuseTextureAddress"] = texture is null ? null : Address(texture.Address),
             ["textureGroupOrdinal"] = group,
             ["textureSelection"] = texture is null ? "untextured" : "unresolved",
-            ["interpretation"] = "existing-direct-or-first-diffuse-map"
+            ["interpretation"] = selection is { PolicyId: Gr2MaterialTextureSelection.LcpType2Policy }
+                ? selection.PolicyId : "existing-direct-or-first-diffuse-map"
         };
+        if (selection is not null)
+            input["sourceTextureLookup"] = Gr2MaterialTextureMetadata.Create(index, address, selection, cancellationToken);
         if (graph is not null) input["sourceGraph"] = graph;
         // Reserve the final wrap property before retaining pending material graphs between AddMaterial and CompleteWrap.
         var reserved = checked(input.ToJsonString().Length + 64);

@@ -123,3 +123,19 @@ frame. Canonical Shared `docs/awt-image-native-gui-20260928.md` records that exa
 payload and scope. Failure restoration, rapid replacement and wider lifecycle
 coverage remain. These components do not complete broader media, consumer
 migration or release acceptance.
+
+### Files recovery follow-up — October 4, 2026
+
+At application `886c49f5` / exact Shared pin `535f8b87`, Windows Release builds
+with zero warnings/errors. Actual Files interaction retains the red first frame
+and restores Frame 1 after a corrupt APNG second frame fails. A valid APNG can
+then show its blue second frame. Consecutive selections and a same-folder source
+Refresh retain the final green image without stale frame controls or diagnostics.
+Native Close terminates the process, and all eight fixture files retain their
+hashes and allow exclusive read/write opens. The process exit code was unavailable;
+the raw harness assertion is retained rather than counted as a zero-exit pass.
+
+Canonical Shared `docs/image-frame-selection.md` and its visual review page
+record the built payload, script, screenshots and receipts. This does not verify
+in-flight overlap, different-folder replacement, Textures failure recovery or
+complete handle retirement. No runtime or pin changes accompany this check.

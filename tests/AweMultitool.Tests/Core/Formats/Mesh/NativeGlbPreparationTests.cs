@@ -253,10 +253,10 @@ public sealed class NativeGlbPreparationTests
         {
             var used = json["extensionsUsed"] as JsonArray ?? new JsonArray();
             if (used.Parent is null) json["extensionsUsed"] = used;
-            used.Add("MULTITOOL_unknown_required");
+            used.Add(JsonValue.Create("MULTITOOL_unknown_required"));
             var required = json["extensionsRequired"] as JsonArray ?? new JsonArray();
             if (required.Parent is null) json["extensionsRequired"] = required;
-            required.Add("MULTITOOL_unknown_required");
+            required.Add(JsonValue.Create("MULTITOOL_unknown_required"));
             json["extensions"] = new JsonObject { ["MULTITOOL_unknown_required"] = new JsonObject() };
         });
         var token = TestContext.Current.CancellationToken;

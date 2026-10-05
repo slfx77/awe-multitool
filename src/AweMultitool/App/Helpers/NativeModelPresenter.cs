@@ -279,10 +279,10 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     {
         var bounds = await Task.Run(() =>
         {
-            if (!NativeGlbAdmission.TryAdmit(scene, sceneIndex, false, out var reason, cancellationToken))
+            if (!NativeGlbAdmission.TryAdmit(scene, sceneIndex, false, out var admittedBounds, out var reason, cancellationToken))
                 throw new NotSupportedException(reason);
             NativeCapture.ValidateImportedMaterials(scene, sceneIndex, cancellationToken);
-            return NativeModelPreviewAdmission.Measure(scene, sceneIndex, cancellationToken);
+            return admittedBounds;
         }, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         _trace?.Record("admission", new

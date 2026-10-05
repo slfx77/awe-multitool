@@ -46,20 +46,27 @@ public sealed class NativeModelPreviewAdmissionTests
         Assert.Equal(new Vector3(1, -1, 0), right.Minimum);
         Assert.Equal(new Vector3(3, 1, 0), right.Maximum);
         Assert.Equal(right.Minimum, NativeModelPreviewAdmission.Measure(scene, token).Minimum);
-        Assert.True(NativeGlbAdmission.TryAdmit(scene, 0, false, out reason, token), reason);
-        Assert.True(NativeGlbAdmission.TryAdmit(scene, 1, false, out reason, token), reason);
-        Assert.False(NativeGlbAdmission.TryAdmit(scene, 2, false, out reason, token));
+        Assert.True(NativeGlbAdmission.TryAdmit(scene, 0, false, out var admittedLeft, out reason, token), reason);
+        Assert.Equal(new Vector3(-3, -1, 0), admittedLeft.Minimum);
+        Assert.Equal(new Vector3(-1, 1, 0), admittedLeft.Maximum);
+        Assert.True(NativeGlbAdmission.TryAdmit(scene, 1, false, out var admittedRight, out reason, token), reason);
+        Assert.Equal(new Vector3(1, -1, 0), admittedRight.Minimum);
+        Assert.Equal(new Vector3(3, 1, 0), admittedRight.Maximum);
+        Assert.False(NativeGlbAdmission.TryAdmit(scene, 2, false, out var refusedBounds, out reason, token));
+        Assert.Null(refusedBounds);
         Assert.Contains("geometry", reason, StringComparison.Ordinal);
         Assert.Throws<InvalidDataException>(() => NativeModelPreviewAdmission.Measure(scene, 2, token));
         foreach (var invalidIndex in new[] { -1, scene.Scenes.Count })
         {
-            Assert.False(NativeGlbAdmission.TryAdmit(scene, invalidIndex, false, out reason, token));
+            Assert.False(NativeGlbAdmission.TryAdmit(scene, invalidIndex, false, out refusedBounds, out reason, token));
+            Assert.Null(refusedBounds);
             Assert.Contains("scene index", reason, StringComparison.Ordinal);
             var failure = Assert.Throws<ArgumentOutOfRangeException>(() => NativeModelPreviewAdmission.Measure(scene, invalidIndex, token));
             Assert.Equal("sceneIndex", failure.ParamName);
         }
         var canceled = new CancellationToken(canceled: true);
         Assert.Throws<OperationCanceledException>(() => NativeGlbAdmission.TryAdmit(scene, 0, false, out _, canceled));
+        Assert.Throws<OperationCanceledException>(() => NativeGlbAdmission.TryAdmit(scene, 0, false, out _, out _, canceled));
         Assert.Throws<OperationCanceledException>(() => NativeModelPreviewAdmission.Measure(scene, 0, canceled));
         Assert.Equal(1, scene.DefaultSceneIndex);
     }

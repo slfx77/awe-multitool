@@ -115,12 +115,13 @@ internal static class NativeModelPreviewAdmission
     /// <exception cref="OperationCanceledException">Measurement is canceled.</exception>
     internal static Bounds3 Measure(ModelDocument scene, int sceneIndex, CancellationToken cancellationToken)
     {
-        var evaluator = new ScenePoseEvaluator(scene, cancellationToken);
+        ArgumentNullException.ThrowIfNull(scene);
+        cancellationToken.ThrowIfCancellationRequested();
+        SceneValidation.ValidatePose(scene, cancellationToken);
         if ((uint)sceneIndex >= (uint)scene.Scenes.Count)
             throw new ArgumentOutOfRangeException(nameof(sceneIndex), sceneIndex, "The requested scene does not exist in the source.");
-        var pose = evaluator.CreateWorkspace(sceneIndex, 128L * 1024 * 1024, cancellationToken);
-        evaluator.EvaluateRest(pose, cancellationToken);
-        return new ScenePresentationWorkspace(scene, sceneIndex, cancellationToken).MeasurePreviewBounds(pose, cancellationToken) ??
+        return new ScenePresentationWorkspace(scene, sceneIndex, cancellationToken)
+            .MeasureRestPreviewBounds(128L * 1024 * 1024, cancellationToken) ??
             throw new InvalidDataException("The native model scene has no indexed geometry outside sky subtrees.");
     }
 

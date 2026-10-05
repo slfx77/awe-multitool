@@ -1,0 +1,336 @@
+{
+  "schema": "callable-review-v1",
+  "scope": "Gr2MaterialGraph and two focused test files; changed Gr2MaterialInspection methods and Gr2ModelBuilder.BuildContext.MaterialIndex only.",
+  "hashDefinition": "SHA-256 of working source bytes. Each callable entry inherits its source file hash; any file change invalidates the entries until reviewed again.",
+  "assumptions": [
+    "Dictionary lookup is expected O(1). V counts object/member/value occurrences; S counts retained string bytes; K is candidate texture schema member count; J is serialized JSON length. V is capped at 8192, distinct objects at 256, strings at 65536. Existing parser expansion/type parsing costs are external.",
+    "Texture recognition scans five declared fields, O(K) per texture reference. Raw scalar width is fixed by verified Granny layouts (largest: Transform). JSON node output, serialization and retained text are accounted separately from borrowed decoded sections.",
+    "Cancellation and explicit refusal prevent a partial graph from being returned. Texture payloads are explicitly outside the material graph; only the existing selected texture group retains image constituents. No render-state interpretation is claimed."
+  ],
+  "files": [
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2MaterialGraph.cs",
+      "sourceSha256": "3a7d6888b83d2767bec264fcff5ffde23d174a8689ce2098687855123db89261",
+      "callables": [
+        {
+          "callable": "Gr2MaterialGraph",
+          "status": "reviewed",
+          "time": "O(1)",
+          "auxiliarySpace": "O(1)",
+          "externalCostsAndAssumptions": "Fixed-width data and JSON nodes; cancellation does not add storage."
+        },
+        {
+          "callable": "Read",
+          "status": "reviewed",
+          "time": "O(V + S + sum of K over texture references)",
+          "auxiliarySpace": "O(V + S)",
+          "externalCostsAndAssumptions": "Transitive traversal/retained JSON for work reached by this call; Reference queues a target but does not traverse it recursively."
+        },
+        {
+          "callable": "Object",
+          "status": "reviewed",
+          "time": "O(V + S + sum of K over texture references)",
+          "auxiliarySpace": "O(V + S)",
+          "externalCostsAndAssumptions": "Transitive traversal/retained JSON for work reached by this call; Reference queues a target but does not traverse it recursively."
+        },
+        {
+          "callable": "Value",
+          "status": "reviewed",
+          "time": "O(V + S + sum of K over texture references)",
+          "auxiliarySpace": "O(V + S)",
+          "externalCostsAndAssumptions": "Transitive traversal/retained JSON for work reached by this call; Reference queues a target but does not traverse it recursively."
+        },
+        {
+          "callable": "Reference",
+          "status": "reviewed",
+          "time": "O(V + S + sum of K over texture references)",
+          "auxiliarySpace": "O(V + S)",
+          "externalCostsAndAssumptions": "Transitive traversal/retained JSON for work reached by this call; Reference queues a target but does not traverse it recursively."
+        },
+        {
+          "callable": "IsTexture",
+          "status": "reviewed",
+          "time": "O(K)",
+          "auxiliarySpace": "O(1)",
+          "externalCostsAndAssumptions": "Up to five schema scans; contained Any predicate compares bounded names and scalar fields."
+        },
+        {
+          "callable": "HasField",
+          "status": "reviewed",
+          "time": "O(K)",
+          "auxiliarySpace": "O(1)",
+          "externalCostsAndAssumptions": "Up to five schema scans; contained Any predicate compares bounded names and scalar fields."
+        },
+        {
+          "callable": "String",
+          "status": "reviewed",
+          "time": "O(S)",
+          "auxiliarySpace": "O(S)",
+          "externalCostsAndAssumptions": "Runtime preflights terminator before Windows-1252 decoding. Fixture ASCII encoding writes into its fixed 128 KiB section."
+        },
+        {
+          "callable": "Scalar",
+          "status": "reviewed",
+          "time": "O(1)",
+          "auxiliarySpace": "O(1)",
+          "externalCostsAndAssumptions": "Fixed-width data and JSON nodes; cancellation does not add storage."
+        },
+        {
+          "callable": "Finite",
+          "status": "reviewed",
+          "time": "O(1)",
+          "auxiliarySpace": "O(1)",
+          "externalCostsAndAssumptions": "Fixed-width data and JSON nodes; cancellation does not add storage."
+        },
+        {
+          "callable": "ReserveValues",
+          "status": "reviewed",
+          "time": "O(1)",
+          "auxiliarySpace": "O(1)",
+          "externalCostsAndAssumptions": "Fixed-width data and JSON nodes; cancellation does not add storage."
+        },
+        {
+          "callable": "ReserveText",
+          "status": "reviewed",
+          "time": "O(1)",
+          "auxiliarySpace": "O(1)",
+          "externalCostsAndAssumptions": "Fixed-width data and JSON nodes; cancellation does not add storage."
+        },
+        {
+          "callable": "Address",
+          "status": "reviewed",
+          "time": "O(1)",
+          "auxiliarySpace": "O(1)",
+          "externalCostsAndAssumptions": "Fixed-width data and JSON nodes; cancellation does not add storage."
+        }
+      ]
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2MaterialInspection.cs",
+      "sourceSha256": "32bb753cf6adb040d94771382cc47732ac09e81ede74251ac550840d275c1438",
+      "callables": [
+        {
+          "callable": "AddMaterial",
+          "status": "reviewed",
+          "time": "O(V + S + sum K + J + T)",
+          "auxiliarySpace": "O(V + S + J + I)",
+          "externalCostsAndAssumptions": "T/I are existing external and embedded texture inspection time/retained image bytes. Pending graph text is reserved before material publication; source graph preflights occur before texture callbacks."
+        },
+        {
+          "callable": "CompleteWrap",
+          "status": "reviewed",
+          "time": "O(M + J)",
+          "auxiliarySpace": "O(J)",
+          "externalCostsAndAssumptions": "M prepared materials, J aggregate serialized mapping text. Existing pending node graphs remain until collector release."
+        },
+        {
+          "callable": "AddState",
+          "status": "reviewed",
+          "time": "O(J)",
+          "auxiliarySpace": "O(J)",
+          "externalCostsAndAssumptions": "Serialization temporary plus final row. Pending reservation is replaced, not double counted."
+        }
+      ]
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2ModelBuilder.cs",
+      "sourceSha256": "a77cd644cd072b89c14e801abcebbd9a6e9e7bb8d16e2de445bdc72c1eacb614",
+      "callables": [
+        {
+          "callable": "BuildContext.MaterialIndex",
+          "status": "reviewed",
+          "time": "O(D + T + V + S + sum K + J)",
+          "auxiliarySpace": "O(I + V + S + J)",
+          "externalCostsAndAssumptions": "Expected constant material cache hit. Miss includes existing diffuse-map resolution D, texture lookup/decoding T/I in rendered mode, and new bounded graph only in inspection mode."
+        }
+      ]
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2MaterialGraphFixture.cs",
+      "sourceSha256": "0279814f0cb73c7cf1c9002de48461fef1a83901a8877a888765d4ad124f3f43",
+      "callables": [
+        {
+          "callable": "Material",
+          "status": "reviewed",
+          "time": "O(N + S)",
+          "auxiliarySpace": "O(N + S)",
+          "externalCostsAndAssumptions": "N supplied fixture occurrences/schema members or scanned test member rows. Existing parser validates schemas/relocations externally; fixture backing array is fixed 128 KiB."
+        },
+        {
+          "callable": "TypeAliases",
+          "status": "reviewed",
+          "time": "O(N + S)",
+          "auxiliarySpace": "O(N + S)",
+          "externalCostsAndAssumptions": "N supplied fixture occurrences/schema members or scanned test member rows. Existing parser validates schemas/relocations externally; fixture backing array is fixed 128 KiB."
+        },
+        {
+          "callable": "Chain",
+          "status": "reviewed",
+          "time": "O(N + S)",
+          "auxiliarySpace": "O(N + S)",
+          "externalCostsAndAssumptions": "N supplied fixture occurrences/schema members or scanned test member rows. Existing parser validates schemas/relocations externally; fixture backing array is fixed 128 KiB."
+        },
+        {
+          "callable": "Values",
+          "status": "reviewed",
+          "time": "O(N + S)",
+          "auxiliarySpace": "O(N + S)",
+          "externalCostsAndAssumptions": "N supplied fixture occurrences/schema members or scanned test member rows. Existing parser validates schemas/relocations externally; fixture backing array is fixed 128 KiB."
+        },
+        {
+          "callable": "LongString",
+          "status": "reviewed",
+          "time": "O(N + S)",
+          "auxiliarySpace": "O(N + S)",
+          "externalCostsAndAssumptions": "N supplied fixture occurrences/schema members or scanned test member rows. Existing parser validates schemas/relocations externally; fixture backing array is fixed 128 KiB."
+        },
+        {
+          "callable": "ChangeAlphaTest",
+          "status": "reviewed",
+          "time": "O(1)",
+          "auxiliarySpace": "O(1)",
+          "externalCostsAndAssumptions": "Fixed-width data and JSON nodes; cancellation does not add storage."
+        },
+        {
+          "callable": "Parse",
+          "status": "reviewed",
+          "time": "O(N + S)",
+          "auxiliarySpace": "O(N + S)",
+          "externalCostsAndAssumptions": "N supplied fixture occurrences/schema members or scanned test member rows. Existing parser validates schemas/relocations externally; fixture backing array is fixed 128 KiB."
+        },
+        {
+          "callable": "Write",
+          "status": "reviewed",
+          "time": "O(1)",
+          "auxiliarySpace": "O(1)",
+          "externalCostsAndAssumptions": "Fixed-width data and JSON nodes; cancellation does not add storage."
+        },
+        {
+          "callable": "String",
+          "status": "reviewed",
+          "time": "O(S)",
+          "auxiliarySpace": "O(S)",
+          "externalCostsAndAssumptions": "Runtime preflights terminator before Windows-1252 decoding. Fixture ASCII encoding writes into its fixed 128 KiB section."
+        },
+        {
+          "callable": "Relocate",
+          "status": "reviewed",
+          "time": "O(1)",
+          "auxiliarySpace": "O(1)",
+          "externalCostsAndAssumptions": "Fixed-width data and JSON nodes; cancellation does not add storage."
+        },
+        {
+          "callable": "Member",
+          "status": "reviewed",
+          "time": "O(N + S)",
+          "auxiliarySpace": "O(N + S)",
+          "externalCostsAndAssumptions": "N supplied fixture occurrences/schema members or scanned test member rows. Existing parser validates schemas/relocations externally; fixture backing array is fixed 128 KiB."
+        }
+      ]
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2MaterialGraphTests.cs",
+      "sourceSha256": "cb7a5a29d7f6cadd68a713351fbc5025b8d8f5ba2c678505272b0bcba6668622",
+      "callables": [
+        {
+          "callable": "TypedMaterialRetainsFieldsAndTextureIdentityWithoutPreparation",
+          "status": "reviewed",
+          "time": "O(V + S + J + sum K)",
+          "auxiliarySpace": "O(V + S + J)",
+          "externalCostsAndAssumptions": "Real reader fixtures and collector calls, JSON serialization where used, assertion enumeration. Contained assertions/cancellation lambdas inherit this bound; test inputs are fixed admitted or deliberately excessive boundary sizes."
+        },
+        {
+          "callable": "OrderedMapsRetainSharedReferencesAndCycles",
+          "status": "reviewed",
+          "time": "O(V + S + J + sum K)",
+          "auxiliarySpace": "O(V + S + J)",
+          "externalCostsAndAssumptions": "Real reader fixtures and collector calls, JSON serialization where used, assertion enumeration. Contained assertions/cancellation lambdas inherit this bound; test inputs are fixed admitted or deliberately excessive boundary sizes."
+        },
+        {
+          "callable": "CustomTextureReferenceRetainsBothTypedInterpretations",
+          "status": "reviewed",
+          "time": "O(V + S + J + sum K)",
+          "auxiliarySpace": "O(V + S + J)",
+          "externalCostsAndAssumptions": "Real reader fixtures and collector calls, JSON serialization where used, assertion enumeration. Contained assertions/cancellation lambdas inherit this bound; test inputs are fixed admitted or deliberately excessive boundary sizes."
+        },
+        {
+          "callable": "InspectionPublishesGraphWithoutInventingRenderState",
+          "status": "reviewed",
+          "time": "O(V + S + J + sum K)",
+          "auxiliarySpace": "O(V + S + J)",
+          "externalCostsAndAssumptions": "Real reader fixtures and collector calls, JSON serialization where used, assertion enumeration. Contained assertions/cancellation lambdas inherit this bound; test inputs are fixed admitted or deliberately excessive boundary sizes."
+        },
+        {
+          "callable": "CompletedGraphDoesNotRetainMutableSourceViews",
+          "status": "reviewed",
+          "time": "O(V + S + J + sum K)",
+          "auxiliarySpace": "O(V + S + J)",
+          "externalCostsAndAssumptions": "Real reader fixtures and collector calls, JSON serialization where used, assertion enumeration. Contained assertions/cancellation lambdas inherit this bound; test inputs are fixed admitted or deliberately excessive boundary sizes."
+        },
+        {
+          "callable": "PreCanceledReadPreservesCancellationIdentity",
+          "status": "reviewed",
+          "time": "O(V + S + J + sum K)",
+          "auxiliarySpace": "O(V + S + J)",
+          "externalCostsAndAssumptions": "Real reader fixtures and collector calls, JSON serialization where used, assertion enumeration. Contained assertions/cancellation lambdas inherit this bound; test inputs are fixed admitted or deliberately excessive boundary sizes."
+        },
+        {
+          "callable": "DistinctObjectsCannotExceedGraphBudget",
+          "status": "reviewed",
+          "time": "O(V + S + J + sum K)",
+          "auxiliarySpace": "O(V + S + J)",
+          "externalCostsAndAssumptions": "Real reader fixtures and collector calls, JSON serialization where used, assertion enumeration. Contained assertions/cancellation lambdas inherit this bound; test inputs are fixed admitted or deliberately excessive boundary sizes."
+        },
+        {
+          "callable": "ScalarAndReferenceOccurrencesCannotExceedValueBudget",
+          "status": "reviewed",
+          "time": "O(V + S + J + sum K)",
+          "auxiliarySpace": "O(V + S + J)",
+          "externalCostsAndAssumptions": "Real reader fixtures and collector calls, JSON serialization where used, assertion enumeration. Contained assertions/cancellation lambdas inherit this bound; test inputs are fixed admitted or deliberately excessive boundary sizes."
+        },
+        {
+          "callable": "StringPayloadCannotExceedByteBudget",
+          "status": "reviewed",
+          "time": "O(V + S + J + sum K)",
+          "auxiliarySpace": "O(V + S + J)",
+          "externalCostsAndAssumptions": "Real reader fixtures and collector calls, JSON serialization where used, assertion enumeration. Contained assertions/cancellation lambdas inherit this bound; test inputs are fixed admitted or deliberately excessive boundary sizes."
+        },
+        {
+          "callable": "Objects",
+          "status": "reviewed",
+          "time": "O(1)",
+          "auxiliarySpace": "O(1)",
+          "externalCostsAndAssumptions": "Fixed-width data and JSON nodes; cancellation does not add storage."
+        },
+        {
+          "callable": "Member",
+          "status": "reviewed",
+          "time": "O(N + S)",
+          "auxiliarySpace": "O(N + S)",
+          "externalCostsAndAssumptions": "N supplied fixture occurrences/schema members or scanned test member rows. Existing parser validates schemas/relocations externally; fixture backing array is fixed 128 KiB."
+        },
+        {
+          "callable": "First",
+          "status": "reviewed",
+          "time": "O(1)",
+          "auxiliarySpace": "O(1)",
+          "externalCostsAndAssumptions": "Fixed-width data and JSON nodes; cancellation does not add storage."
+        },
+        {
+          "callable": "Target",
+          "status": "reviewed",
+          "time": "O(1)",
+          "auxiliarySpace": "O(1)",
+          "externalCostsAndAssumptions": "Fixed-width data and JSON nodes; cancellation does not add storage."
+        },
+        {
+          "callable": "AssertAddress",
+          "status": "reviewed",
+          "time": "O(1)",
+          "auxiliarySpace": "O(1)",
+          "externalCostsAndAssumptions": "Fixed-width data and JSON nodes; cancellation does not add storage."
+        }
+      ]
+    }
+  ]
+}

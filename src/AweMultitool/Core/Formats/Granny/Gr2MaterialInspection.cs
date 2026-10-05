@@ -22,10 +22,11 @@ internal sealed class Gr2MaterialInspection(Func<string, IReadOnlyList<SceneImag
     private const long MaximumImageBytes = 512L * 1024 * 1024;
     private const int MaximumStateCharacters = 16 * 1024 * 1024;
     private readonly Dictionary<Gr2Address, int> _textureGroups = [];
-    private readonly List<JsonObject> _materialInputs = [];
+    private readonly List<(JsonObject Input, int ReservedCharacters)> _materialInputs = [];
     private long _imageBytes;
     private int _stateCharacters;
     private int _imageMetadataCharacters;
+    private int _pendingMaterialCharacters;
 
     /// <summary>Gets owned source images in grouped external-then-embedded order.</summary>
     internal List<SceneImage> Images { get; } = [];
@@ -37,27 +38,37 @@ internal sealed class Gr2MaterialInspection(Func<string, IReadOnlyList<SceneImag
     /// <summary>Records one distinct original material while reusing textures strictly by their reflected address.</summary>
     /// <param name="index">The global prepared material index.</param><param name="address">Original material address.</param>
     /// <param name="name">Existing presentation label.</param><param name="texture">Existing diffuse-map interpretation, if any.</param>
+    /// <param name="source">Original material for ordered property retention; omitted by address-only callers.</param>
     /// <exception cref="InvalidDataException">Indices disagree or the encoded resolver returns invalid source images.</exception>
     /// <exception cref="NotSupportedException">An image, material or mapping budget is exceeded.</exception>
-    internal void AddMaterial(int index, Gr2Address address, string name, Gr2Object? texture)
+    internal void AddMaterial(int index, Gr2Address address, string name, Gr2Object? texture, Gr2Object? source = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (index != Materials.Count) throw new InvalidDataException("Granny 2 inspection material indices diverged.");
         if (Materials.Count >= MaximumEntries)
             throw new NotSupportedException("Granny 2 inspection exceeds 65,536 materials.");
+        var graph = source is null ? null : Gr2MaterialGraph.Read(source, cancellationToken);
         int? group = texture is null ? null : TextureGroup(texture);
-        Materials.Add(texture is null
-            ? new SceneMaterial(name, Vector4.One, doubleSided: true, unlit: true)
-            : UnresolvedMaterial(name, "Texture candidate selection, embedded constituent decoding and pixel-dependent alpha behavior require " +
-                "Granny material preparation. Inspection does not select a successful decoder result."));
-        _materialInputs.Add(new JsonObject
+        var input = new JsonObject
         {
             ["materialOrdinal"] = index, ["materialAddress"] = Address(address), ["name"] = name,
             ["diffuseTextureAddress"] = texture is null ? null : Address(texture.Address),
             ["textureGroupOrdinal"] = group,
             ["textureSelection"] = texture is null ? "untextured" : "unresolved",
             ["interpretation"] = "existing-direct-or-first-diffuse-map"
-        });
+        };
+        if (graph is not null) input["sourceGraph"] = graph;
+        // Reserve the final wrap property before retaining pending material graphs between AddMaterial and CompleteWrap.
+        var reserved = checked(input.ToJsonString().Length + 64);
+        if (reserved > SceneNativeState.MaximumPayloadCharacters ||
+            reserved > MaximumStateCharacters - _stateCharacters - _pendingMaterialCharacters)
+            throw new NotSupportedException("Granny 2 pending material mappings exceed their retained-text budget.");
+        _pendingMaterialCharacters += reserved;
+        _materialInputs.Add((input, reserved));
+        Materials.Add(texture is null
+            ? new SceneMaterial(name, Vector4.One, doubleSided: true, unlit: true)
+            : UnresolvedMaterial(name, "Texture candidate selection, embedded constituent decoding and pixel-dependent alpha behavior require " +
+                "Granny material preparation. Inspection does not select a successful decoder result."));
     }
 
     /// <summary>Retains a textured source's unresolved interpretation without asserting that its white summary is prepared appearance.</summary>
@@ -80,9 +91,9 @@ internal sealed class Gr2MaterialInspection(Func<string, IReadOnlyList<SceneImag
         for (var index = 0; index < materials.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var input = _materialInputs[index];
+            var (input, reserved) = _materialInputs[index];
             input["derivedRepeatTexture"] = materials[index].RepeatTexture;
-            AddState(new SceneElementRef(SceneElementKind.Material, index), "awt.gr2.material-input", input);
+            AddState(new SceneElementRef(SceneElementKind.Material, index), "awt.gr2.material-input", input, reserved);
         }
     }
 
@@ -150,13 +161,16 @@ internal sealed class Gr2MaterialInspection(Func<string, IReadOnlyList<SceneImag
     /// <summary>Publishes bounded JSON rows without retaining borrowed objects or callbacks.</summary>
     /// <param name="target">Portable mapping target.</param><param name="kind">Invariant mapping identity.</param>
     /// <param name="payload">Owned exact original-order metadata.</param>
-    private void AddState(SceneElementRef target, string kind, JsonObject payload)
+    /// <param name="reservedCharacters">Pending material allowance replaced by this final serialized row.</param>
+    private void AddState(SceneElementRef target, string kind, JsonObject payload, int reservedCharacters = 0)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var json = payload.ToJsonString();
-        if (json.Length > SceneNativeState.MaximumPayloadCharacters || json.Length > MaximumStateCharacters - _stateCharacters)
+        if (json.Length > SceneNativeState.MaximumPayloadCharacters ||
+            json.Length > MaximumStateCharacters - _stateCharacters - _pendingMaterialCharacters + reservedCharacters)
             throw new NotSupportedException("Granny 2 inspection mappings exceed 1,048,576 characters per row or 16,777,216 characters total.");
         _stateCharacters += json.Length;
+        _pendingMaterialCharacters -= reservedCharacters;
         NativeStates.Add(new SceneNativeState(target, kind, 1, json));
     }
 }

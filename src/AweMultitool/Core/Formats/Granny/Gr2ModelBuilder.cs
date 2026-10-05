@@ -2046,7 +2046,7 @@ public static class Gr2ModelBuilder
             }
 
             var result = Materials.Count;
-            inspection?.AddMaterial(result, material.Address, materialName, textureObject);
+            inspection?.AddMaterial(result, material.Address, materialName, textureObject, material);
             if (inspection is null && textureObject is not null && textureIndex is null)
             {
                 ReserveGeometry(2048);

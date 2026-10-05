@@ -24,10 +24,13 @@ internal sealed class ModelExportJobOperation : IExecutableOperation<ModelExport
     /// <param name="request">The immutable export and optional synchronous failure observer.</param>
     /// <param name="cancellationToken">The independent export token; cooperative cancellation always stops the job.</param>
     /// <returns>True for a committed output, false for a skip, absent geometry or an observed individual failure.</returns>
-    /// <remarks>The caller retains source ownership through completion. Observer failures propagate; native controls must not be updated from the observer.</remarks>
+    /// <remarks>The caller retains source ownership through completion. Model-export completion-observer failures
+    /// are retained separately on the request after confirmed publication; other existing observers retain their
+    /// previous behavior. Native controls must not be updated from a worker observer.</remarks>
     public async Task<bool> ExecuteAsync(ModelExportJobRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        request.ExportObserverFailure = null;
         try
         {
             if (request.SourceDump is { } sourceDump)
@@ -52,6 +55,8 @@ internal sealed class ModelExportJobOperation : IExecutableOperation<ModelExport
                 return true;
             }
             var result = await AweOperations.ExportModelAsync(request.Export!, cancellationToken).ConfigureAwait(false);
+            try { request.ExportCompleted?.Invoke(result); }
+            catch (Exception observerFailure) { request.ExportObserverFailure = observerFailure; }
             return result.OutputPath is not null;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

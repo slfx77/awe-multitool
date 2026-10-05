@@ -2176,6 +2176,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             // Keep prepared data and its name from the same selection if a shared-folder or
             // selection change lands while the folder picker is open.
             var stem = _lastStem;
+            var revision = _exportRequestRevision;
+            var reportSource = Workflow.Workspace.Session.Current;
+            var sourceCancellation = _modelSourceCancellation;
 
             var folder = await PickFolderAsync();
             if (folder is null)
@@ -2186,7 +2189,17 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             var target = ArchiveExtractionPath.Resolve(folder, stem + ".glb");
             var request = new ModelExportRequest(preparation, Path.GetDirectoryName(target)!,
                 Path.GetFileNameWithoutExtension(target));
-            await RunModelExportAsync([new ModelExportJobRequest(request)]);
+            using var report = new StringWriter(CultureInfo.InvariantCulture);
+            if (CanPublishModelExportReport(revision, reportSource, sourceCancellation)) SourceConversionReport.Text = string.Empty;
+            try
+            {
+                await RunModelExportAsync([new ModelExportJobRequest(request,
+                    completed: result => WriteModelExportReport(report, result))]);
+            }
+            finally
+            {
+                if (CanPublishModelExportReport(revision, reportSource, sourceCancellation)) SourceConversionReport.Text = report.ToString();
+            }
         }
         catch (Exception ex) when (!_disposed)
         {
@@ -2264,6 +2277,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private async Task ExportModelsAsync(IReadOnlyList<ModelPreviewRequest> models, string? modelRoot,
         IWindowWorkflowServices status)
     {
+        var revision = _exportRequestRevision;
+        var reportSource = Workflow.Workspace.Session.Current;
+        var sourceCancellation = _modelSourceCancellation;
         var folder = await PickFolderAsync();
         if (folder is null)
         {
@@ -2271,35 +2287,72 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         }
 
         var failures = new List<Exception>();
+        using var report = new StringWriter(CultureInfo.InvariantCulture);
         var sourceContext = new ModelExportSourceContext(modelRoot);
         var requests = ModelBatchExportLayout.Plan(models, modelRoot, folder).Select(plan =>
         {
             var request = new ModelExportRequest(plan.Source, modelRoot, Path.GetDirectoryName(plan.TargetPath)!,
                 Path.GetFileNameWithoutExtension(plan.TargetPath), sourceContext);
             return new ModelExportJobRequest(request, failure => failures.Add(
-                new IOException($"Export failed for '{plan.RelativeSourcePath}': {failure.Message}", failure)));
+                new IOException($"Export failed for '{plan.RelativeSourcePath}': {failure.Message}", failure)),
+                completed: result => WriteModelExportReport(report, result));
         }).ToArray();
+        if (CanPublishModelExportReport(revision, reportSource, sourceCancellation)) SourceConversionReport.Text = string.Empty;
         try { await RunModelExportAsync(requests); }
         finally
         {
             // Worker observations are complete before the native status service is used.
+            if (CanPublishModelExportReport(revision, reportSource, sourceCancellation)) SourceConversionReport.Text = report.ToString();
             foreach (var failure in failures) Report(failure, status);
         }
     }
 
     /// <summary>Admits captured model exports to the existing shared progress, cancellation and retirement owner.</summary>
     /// <param name="requests">The ordered input snapshot, whose caller retains any source lease through this await.</param>
+    /// <param name="statusText">Optional workflow-specific status captions.</param>
     /// <returns>Completion after all admitted work retires and unexpected processing or presentation failures are observed.</returns>
     private async Task RunModelExportAsync(IEnumerable<ModelExportJobRequest> requests,
         ExportStatusText<ModelExportJobRequest, bool>? statusText = null)
     {
         var export = _export ?? throw new InvalidOperationException("The model export presenter is not bound to a window.");
         var revision = _exportRequestRevision;
-        var presentation = await export.RunAsync(new SequentialOperationRequest<ModelExportJobRequest, bool>(requests), statusText,
+        var captured = requests.ToArray();
+        var presentation = await export.RunAsync(new SequentialOperationRequest<ModelExportJobRequest, bool>(captured), statusText,
             cancellationToken: CancellationToken.None);
-        try { presentation.ThrowIfUnreportedFailure(); }
+        try
+        {
+            var observerFailures = captured.Select(request => request.ExportObserverFailure).OfType<Exception>().ToList();
+            if (observerFailures.Count > 0)
+            {
+                try { presentation.ThrowIfUnreportedFailure(); }
+                catch (Exception processingFailure) { observerFailures.Insert(0, processingFailure); }
+                throw new AggregateException("Model output accounting is retained, but export report presentation failed.", observerFailures);
+            }
+            presentation.ThrowIfUnreportedFailure();
+        }
         finally { AnnounceExportTerminal(revision); }
     }
+
+    /// <summary>Formats every certified-writer row while preserving the job's committed result separately from presentation.</summary>
+    /// <param name="report">The action-owned text buffer, used only by the serialized export observer.</param>
+    /// <param name="result">The confirmed publication or skip; legacy and original-byte exports have no certified report.</param>
+    /// <remarks>The caller publishes text after job retirement under the captured pane revision. A formatting
+    /// failure is retained by the request and reported independently without changing successful output counts.</remarks>
+    private static void WriteModelExportReport(TextWriter report, ModelExportResult result)
+    {
+        if (result.WriteResult is not { } written) return;
+        ModelWriteTextFormatter.Write(report, written, CancellationToken.None);
+        report.WriteLine();
+    }
+
+    /// <summary>Allows an export report to update only the action and source that originally admitted it.</summary>
+    /// <param name="revision">The captured pane action revision.</param>
+    /// <param name="snapshot">The exact window source snapshot, or null for an independent source.</param>
+    /// <param name="sourceCancellation">The captured model catalog lifetime.</param>
+    /// <returns>Whether current presentation still belongs to the original source and action.</returns>
+    private bool CanPublishModelExportReport(long revision, BrowserSnapshot? snapshot, CancellationToken sourceCancellation) =>
+        !_disposed && !Workflow.IsClosing && revision == _exportRequestRevision && sourceCancellation == _modelSourceCancellation &&
+        !sourceCancellation.IsCancellationRequested && ReferenceEquals(snapshot, Workflow.Workspace.Session.Current);
 
     /// <summary>Announces the completed export caption once without reading every progress change or the full detail report.</summary>
     /// <param name="revision">The original admitted action; a replacement or disposed pane cannot announce its result.</param>

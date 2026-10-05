@@ -1,0 +1,121 @@
+{
+  "schema": "component-validation-v1",
+  "date": "2026-10-05",
+  "status": "portable-static-integration-passed-animation-and-Windows-pending",
+  "baseCommit": "cfd32d4d2696f5b16af18f4fd2766cbfcfb2bdef",
+  "sharedPin": "5ebb7fe6e2b3fe5d59850cf778b7e5835d3c882a",
+  "source": [
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "sha256": "7623f728b6e492713a963695bd80f36a9c2366d80f2a481959e8a6135fb44458"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/ModelExportJobOperation.cs",
+      "sha256": "0b89d253e8e27b6e5c76232b2efe6302f1c701c5f131636f9949ea2453781d60"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/ModelExportJobRequest.cs",
+      "sha256": "a0d816d4cee6ffcfb699a2eda6ba28846b8b8dbafa7c889900d77c87ec224f83"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/ModelExportOperation.cs",
+      "sha256": "83cccc326dddbd6b14c514d3ecad55f422383ce519f0efe1f9c821f698f8d240"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/ModelExportResult.cs",
+      "sha256": "829f95d2791b2a5e84715e5b3c3a39e99ebe2e06677e3ec60dd9a2e0fcec1501"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2ModelAppearanceBuilderTests.cs",
+      "sha256": "7b059087d022d20638edaaee4396274f7fbaec48c710030303fccea436332d73"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2NativeAnimationOracle.cs",
+      "sha256": "51af4b25ba3454d38865935d4631a21df2558901a735e1812d7899c5b77dc473"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2NativeAppearanceExport.cs",
+      "sha256": "59bf0a99593263c84717cc7fd651acb35fdd8d1f419c678ffcc23e448e616481"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2NativeAppearanceOracle.cs",
+      "sha256": "a75e20dc0bf02b1d25f00f8461326593944f43a30ca73c1c7138cc237ec36117"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/NativeModelExportOperationTests.cs",
+      "sha256": "60402dad974834ef5c7e992a04c4a3f37aa094c987c5c1170ad924a8a0899694"
+    }
+  ],
+  "scope": "Route retained native Granny arithmetic through Shared ModelGlbWriter in the actual application export operation, expose complete fidelity in the existing GUI report, and retain independent source/static/animation appearance expectations.",
+  "preserved": [
+    "Original GLB bytes remain authoritative; ordinary ASE, legacy CLI document exports and ordinary timeline metadata keep existing routes. Native simultaneous timelines remain explicitly unsupported, not silently simplified.",
+    "Input and source leases retain existing ownership. Separate writer outcome and completion-observer failures preserve successful output accounting. Source/action checks prevent stale report publication.",
+    "Positive appearance assertions still require actual published output, terminal fidelity and independent literal geometry/animation/pixel oracles. No passing assertion was replaced with an expected writer refusal."
+  ],
+  "validation": {
+    "firstPortableBuild": {
+      "exitCode": 1,
+      "warnings": 566,
+      "errors": 1,
+      "elapsedSeconds": 150.48,
+      "evidence": {
+        "path": "TestOutput/native-export-integration-20261005/build1.log",
+        "sha256": "d458b494997506f4ff1da959f69af01d35768025c359fe36eedb4295bfbb3c68"
+      },
+      "note": "A nullable frame test-constructor error and three new warnings were repaired; zero tests ran from this build."
+    },
+    "finalPortableBuild": {
+      "exitCode": 0,
+      "warnings": 16,
+      "errors": 0,
+      "elapsedSeconds": 82.21,
+      "evidence": {
+        "path": "TestOutput/native-export-integration-20261005/build2.log",
+        "sha256": "6a76a29115ab9dc5ce3b20f87cba2fd945b7db710d6a321973c05e47081e8732"
+      },
+      "note": "No changed-file diagnostics remain. Aggregate counts describe incremental builds, not complete warning remediation."
+    },
+    "operations": {
+      "passed": 41,
+      "failed": 0,
+      "skipped": 0,
+      "evidence": {
+        "path": "TestOutput/native-export-integration-20261005/operations1/tests.xml",
+        "sha256": "84a714b337955c3bf5eefe0a6327b10bc2833cf419674ef4f7bd6ad089af1bc1"
+      }
+    },
+    "completeAppearanceAttempt": {
+      "passed": false,
+      "completed": 10,
+      "reportedFailures": 1,
+      "interruptedCases": 1,
+      "evidence": {
+        "path": "TestOutput/native-export-integration-20261005/appearance1/tests.log",
+        "sha256": "78c3446a2fb1780291fc20cbadd761764ec579a389404c9f0cd0d0d0429d21aa"
+      },
+      "run": {
+        "path": "TestOutput/native-export-integration-20261005/appearance1/run.json",
+        "sha256": "43439ab757e850e31ef9a717618a727298dd7e646a704a4d7160daa929768aaa"
+      },
+      "note": "Quadratic animation fails at RequestKey; sparse animation exceeds the 120-second harness bound. No completed JUnit report was produced."
+    },
+    "staticAppearance": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "explicitlyExcluded": 2,
+      "evidence": {
+        "path": "TestOutput/native-export-integration-20261005/static-appearance1/tests.xml",
+        "sha256": "41b6a568fa695b2e704a476a9412b1f8050a56234f67134e6c5765d0681b6233"
+      },
+      "note": "A separate run excludes only the two unresolved animation rows; it verifies static rigs, image ownership/material selection, unresolved material diagnostics, cancellation and singular-bind compatibility."
+    }
+  },
+  "winuiReview": "Export formatting runs in the serialized worker observer; native report controls update only after retirement on the captured action/source. Source/context and shutdown checks preserve existing lifecycle. No XAML/style change. Actual Windows compilation and GUI interaction are still pending.",
+  "open": [
+    "Native quadratic animation refinement refuses an unresolved destination candidate.",
+    "Sparse native animation did not complete within the bounded check.",
+    "Native simultaneous timelines, full R1/R2 production animation, actual GUI export/report interaction, black whole-window capture and release/platform gates remain open."
+  ],
+  "storage": "No new backup, clone, worktree or payload copy; bounded test temporary outputs were cleaned. The failed animation attempt was terminated by its owner and retained as incomplete."
+}

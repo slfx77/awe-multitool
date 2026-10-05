@@ -22,10 +22,11 @@ public sealed class Gr2ModelAppearanceBuilderTests
 
     /// <summary>Independent rigs and repeated names retain placement and bind shear after caller buffers retire and file export reopens.</summary>
     /// <param name="skinned">Whether triangles deform through a skin or an inverse-bind rigid attachment.</param>
+    /// <returns>Completion after native publication, saved-file readback and independent browser checks.</returns>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void MultipleRigPlacementsSurvivePreparationAndExport(bool skinned)
+    public async Task MultipleRigPlacementsSurvivePreparationAndExport(bool skinned)
     {
         var source = MultipleModels(skinned);
         var original = Payloads(source);
@@ -50,7 +51,7 @@ public sealed class Gr2ModelAppearanceBuilderTests
             Assert.InRange(Vector3.Distance(points[0][vertex] + new Vector3(5, 0, 0), points[1][vertex]), 0, .0001f);
         AssertPayloads(original, source);
         ClearPayloads(source);
-        var exported = prepared.GetExportGlb(TestContext.Current.CancellationToken);
+        var exported = await Gr2NativeAppearanceExport.ReadAsync(prepared);
         Assert.Equal(2, exported.Triangles);
         var reopened = ModelPreviewPreparation.FromGlb(Assert.IsType<byte[]>(exported.Glb), "model", SourceIdentity,
             TestContext.Current.CancellationToken);
@@ -62,7 +63,7 @@ public sealed class Gr2ModelAppearanceBuilderTests
         Assert.Null(browser.NativeUnsupportedReason);
         AssertPositions(Gr2CompatibilityAppearanceOracle.ExpectedRestPositions(multipleModels: true),
             Positions(Assert.IsType<ModelDocument>(browser.SharedScene)));
-        Assert.Same(exported.Glb, prepared.GetExportGlb(TestContext.Current.CancellationToken).Glb);
+        Assert.Equal(exported.Glb, (await Gr2NativeAppearanceExport.ReadAsync(prepared)).Glb);
         AssertNativeAppearance(actual, skinned, multipleModels: true, shearedPlacement: true);
         AssertMaterialsAndDiagnostics(expected, actual);
         for (var index = 0; index < retainedSource.Length; index++)
@@ -115,10 +116,11 @@ public sealed class Gr2ModelAppearanceBuilderTests
 
     /// <summary>Sparse root transforms and quadratic shear retain native curves, explicit clip identity and backward seeking.</summary>
     /// <param name="quadratic">Whether to bind a degree-two matrix curve instead of the sparse root-motion fixture.</param>
+    /// <returns>Completion after native and exported replay are compared with independent analytical expectations.</returns>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void NativeAnimationPreservesExactTransformsAndSeekReplay(bool quadratic)
+    public async Task NativeAnimationPreservesExactTransformsAndSeekReplay(bool quadratic)
     {
         var source = Gr2BindShearFixture.Create(true, Matrix4x4.Identity, shearedPlacement: true);
         var original = Payloads(source);
@@ -151,7 +153,7 @@ public sealed class Gr2ModelAppearanceBuilderTests
         ClearPayloads(source);
         clips.Clear();
         Gr2NativeAnimationOracle.AssertReplay(actual, quadratic);
-        var exported = prepared.GetExportGlb(TestContext.Current.CancellationToken);
+        var exported = await Gr2NativeAppearanceExport.ReadAsync(prepared);
         var reopened = ModelPreviewPreparation.FromGlb(Assert.IsType<byte[]>(exported.Glb), "model", SourceIdentity,
             TestContext.Current.CancellationToken);
         Assert.Null(reopened.NativeUnsupportedReason);
@@ -167,12 +169,13 @@ public sealed class Gr2ModelAppearanceBuilderTests
     /// <param name="subFormat">The embedded subtype; flag 0x8 remains unsupported for encoding 3.</param>
     /// <param name="external">Whether the source owner supplies matching external art.</param>
     /// <param name="proprietary">Whether an application codec supplies unsupported embedded pixels.</param>
+    /// <returns>Completion after owned image checks and actual native publication or unsupported-codec refusal.</returns>
     [Theory]
     [InlineData(1, 2, true, true)]
     [InlineData(3, 8, false, true)]
     [InlineData(1, 2, false, false)]
     [InlineData(3, 8, false, false)]
-    public void TexturePrecedencePixelsAndUnsupportedDiagnosticsRemainOwned(int encoding, int subFormat, bool external, bool proprietary)
+    public async Task TexturePrecedencePixelsAndUnsupportedDiagnosticsRemainOwned(int encoding, int subFormat, bool external, bool proprietary)
     {
         var source = TexturedModel(encoding, subFormat: subFormat);
         var original = Payloads(source);
@@ -219,7 +222,7 @@ public sealed class Gr2ModelAppearanceBuilderTests
             Assert.Contains("encoding 3, subformat 8", requirement.Reason, StringComparison.Ordinal);
             Assert.Throws<NotSupportedException>(() => SceneValidation.RequirePreparedMaterials(actual,
                 TestContext.Current.CancellationToken));
-            Assert.Throws<NotSupportedException>(() => prepared.GetExportGlb(TestContext.Current.CancellationToken));
+            await Assert.ThrowsAsync<NotSupportedException>(() => Gr2NativeAppearanceExport.ReadAsync(prepared));
         }
         else
         {
@@ -230,7 +233,7 @@ public sealed class Gr2ModelAppearanceBuilderTests
             var color = external ? new Rgba32(0, 0, 255, 127) : new Rgba32(255, 0, 0, 127);
             if (!external && proprietary) color = new Rgba32(0, 255, 0, 127);
             Assert.Equal(color, pixels[0, 0]);
-            var exported = prepared.GetExportGlb(TestContext.Current.CancellationToken);
+            var exported = await Gr2NativeAppearanceExport.ReadAsync(prepared);
             var reopened = ModelPreviewPreparation.FromGlb(Assert.IsType<byte[]>(exported.Glb), "model", SourceIdentity,
                 TestContext.Current.CancellationToken);
             using var saved = SixLabors.ImageSharp.Image.Load<Rgba32>(
@@ -290,7 +293,8 @@ public sealed class Gr2ModelAppearanceBuilderTests
         if (unresolvedMaterial) SceneValidation.ValidateStructure(actual, TestContext.Current.CancellationToken);
         else SceneValidation.ValidatePose(actual, TestContext.Current.CancellationToken);
         Gr2NativeAppearanceOracle.AssertRestStructure(actual, skinned, multipleModels, shearedPlacement);
-        AssertPositions(Gr2NativeAppearanceOracle.ExpectedRestPositions(multipleModels, shearedPlacement), Positions(actual));
+        AssertPositions(Gr2NativeAppearanceOracle.ExpectedRestPositions(multipleModels, shearedPlacement),
+            Positions(actual, sourceSpace: unresolvedMaterial));
     }
 
     /// <summary>Checks unchanged material selection, diagnostics, samplers and owned pixels independently of rig representation.</summary>
@@ -319,10 +323,13 @@ public sealed class Gr2ModelAppearanceBuilderTests
     }
 
     /// <summary>Evaluates every instance with its exact rest transforms and inverse binds.</summary>
-    private static Vector3[][] Positions(ModelDocument scene)
+    /// <param name="scene">The retained native scene or independently reopened output, never a material-substituted copy.</param>
+    /// <param name="sourceSpace">Whether an explicitly unresolved material requires numerical source-space evaluation.</param>
+    /// <returns>Owned world-space points for every retained draw occurrence.</returns>
+    private static Vector3[][] Positions(ModelDocument scene, bool sourceSpace = false)
     {
         var token = TestContext.Current.CancellationToken;
-        var evaluator = new ScenePoseEvaluator(scene, token);
+        var evaluator = sourceSpace ? ScenePoseEvaluator.CreateSourceSpace(scene, token) : new ScenePoseEvaluator(scene, token);
         var pose = evaluator.CreateWorkspace(scene.DefaultSceneIndex, token);
         evaluator.EvaluateRest(pose, token);
         return Enumerable.Range(0, pose.Instances.Count).Select(index => pose.GetWorldPositions(index).ToArray()).ToArray();

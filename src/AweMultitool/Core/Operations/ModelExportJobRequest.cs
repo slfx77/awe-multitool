@@ -41,11 +41,14 @@ internal sealed class ModelExportJobRequest
     /// <summary>Captures a model export without starting its preparation or writing.</summary>
     /// <param name="export">The prepared model or captured source recipe.</param>
     /// <param name="reportFailure">Optional synchronous worker-thread observer that records an individual failure and allows later items to run.</param>
-    internal ModelExportJobRequest(ModelExportRequest export, Action<Exception>? reportFailure = null)
+    /// <param name="completed">Optional worker-thread observer retaining publication and fidelity results; it must not update native controls.</param>
+    internal ModelExportJobRequest(ModelExportRequest export, Action<Exception>? reportFailure = null,
+        Action<ModelExportResult>? completed = null)
     {
         ArgumentNullException.ThrowIfNull(export);
         Export = export;
         ReportFailure = reportFailure;
+        ExportCompleted = completed;
     }
 
     /// <summary>Captures a prepared texture for the same pane-owned cancellation and output queue.</summary>
@@ -73,6 +76,11 @@ internal sealed class ModelExportJobRequest
 
     /// <summary>Gets the model input, or null for a texture item.</summary>
     internal ModelExportRequest? Export { get; }
+    /// <summary>Gets the observer retaining a completed model export and its fidelity independently of the job's success count.</summary>
+    internal Action<ModelExportResult>? ExportCompleted { get; }
+    /// <summary>Gets or sets an independent completion-observer failure without reclassifying a committed export.</summary>
+    /// <remarks>The serialized operation resets this before execution; its caller reports it after the job retires.</remarks>
+    internal Exception? ExportObserverFailure { get; set; }
     /// <summary>Gets the texture input, or null for a model item.</summary>
     internal ModelTextureExportRequest? Texture { get; }
     /// <summary>Gets the optional worker-thread failure observer; it must not touch native controls.</summary>

@@ -12,6 +12,10 @@ internal static class Gr2NativeAnimationOracle
     private static readonly float[] RootTimes = [0, .125f, .5f, 1.5f, 2, 0];
     private static readonly float[] QuadraticTimes = [0, .125f, .5f, 1.5f, 2, 3, .5f, 0];
     private static readonly float[] QuadraticKnots = [-.5f, .5f, .5f, 3];
+    private static readonly int[] RootChildren = [1];
+    private static readonly int[] PlacementChildren = [0, 2];
+    private static readonly int[] BasisChildren = [3];
+    private static readonly int[] JointIndices = [0, 1];
     private const float Tolerance = .0001f;
 
     /// <summary>Creates complete source clips without changing the separate compatibility fixture used by other tests.</summary>
@@ -42,12 +46,12 @@ internal static class Gr2NativeAnimationOracle
         Assert.Equal(5, scene.Nodes.Count);
         Assert.Equal("Bone_00", scene.Nodes[0].Name);
         Assert.Equal("Bone_28", scene.Nodes[1].Name);
-        Assert.Equal(new[] { 1 }, scene.Nodes[0].Children);
+        Assert.Equal(RootChildren, scene.Nodes[0].Children);
         Assert.Empty(scene.Nodes[1].Children);
-        Assert.Equal(new[] { 0, 2 }, scene.Nodes[3].Children);
-        Assert.Equal(new[] { 3 }, scene.Nodes[4].Children);
+        Assert.Equal(PlacementChildren, scene.Nodes[3].Children);
+        Assert.Equal(BasisChildren, scene.Nodes[4].Children);
         var skin = Assert.Single(scene.Skins);
-        Assert.Equal(new[] { 0, 1 }, skin.JointNodeIndices);
+        Assert.Equal(JointIndices, skin.JointNodeIndices);
         foreach (var matrix in skin.InverseBindMatrices) Assert.Equal(Matrix4x4.Identity, matrix);
         var clip = Assert.Single(scene.Animations);
         Assert.Equal(quadratic ? 3f : 2f, clip.DurationSeconds);

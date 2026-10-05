@@ -11,6 +11,11 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 /// placement retains M12=2. Expectations never invoke a builder, adapter, inverse reconstruction or pose evaluator.</remarks>
 internal static class Gr2NativeAppearanceOracle
 {
+    private static readonly int[] SingleModelBasisChildren = [3];
+    private static readonly int[] MultipleModelBasisChildren = [3, 7];
+    private static readonly string[] JointNames = ["Bone_00", "Bone_28"];
+    private static readonly int[] TriangleIndices = [0, 1, 2];
+
     /// <summary>Checks the exact collapsed native hierarchy, original frames, authored binds and unchanged source geometry.</summary>
     /// <param name="actual">The prepared native document, including any independently tested animation or unresolved material.</param>
     /// <param name="skinned">Whether the fixture contains four byte-weight slots or one rigid bone attachment.</param>
@@ -31,7 +36,7 @@ internal static class Gr2NativeAppearanceOracle
         var basisIndex = modelCount * 4;
         Assert.Equal(basisIndex, Assert.Single(Assert.Single(actual.Scenes).RootNodeIndices));
         var basis = actual.Nodes[basisIndex];
-        Assert.Equal(multipleModels ? [3, 7] : new[] { 3 }, basis.Children);
+        Assert.Equal(multipleModels ? MultipleModelBasisChildren : SingleModelBasisChildren, basis.Children);
         Assert.Null(basis.Granny2Transform);
         Assert.Null(basis.MeshIndex);
         Assert.Null(basis.SkinIndex);
@@ -73,7 +78,7 @@ internal static class Gr2NativeAppearanceOracle
             AssertMatrixBits(Matrix4x4.Identity, skin.InverseBindMatrices[0]);
             AssertMatrixBits(Matrix4x4.Identity, skin.InverseBindMatrices[1]);
             var names = JsonNode.Parse(Assert.IsType<string>(skin.ExtrasJson))!["aweJointNames"]!.AsArray();
-            Assert.Equal(new[] { "Bone_00", "Bone_28" }, names.Select(static name => name!.GetValue<string>()));
+            Assert.Equal(JointNames, names.Select(static name => name!.GetValue<string>()));
             AssertPrimitive(Assert.Single(actual.Meshes[model].Primitives), skinned, model);
         }
     }
@@ -132,7 +137,7 @@ internal static class Gr2NativeAppearanceOracle
             new(Vector3.UnitY, Vector3.UnitZ, Vector4.One, Vector2.UnitY)
         ];
         Assert.Equal(vertices, primitive.Vertices);
-        Assert.Equal(new[] { 0, 1, 2 }, primitive.Indices);
+        Assert.Equal(TriangleIndices, primitive.Indices);
         Assert.Equal(materialIndex, primitive.MaterialIndex);
         Assert.Empty(primitive.MorphTargets);
         if (!skinned)
@@ -147,12 +152,14 @@ internal static class Gr2NativeAppearanceOracle
         var bytes = Assert.IsAssignableFrom<IReadOnlyList<byte>>(influences.Granny2FourWeightBytes);
         Assert.Equal(12, bytes.Count);
         for (var vertex = 0; vertex < 3; vertex++)
-        for (var slot = 0; slot < 4; slot++)
         {
-            var lane = vertex * 4 + slot;
-            Assert.Equal(1, influences.JointIndices[lane]);
-            Assert.Equal(slot == 0 ? (byte)255 : (byte)0, bytes[lane]);
-            Assert.Equal(slot == 0 ? 0x3f800000 : 0, BitConverter.SingleToInt32Bits(influences.Weights[lane]));
+            for (var slot = 0; slot < 4; slot++)
+            {
+                var lane = vertex * 4 + slot;
+                Assert.Equal(1, influences.JointIndices[lane]);
+                Assert.Equal(slot == 0 ? (byte)255 : (byte)0, bytes[lane]);
+                Assert.Equal(slot == 0 ? 0x3f800000 : 0, BitConverter.SingleToInt32Bits(influences.Weights[lane]));
+            }
         }
     }
 

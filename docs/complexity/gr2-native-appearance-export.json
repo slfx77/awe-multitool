@@ -1,0 +1,16 @@
+{
+  "schema": "scoped-callable-review-v1",
+  "date": "2026-10-05",
+  "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2NativeAppearanceExport.cs",
+  "sourceSha256": "59bf0a99593263c84717cc7fd651acb35fdd8d1f419c678ffcc23e448e616481",
+  "scope": "The one new helper executes the production export operation; no conversion is mocked. Existing literal pose and texture assertions stay in its callers.",
+  "callables": [
+    {
+      "name": "ReadAsync",
+      "status": "reviewed",
+      "time": "O(Export + R + B + F)",
+      "auxiliarySpace": "O(ExportSpace + B + F)",
+      "assumptions": "R is fidelity rows, B committed file bytes, F files in the test-owned output directory. Export includes bounded native lowering, certification and publication; it may fail and is not assumed linear. The harness bounds execution. Every approximated row must have an in-limit bound and pending count must be zero. File read and directory enumeration are external I/O. Finally removes only its newly generated private temporary directory."
+    }
+  ]
+}

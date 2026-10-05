@@ -2,11 +2,11 @@
   "schema": "scoped-callable-review-v1",
   "date": "2026-10-05",
   "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2ModelAppearanceBuilderTests.cs",
-  "sourceSha256": "e656d25a50f0e6327e7f9954be36a97c807390ae69d22c82074af708005d5a3f",
-  "scope": "Five affected methods and their callbacks; unchanged fixture serialization and helper callables are outside this increment. Replaces the removed legacy-versus-native AssertAppearance comparison with explicit native and compatibility expectations.",
+  "sourceSha256": "7b059087d022d20638edaaee4396274f7fbaec48c710030303fccea436332d73",
+  "scope": "Six affected methods and their callbacks; unchanged fixture serialization and helper callables are outside this increment. Replaces the removed legacy-versus-native AssertAppearance comparison with explicit native and compatibility expectations. Includes explicit source-space position evaluation for the unresolved-material fixture without changing its document or material. Native saved-file checks now invoke the actual ModelExportOperation and read its committed output; the three asynchronous tests keep the original literal position, animation and pixel oracles.",
   "callables": [
     {
-      "assumptions": "Two fixed synthetic models. P is production preparation; E is native file and compatibility browser encoding plus readback. Explicit native literal rest positions and palette identities are checked before and after source-buffer destruction. Browser positions use an independent literal diagonal-projection oracle. Source bytes, zero animation count and cached export identity remain checked.",
+      "assumptions": "Two fixed synthetic models. P is production preparation; E is native file and compatibility browser encoding plus readback. Explicit native literal rest positions and palette identities are checked before and after source-buffer destruction. Browser positions use an independent literal diagonal-projection oracle. Source bytes, zero animation count and repeated saved-file byte equality remain checked. Actual native export executes ModelExportOperation and checks complete terminal fidelity before reading the file; browser cache behavior remains in the separate compatibility path.",
       "name": "MultipleRigPlacementsSurvivePreparationAndExport",
       "auxiliarySpace": "O(Pspace + N + V + Espace)",
       "time": "O(P + N + V + E)",
@@ -27,7 +27,7 @@
       "status": "reviewed"
     },
     {
-      "assumptions": "Production structural or pose admission is additional to a fixture-literal graph/bind/weight oracle. Rest points are sampled once and compared with independent constants. N is node count, V vertices/influences and C clip controls validated. Unresolved material skips only pose material admission, retaining literal structure and geometry assertions.",
+      "assumptions": "Production structural or pose admission is additional to a fixture-literal graph/bind/weight oracle. Every case still evaluates all rest geometry and compares independent constants. N is node count, V vertices/influences and C clip controls validated. Only the explicitly unresolved-material case requests Positions(..., sourceSpace: true); that factory retains structural material validation and numeric pose checks without claiming rendering support or substituting materials.",
       "name": "AssertNativeAppearance",
       "auxiliarySpace": "O(N+V+C)",
       "time": "O(N+V+C)",
@@ -38,6 +38,13 @@
       "name": "AssertMaterialsAndDiagnostics and diagnostic predicates",
       "auxiliarySpace": "O(I)",
       "time": "O(D+M+S+I)",
+      "status": "reviewed"
+    },
+    {
+      "assumptions": "The explicit source-space branch is used only for unresolved source-material tests; all other callers keep the default evaluator. Both paths retain the exact input document, every draw, rest transforms, authored inverse binds and geometry. Preparation, validation, skinning and workspace allocation are external production costs, including material/source validation; copying positions adds V storage and work. No material is removed or replaced and no artificial clip is added. N is nodes, V selected vertices/influences, C validated clip controls; source validation also traverses original metadata/images/materials.",
+      "name": "Positions and instance-copy callback",
+      "auxiliarySpace": "O(PoseSpace + V), including production evaluator/workspace ownership and copied output",
+      "time": "O(Prepare + RestSample + V), with actual scene/input-size dependent external costs",
       "status": "reviewed"
     }
   ]

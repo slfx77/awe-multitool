@@ -20,7 +20,7 @@
   "reviews": [
     {
       "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2NativeAnimationOracle.cs",
-      "sourceSha256": "c09ad825584e3676bf2716b4afb7acea78fb5411596d9579c1c9c92bb74c7e7c",
+      "sourceSha256": "51af4b25ba3454d38865935d4631a21df2558901a735e1812d7899c5b77dc473",
       "callables": [
         "CreateClips(bool)"
       ],
@@ -31,7 +31,7 @@
     },
     {
       "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2NativeAnimationOracle.cs",
-      "sourceSha256": "c09ad825584e3676bf2716b4afb7acea78fb5411596d9579c1c9c92bb74c7e7c",
+      "sourceSha256": "51af4b25ba3454d38865935d4631a21df2558901a735e1812d7899c5b77dc473",
       "callables": [
         "AssertChannels(ModelDocument, bool)"
       ],
@@ -42,7 +42,7 @@
     },
     {
       "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2NativeAnimationOracle.cs",
-      "sourceSha256": "c09ad825584e3676bf2716b4afb7acea78fb5411596d9579c1c9c92bb74c7e7c",
+      "sourceSha256": "51af4b25ba3454d38865935d4631a21df2558901a735e1812d7899c5b77dc473",
       "callables": [
         "AssertReplay(ModelDocument, bool)"
       ],
@@ -53,7 +53,7 @@
     },
     {
       "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2NativeAnimationOracle.cs",
-      "sourceSha256": "c09ad825584e3676bf2716b4afb7acea78fb5411596d9579c1c9c92bb74c7e7c",
+      "sourceSha256": "51af4b25ba3454d38865935d4631a21df2558901a735e1812d7899c5b77dc473",
       "callables": [
         "AssertRootSource(SceneGranny2SrtCurve)",
         "AssertQuadraticSource(SceneGranny2SrtCurve)"
@@ -65,7 +65,7 @@
     },
     {
       "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2NativeAnimationOracle.cs",
-      "sourceSha256": "c09ad825584e3676bf2716b4afb7acea78fb5411596d9579c1c9c92bb74c7e7c",
+      "sourceSha256": "51af4b25ba3454d38865935d4631a21df2558901a735e1812d7899c5b77dc473",
       "callables": [
         "RootRest()",
         "RootRestWorld()",
@@ -81,7 +81,7 @@
     },
     {
       "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2NativeAnimationOracle.cs",
-      "sourceSha256": "c09ad825584e3676bf2716b4afb7acea78fb5411596d9579c1c9c92bb74c7e7c",
+      "sourceSha256": "51af4b25ba3454d38865935d4631a21df2558901a735e1812d7899c5b77dc473",
       "callables": [
         "AssertMatrix(Matrix4x4, Matrix4x4)",
         "AssertPoint(Vector3, Vector3)"

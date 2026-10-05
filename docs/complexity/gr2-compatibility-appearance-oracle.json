@@ -1,0 +1,72 @@
+{
+  "schema": "callable-review-v1",
+  "scope": "Only the independent browser compatibility appearance oracle; parent-owned integration and native oracles are separate. This records intentional historical projection, not native engine fidelity or migration acceptance.",
+  "hashDefinition": "SHA-256 of exact current full source bytes. Any source edit invalidates every listed callable review for that file. Five authored methods are included; fixed field initializers have no authored callable bodies.",
+  "authoredCallableCount": 5,
+  "executionStatus": "No build or execution by this agent; root owns focused validation.",
+  "costVariables": {
+    "R": "Six sparse-root or eight quadratic replay samples.",
+    "Prepare": "External evaluator validation, document traversal and workspace preparation costs for the complete actual scene.",
+    "Sample": "External actual-pose sampling, skinning, hierarchy and publication costs.",
+    "PoseSpace": "External evaluator/workspace retained memory.",
+    "SampleSpace": "External actual-pose sampling scratch and caches.",
+    "Assert": "Assertion enumeration and possible failure formatting; successful fixture checks have fixed cardinalities."
+  },
+  "reviews": [
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2CompatibilityAppearanceOracle.cs",
+      "sourceSha256": "e2b15641a3ae2a1ff739bbdea5d63ec4880311681438a9242c2b5bd4837d1a19",
+      "callables": [
+        "ExpectedRestPositions(bool)"
+      ],
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Allocates one or two arrays of three literal Vector3 positions. Expected values use independent unit-triangle facts, diagonal identity projection, five-unit second-model translation and Z-up to Y-up presentation. No document, production transformation or preparation supplies expected values.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2CompatibilityAppearanceOracle.cs",
+      "sourceSha256": "e2b15641a3ae2a1ff739bbdea5d63ec4880311681438a9242c2b5bd4837d1a19",
+      "callables": [
+        "AssertReplay(ModelDocument, bool)"
+      ],
+      "time": "O(Prepare + R * (Sample + Assert))",
+      "auxiliarySpace": "O(PoseSpace + SampleSpace) plus constant oracle arrays",
+      "assumptionsAndExternalCosts": "One selected draw and three vertices are asserted; six root or eight quadratic sample times include backward seeking and endpoints. ScenePoseEvaluator and its workspace sample actual input only. Constructor/validation cost Prepare and EvaluateClip cost Sample depend on the complete actual document: nodes, vertices, influences, curves and other channels. Native source frames are not inferred from legacy data. Assertion diagnostic formatting may scale with offending input. A copied first pose checks nonaccumulating replay.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2CompatibilityAppearanceOracle.cs",
+      "sourceSha256": "e2b15641a3ae2a1ff739bbdea5d63ec4880311681438a9242c2b5bd4837d1a19",
+      "callables": [
+        "ExpectedPositions(bool, float)"
+      ],
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Expands the fixed fixture using ordinary SLERP angle pi*t/4 or authored untransposed quadratic matrix rows after identity bind/placement projection. Fixed-size floating-point trigonometry is external; no general Granny sampler, builder, adapter or actual scene values supply expectations. Allocates exactly three Vector3 values.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2CompatibilityAppearanceOracle.cs",
+      "sourceSha256": "e2b15641a3ae2a1ff739bbdea5d63ec4880311681438a9242c2b5bd4837d1a19",
+      "callables": [
+        "QuadraticOrdinal(float)"
+      ],
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Enumerates six fixed source-derived values for original knots [-.5,.5,.5,3] and duration three. The compatibility virtual terminal knot is 2.5; effective ordinal is (t+.5)^2 before .5 and 1+.8*(t-.5)+.04*(t-.5)^2 thereafter. Unknown sample times throw instead of silently extending oracle coverage.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2CompatibilityAppearanceOracle.cs",
+      "sourceSha256": "e2b15641a3ae2a1ff739bbdea5d63ec4880311681438a9242c2b5bd4837d1a19",
+      "callables": [
+        "AssertPoint(Vector3, Vector3)"
+      ],
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "One complete Vector3 distance under fixed 0.0001 tolerance permits Float32 export and presentation rotation rounding. Nonfinite results fail the range assertion. Assertion exception/diagnostic construction is external.",
+      "status": "source-reviewed; execution recorded separately"
+    }
+  ]
+}

@@ -14,12 +14,11 @@ using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
-/// <summary>Checks direct Granny 2 preparation against legacy native geometry, exact bindings and sampled animation.</summary>
+/// <summary>Checks retained Granny 2 rigs against authored fixture values and separately preserves compatibility exports.</summary>
 public sealed class Gr2ModelAppearanceBuilderTests
 {
     private const string SourceIdentity = "fixture:models/body.gr2/occurrence:3";
     private const string AnimationIdentity = "fixture:animations/idle.gr2/occurrence:7";
-    private static readonly float[] ReplayTimes = [0, .125f, .5f, 1.5f, 2, 0];
 
     /// <summary>Independent rigs and repeated names retain placement and bind shear after caller buffers retire and file export reopens.</summary>
     /// <param name="skinned">Whether triangles deform through a skin or an inverse-bind rigid attachment.</param>
@@ -36,13 +35,16 @@ public sealed class Gr2ModelAppearanceBuilderTests
         Assert.Null(prepared.Document);
         Assert.Null(prepared.NativeUnsupportedReason);
         var actual = Assert.IsType<ModelDocument>(prepared.SharedScene);
-        AssertAppearance(expected, actual);
+        AssertNativeAppearance(actual, skinned, multipleModels: true, shearedPlacement: true);
+        AssertMaterialsAndDiagnostics(expected, actual);
+        Assert.Empty(actual.Animations);
         var retainedSource = actual.NativeStates.Select(state => state.CopyRawContent()).ToArray();
         Assert.NotEmpty(retainedSource);
         Assert.Equal(2, actual.Meshes.Count);
         Assert.Equal(2, actual.Skins.Count);
         Assert.Empty(actual.Skins[0].JointNodeIndices.Intersect(actual.Skins[1].JointNodeIndices));
         var points = Positions(actual);
+        AssertPositions(Gr2NativeAppearanceOracle.ExpectedRestPositions(multipleModels: true, shearedPlacement: true), points);
         Assert.Equal(2, points.Length);
         for (var vertex = 0; vertex < 3; vertex++)
             Assert.InRange(Vector3.Distance(points[0][vertex] + new Vector3(5, 0, 0), points[1][vertex]), 0, .0001f);
@@ -53,10 +55,16 @@ public sealed class Gr2ModelAppearanceBuilderTests
         var reopened = ModelPreviewPreparation.FromGlb(Assert.IsType<byte[]>(exported.Glb), "model", SourceIdentity,
             TestContext.Current.CancellationToken);
         Assert.Null(reopened.NativeUnsupportedReason);
-        AssertPositions(Positions(expected), Positions(Assert.IsType<ModelDocument>(reopened.SharedScene)));
-        Assert.NotNull(prepared.GetGlb(TestContext.Current.CancellationToken).Glb);
+        AssertPositions(Gr2NativeAppearanceOracle.ExpectedRestPositions(multipleModels: true, shearedPlacement: true),
+            Positions(Assert.IsType<ModelDocument>(reopened.SharedScene)));
+        var browser = ModelPreviewPreparation.FromGlb(Assert.IsType<byte[]>(prepared.GetGlb(TestContext.Current.CancellationToken).Glb),
+            "model", SourceIdentity, TestContext.Current.CancellationToken);
+        Assert.Null(browser.NativeUnsupportedReason);
+        AssertPositions(Gr2CompatibilityAppearanceOracle.ExpectedRestPositions(multipleModels: true),
+            Positions(Assert.IsType<ModelDocument>(browser.SharedScene)));
         Assert.Same(exported.Glb, prepared.GetExportGlb(TestContext.Current.CancellationToken).Glb);
-        AssertAppearance(expected, actual);
+        AssertNativeAppearance(actual, skinned, multipleModels: true, shearedPlacement: true);
+        AssertMaterialsAndDiagnostics(expected, actual);
         for (var index = 0; index < retainedSource.Length; index++)
             Assert.Equal(retainedSource[index], actual.NativeStates[index].CopyRawContent());
     }
@@ -114,9 +122,9 @@ public sealed class Gr2ModelAppearanceBuilderTests
     {
         var source = Gr2BindShearFixture.Create(true, Matrix4x4.Identity, shearedPlacement: true);
         var original = Payloads(source);
-        var clips = Clips(quadratic).ToList();
+        var clips = Gr2NativeAnimationOracle.CreateClips(quadratic).ToList();
         var expected = Native(Assert.IsType<LegacyModelDocument>(Gr2ModelBuilder.Build(
-            Gr2BindShearFixture.Create(true, Matrix4x4.Identity, shearedPlacement: true), Clips(quadratic), "model")));
+            Gr2BindShearFixture.Create(true, Matrix4x4.Identity, shearedPlacement: true), Gr2NativeAnimationOracle.CreateClips(quadratic), "model")));
         var animationTree = quadratic ? null : Gr2TypeTree.Parse(Gr2Container.Parse(Gr2RootPlacementFixture.Create(), "idle.gr2"));
         var animationBytes = animationTree is null ? null : Payloads(animationTree);
         var prepared = Assert.IsType<ModelPreviewPreparation>(quadratic
@@ -126,18 +134,13 @@ public sealed class Gr2ModelAppearanceBuilderTests
                 AnimationIdentity, TestContext.Current.CancellationToken));
         Assert.Null(prepared.Document);
         var actual = Assert.IsType<ModelDocument>(prepared.SharedScene);
-        AssertAppearance(expected, actual);
+        AssertNativeAppearance(actual, skinned: true, multipleModels: false, shearedPlacement: true);
+        AssertMaterialsAndDiagnostics(expected, actual);
         Assert.Equal(SourceIdentity, actual.SourceIdentity);
         Assert.Equal(AnimationIdentity, JsonNode.Parse(actual.ExtrasJson!)!["aweAnimationSource"]!.GetValue<string>());
         var clip = Assert.Single(actual.Animations);
         Assert.Equal(quadratic ? "quadratic shear" : "root-placement", clip.Name);
-        if (quadratic)
-        {
-            var track = Assert.Single(clip.MatrixTracks);
-            Assert.Equal(new[] { -.5f, .5f, .5f, 2 }, track.Times);
-            Assert.Equal(3f, track.CurveDurationSeconds);
-            Assert.Contains(track.Matrices, matrix => matrix.M12 != 0 && matrix.M21 != 0);
-        }
+        Gr2NativeAnimationOracle.AssertChannels(actual, quadratic);
         AssertPayloads(original, source);
         if (animationTree is not null)
         {
@@ -147,11 +150,16 @@ public sealed class Gr2ModelAppearanceBuilderTests
         }
         ClearPayloads(source);
         clips.Clear();
-        AssertReplay(expected, actual);
+        Gr2NativeAnimationOracle.AssertReplay(actual, quadratic);
         var exported = prepared.GetExportGlb(TestContext.Current.CancellationToken);
         var reopened = ModelPreviewPreparation.FromGlb(Assert.IsType<byte[]>(exported.Glb), "model", SourceIdentity,
             TestContext.Current.CancellationToken);
-        AssertReplay(expected, Assert.IsType<ModelDocument>(reopened.SharedScene));
+        Assert.Null(reopened.NativeUnsupportedReason);
+        Gr2NativeAnimationOracle.AssertReplay(Assert.IsType<ModelDocument>(reopened.SharedScene), quadratic);
+        var browser = ModelPreviewPreparation.FromGlb(Assert.IsType<byte[]>(prepared.GetGlb(TestContext.Current.CancellationToken).Glb),
+            "model", SourceIdentity, TestContext.Current.CancellationToken);
+        Assert.Null(browser.NativeUnsupportedReason);
+        Gr2CompatibilityAppearanceOracle.AssertReplay(Assert.IsType<ModelDocument>(browser.SharedScene), quadratic);
     }
 
     /// <summary>External art wins, then proprietary decoding, then supported embedded decoding; unavailable encodings remain unresolved.</summary>
@@ -190,7 +198,10 @@ public sealed class Gr2ModelAppearanceBuilderTests
             resolveTexture: _ => external ? Texture(0, 0, 255) : null,
             decodeProprietaryTexture: (_, _) => proprietary ? Texture(0, 255, 0) : null,
             sourceIdentity: SourceIdentity, cancellationToken: TestContext.Current.CancellationToken)));
-        AssertAppearance(expected, actual, unresolvedMaterial: encoding == 3 && !external && !proprietary);
+        AssertNativeAppearance(actual, skinned: true, multipleModels: false,
+            unresolvedMaterial: encoding == 3 && !external && !proprietary);
+        AssertMaterialsAndDiagnostics(expected, actual);
+        Assert.Empty(actual.Animations);
         Assert.Equal(1, externalCalls);
         Assert.Equal(external ? 0 : 1, proprietaryCalls);
         AssertPayloads(original, source);
@@ -229,7 +240,9 @@ public sealed class Gr2ModelAppearanceBuilderTests
         Assert.NotNull(prepared.GetGlb(TestContext.Current.CancellationToken).Glb);
         Assert.Equal(1, externalCalls);
         Assert.Equal(external ? 0 : 1, proprietaryCalls);
-        AssertAppearance(expected, actual, unresolvedMaterial: encoding == 3 && !external && !proprietary);
+        AssertNativeAppearance(actual, skinned: true, multipleModels: false,
+            unresolvedMaterial: encoding == 3 && !external && !proprietary);
+        AssertMaterialsAndDiagnostics(expected, actual);
     }
 
     /// <summary>Cancellation prevents publication both before reading and after an application texture callback.</summary>
@@ -265,70 +278,30 @@ public sealed class Gr2ModelAppearanceBuilderTests
         Assert.NotNull(prepared.GetGlb(TestContext.Current.CancellationToken).Glb);
     }
 
-    /// <summary>Checks geometry, original node graph, binds, material state and pixels independently of metadata enrichment.</summary>
-    private static void AssertAppearance(ModelDocument expected, ModelDocument actual, bool unresolvedMaterial = false)
+    /// <summary>Checks the native source contract against literal fixture geometry, frames, palettes and placements.</summary>
+    /// <param name="actual">The retained appearance whose native representation is required.</param>
+    /// <param name="skinned">Whether the source has four byte lanes or a rigid palette attachment.</param>
+    /// <param name="multipleModels">Whether the fixture has two independent rigs with duplicate names.</param>
+    /// <param name="shearedPlacement">Whether the outer placement also contains shear.</param>
+    /// <param name="unresolvedMaterial">Whether pixel preparation is deliberately unavailable.</param>
+    private static void AssertNativeAppearance(ModelDocument actual, bool skinned, bool multipleModels,
+        bool shearedPlacement = false, bool unresolvedMaterial = false)
     {
         if (unresolvedMaterial) SceneValidation.ValidateStructure(actual, TestContext.Current.CancellationToken);
-        else SceneValidation.Validate(actual, TestContext.Current.CancellationToken);
+        else SceneValidation.ValidatePose(actual, TestContext.Current.CancellationToken);
+        Gr2NativeAppearanceOracle.AssertRestStructure(actual, skinned, multipleModels, shearedPlacement);
+        AssertPositions(Gr2NativeAppearanceOracle.ExpectedRestPositions(multipleModels, shearedPlacement), Positions(actual));
+    }
+
+    /// <summary>Checks unchanged material selection, diagnostics, samplers and owned pixels independently of rig representation.</summary>
+    /// <param name="expected">The separate compatibility preparation using the same authored art inputs.</param>
+    /// <param name="actual">The retained native preparation with its own hierarchy and palette.</param>
+    private static void AssertMaterialsAndDiagnostics(ModelDocument expected, ModelDocument actual)
+    {
         Assert.Equal("Granny2", actual.SourceFormat);
         Assert.Single(actual.Diagnostics, diagnostic => diagnostic.Code == "awt.gr2.derived-appearance");
         Assert.Equal(expected.Diagnostics.Select(diagnostic => diagnostic.Code),
             actual.Diagnostics.Where(diagnostic => diagnostic.Code != "awt.gr2.derived-appearance").Select(diagnostic => diagnostic.Code));
-        Assert.Equal(expected.Nodes.Count, actual.Nodes.Count);
-        for (var index = 0; index < expected.Nodes.Count; index++)
-        {
-            var before = expected.Nodes[index]; var after = actual.Nodes[index];
-            Assert.Equal(before.LocalTransform, after.LocalTransform);
-            Assert.Equal(before.Children, after.Children);
-            Assert.Equal(before.MeshIndex, after.MeshIndex);
-            Assert.Equal(before.SkinIndex, after.SkinIndex);
-        }
-        Assert.Equal(expected.Meshes.Count, actual.Meshes.Count);
-        for (var index = 0; index < expected.Meshes.Count; index++)
-        {
-            var before = Assert.Single(expected.Meshes[index].Primitives);
-            var after = Assert.Single(actual.Meshes[index].Primitives);
-            Assert.Equal(before.Vertices, after.Vertices);
-            Assert.Equal(before.Indices, after.Indices);
-            Assert.Equal(before.MaterialIndex, after.MaterialIndex);
-            Assert.Equal(before.SkinInfluences?.InfluencesPerVertex, after.SkinInfluences?.InfluencesPerVertex);
-            Assert.Equal(before.SkinInfluences?.JointIndices, after.SkinInfluences?.JointIndices);
-            Assert.Equal(before.SkinInfluences?.Weights, after.SkinInfluences?.Weights);
-        }
-        Assert.Equal(expected.Skins.Count, actual.Skins.Count);
-        for (var index = 0; index < expected.Skins.Count; index++)
-        {
-            Assert.Equal(expected.Skins[index].JointNodeIndices, actual.Skins[index].JointNodeIndices);
-            Assert.Equal(expected.Skins[index].InverseBindMatrices, actual.Skins[index].InverseBindMatrices);
-        }
-        Assert.Equal(expected.Animations.Count, actual.Animations.Count);
-        for (var index = 0; index < expected.Animations.Count; index++)
-        {
-            var before = expected.Animations[index]; var after = actual.Animations[index];
-            Assert.Equal(before.DurationSeconds, after.DurationSeconds);
-            Assert.Equal(before.TransformTracks.Count, after.TransformTracks.Count);
-            for (var channel = 0; channel < before.TransformTracks.Count; channel++)
-            {
-                var left = before.TransformTracks[channel]; var right = after.TransformTracks[channel];
-                Assert.Equal(left.NodeIndex, right.NodeIndex); Assert.Equal(left.Property, right.Property);
-                Assert.Equal(left.Interpolation, right.Interpolation); Assert.Equal(left.Times, right.Times);
-                Assert.Equal(left.Values, right.Values);
-            }
-            Assert.Equal(before.MatrixTracks.Count, after.MatrixTracks.Count);
-            for (var channel = 0; channel < before.MatrixTracks.Count; channel++)
-            {
-                var left = before.MatrixTracks[channel]; var right = after.MatrixTracks[channel];
-                Assert.Equal(left.NodeIndex, right.NodeIndex); Assert.Equal(left.Interpolation, right.Interpolation);
-                Assert.Equal(left.Times, right.Times); Assert.Equal(left.Matrices, right.Matrices);
-                Assert.Equal(left.CurveDurationSeconds, right.CurveDurationSeconds);
-            }
-            Assert.Equal(before.TransformBases.Count, after.TransformBases.Count);
-            for (var channel = 0; channel < before.TransformBases.Count; channel++)
-            {
-                Assert.Equal(before.TransformBases[channel].NodeIndex, after.TransformBases[channel].NodeIndex);
-                Assert.Equal(before.TransformBases[channel].PostTransform, after.TransformBases[channel].PostTransform);
-            }
-        }
         Assert.Equal(expected.Materials.Count, actual.Materials.Count);
         for (var index = 0; index < expected.Materials.Count; index++)
         {
@@ -343,26 +316,6 @@ public sealed class Gr2ModelAppearanceBuilderTests
         Assert.Equal(expected.Images.Count, actual.Images.Count);
         for (var index = 0; index < expected.Images.Count; index++)
             Assert.Equal(expected.Images[index].CopyContent(), actual.Images[index].CopyContent());
-    }
-
-    /// <summary>Compares persistent workspaces after forward and backward native animation seeks.</summary>
-    private static void AssertReplay(ModelDocument expected, ModelDocument actual)
-    {
-        var token = TestContext.Current.CancellationToken;
-        var beforeEvaluator = new ScenePoseEvaluator(expected, token);
-        var afterEvaluator = new ScenePoseEvaluator(actual, token);
-        var before = beforeEvaluator.CreateWorkspace(expected.DefaultSceneIndex, token);
-        var after = afterEvaluator.CreateWorkspace(actual.DefaultSceneIndex, token);
-        Vector3[][]? first = null;
-        foreach (var time in ReplayTimes)
-        {
-            beforeEvaluator.EvaluateClip(before, 0, time, token);
-            afterEvaluator.EvaluateClip(after, 0, time, token);
-            var points = Enumerable.Range(0, after.Instances.Count).Select(index => after.GetWorldPositions(index).ToArray()).ToArray();
-            AssertPositions(Enumerable.Range(0, before.Instances.Count).Select(index => before.GetWorldPositions(index).ToArray()).ToArray(), points);
-            if (time == 0 && first is not null) AssertPositions(first, points);
-            first ??= points;
-        }
     }
 
     /// <summary>Evaluates every instance with its exact rest transforms and inverse binds.</summary>
@@ -401,18 +354,6 @@ public sealed class Gr2ModelAppearanceBuilderTests
     /// <summary>Builds the direct scene with its source owner's explicit identity.</summary>
     private static ModelDocument Build(Gr2TypeTree source) => Assert.IsType<ModelDocument>(Gr2ModelAppearanceBuilder.Build(source, "model",
         sourceIdentity: SourceIdentity, cancellationToken: TestContext.Current.CancellationToken));
-
-    /// <summary>Reuses encoded sparse-root curves or the independently authored quadratic fixture, with exact skeleton names.</summary>
-    private static IReadOnlyList<Gr2AnimationClip> Clips(bool quadratic)
-    {
-        if (!quadratic)
-            return Gr2AnimationReader.Read(Gr2TypeTree.Parse(Gr2Container.Parse(Gr2RootPlacementFixture.Create(), "idle.gr2")));
-        var emptyPosition = Gr2AnimationCurveFixture.ReadCurve(0, [], [], 3);
-        var emptyOrientation = Gr2AnimationCurveFixture.ReadCurve(0, [], [], 4);
-        return [new Gr2AnimationClip("idle.gr2: clip[0]", "quadratic shear", 3, 1f / 30,
-            [new Gr2AnimationTrackGroup("Bone_00", Matrix4x4.Identity,
-                [new Gr2TransformTrack("Bone_28", emptyPosition, emptyOrientation, Gr2QuadraticMatrixFixture.Curve([-.5f, .5f, .5f, 2]))])])];
-    }
 
     /// <summary>Combines existing model fixtures as independent logical sections, preserving duplicate authored rig and mesh names.</summary>
     internal static Gr2TypeTree MultipleModels(bool skinned)

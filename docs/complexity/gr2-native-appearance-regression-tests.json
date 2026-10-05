@@ -1,0 +1,44 @@
+{
+  "schema": "scoped-callable-review-v1",
+  "date": "2026-10-05",
+  "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2ModelAppearanceBuilderTests.cs",
+  "sourceSha256": "e656d25a50f0e6327e7f9954be36a97c807390ae69d22c82074af708005d5a3f",
+  "scope": "Five affected methods and their callbacks; unchanged fixture serialization and helper callables are outside this increment. Replaces the removed legacy-versus-native AssertAppearance comparison with explicit native and compatibility expectations.",
+  "callables": [
+    {
+      "assumptions": "Two fixed synthetic models. P is production preparation; E is native file and compatibility browser encoding plus readback. Explicit native literal rest positions and palette identities are checked before and after source-buffer destruction. Browser positions use an independent literal diagonal-projection oracle. Source bytes, zero animation count and cached export identity remain checked.",
+      "name": "MultipleRigPlacementsSurvivePreparationAndExport",
+      "auxiliarySpace": "O(Pspace + N + V + Espace)",
+      "time": "O(P + N + V + E)",
+      "status": "reviewed"
+    },
+    {
+      "assumptions": "One fixed source rig and sparse-root or full-duration degree-two clip. K is the fixed sample sequence and C retained controls. Independent native channel/position oracles apply to the prepared scene and saved-file readback; a separate analytical diagonal-projection oracle checks browser output. Original model and animation buffers are cleared before replay/export. Writer preparation may refine samples and dominate E; the run harness bounds test execution.",
+      "name": "NativeAnimationPreservesExactTransformsAndSeekReplay",
+      "auxiliarySpace": "O(Pspace + N + V + C + Espace)",
+      "time": "O(P + K*(N+V+C) + E)",
+      "status": "reviewed"
+    },
+    {
+      "assumptions": "Fixed triangle and one-pixel images. Keeps exact external/proprietary call counts, decoded RGBA values, owned source/image bytes, material diagnostics and unsupported-file export refusal. Native rig checks no longer require legacy helper nodes. Resolver lambdas add O(1) checks and return prebuilt test-owned images; their arrays are destroyed before later output assertions.",
+      "name": "TexturePrecedencePixelsAndUnsupportedDiagnosticsRemainOwned and both resolver callbacks",
+      "auxiliarySpace": "O(Pspace + V + I + Espace)",
+      "time": "O(P + V + I + E)",
+      "status": "reviewed"
+    },
+    {
+      "assumptions": "Production structural or pose admission is additional to a fixture-literal graph/bind/weight oracle. Rest points are sampled once and compared with independent constants. N is node count, V vertices/influences and C clip controls validated. Unresolved material skips only pose material admission, retaining literal structure and geometry assertions.",
+      "name": "AssertNativeAppearance",
+      "auxiliarySpace": "O(N+V+C)",
+      "time": "O(N+V+C)",
+      "status": "reviewed"
+    },
+    {
+      "assumptions": "D diagnostics, M materials, S samplers, I image bytes. Compares complete diagnostic codes plus color/alpha/culling/unlit/texture bindings, samplers and exact owned images to independent compatibility preparation. Two diagnostic predicates are O(1) per row. Image access creates bounded owned copies through existing content accessors.",
+      "name": "AssertMaterialsAndDiagnostics and diagnostic predicates",
+      "auxiliarySpace": "O(I)",
+      "time": "O(D+M+S+I)",
+      "status": "reviewed"
+    }
+  ]
+}

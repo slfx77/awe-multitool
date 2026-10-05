@@ -1,0 +1,95 @@
+{
+  "schema": "callable-review-v1",
+  "scope": "Only the new fixed-fixture native animation oracle. The parent-owned Gr2ModelAppearanceBuilderTests integration and rest-appearance oracle are reviewed separately. These expectations validate the retained native path independently of the separate legacy-browser replay comparison; this is not general engine-fidelity or release acceptance.",
+  "hashDefinition": "SHA-256 of exact current full source-file bytes. Any source edit invalidates all rows for that file. Paths are relative to canonical AweMultitool. All 13 authored methods are listed; fixed field initializers have no authored callable body.",
+  "authoredCallableCount": 13,
+  "testMethods": 0,
+  "definedTestCases": "Called by two existing theory cases (sparse root and quadratic child), not separate tests.",
+  "executionStatus": "Source reviewed only by this agent; root owns the serialized build and test receipts.",
+  "costVariables": {
+    "N": "Document node count; expected exactly five by AssertChannels.",
+    "V": "Selected scene vertex count; expected exactly three by AssertReplay.",
+    "K": "Total native curve controls/components retained and compared; this fixture has two root controls or four complete scale/shear controls.",
+    "R": "Replay samples: six for sparse root, eight for quadratic child, including backward seeks.",
+    "Parse": "External reflected fixture generation, Gr2Container/Gr2TypeTree parsing and Gr2AnimationReader/curve decoding. The generated schemas, sections, knot/control counts and byte buffers here have fixed small sizes; their production validation/allocation costs are not a general constant-input parsing claim.",
+    "Prepare": "External ScenePoseEvaluator validation/preparation plus CreateWorkspace allocation and reachability/instance/influence preparation; depends on N,V,K and the complete document, not merely tested vertex count. PoseSpace is its retained evaluator/workspace storage.",
+    "Sample": "External EvaluateClip including hierarchy composition, native source interpolation, skinning, materials and transactional workspace publication. Relevant work depends on selected geometry/influences, nodes, channels, properties and key searches; SampleSpace includes production scratch/caches.",
+    "Assert": "xUnit assertion/sequence-comparison and failure-formatting costs. Diagnostic output can scale with a failed input; assertion exceptions stop subsequent work."
+  },
+  "oracleBasis": "The source fixture's root rest scale transposes to M21=2; its separate model placement remains M12=2 and presentation maps (x,y,z) to (x,z,-y). Sparse root tracks replace absent scale with identity. Fixed root rotation coefficients account for the qualified approximate quaternion normalization rather than substituting SLERP. Quadratic controls are affine in their ordinal; the authored repeated-knot domain expands to ordinal (t+1/2)^2 through t=1/2 and 1+4(t-1/2)/5 afterward. No expected-value path invokes a scene evaluator, adapter, inverse reconstruction, native sampler or general implementation of the production curve algorithm. The only evaluator samples actual input, including actual reopened file exports.",
+  "reviews": [
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2NativeAnimationOracle.cs",
+      "sourceSha256": "c09ad825584e3676bf2716b4afb7acea78fb5411596d9579c1c9c92bb74c7e7c",
+      "callables": [
+        "CreateClips(bool)"
+      ],
+      "time": "O(Parse) for fixed authored payloads",
+      "auxiliarySpace": "O(ParseSpace) plus fixed fixture clip/curve ownership",
+      "assumptionsAndExternalCosts": "Reuses original reflected curve and root-placement fixtures; quadratic group explicitly owns valid RawInitialPlacement and final knot 3 equals duration. No existing shared fixture is modified.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2NativeAnimationOracle.cs",
+      "sourceSha256": "c09ad825584e3676bf2716b4afb7acea78fb5411596d9579c1c9c92bb74c7e7c",
+      "callables": [
+        "AssertChannels(ModelDocument, bool)"
+      ],
+      "time": "O(N + K + Prepare + Sample + Assert); one actual pose at t=1.5",
+      "auxiliarySpace": "O(PoseSpace + SampleSpace) plus constant expected matrices",
+      "assumptionsAndExternalCosts": "Structural assertions enforce five native nodes, exact palette and channel identity before matrix access. Native-only assertions are not imposed on exported scene structure. Renderer/material/source-reader requirements remain production concerns.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2NativeAnimationOracle.cs",
+      "sourceSha256": "c09ad825584e3676bf2716b4afb7acea78fb5411596d9579c1c9c92bb74c7e7c",
+      "callables": [
+        "AssertReplay(ModelDocument, bool)"
+      ],
+      "time": "O(Prepare + R*(Sample + V + Assert))",
+      "auxiliarySpace": "O(PoseSpace + SampleSpace + V) for retained first pose",
+      "assumptionsAndExternalCosts": "One evaluator samples only actual source; expected world products are fixture-specific. R is fixed and one three-point draw is required. The first pose is copied once to check backward seeking; no second compatibility evaluator supplies expected native values.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2NativeAnimationOracle.cs",
+      "sourceSha256": "c09ad825584e3676bf2716b4afb7acea78fb5411596d9579c1c9c92bb74c7e7c",
+      "callables": [
+        "AssertRootSource(SceneGranny2SrtCurve)",
+        "AssertQuadraticSource(SceneGranny2SrtCurve)"
+      ],
+      "time": "O(K + Assert)",
+      "auxiliarySpace": "O(K) temporary expected control arrays, fixed small size here",
+      "assumptionsAndExternalCosts": "Checks actual presence bits, complete controls, raw binding and original negative/repeated knots. Sequence comparisons retain off-diagonal and quaternion values without resampling. Assertions may format complete failing sequences.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2NativeAnimationOracle.cs",
+      "sourceSha256": "c09ad825584e3676bf2716b4afb7acea78fb5411596d9579c1c9c92bb74c7e7c",
+      "callables": [
+        "RootRest()",
+        "RootRestWorld()",
+        "QuadraticOrdinal(float)",
+        "RootRotation(float)",
+        "ExpectedLocal(bool, float)",
+        "ExpectedWorld(bool, float)"
+      ],
+      "time": "O(1) fixed arithmetic/table dispatch",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Closed fixed-fixture expectations; unsupported requested replay times throw ArgumentOutOfRangeException. No source input-sized loop, general curve search or production transform helper is used. Fixed root coefficient decimals use the declared 1e-4 geometric/matrix tolerance for PC24 storage.",
+      "status": "source-reviewed; execution recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2NativeAnimationOracle.cs",
+      "sourceSha256": "c09ad825584e3676bf2716b4afb7acea78fb5411596d9579c1c9c92bb74c7e7c",
+      "callables": [
+        "AssertMatrix(Matrix4x4, Matrix4x4)",
+        "AssertPoint(Vector3, Vector3)"
+      ],
+      "time": "O(1 + Assert), sixteen lanes or one three-coordinate distance",
+      "auxiliarySpace": "O(1) except external assertion failure diagnostics",
+      "assumptionsAndExternalCosts": "Comparisons enforce the fixed 1e-4 tolerance and do not treat nonfinite results as acceptable.",
+      "status": "source-reviewed; execution recorded separately"
+    }
+  ]
+}

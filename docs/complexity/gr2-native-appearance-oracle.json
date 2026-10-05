@@ -1,0 +1,95 @@
+{
+  "schema": "callable-review-v1",
+  "scope": "Independent retained-native rest appearance oracle for Gr2BindShearFixture, MultipleModels and TexturedModel. Source review only; containing-test execution and writer validation are separate evidence.",
+  "hashDefinition": "sourceSha256 hashes exact source bytes. callableSha256 hashes the declaration token through its closing brace, excluding XML, attributes, leading indentation and trailing newline. Byte offsets identify exact slices; source/dependency changes invalidate affected reviews.",
+  "costVariables": {
+    "J": "Combined JSON metadata text parsed for the fixed number of source-bone/skin records. Geometry cardinality is explicitly constrained to the fixed synthetic fixtures; assertion failure formatting is external."
+  },
+  "callableCount": 6,
+  "reviews": [
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2NativeAppearanceOracle.cs",
+      "callable": "AssertRestStructure(ModelDocument, bool, bool, bool)",
+      "kind": "method",
+      "line": 21,
+      "sourceSha256": "021882d1c6735fceb2d3826810907eea8d674a1601eea90956725cb7b17c95e3",
+      "callableSha256": "ec0ccaaeb61a0d0ac24a5a34995c1ff2db69848029dc46b7e66bbee1dc18f3cb",
+      "callableByteOffset": 1720,
+      "callableByteLength": 3483,
+      "time": "O(J) for admitted fixed fixtures",
+      "auxiliarySpace": "O(J)",
+      "assumptionsAndExternalCosts": "The oracle explicitly requires one or two three-vertex meshes, two bones and four native nodes per model plus one basis. Literal cardinality assertions precede indexed traversal. It checks every geometry lane, ordered influence, authored inverse lane, source-bone ordinal and presentation relationship against encoded fixture facts, not a converted expected document. JSON metadata parsing costs J and is not constant. It neither rebuilds appearance nor samples animation; actual material/image/source ownership checks and validation remain in containing tests. Failed assertion diagnostic formatting is external and can depend on offending collection/text size.",
+      "status": "source-reviewed; execution evidence recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2NativeAppearanceOracle.cs",
+      "callable": "ExpectedRestPositions(bool, bool)",
+      "kind": "method",
+      "line": 88,
+      "sourceSha256": "021882d1c6735fceb2d3826810907eea8d674a1601eea90956725cb7b17c95e3",
+      "callableSha256": "541d04164e3d2fa2c91d3484be1e23c9ed942d85154614aa1401b4278180da96",
+      "callableByteOffset": 6025,
+      "callableByteLength": 422,
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Allocates one or two arrays of three literal Vector3 positions. Coordinates are independently derived from fixture native M21=2 shear, optional ordinary M12=2 placement, optional five-unit X translation and Z-up to Y-up rotation. No production builder, adapter, evaluator or actual-document values determine the expectations; callers apply a small presentation-rotation tolerance.",
+      "status": "source-reviewed; execution evidence recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2NativeAppearanceOracle.cs",
+      "callable": "AssertBone(SceneNode, int, int, int)",
+      "kind": "method",
+      "line": 102,
+      "sourceSha256": "021882d1c6735fceb2d3826810907eea8d674a1601eea90956725cb7b17c95e3",
+      "callableSha256": "03359cd770e3fd41f6b2a0f0ac968174aa82a380062b3aa2449592e420381e2b",
+      "callableByteOffset": 6946,
+      "callableByteLength": 1125,
+      "time": "O(J)",
+      "auxiliarySpace": "O(J)",
+      "assumptionsAndExternalCosts": "Checks fixed original frame components, Pc24 policy, literal raw shear and source parent/model/bone ordinals. Raw matrix comparison uses sixteen lanes. Parsing the source metadata JSON scales with J. Node.LocalTransform materialization is fixed-size qualified native matrix arithmetic from the actual value; expected matrix/frame values are literal and never computed through that production path. Failure message construction is external.",
+      "status": "source-reviewed; execution evidence recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2NativeAppearanceOracle.cs",
+      "callable": "AssertPrimitive(ScenePrimitive, bool, int)",
+      "kind": "method",
+      "line": 126,
+      "sourceSha256": "021882d1c6735fceb2d3826810907eea8d674a1601eea90956725cb7b17c95e3",
+      "callableSha256": "e347ff21a723397bd0ad512060c3c8aaf4ed6ddb10acd700fb61218fc10eadc8",
+      "callableByteOffset": 8464,
+      "callableByteLength": 1541,
+      "time": "O(1) for required fixed fixture domains",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Expected geometry contains exactly three complete vertex records and one triangle. Skin cardinality assertions require exactly twelve ordered joint/weight/byte lanes before the fixed loop. Rigid inputs require absent vertex influences. The fixed fixture facts include every zero-weight slot mapped through the original one-entry Bone_28 palette. Assertion-framework enumeration/error formatting is external and may scale with an invalid actual collection; no source buffer is mutated.",
+      "status": "source-reviewed; execution evidence recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2NativeAppearanceOracle.cs",
+      "callable": "AssertPresentationBasis(Matrix4x4)",
+      "kind": "method",
+      "line": 161,
+      "sourceSha256": "021882d1c6735fceb2d3826810907eea8d674a1601eea90956725cb7b17c95e3",
+      "callableSha256": "f2ecda2ee0245eae1bcd1eb31ec008581052cc78284117ee42e8c1ec4abd2566",
+      "callableByteOffset": 10226,
+      "callableByteLength": 682,
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Transforms four literal points with the actual outer matrix, requiring origin and all three axis mappings plus a literal affine border. Fixed tolerance admits only normal quaternion-to-matrix rotation rounding. No geometry, skin or animation is traversed.",
+      "status": "source-reviewed; execution evidence recorded separately"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/Gr2NativeAppearanceOracle.cs",
+      "callable": "AssertMatrixBits(Matrix4x4, Matrix4x4)",
+      "kind": "method",
+      "line": 175,
+      "sourceSha256": "021882d1c6735fceb2d3826810907eea8d674a1601eea90956725cb7b17c95e3",
+      "callableSha256": "73bdec43bb05d17b9c79716a51489afce7e561938deac72a543f903c388f6878",
+      "callableByteOffset": 11163,
+      "callableByteLength": 807,
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Copies two fixed sixteen-lane matrices into small temporary arrays and compares Float32 bits lane by lane, including zero signs. Expected input matrices contain literal fixture facts; no inversion, normalization or production frame construction supplies the expected values.",
+      "status": "source-reviewed; execution evidence recorded separately"
+    }
+  ]
+}

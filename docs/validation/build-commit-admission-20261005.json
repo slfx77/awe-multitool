@@ -1,0 +1,19 @@
+{
+  "schema": "consumer-adoption-v1",
+  "date": "2026-10-05",
+  "status": "coordinator-adopted-dry-run-passed",
+  "sharedCommit": "d57bdab3a707cfd07f5711fe8757476bd6a2f879",
+  "wrapper": {
+    "path": "tools/scripts/build.ps1",
+    "sha256": "6e80c1e6386176ad6ab50f5368c2689ef926281a814783a8781f4e1b788b94ab"
+  },
+  "dryRun": {
+    "path": "TestOutput/native-export-integration-20261005/memory-policy-dry-run.log",
+    "sha256": "4592de9011774fa68868ba916cbcc051a55d2a11e067bbff162c9b98104ec70b"
+  },
+  "dryRunExitCode": 0,
+  "policy": "Windows default physical floor1GiB and current commit headroom4GiB; automatic low-RAM builds use one node. Explicit MinFreeGB remains physical. No Windows page-file setting changes.",
+  "sourceCorrespondence": "Installed wrapper exactly matches the pinned Shared application-build.ps1 template. This pin changes tools/tests/docs from5ebb7fe6; managed runtime sources used by the41 operation and9 static appearance passes remain unchanged.",
+  "validation": "Shared coordinator has25 unique passing real-mutex/fake-SDK cases. AWE wrapper resolves the correct module, defaults, target and memory snapshot in an observational dry run. Actual Windows compile of pending model report integration remains outstanding.",
+  "open": "The two native animation appearance rows remain failed/incomplete. Other consumer pins stay unchanged until deliberate adoption."
+}

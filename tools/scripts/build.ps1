@@ -5,6 +5,7 @@ Bethesda retains its tests-only and isolated defaults; Full includes its GUI tar
 AnalyzerProfile defaults to Development; pack/publish require Full. SkipAnalyzers selects Fast.
 CompilerParallel controls compiler/analyzer concurrency; omitted preserves the compiler default.
 Property accepts MSBuild properties without the -p: prefix. DryRun is observational.
+Windows admission requires current commit headroom and a physical floor; other hosts use physical memory.
 #>
 [CmdletBinding(PositionalBinding = $false)]
 param(
@@ -18,7 +19,8 @@ param(
     [int]$MaxNodes = 0,
     [int]$MaxConcurrentBuilds = 2,
     [double]$CompilerHeapCapGB = 0,
-    [double]$MinFreeGB = 4,
+    [double]$MinFreeGB = $(if ($IsWindows) { 1 } else { 4 }),
+    [double]$MinCommitHeadroomGB = 4,
     [switch]$Full,
     [switch]$Isolated,
     [switch]$Shared,

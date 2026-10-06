@@ -196,5 +196,6 @@
   },
   "acceptance": "Actual consumer build and bounded original Reporter operation. Publication and full fidelity are separate; accepted pin unchanged. Blender, native GUI, broader corpus and full program acceptance remain open.",
   "comparison": "Previous1c2e5e2d hit the same1048576 source-work limit at105.157s with482800 vertex visits and55 tiny accepted windows. Current5337f5ba hits it at114.135s with542267 visits and69 tiny accepted windows. The accepted extent remains near the beginning of the clip (1.7384766e-10s); this is not useful complete-clip coverage or an export-completion claim.",
-  "next": "Replay the exact failed window with the matching frozen payload and original116 requested keys/two repair batches, recovering the node/vertex erased by the terminal source-budget exception. Do not rerun the complete clip unchanged."
+  "next": "The exact-window replay with the frozen payload and original116 requests/two repair batches returned complete evidence. Its progress retained a first-pass declined bound; final traversal vertex1394 is not a failed vertex. Identify a wider actual rejection and distinguish successful motion retry from prior decline before another full-clip run.",
+  "replayReceipt": "../Multitool.Shared/docs/validation/granny2-sampler-images-20261006.json"
 }

@@ -1,0 +1,160 @@
+{
+  "schema": "consumer-component-validation-v1",
+  "date": "2026-10-06",
+  "status": "build-pass-retail-animation-incomplete",
+  "applicationHead": "32b3befcd2b10eb355540a565e0dc02ca9291e2b",
+  "applicationRuntime": "cf086303409333c2e9e05b0c525c5a51182a743f",
+  "sharedCandidate": "e83c4572c7e77da9964acf34b8c5afe00deab762",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "change": "Replace first-raw-vertex native palette targeting with the current position still rejected after existing destination and motion comparisons. No limits, keys, output semantics or source arithmetic changes.",
+  "build": {
+    "profile": "Full",
+    "framework": "net10.0",
+    "log": "TestOutput/native-export-integration-20261005/build37.log",
+    "sha256": "af0b9d56767fde8205a0604fa80b1662ba882a2ac49cf8db23cbacc2e65811a9",
+    "warnings": 563,
+    "errors": 0,
+    "seconds": 156.3
+  },
+  "sharedComponent": {
+    "receipt": "../Multitool.Shared/docs/validation/granny2-current-vertex-refinement-20261006.json",
+    "mediaPassed": 51,
+    "failed": 0,
+    "skipped": 0,
+    "newScopedDiagnostics": 0
+  },
+  "retail": {
+    "path": "TestOutput/native-export-integration-20261005/retail-native-e83c4572",
+    "progressSha256": "989544b9f93cebc051ae55e563f4ce47b851ca0dd3f67cebe63a42e9ca629d98",
+    "processSha256": "71bf369026196d443e122d52b4b137e94a95e8dd0fb10cc2acd010584c45f1d3",
+    "publicationSucceeded": false,
+    "fidelityVerified": false,
+    "watchdogKilled": false,
+    "cooperativeCancellationSeconds": 120,
+    "elapsedSeconds": 121.2162817,
+    "peakWorkingSetBytes": 102457344,
+    "failure": "The operation was canceled.",
+    "metrics": {
+      "attempts": 577,
+      "sourceWork": 913879,
+      "sourceWorkByStage": {
+        "partition": 13527,
+        "refinement": 97664,
+        "locals": 0,
+        "geometry": 568009,
+        "source": 82877,
+        "destination": 87108,
+        "palette": 42504,
+        "other": 22190
+      },
+      "acceptedWindows": 31,
+      "refinedAttempts": 70,
+      "requestedKeys": 116,
+      "refinementPasses": 2,
+      "clip": 0,
+      "window": [
+        3.3032948E-11,
+        3.303295E-11
+      ],
+      "pendingSiblings": 40,
+      "stage": "geometry",
+      "node": 42,
+      "primitive": 0,
+      "vertex": 218,
+      "visitedVertices": 435995,
+      "declinedPositionBound": 0.0005209646781799162,
+      "declinedNormalDegrees": 0.0016812715274184041,
+      "declinedRawNormalLengthChange": 0.00021207763610509026,
+      "nativePosition": {
+        "originalBound": 6.539015635439137E-05,
+        "optionalBound": null,
+        "refinedBound": 6.539015635439137E-05,
+        "optionalProofCompleted": false,
+        "optionalProofUsed": false,
+        "sourceReference": [
+          [
+            -12.140740394592296,
+            -12.140740394592276
+          ],
+          [
+            223.21273803710926,
+            223.21273803710952
+          ],
+          [
+            23.087833404541005,
+            23.087833404541026
+          ]
+        ],
+        "witnessReference": null,
+        "referenceDifference": null,
+        "destinationResidual": null,
+        "destinationAttribution": null
+      },
+      "nativeNormal": {
+        "idealDirectionErrorDegrees": 0.0013003749243424225,
+        "destinationArithmeticErrorDegrees": 0.00038089660307598133,
+        "maximumErrorDegrees": 0.0016812715274184041,
+        "node": 42,
+        "primitive": 0,
+        "vertex": 132
+      },
+      "localMilliseconds": 0,
+      "geometryMilliseconds": 102989.2461,
+      "sourceMilliseconds": 494.0592,
+      "destinationMilliseconds": 10484.9182,
+      "paletteMilliseconds": 3480.4666,
+      "otherMilliseconds": 270.4746,
+      "lastRefusal": "Native geometry window exceeds its fixed allowance.",
+      "lastAcceptedClip": 0,
+      "lastAcceptedWindow": [
+        3.3032948E-11,
+        3.3032948E-11
+      ],
+      "lastRefusedClip": 0,
+      "lastRefusedWindow": [
+        3.3032944E-11,
+        3.3032948E-11
+      ],
+      "lastRefusedNode": 42,
+      "lastRefusedVertex": 453,
+      "lastRefusedBound": null,
+      "lastRefusedPositionBound": 0.0005200312455166188,
+      "lastRefusedNormalDegrees": 0.03942518509546808,
+      "lastRefusedRawNormalLengthChange": 0.00022008224720038164,
+      "lastRefusedNativeNormal": {
+        "idealDirectionErrorDegrees": 0.03904807505327028,
+        "destinationArithmeticErrorDegrees": 0.00037711004219779116,
+        "maximumErrorDegrees": 0.03942518509546808,
+        "node": 42,
+        "primitive": 0,
+        "vertex": 400
+      }
+    },
+    "runtimeDlls": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+        "bytes": 2235392,
+        "sha256": "c0665db3abe2038327bbdc9b735c1e3b9f5e43f4a30c77c5367f0669670de7d9"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+        "bytes": 2399744,
+        "sha256": "f26e677dbd390f5c0728503d234dc088dc06f49b878bfee22c569ea9978295a7"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+        "bytes": 1457152,
+        "sha256": "e30144b18574a596b999ddb619c104b4b81b922f68567521b8129323431df197"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+        "bytes": 100352,
+        "sha256": "b13ed6e76552f9e218a2db14642d257503ae902065973d21e106f7dc988b0fb3"
+      }
+    ],
+    "payloadHashesRechecked": true
+  },
+  "comparison": "Prior d18c3534:551 attempts,723792 work,28 accepted windows,120s cooperative cancellation. Current:577 attempts,913879 work,31 accepted windows,120s cancellation. Different remaining vertices/windows prevent a controlled performance or accuracy claim. Lazy refinement work is charged to geometry; stage subtotals changed meaning. Neither run published a GLB.",
+  "next": "Reproduce exact remaining vertex453/window on this same payload and inspect why its completed bound remains above .0005. Do not repeat an unchanged full clip. Accepted pin remains unchanged.",
+  "acceptance": "Component tests and actual consumer build pass; real animation, Blender, GUI, full M1-M6/TB1-TB6 and release gates remain open. No WSL, backup, clone, payload copy or publication."
+}

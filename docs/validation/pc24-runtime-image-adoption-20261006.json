@@ -1,0 +1,99 @@
+{
+  "schema": "consumer-component-validation-v1",
+  "date": "2026-10-06",
+  "status": "build-pass-retail-native-animation-incomplete",
+  "applicationHead": "f572820c9c06c97e89c91a962ae9641b55822be2",
+  "applicationRuntime": "cf086303409333c2e9e05b0c525c5a51182a743f",
+  "sharedCandidate": "c83452686e39ecbc070c6ba4874227485b03c357",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "build": {
+    "profile": "Full",
+    "framework": "net10.0",
+    "log": "TestOutput/native-normal-adoption-20261005/build32.log",
+    "warnings": 563,
+    "errors": 0,
+    "seconds": 155.99
+  },
+  "sharedComponent": {
+    "receipt": "../Multitool.Shared/docs/validation/pc24-runtime-image-20261006.json",
+    "passed": 190,
+    "failed": 0,
+    "skipped": 0
+  },
+  "retail": {
+    "path": "TestOutput/native-export-integration-20261005/retail-native-c8345268",
+    "publicationSucceeded": false,
+    "watchdogKilled": false,
+    "cooperativeCancellationSeconds": 120,
+    "elapsedSeconds": 121.4014215,
+    "peakWorkingSetBytes": 100851712,
+    "runtimeDlls": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+        "bytes": 2235392,
+        "sha256": "2529d6e1a9244b215fb56a9313cf4cbbc408d9138efe11c6839192ca7577f2a5"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+        "bytes": 2392576,
+        "sha256": "af7edc6748091dd49921b1fca7cde617d48762515a960fe2d6cbca3493db1e35"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+        "bytes": 1455104,
+        "sha256": "7c5d60c1e46c2250fad1905fd3f31a7aeec0be724a073102aefb95615b9f9b30"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+        "bytes": 100352,
+        "sha256": "230c059a7f3207be6eda6044d5a0fb8bcdd9c3b43868f3d21f1cf6c2387f6c6d"
+      }
+    ],
+    "inputs": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\Models\\NewsReporter\\reporter_model.GR2",
+        "bytes": 83352,
+        "sha256": "5075c22256bb07187ac2fdbb7b12f9bd950a12b2bd79dfd029b06f034288aa28"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\Models\\NewsReporter\\reporter_idle1.GR2",
+        "bytes": 36925,
+        "sha256": "e4fa9174e0b83e9537cc04a4e9466e49d9dbb586c9e8187e59ce7acf59bde08d"
+      }
+    ],
+    "metrics": {
+      "attempts": 556,
+      "acceptedWindows": 28,
+      "refinementPasses": 2,
+      "requestedKeys": 116,
+      "lastAcceptedWindow": [
+        3.2984344E-11,
+        3.303285E-11
+      ],
+      "lastRefusedWindow": [
+        3.303285E-11,
+        3.303304E-11
+      ],
+      "lastRefusedNode": 42,
+      "lastRefusedVertex": 429,
+      "lastRefusedPositionBound": 0.0006152362814981285,
+      "lastRefusedNormalDegrees": 0.03942518509546808
+    }
+  },
+  "evidence": [
+    {
+      "path": "TestOutput/native-normal-adoption-20261005/build32.log",
+      "sha256": "d5836173d3ec1f80d0d244310a15faab7f1bf5c3d7f339afa9f58d9a193922d6"
+    },
+    {
+      "path": "TestOutput/native-export-integration-20261005/retail-native-c8345268/progress.json",
+      "sha256": "99644d39e6467ca5701c1db118ed0c253c097dc5f41669fb29971e39623a6759"
+    },
+    {
+      "path": "TestOutput/native-export-integration-20261005/retail-native-c8345268/process.json",
+      "sha256": "6b66160184d491d6f065db83a75d3be82884f69bb2b90b15b7317a23104939d3"
+    }
+  ],
+  "conclusion": "PC24 arithmetic-image contraction is tested, but real Reporter still cancels without a native file. Different refusal windows do not establish a controlled error or speed comparison.",
+  "next": "The matching complete-window probe confirms conservative source and destination arithmetic errors dominate. Next isolate the completed destination palette and its local/hierarchy contributions before changing the existing refinement."
+}

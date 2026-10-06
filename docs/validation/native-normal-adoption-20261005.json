@@ -81,7 +81,7 @@
         "lastRefusedNode": null,
         "lastRefusedVertex": null,
         "lastRefusedBound": null,
-        "lastRefusedPositionBound": 3.4612273158193058e-37,
+        "lastRefusedPositionBound": 3.4612273158193058E-37,
         "lastRefusedNormalDegrees": 0.12213557247335773,
         "lastRefusedRawNormalLengthChange": 0.13165873645376117
       },
@@ -235,7 +235,7 @@
         "lastRefusedNode": null,
         "lastRefusedVertex": null,
         "lastRefusedBound": null,
-        "lastRefusedPositionBound": 3.4612273158193058e-37,
+        "lastRefusedPositionBound": 3.4612273158193058E-37,
         "lastRefusedNormalDegrees": 0.11619587371533009,
         "lastRefusedRawNormalLengthChange": 0.03419661583659029
       },
@@ -353,7 +353,7 @@
         "lastRefusedNode": null,
         "lastRefusedVertex": null,
         "lastRefusedBound": null,
-        "lastRefusedPositionBound": 3.4612273158193058e-37,
+        "lastRefusedPositionBound": 3.4612273158193058E-37,
         "lastRefusedNormalDegrees": 0.14855142138108143,
         "lastRefusedRawNormalLengthChange": 0.035594073246256526,
         "lastRefusedNativeNormal": {
@@ -468,7 +468,7 @@
         "lastRefusedNode": null,
         "lastRefusedVertex": null,
         "lastRefusedBound": null,
-        "lastRefusedPositionBound": 3.4612273158193058e-37,
+        "lastRefusedPositionBound": 3.4612273158193058E-37,
         "lastRefusedNormalDegrees": 0.13687830859054528,
         "lastRefusedRawNormalLengthChange": 0.0355630405430667,
         "lastRefusedNativeNormal": {
@@ -705,7 +705,7 @@
         "declinedRawNormalLengthChange": null,
         "nativePosition": null,
         "nativeNormal": {
-          "idealDirectionErrorDegrees": 8.373757447243484e-06,
+          "idealDirectionErrorDegrees": 8.373757447243484E-06,
           "destinationArithmeticErrorDegrees": 0.00037550930312000463,
           "maximumErrorDegrees": 0.00038388306056724817,
           "node": 2,
@@ -734,9 +734,9 @@
         "lastRefusedBound": null,
         "lastRefusedPositionBound": 0.0014026018186586667,
         "lastRefusedNormalDegrees": 0.0003843427423342864,
-        "lastRefusedRawNormalLengthChange": 5.96046432210784e-08,
+        "lastRefusedRawNormalLengthChange": 5.96046432210784E-08,
         "lastRefusedNativeNormal": {
-          "idealDirectionErrorDegrees": 8.514717747071579e-06,
+          "idealDirectionErrorDegrees": 8.514717747071579E-06,
           "destinationArithmeticErrorDegrees": 0.0003758280245872148,
           "maximumErrorDegrees": 0.0003843427423342864,
           "node": 2,
@@ -763,5 +763,140 @@
         }
       ]
     }
+  },
+  "sourceTaylorCandidate": {
+    "sharedPin": "b5b4099a099d96a5bc18477467480cd4e2f73924",
+    "build": {
+      "elapsed": "00:04:47.63",
+      "errors": 0,
+      "warnings": 563,
+      "rebuild": true,
+      "framework": "net10.0",
+      "profile": "Full"
+    },
+    "earlierBuild": {
+      "reason": "Started before the local pin-selection command was confirmed terminal. Discarded this attempt; verified the exact new pin and forced Rebuild in build7 to eliminate stale output reuse.",
+      "outcome": "stopped-owned-build",
+      "path": "TestOutput/native-normal-adoption-20261005/build6.log"
+    },
+    "quadraticRegression": {
+      "skipped": 0,
+      "failed": 0,
+      "scope": "Unchanged original120s regression: actual ModelExportOperation publication, saved GLB readback, independent forward/backward replay and retained compatibility projection.",
+      "runnerSeconds": 96.338,
+      "passed": 1
+    },
+    "sparseRootDiagnostic": {
+      "payload": [
+        {
+          "file": "AweMultitool.dll",
+          "sha256": "0bb9062fb3505abc85be45f266a15990661b9de68c96157db4ad43dde7d21e43"
+        },
+        {
+          "file": "AweMultitool.Tests.dll",
+          "sha256": "60f53e22625c6ddb696bac5f1890fa459505c9ff8f24b5173a73c47de4760dc8"
+        },
+        {
+          "file": "Slfx77.Multitool.Core.dll",
+          "sha256": "a32eff30b89d45aa6f7755be7d53e1c13878fa98eb3a51f9a5cb50b87bfc0f64"
+        },
+        {
+          "file": "Slfx77.Multitool.Media.dll",
+          "sha256": "68c093f5cd09770db246de202fa0fab61680af19d8a736f5411b85774014f6d4"
+        }
+      ],
+      "progress": {
+        "attempts": 17734,
+        "sourceWork": 218271,
+        "acceptedWindows": 5373,
+        "refinedAttempts": 5284,
+        "requestedKeys": 64,
+        "refinementPasses": 1,
+        "clip": 0,
+        "window": [
+          0.10838318,
+          0.10838699
+        ],
+        "pendingSiblings": 3,
+        "stage": "geometry",
+        "node": 2,
+        "primitive": 0,
+        "vertex": 1,
+        "visitedVertices": 48087,
+        "declinedPositionBound": null,
+        "declinedNormalDegrees": null,
+        "declinedRawNormalLengthChange": null,
+        "nativePosition": null,
+        "nativeNormal": {
+          "idealDirectionErrorDegrees": 8.421507682951135E-06,
+          "destinationArithmeticErrorDegrees": 0.0003755502808271515,
+          "maximumErrorDegrees": 0.0003839717885101027,
+          "node": 2,
+          "primitive": 0,
+          "vertex": 0
+        },
+        "localMilliseconds": 0,
+        "geometryMilliseconds": 13486.1357,
+        "sourceMilliseconds": 5639.6051,
+        "destinationMilliseconds": 18501.4074,
+        "paletteMilliseconds": 3493.3916,
+        "otherMilliseconds": 306.1663,
+        "lastRefusal": "Native geometry window exceeds its fixed allowance.",
+        "lastAcceptedClip": 0,
+        "lastAcceptedWindow": [
+          0.108379364,
+          0.10838318
+        ],
+        "lastRefusedClip": 0,
+        "lastRefusedWindow": [
+          0.10838318,
+          0.10839081
+        ],
+        "lastRefusedNode": null,
+        "lastRefusedVertex": null,
+        "lastRefusedBound": null,
+        "lastRefusedPositionBound": 0.0007289546519987719,
+        "lastRefusedNormalDegrees": 0.00038404919559421516,
+        "lastRefusedRawNormalLengthChange": 5.96046432210784E-08,
+        "lastRefusedNativeNormal": {
+          "idealDirectionErrorDegrees": 8.457756161194885E-06,
+          "destinationArithmeticErrorDegrees": 0.00037559143943302023,
+          "maximumErrorDegrees": 0.00038404919559421516,
+          "node": 2,
+          "primitive": 0,
+          "vertex": 0
+        }
+      },
+      "peakWorkingSetBytes": 83558400,
+      "outcome": "cooperatively-canceled-position-bound-unresolved",
+      "elapsedSeconds": 45.2168807
+    },
+    "evidence": [
+      {
+        "sha256": "b696c0435a306e445d7893bb662b8514c178bae78004a0ba699cd6387a661974",
+        "path": "TestOutput/native-normal-adoption-20261005/build6.log"
+      },
+      {
+        "sha256": "59284f05ae601ffdefc987289be243954228c7cce6dd9156f4d42b2d1550bf3d",
+        "path": "TestOutput/native-normal-adoption-20261005/build7.log"
+      },
+      {
+        "sha256": "d0a19afcadaef590a97e132f51c1c639ffb545d955cd664440c4743e7fe932be",
+        "path": "TestOutput/native-normal-adoption-20261005/quadratic4/tests.xml"
+      },
+      {
+        "sha256": "998a4dff831f745c033c952d566e1fb20c96cfdc29021f3849ddc8f5b9fd0975",
+        "path": "TestOutput/native-normal-adoption-20261005/quadratic4/run.json"
+      },
+      {
+        "sha256": "96d3e9093f69f6b0bb4ba4fa8bbc8631c292b0825568ea5272eb12e4774f21f5",
+        "path": "TestOutput/native-export-integration-20261005/sparse-b5b4099a/progress.json"
+      },
+      {
+        "sha256": "fdf17e90c7641220cf99cabe902e83a8efd313452f29ef6de8386e9f3b12412c",
+        "path": "TestOutput/native-export-integration-20261005/sparse-b5b4099a/process.json"
+      }
+    ],
+    "interpretation": "Source-component Taylor contraction passes233Core checks, plus9 corrected-fixture reruns. AWE quadratic unchanged regression still passes within120s. Sparse45s diagnostic reaches.1084/2s compared with prior.1047/2s; this is not a material throughput fix or a complete conversion. Position remains above.0005 and normal below.1. Shared-time derivative propagation through native worlds, skin and written transforms remains active. No GUI/render/release acceptance."
   }
 }

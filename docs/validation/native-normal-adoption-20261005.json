@@ -6,10 +6,10 @@
     "acceptedPin": "703e34e6089a500eb846f3cd637383177f502b30",
     "acceptedCandidate": "repairPreflightCandidate",
     "accepted": "Full portable563/0 and Windows215/0; static9; sparse and quadratic native export/replay/seek pass with unchanged120s limits. Real Reporter native export remains incomplete.",
-    "latestTestedPin": "b3e8343a19e6d31f35f7bc46d499e0a9dde36ff2",
-    "latestTestedCandidate": "hierarchyAttributionCandidate",
-    "latestOutcome": "Full563/0; hierarchy diagnostics reproduce the exact8fd52929 repaired-sample refusal at t0.00020833335/node42/vertex161, bound0.0005059094854534485>0.0005,262507work/64keys/1repair. Y rounding prefix exceeds signed tail; no output, cancellation or watchdog. Accepted pin remains703e34e6.",
-    "next": "Improve precision of the separately executed local matrix-rounding bounds at the same repaired sample, preserving the actual execution schedule, original complete proof, fixed accuracy limits and work/timeout budgets. Y descendant rounding0.00020393020572248463 exceeds signed tail0.00012146677741498026; no arithmetic change or measured improvement yet.",
+    "latestTestedPin": "2e63ad778cbfa3cde155e1c1735b96b7fae1c924",
+    "latestTestedCandidate": "roundingCellCandidate",
+    "latestOutcome": "Full563/0; same-cell rounding candidate reproduces the exact b3e8343a repaired-sample refusal at t0.00020833335/node42/vertex161, bound0.0005059094854534485>0.0005,262507work/64keys/1repair and unchanged three-axis hierarchy attribution. No output, cancellation or watchdog; accepted703e34e6 retained.",
+    "next": "Investigate stored-product rounding with bounded fixtures at the same repaired sample, preserving the executed arithmetic schedule, complete original proof, accuracy limits and work/timeout budgets. No further precision or performance improvement is established.",
     "legacyRootFields": "Original dated attempt below remains historical; newer named candidate records retain each successive execution."
   },
   "date": "2026-10-05",
@@ -2329,5 +2329,128 @@
     "remaining": "No animation/static/Windows rerun or saved-file verification claimed for this refused candidate.",
     "sharedReceipt": "../Multitool.Shared/docs/validation/granny2-hierarchy-attribution-20261006.json",
     "next": "Improve precision of the separately executed local matrix-rounding bounds at the same repaired sample, preserving the actual execution schedule, original complete proof, fixed accuracy limits and work/timeout budgets. Y descendant rounding0.00020393020572248463 exceeds signed tail0.00012146677741498026; no arithmetic change or measured improvement yet."
+  },
+  "roundingCellCandidate": {
+    "sharedPin": "2e63ad778cbfa3cde155e1c1735b96b7fae1c924",
+    "application": "b1fd2f55409d65c6011919a887cc7485853803be",
+    "status": "candidate-build-passed-same-retail-refusal-not-adopted",
+    "acceptedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+    "build": {
+      "profile": "Full",
+      "warnings": 563,
+      "errors": 0,
+      "elapsed": "00:03:52.51",
+      "changedProductionDiagnostics": 0,
+      "diagnosticScope": "SceneHierarchyDotArithmetic.cs and SceneHierarchyArithmetic.cs; filename(line,column): warning/error matches only. This consumer build includes the final S1244 suppression annotation."
+    },
+    "retail": {
+      "outcome": "represented-repaired-sample-exceeds-position-bound",
+      "elapsedSeconds": 17.2391817,
+      "peakWorkingSetBytes": 124182528,
+      "sourceWork": 262507,
+      "attempts": 70,
+      "requestedKeys": 64,
+      "refinementPasses": 1,
+      "clip": 0,
+      "window": [
+        0.00020833335,
+        0.00020833335
+      ],
+      "node": 42,
+      "vertex": 161,
+      "positionBound": 0.0005059094854534485,
+      "positionLimit": 0.0005,
+      "exitCode": 1,
+      "publicationSucceeded": false,
+      "fidelityVerified": false,
+      "cancellationRequested": false,
+      "watchdogKilled": false,
+      "actualDisplacementMeasured": false,
+      "singleUnitHierarchyAttribution": [
+        {
+          "kind": "DestinationPath",
+          "cutDepth": 10,
+          "prefix": 9.634274031545546E-05,
+          "tail": 8.720734093969897E-05,
+          "descendantRoundoff": 9.634274031545546E-05,
+          "hasSignedDifference": true,
+          "signedDifference": [
+            -7.162742008404167E-07,
+            8.720734093969897E-05
+          ],
+          "largestLocalRoundoff": 1.048049836337548E-05,
+          "largestLocalRoundoffDepth": 5
+        },
+        {
+          "kind": "DestinationPath",
+          "cutDepth": 7,
+          "prefix": 0.00020393020572248463,
+          "tail": 0.00012146677741498026,
+          "descendantRoundoff": 0.00020393020572248463,
+          "hasSignedDifference": true,
+          "signedDifference": [
+            -0.00012146677741498026,
+            1.068057244424381E-05
+          ],
+          "largestLocalRoundoff": 2.384185798121056E-05,
+          "largestLocalRoundoffDepth": 4
+        },
+        {
+          "kind": "DestinationPath",
+          "cutDepth": 7,
+          "prefix": 4.170873727229756E-05,
+          "tail": 8.536849550289106E-05,
+          "descendantRoundoff": 4.170873727229756E-05,
+          "hasSignedDifference": true,
+          "signedDifference": [
+            -9.199290505357284E-06,
+            8.536849550289106E-05
+          ],
+          "largestLocalRoundoff": 6.78579052653702E-06,
+          "largestLocalRoundoffDepth": 5
+        }
+      ],
+      "comparison": "The refused point, bound, source-work breakdown, attempts, requested keys, refinement passes and all three hierarchy attribution axes exactly match b3e8343a. Y descendant-rounding prefix0.00020393020572248463 still exceeds signed tail0.00012146677741498026. Different elapsed time does not establish a performance improvement; no output was published."
+    },
+    "payload": [
+      {
+        "file": "AweMultitool.dll",
+        "bytes": 2235392,
+        "sha256": "22bf01466e57fe2470c7ec9cbe93e546126fda7beff5c2ee47adc912ae2cc0e6"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "bytes": 2390528,
+        "sha256": "ecdc76aee6a51579a5f6d4c5ec22173163de2cd712ae5d160b6489d1160cb046"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "bytes": 1450496,
+        "sha256": "0357471e7f81ceeab9f6d11c82e42ede4f20ad9c7db76e6870b142f557dff1f8"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.Processing.dll",
+        "bytes": 100352,
+        "sha256": "c0ca7a26a7383820436cfcb23b460330fcc2370698cb57e783b489e4d18825e1"
+      }
+    ],
+    "payloadVerification": "All four live AWE tests/AweMultitool.Tests/bin/Release/net10.0 runtime DLL hashes and lengths match progress.json.",
+    "evidence": [
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/build21.log",
+        "sha256": "75cb109dc89ae6bf38a9a2bbd83570e82dfb5fd5d91d423f3dc747dcd5ac673e"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/retail-native-2e63ad77/progress.json",
+        "sha256": "1d5768fb8fdb9bfa8b94ece9a337680c69cf3b890e3a3c332beb89a9b097083d"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/retail-native-2e63ad77/process.json",
+        "sha256": "eeeca3ff33c0532e5d84ad15fcd7c71ef1c00782377e57de24bb94e84d7145ee"
+      }
+    ],
+    "remaining": "No animation/static/Windows rerun, saved-file verification or Blender preview follows this refused candidate. Accepted703e34e6 remains; no conversion, adoption or performance improvement is claimed.",
+    "next": "Investigate stored-product rounding with bounded fixtures at the same repaired sample, preserving the executed arithmetic schedule, complete original proof, accuracy limits and work/timeout budgets. No further precision or performance improvement is established.",
+    "sharedReceipt": "../Multitool.Shared/docs/validation/granny2-rounding-cells-20261006.json"
   }
 }

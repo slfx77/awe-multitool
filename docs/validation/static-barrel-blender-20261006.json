@@ -1,0 +1,215 @@
+{
+  "schema": "awe-real-static-blender-v1",
+  "date": "2026-10-06",
+  "applicationHead": "74a0ce6951f0be8b11f30f81a1d18475aebcd72a",
+  "applicationRuntime": "cf086303409333c2e9e05b0c525c5a51182a743f",
+  "testedSharedCommit": "4823fbb8c20d902c112d9574528eea0ce0d3f245",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "build": {
+    "seconds": 154.85,
+    "warnings": 563,
+    "errors": 0,
+    "profile": "Full",
+    "log": "TestOutput/native-export-integration-20261005/build49.log",
+    "configuration": "Release"
+  },
+  "run": {
+    "schema": "real-static-blender-production-v1",
+    "startedUtc": "2026-10-06T22:13:01.4177656Z",
+    "applicationHead": "74a0ce6951f0be8b11f30f81a1d18475aebcd72a",
+    "sharedPin": "4823fbb8c20d902c112d9574528eea0ce0d3f245",
+    "executable": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0\\AweMultitool.exe",
+    "arguments": [
+      "mesh",
+      "convert",
+      "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\scenes\\L00_Minigames\\Javver\\models\\trashcan_model.GR2",
+      "C:\\dev\\Multitool\\AweMultitool\\TestOutput\\static-barrel-blend-20261006\\production2\\trashcan.blend",
+      "--format",
+      "blend",
+      "--source-meters-per-unit",
+      "1",
+      "--source-root",
+      "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1",
+      "--json",
+      "--report",
+      "C:\\dev\\Multitool\\AweMultitool\\TestOutput\\static-barrel-blend-20261006\\production2\\conversion.json"
+    ],
+    "source": {
+      "bytes": 77527,
+      "sha256": "1F1F4F2B053F80480B23B5FF71B868269BCC366A997F56DDEBC2A113601E24D8",
+      "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\scenes\\L00_Minigames\\Javver\\models\\trashcan_model.GR2"
+    },
+    "payload": [
+      {
+        "name": "AweMultitool.dll",
+        "bytes": 2235392,
+        "sha256": "8AAF899A0B1531F28701FF65E0580905F1E9B096C6F19518E9BEA2D3158B5A28"
+      },
+      {
+        "name": "Slfx77.Multitool.Core.dll",
+        "bytes": 2423296,
+        "sha256": "5AB54FBFDF8FDD0BD8D732C4B444231F926430E70ABC6F1239DC5D8D7D8B54C5"
+      },
+      {
+        "name": "Slfx77.Multitool.Media.Blender.dll",
+        "bytes": 1568256,
+        "sha256": "9F20959020EEFD6D5866B9972FEA212E36C92F43AB45EAC26DDA886FCA1988DB"
+      },
+      {
+        "name": "Slfx77.Multitool.Media.dll",
+        "bytes": 1456640,
+        "sha256": "F723299C612689BFDE238983968ACF102B031EAB4011B5D4671A8015BAE26958"
+      },
+      {
+        "name": "Slfx77.Multitool.Media.Processing.dll",
+        "bytes": 105984,
+        "sha256": "B114FADCECD1B4843B5C120717DBAC6EF5AEB3FEE08B7F73A55E4473B42393EE"
+      }
+    ],
+    "scope": "Actual AWE CLI; original static model, no test seam, GLB intermediate or animation suppression.",
+    "exitCode": 0,
+    "elapsedSeconds": 16.8733634,
+    "finishedUtc": "2026-10-06T22:13:19.7952611Z",
+    "output": {
+      "bytes": 465932,
+      "sha256": "9C6044ADF2D705D63259EF89FDC4B79B4DBB865411EB668E2AE5D0701607917C",
+      "path": "C:\\dev\\Multitool\\AweMultitool\\TestOutput\\static-barrel-blend-20261006\\production2\\trashcan.blend"
+    }
+  },
+  "conversion": {
+    "seconds": 15.7792455,
+    "modelMemory": {
+      "estimate": {
+        "sourceBytes": 77527,
+        "companionBytes": 2415919104,
+        "requiredAvailableBytes": 4564022968,
+        "evidence": "8x original source size (512 MiB if unknown), 512 MiB retained geometry, 2x 128 MiB encoded companions, 512 MiB writer/image workspace, plus the larger of ASE's 8x128 MiB donor scan or Granny's 512 MiB expanded sections and 512 MiB external decoded pixels. The formats are mutually exclusive and content recognition, not the extension, selects the reader. No external animation was selected. These are admission estimates, not hard process-memory limits; Shared physical reserves still apply."
+      },
+      "peakPrivateBytes": 35631104,
+      "peakWorkingSetBytes": 90382336,
+      "minimumAvailableBytes": 2502864896,
+      "admissionWaitSeconds": 0.028018,
+      "policyId": "windows-current-commit",
+      "requiredPhysicalBytes": 1073741824,
+      "requiredCommitBytes": 4564022968,
+      "minimumAvailableCommitBytes": 48581967872,
+      "admissionCapacity": {
+        "policyId": "windows-current-commit",
+        "usesCommitHeadroom": true,
+        "availablePhysicalBytes": 2759172096,
+        "committedBytes": 74901725184,
+        "commitLimitBytes": 123948343296,
+        "availableCommitBytes": 49046618112
+      },
+      "lastCapacity": {
+        "policyId": "windows-current-commit",
+        "usesCommitHeadroom": true,
+        "availablePhysicalBytes": 2502864896,
+        "committedBytes": 75366375424,
+        "commitLimitBytes": 123948343296,
+        "availableCommitBytes": 48581967872
+      }
+    },
+    "bounds": [
+      {
+        "featureId": "geometry/native-position",
+        "bounds": {
+          "domain": "position",
+          "unit": "m",
+          "maximumError": 0.0005,
+          "observedError": 6.485686563640779E-06,
+          "isWithinLimit": true
+        }
+      },
+      {
+        "featureId": "geometry/native-normal",
+        "bounds": {
+          "domain": "angle",
+          "unit": "deg",
+          "maximumError": 0.1,
+          "observedError": 0.00044442568682740005,
+          "isWithinLimit": true
+        }
+      }
+    ],
+    "outcome": "Converted",
+    "writerMemory": {
+      "peakPrivateBytes": 17063936,
+      "peakWorkingSetBytes": 2916352,
+      "minimumAvailableBytes": 2782683136,
+      "peakJobBytes": 399282176,
+      "policyId": "windows-current-commit",
+      "requiredAvailableCapacityBytes": 6442450944,
+      "requiredPhysicalBytes": 1073741824,
+      "requiredCommitBytes": 6442450944,
+      "minimumAvailableCommitBytes": 50536112128,
+      "admissionCapacity": {
+        "policyId": "windows-current-commit",
+        "usesCommitHeadroom": true,
+        "availablePhysicalBytes": 2796830720,
+        "committedBytes": 73391513600,
+        "commitLimitBytes": 123948343296,
+        "availableCommitBytes": 50556829696
+      },
+      "lastCapacity": {
+        "policyId": "windows-current-commit",
+        "usesCommitHeadroom": true,
+        "availablePhysicalBytes": 2782683136,
+        "committedBytes": 73412231168,
+        "commitLimitBytes": 123948343296,
+        "availableCommitBytes": 50536112128
+      }
+    },
+    "fidelityCounts": {
+      "Exact": 13,
+      "Converted": 7,
+      "Approximated": 6,
+      "Degraded": 0,
+      "Metadata": 5,
+      "Dropped": 0
+    },
+    "pendingFidelity": 0
+  },
+  "readback": {
+    "schema": "static-blend-readback-checks-v1",
+    "passed": true,
+    "vertices": 240,
+    "triangles": 324,
+    "storedPositionsAndIndicesMatchOriginalCarrier": true,
+    "originalRigidBindingRetained": true,
+    "inventedVertexSkinning": false,
+    "packedImages": 1,
+    "sourceSnapshotRawBytes": 264964,
+    "sourceCarrierFailures": [],
+    "savedBlendUnchanged": true,
+    "nativeReadbackAndRenderSucceeded": true,
+    "externalSourceDumpCompared": false,
+    "limits": "Focused saved-file checks and visual render; no engine pixel parity or animated-model acceptance.",
+    "artifacts": [
+      {
+        "file": "trashcan.blend",
+        "bytes": 465932,
+        "sha256": "9c6044adf2d705d63259ef89fdc4b79b4dbb865411eb668e2ae5d0701607917c"
+      },
+      {
+        "file": "barrel-readback.json",
+        "bytes": 1112564,
+        "sha256": "e580bfa0bc10d61e7169aebcd9cda8e60cc8add89c48ac5483761ca16ce734f9"
+      },
+      {
+        "file": "barrel-review.png",
+        "bytes": 391333,
+        "sha256": "85153e676c2a4ef0f6565fe2c6c13f94c2d91f6a6d61839a20a5d3dd85212ff7"
+      }
+    ]
+  },
+  "visual": "Fresh Blender 5.1.1 render of actual saved output shows a closed solid barrel with expected texture. Camera is a review assumption; engine pixel parity is not asserted.",
+  "previousAttempt": "production1 with Shared5e4a9b5b refused rigid binding before Blender launch; no output. It remains preserved.",
+  "limits": [
+    "Original static source declares no clips; animation was not stripped.",
+    "Native animated Reporter, GUI, broader corpus and release acceptance remain open.",
+    "Working submodule candidate is tested; accepted application pin is not advanced by this receipt.",
+    "Readback validates retained carrier consistency but no independent original source dump was supplied."
+  ],
+  "artifacts": "TestOutput/static-barrel-blend-20261006/production2"
+}

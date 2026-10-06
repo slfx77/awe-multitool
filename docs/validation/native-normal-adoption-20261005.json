@@ -6,12 +6,12 @@
     "acceptedPin": "703e34e6089a500eb846f3cd637383177f502b30",
     "acceptedCandidate": "repairPreflightCandidate",
     "accepted": "Full portable563/0 and Windows215/0; static9; sparse and quadratic native export/replay/seek pass with unchanged120s limits. Real Reporter native export remains incomplete.",
-    "latestTestedPin": "93fbb2903a34c39f9bcf5588425b9ddf35a54b58",
-    "latestTestedCandidate": "rotationFinalizationImages",
-    "latestOutcome": "Full build34 563/0; Shared187 focused passes. Reporter still cancels120s without output; peak107798528 bytes. Two batches116keys; last refusal42/161 .0005882848252106441 over[3.1044087E-11,3.4148497E-11]. Accepted pin unchanged.",
-    "next": "Use the same-payload bounded probe on the exact recorded refusal to identify remaining source and destination errors. Preserve thresholds, source arithmetic and resource limits.",
+    "latestTestedPin": "5e892cbcbf219dcf5524e3ba67dd32a287277912",
+    "latestTestedCandidate": "hierarchyFrameImages",
+    "latestOutcome": "Full build35 563/0; Shared221Core and48Media pass. Reporter fails aggregate source budget after91.754s with no output;1048555 sourcework,448attempts,2acceptedwindows. Whole-pose optional enumeration regresses completion; accepted pin unchanged.",
+    "next": "Replace whole-pose optional enumeration with targeted refinement of the four original joint slots behind the first raw position rejection. Keep original admission, single retry, thresholds and budgets; repeat actual consumer validation.",
     "legacyRootFields": "Original dated attempt below remains historical; newer named candidate records retain each successive execution.",
-    "latestReceipt": "docs/validation/granny2-rotation-images-adoption-20261006.json"
+    "latestReceipt": "docs/validation/granny2-hierarchy-images-adoption-20261006.json"
   },
   "date": "2026-10-05",
   "status": "static-and-quadratic-adoption-passed-sparse-root-conversion-incomplete",
@@ -2998,5 +2998,132 @@
       }
     ],
     "next": "Isolate the near-zero source/destination position enclosure at[0,6E-45], including written interpolation and source clock/subnormal behavior. Compare singleton and interval attribution before changing arithmetic; retain original position/normal limits and require complete saved output/readback."
+  },
+  "hierarchyFrameImages": {
+    "schema": "consumer-component-validation-v1",
+    "date": "2026-10-06",
+    "status": "build-pass-retail-source-budget-regression",
+    "applicationHead": "dabd017cf1bbdf847ef52244af5509973e68382b",
+    "applicationRuntime": "cf086303409333c2e9e05b0c525c5a51182a743f",
+    "sharedCandidate": "5e892cbcbf219dcf5524e3ba67dd32a287277912",
+    "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+    "build": {
+      "profile": "Full",
+      "framework": "net10.0",
+      "log": "TestOutput/native-normal-adoption-20261005/build35.log",
+      "warnings": 563,
+      "errors": 0,
+      "seconds": 184.4
+    },
+    "sharedComponent": {
+      "receipt": "../Multitool.Shared/docs/validation/granny2-hierarchy-images-20261006.json",
+      "corePassed": 221,
+      "mediaPassed": 48
+    },
+    "retail": {
+      "path": "TestOutput/native-export-integration-20261005/retail-native-5e892cbc",
+      "progressSha256": "f76a478747591d58b6b1c820f81da1f11104d8e50593056d4d0f6522f70746f5",
+      "publicationSucceeded": false,
+      "fidelityVerified": false,
+      "watchdogKilled": false,
+      "cooperativeCancellationSeconds": 120,
+      "elapsedSeconds": 91.7543465,
+      "peakWorkingSetBytes": 100319232,
+      "failure": "Source pose bounds exceed the aggregate work budget.",
+      "metrics": {
+        "attempts": 448,
+        "sourceWork": 1048555,
+        "sourceWorkByStage": {
+          "partition": 13527,
+          "refinement": 97664,
+          "locals": 0,
+          "geometry": 321561,
+          "source": 535969,
+          "destination": 39164,
+          "palette": 18480,
+          "other": 22190
+        },
+        "acceptedWindows": 2,
+        "refinedAttempts": 45,
+        "requestedKeys": 116,
+        "refinementPasses": 2,
+        "clip": 0,
+        "window": [
+          2.4835283E-11,
+          2.4835283E-11
+        ],
+        "pendingSiblings": 43,
+        "stage": "source",
+        "node": null,
+        "primitive": null,
+        "vertex": null,
+        "visitedVertices": 343907,
+        "declinedPositionBound": null,
+        "declinedNormalDegrees": null,
+        "declinedRawNormalLengthChange": null,
+        "nativePosition": null,
+        "nativeNormal": null,
+        "localMilliseconds": 0,
+        "geometryMilliseconds": 75430.2067,
+        "sourceMilliseconds": 671.2115,
+        "destinationMilliseconds": 8060.4873,
+        "paletteMilliseconds": 2964.4443,
+        "otherMilliseconds": 318.0758,
+        "lastRefusal": "Motion comparison exceeds the remaining work allowance.",
+        "lastAcceptedClip": 0,
+        "lastAcceptedWindow": [
+          0,
+          2.4835271E-11
+        ],
+        "lastRefusedClip": 0,
+        "lastRefusedWindow": [
+          2.4835271E-11,
+          2.4835294E-11
+        ],
+        "lastRefusedNode": null,
+        "lastRefusedVertex": null,
+        "lastRefusedBound": null,
+        "lastRefusedPositionBound": 0.0010233813327496118,
+        "lastRefusedNormalDegrees": 0.001681293977584962,
+        "lastRefusedRawNormalLengthChange": 0.00021207847572912722,
+        "lastRefusedNativeNormal": null
+      },
+      "runtimeDlls": [
+        {
+          "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+          "bytes": 2235392,
+          "sha256": "29c3b6e16be8bc5e6cac64ab3dfd30f510cc37cc4ecbb3f2ccb2b7659674f642"
+        },
+        {
+          "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+          "bytes": 2399232,
+          "sha256": "473745e7218454ee9fc1420f9abcb890a1ad870f372c377ff28dbaa3c7072131"
+        },
+        {
+          "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+          "bytes": 1455104,
+          "sha256": "9d91bfe6211e01ce4af02720a72f3416308b8b94b651dc5d375e49ca8042728b"
+        },
+        {
+          "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+          "bytes": 100352,
+          "sha256": "ba4d82c1d43bd0ad2dc87f1fb54d5a6f0abe220982087d69ad4a2a465da9f911"
+        }
+      ],
+      "inputs": [
+        {
+          "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\Models\\NewsReporter\\reporter_model.GR2",
+          "bytes": 83352,
+          "sha256": "5075c22256bb07187ac2fdbb7b12f9bd950a12b2bd79dfd029b06f034288aa28"
+        },
+        {
+          "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\Models\\NewsReporter\\reporter_idle1.GR2",
+          "bytes": 36925,
+          "sha256": "e4fa9174e0b83e9537cc04a4e9466e49d9dbb586c9e8187e59ce7acf59bde08d"
+        }
+      ]
+    },
+    "next": "Replace whole-pose optional enumeration with targeted refinement of the four original joint slots behind the first raw position rejection. Keep original admission, single retry, thresholds and budgets; repeat actual consumer validation.",
+    "acceptance": "Candidate not adopted. Accepted pin unchanged. Full native animation, Blender, GUI and release gates remain open."
   }
 }

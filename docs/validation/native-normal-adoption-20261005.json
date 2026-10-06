@@ -6,12 +6,12 @@
     "acceptedPin": "703e34e6089a500eb846f3cd637383177f502b30",
     "acceptedCandidate": "repairPreflightCandidate",
     "accepted": "Full portable563/0 and Windows215/0; static9; sparse and quadratic native export/replay/seek pass with unchanged120s limits. Real Reporter native export remains incomplete.",
-    "latestTestedPin": "e3d3a882288e0082cd77b3018ca3edbb3139d64f",
-    "latestTestedCandidate": "motionPaletteErrors",
-    "latestOutcome": "Full build33 563/0; Shared196 cases pass. Real Reporter cancels120s without output; peak100864000 bytes. Two batches116keys; refusal42/429 .0006152362814981285 over[3.2984344E-11,3.3081357E-11]. Accepted pin unchanged.",
-    "next": "Identify the first source local/world/skin interval widening for the recorded joint ancestors, comparing whole-window and endpoint enclosures without relaxing original-domain admission or arithmetic semantics.",
+    "latestTestedPin": "93fbb2903a34c39f9bcf5588425b9ddf35a54b58",
+    "latestTestedCandidate": "rotationFinalizationImages",
+    "latestOutcome": "Full build34 563/0; Shared187 focused passes. Reporter still cancels120s without output; peak107798528 bytes. Two batches116keys; last refusal42/161 .0005882848252106441 over[3.1044087E-11,3.4148497E-11]. Accepted pin unchanged.",
+    "next": "Use the same-payload bounded probe on the exact recorded refusal to identify remaining source and destination errors. Preserve thresholds, source arithmetic and resource limits.",
     "legacyRootFields": "Original dated attempt below remains historical; newer named candidate records retain each successive execution.",
-    "latestReceipt": "docs/validation/motion-palette-errors-adoption-20261006.json"
+    "latestReceipt": "docs/validation/granny2-rotation-images-adoption-20261006.json"
   },
   "date": "2026-10-05",
   "status": "static-and-quadratic-adoption-passed-sparse-root-conversion-incomplete",

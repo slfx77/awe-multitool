@@ -1,0 +1,165 @@
+{
+  "schema": "consumer-component-validation-v1",
+  "date": "2026-10-06",
+  "status": "build-pass-retail-native-animation-incomplete",
+  "applicationHead": "cf3c656d96360d6882da06636f0586178a75139e",
+  "applicationRuntime": "cf086303409333c2e9e05b0c525c5a51182a743f",
+  "sharedCandidate": "93fbb2903a34c39f9bcf5588425b9ddf35a54b58",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "build": {
+    "profile": "Full",
+    "framework": "net10.0",
+    "log": "TestOutput/native-normal-adoption-20261005/build34.log",
+    "warnings": 563,
+    "errors": 0,
+    "seconds": 163.74,
+    "changedFileDiagnostics": 0
+  },
+  "sharedComponent": {
+    "receipt": "../Multitool.Shared/docs/validation/granny2-rotation-images-20261006.json",
+    "passed": 187,
+    "failed": 0,
+    "skipped": 0
+  },
+  "retail": {
+    "path": "TestOutput/native-export-integration-20261005/retail-native-93fbb290",
+    "progressSha256": "e60e1fbbc92b3ab21cba8379b72f38e485020c0ded04e6efe2d7ad2cd632afd1",
+    "publicationSucceeded": false,
+    "watchdogKilled": false,
+    "cooperativeCancellationSeconds": 120,
+    "elapsedSeconds": 121.2695237,
+    "peakWorkingSetBytes": 107798528,
+    "runtimeDlls": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+        "bytes": 2235392,
+        "sha256": "77a2e2461e07cc986daf3f7e23e9999a9aff0ba97f725f0084d7e287bcd38648"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+        "bytes": 2395136,
+        "sha256": "a3a3cc77cb14c21b6a2963e59269a5b7134447c5bc7772f64ab609429ea7a306"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+        "bytes": 1455104,
+        "sha256": "c182a010ccf58e07a08711413cdc4fefbe7452123cd45fddb8c3a9934dde1019"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+        "bytes": 100352,
+        "sha256": "a1a091522f6a320bab99e5ec30af315f15b4c2dea14efe8a2756e6eb4fa84740"
+      }
+    ],
+    "inputs": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\Models\\NewsReporter\\reporter_model.GR2",
+        "bytes": 83352,
+        "sha256": "5075c22256bb07187ac2fdbb7b12f9bd950a12b2bd79dfd029b06f034288aa28"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\Models\\NewsReporter\\reporter_idle1.GR2",
+        "bytes": 36925,
+        "sha256": "e4fa9174e0b83e9537cc04a4e9466e49d9dbb586c9e8187e59ce7acf59bde08d"
+      }
+    ],
+    "metrics": {
+      "attempts": 510,
+      "sourceWork": 662387,
+      "sourceWorkByStage": {
+        "partition": 13527,
+        "refinement": 97664,
+        "locals": 0,
+        "geometry": 355917,
+        "source": 75309,
+        "destination": 65902,
+        "palette": 31878,
+        "other": 22190
+      },
+      "acceptedWindows": 26,
+      "refinedAttempts": 50,
+      "requestedKeys": 116,
+      "refinementPasses": 2,
+      "clip": 0,
+      "window": [
+        3.2596294E-11,
+        3.4148497E-11
+      ],
+      "pendingSiblings": 25,
+      "stage": "geometry",
+      "node": 42,
+      "primitive": 0,
+      "vertex": 184,
+      "visitedVertices": 389659,
+      "declinedPositionBound": 0.0005403690873328567,
+      "declinedNormalDegrees": 0.0016812874493703138,
+      "declinedRawNormalLengthChange": 0.00021207847572912722,
+      "nativePosition": {
+        "originalBound": 6.810065319800861E-05,
+        "optionalBound": null,
+        "refinedBound": 6.810065319800861E-05,
+        "optionalProofCompleted": false,
+        "optionalProofUsed": false,
+        "sourceReference": [
+          [
+            -3.346119403839114,
+            -3.34611916542053
+          ],
+          [
+            248.64176940917957,
+            248.64176940917983
+          ],
+          [
+            26.73511505126952,
+            26.73511886596681
+          ]
+        ],
+        "witnessReference": null,
+        "referenceDifference": null,
+        "destinationResidual": null,
+        "destinationAttribution": null
+      },
+      "nativeNormal": {
+        "idealDirectionErrorDegrees": 0.0013003908462943321,
+        "destinationArithmeticErrorDegrees": 0.00038089660307598133,
+        "maximumErrorDegrees": 0.0016812874493703138,
+        "node": 42,
+        "primitive": 0,
+        "vertex": 132
+      },
+      "localMilliseconds": 0,
+      "geometryMilliseconds": 102715.6377,
+      "sourceMilliseconds": 515.533,
+      "destinationMilliseconds": 10243.0817,
+      "paletteMilliseconds": 3490.1358,
+      "otherMilliseconds": 292.281,
+      "lastRefusal": "Native geometry window exceeds its fixed allowance.",
+      "lastAcceptedClip": 0,
+      "lastAcceptedWindow": [
+        3.1044087E-11,
+        3.2596294E-11
+      ],
+      "lastRefusedClip": 0,
+      "lastRefusedWindow": [
+        3.1044087E-11,
+        3.4148497E-11
+      ],
+      "lastRefusedNode": 42,
+      "lastRefusedVertex": 161,
+      "lastRefusedBound": null,
+      "lastRefusedPositionBound": 0.0005882848252106441,
+      "lastRefusedNormalDegrees": 0.0016812874493703138,
+      "lastRefusedRawNormalLengthChange": 0.00021207847572912722,
+      "lastRefusedNativeNormal": {
+        "idealDirectionErrorDegrees": 0.0013003908462943321,
+        "destinationArithmeticErrorDegrees": 0.00038089660307598133,
+        "maximumErrorDegrees": 0.0016812874493703138,
+        "node": 42,
+        "primitive": 0,
+        "vertex": 132
+      }
+    }
+  },
+  "outcome": "The real native export still cancels at its original 120-second limit without a file. Last refusal moves to node42/vertex161 with .0005882848252106441 position bound. No full-animation or adoption claim.",
+  "next": "Use the same-payload bounded probe on the exact recorded refusal to identify remaining source and destination errors. Preserve thresholds, source arithmetic and resource limits."
+}

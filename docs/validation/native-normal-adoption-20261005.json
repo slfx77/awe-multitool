@@ -7,7 +7,7 @@
     "acceptedCandidate": "repairPreflightCandidate",
     "accepted": "Full portable563/0 and Windows215/0; static9; sparse and quadratic native export/replay/seek pass with unchanged120s limits. Real Reporter native export remains incomplete.",
     "latestTestedPin": "fa2557f69474f6c3c98d591263a4fd7b40abc57d",
-    "latestTestedCandidate": "singleTrsCandidate",
+    "latestTestedCandidate": "normalPreparationPrototype",
     "latestOutcome": "Full563/0; real native Reporter export cooperatively cancels at120s after482 attempts,929934source-work units and515269visited vertices. Geometry accounts for106.391s. No output or final refusal bound; accepted703e34e6 retained.",
     "next": "No saved-file, Blender, GUI or retail conversion acceptance. Inspect repeated geometry/normal work in refinement discovery before another full run; preserve120s cancellation,150s watchdog, fidelity and resource limits.",
     "legacyRootFields": "Original dated attempt below remains historical; newer named candidate records retain each successive execution."
@@ -2787,5 +2787,92 @@
       }
     ],
     "remaining": "No saved-file, Blender, GUI or retail conversion acceptance. Inspect repeated geometry/normal work in refinement discovery before another full run; preserve120s cancellation,150s watchdog, fidelity and resource limits."
+  },
+  "normalPreparationPrototype": {
+    "sharedPin": "ff359fdecbe570f4b14e5023996a2ec30cabbce5",
+    "application": "844c1b431c69dbd9dae6a64b862cba9b2c62a777",
+    "status": "prototype-withdrawn-no-measured-retail-gain",
+    "acceptedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+    "scope": "Bounded normal-map cache prototype; verified numerical behavior, but no material gain demonstrated by the real conversion. Removed from active Shared runtime rather than adopted by AWE.",
+    "build": {
+      "errors": 0,
+      "newProductionDiagnostics": 0,
+      "elapsed": "00:02:53.38",
+      "profile": "Full",
+      "warnings": 563
+    },
+    "retail": {
+      "outcome": "cooperative-cancellation",
+      "elapsedSeconds": 121.4332172,
+      "peakWorkingSetBytes": 122937344,
+      "publicationSucceeded": false,
+      "fidelityVerified": false,
+      "watchdogKilled": false,
+      "cancellationRequested": true,
+      "exitCode": 1,
+      "attempts": 472,
+      "sourceWork": 914320,
+      "sourceWorkByStage": {
+        "partition": 31772,
+        "refinement": 79375,
+        "locals": 0,
+        "geometry": 664086,
+        "source": 81501,
+        "destination": 0,
+        "palette": 0,
+        "other": 57586
+      },
+      "visitedVertices": 504133,
+      "geometryMilliseconds": 105129.1726,
+      "requestedKeys": 121,
+      "refinementPasses": 1,
+      "window": [
+        0.022409976,
+        0.022409976
+      ],
+      "node": 42,
+      "vertex": 647,
+      "stage": "geometry",
+      "lastRefusal": null
+    },
+    "comparison": "Previous fa2557f6:515269 vertices/106391.4015ms geometry; this prototype:504133/105129.1726ms. Both canceled at120s without output. Different work cutoffs and system load preclude an exact speed/regression claim; these measurements do not justify added cache complexity.",
+    "withdrawalCommit": "9c472dcbc452ebc7f881b7d163633a1418fc617b",
+    "payload": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+        "bytes": 2235392,
+        "sha256": "88eef4a931a17f5177ae470bee39dfb5334815854b796492399b7b527bc127ef"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+        "bytes": 2397184,
+        "sha256": "5a2c0915f6992da7064529bef94c07cd4501dfb4b86d2ab8d2db6e5f073ecd4b"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+        "bytes": 1455104,
+        "sha256": "a52b743fb6423e81b9c43b5486fa0240a1e38fdec5b7752c489c28227e16cb54"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+        "bytes": 100352,
+        "sha256": "dff17f20c7573697164baa420ae1b1db19f72bb62948250450dab59f7c6619a8"
+      }
+    ],
+    "evidence": [
+      {
+        "sha256": "17973bee9ba94d9daaea55cf1d07dc3187cd47c22b63cbdec59ee630aaba9f43",
+        "path": "TestOutput/native-normal-adoption-20261005/build25.log"
+      },
+      {
+        "sha256": "b892f45492509d01f8aa5f10585cc7b01b3991bde3c08d70208b096ea46307fe",
+        "path": "TestOutput/native-export-integration-20261005/retail-native-ff359fde/progress.json"
+      },
+      {
+        "sha256": "5eb2e0feaa56a37679fd76cb3df44960cc8e2a43e71050fc9f88ba0b981240bc",
+        "path": "TestOutput/native-export-integration-20261005/retail-native-ff359fde/process.json"
+      }
+    ],
+    "next": "Bound optional refinement-discovery callback work independently of failed request count. Keep mandatory complete adaptive clip certification and all fixed fidelity/resource/time limits."
   }
 }

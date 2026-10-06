@@ -6,10 +6,10 @@
     "acceptedPin": "703e34e6089a500eb846f3cd637383177f502b30",
     "acceptedCandidate": "repairPreflightCandidate",
     "accepted": "Full portable563/0 and Windows215/0; static9; sparse and quadratic native export/replay/seek pass with unchanged120s limits. Real Reporter native export remains incomplete.",
-    "latestTestedPin": "839cda872fcd6b76e5cd8c3a027eb71e8eed0e29",
-    "latestTestedCandidate": "signedDestinationCandidate",
-    "latestOutcome": "Full563/0; Reporter fails at initial vertex157 instead of155, bound0.000502604064560766 exceeds0.0005; no output. Candidate not adopted.",
-    "next": "Inspect signed destination local reference defects before componentwise magnitude, keeping independently executed rounding and full original traversal. No further code change or measured benefit yet.",
+    "latestTestedPin": "0fae107f82728cb1dd1dd246517755782dd59597",
+    "latestTestedCandidate": "signedLocalDefectCandidate",
+    "latestOutcome": "Full563/0; Reporter refuses initial vertex199, position bound0.0005026058708414 exceeds0.0005; no output. Candidate not adopted.",
+    "next": "Preserve a direct destination point image across hierarchy cuts, retaining separately accumulated descendant rounding and every original traversal guard. Existing checks and accuracy limits remain unchanged.",
     "legacyRootFields": "Original dated attempt below remains historical; newer named candidate records retain each successive execution."
   },
   "date": "2026-10-05",
@@ -2050,5 +2050,83 @@
       }
     ],
     "next": "Inspect signed destination local reference defects before componentwise magnitude, keeping independently executed rounding and full original traversal. No further code change or measured benefit yet."
+  },
+  "signedLocalDefectCandidate": {
+    "sharedPin": "0fae107f82728cb1dd1dd246517755782dd59597",
+    "application": "6b806a5baf59c5f6b7b6a270fd98afc82a944d6e",
+    "status": "candidate-build-passed-retail-refused-not-adopted",
+    "acceptedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+    "build": {
+      "profile": "Full",
+      "warnings": 563,
+      "errors": 0,
+      "elapsed": "00:04:14.20",
+      "changedCoreFileDiagnostics": 0,
+      "diagnosticScope": "SceneHierarchyPointComparison.cs and SceneHierarchyArithmeticCertificate.cs; matched only filename(line,column): warning/error diagnostics, excluding compiler command lines."
+    },
+    "retail": {
+      "outcome": "represented-initial-key-exceeds-position-bound",
+      "elapsedSeconds": 12.0325714,
+      "exitCode": 1,
+      "watchdogKilled": false,
+      "cancellationRequested": false,
+      "publicationSucceeded": false,
+      "fidelityVerified": false,
+      "actualDisplacementMeasured": false,
+      "peakWorkingSetBytes": 101244928,
+      "sourceWork": 88306,
+      "attempts": 2,
+      "requestedKeys": 0,
+      "refinementPasses": 0,
+      "clip": 0,
+      "window": [
+        0,
+        0
+      ],
+      "node": 42,
+      "primitive": 0,
+      "vertex": 199,
+      "positionBound": 0.0005026058708414,
+      "positionLimit": 0.0005,
+      "comparison": "Prior signed-destination candidate first refused vertex157; this candidate first refuses vertex199. These are distinct vertices, so the reported bounds do not establish a like-for-like reduction or measured displacement. No output was published."
+    },
+    "payload": [
+      {
+        "file": "AweMultitool.dll",
+        "bytes": 2235392,
+        "sha256": "c196c9f64cb77161b7ccc58592f3a5a64ad48bccb65d0e024255a21e5fe39bdd"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "bytes": 2380800,
+        "sha256": "e11b038d8c0f29a3932dff98c62b80fd6fcbad7dc7361aef57111c95590f95c2"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "bytes": 1448960,
+        "sha256": "34bced9cd770e1fd48af69aa8ecbd214f578aa39ca33ad2c235d6f53bf871b30"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.Processing.dll",
+        "bytes": 100352,
+        "sha256": "cc763f7dc571ee1a78dcb014c376af202bd964d87782b5138f9eda798b488378"
+      }
+    ],
+    "payloadVerification": "Live AWE tests/AweMultitool.Tests/bin/Release/net10.0 files match all four runtimeDlls hashes and byte lengths in progress.json.",
+    "evidence": [
+      {
+        "path": "../AweMultitool/TestOutput/native-normal-adoption-20261005/build18.log",
+        "sha256": "fcf113e9a0987c17145149987631fb6f6e9d7ddf2c34d101227a97202c06917c"
+      },
+      {
+        "path": "../AweMultitool/TestOutput/native-export-integration-20261005/retail-native-0fae107f/progress.json",
+        "sha256": "845ff517444d1858f13a4842816394c934e934b1de2b288d8013ef3ca5d83a2b"
+      },
+      {
+        "path": "../AweMultitool/TestOutput/native-export-integration-20261005/retail-native-0fae107f/process.json",
+        "sha256": "d1cd67a09afd57391a2a1b5f7f02cdcfe0d1451af0f22bbaf18f0cc702e05ecf"
+      }
+    ],
+    "remaining": "Animation, static and Windows validation were not rerun after retail refusal. Candidate is not adopted; prior accepted consumer pin remains703e34e6."
   }
 }

@@ -1,0 +1,180 @@
+{
+  "schema": "consumer-component-validation-v1",
+  "date": "2026-10-06",
+  "status": "build-pass-retail-native-animation-incomplete",
+  "applicationHead": "e6731df56f2cef6fade42a136eab0c05e0bbf72a",
+  "applicationRuntime": "cf086303409333c2e9e05b0c525c5a51182a743f",
+  "sharedCandidate": "d4c1bf794b2d50a836c9e68295f1b51e848f2b1e",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "build": {
+    "profile": "Full",
+    "framework": "net10.0",
+    "log": "TestOutput/native-normal-adoption-20261005/build30.log",
+    "warnings": 563,
+    "errors": 0,
+    "seconds": 157.99,
+    "changedFileFindings": 0
+  },
+  "sharedComponent": {
+    "receipt": "../Multitool.Shared/docs/validation/granny2-native-trs-candidate-20261006.json",
+    "initialTotal": 152,
+    "initialPassed": 151,
+    "initialFailed": 1,
+    "finalCorrectedCasesPassed": 7,
+    "note": "Only new test collection-wrapper identity assertion failed initially; corrected item identity assertion passes. Existing 151 successes retained."
+  },
+  "retail": {
+    "path": "TestOutput/native-export-integration-20261005/retail-native-d4c1bf79",
+    "publicationSucceeded": false,
+    "watchdogKilled": false,
+    "cooperativeCancellationSeconds": 120,
+    "elapsedSeconds": 121.238282,
+    "peakWorkingSetBytes": 107651072,
+    "runtimeDlls": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+        "bytes": 2235392,
+        "sha256": "2f4a0be70bdef2bb7255e2ffd5a6228644c32c3c6d16b96b6efb10bb72344404"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+        "bytes": 2392576,
+        "sha256": "f1c50669bded6d658e9979d2c2317628b313e20bee9de7d81ffc897ee847af60"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+        "bytes": 1455104,
+        "sha256": "631a3c5106c63694aa71903bfc2e3385b716792986215a5365f6cdf404de904e"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+        "bytes": 100352,
+        "sha256": "a52ae41e26a4793ee615813d024101efcb6dd9ef6cb717f28aaee9899e7409f8"
+      }
+    ],
+    "inputs": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\Models\\NewsReporter\\reporter_model.GR2",
+        "bytes": 83352,
+        "sha256": "5075c22256bb07187ac2fdbb7b12f9bd950a12b2bd79dfd029b06f034288aa28"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\Models\\NewsReporter\\reporter_idle1.GR2",
+        "bytes": 36925,
+        "sha256": "e4fa9174e0b83e9537cc04a4e9466e49d9dbb586c9e8187e59ce7acf59bde08d"
+      }
+    ],
+    "metrics": {
+      "attempts": 508,
+      "sourceWork": 643365,
+      "sourceWorkByStage": {
+        "partition": 13527,
+        "refinement": 97664,
+        "locals": 0,
+        "geometry": 355587,
+        "source": 75137,
+        "destination": 64980,
+        "palette": 14280,
+        "other": 22190
+      },
+      "acceptedWindows": 25,
+      "refinedAttempts": 50,
+      "requestedKeys": 116,
+      "refinementPasses": 2,
+      "clip": 0,
+      "window": [
+        3.1044087E-11,
+        3.2596294E-11
+      ],
+      "pendingSiblings": 26,
+      "stage": "geometry",
+      "node": 42,
+      "primitive": 0,
+      "vertex": 986,
+      "visitedVertices": 388868,
+      "declinedPositionBound": 0.0005624930625101169,
+      "declinedNormalDegrees": 0.0016812715274184041,
+      "declinedRawNormalLengthChange": 0.00021207763610509026,
+      "nativePosition": {
+        "originalBound": 0.00011003818435571332,
+        "optionalBound": null,
+        "refinedBound": 0.00011003818435571332,
+        "optionalProofCompleted": false,
+        "optionalProofUsed": false,
+        "sourceReference": [
+          [
+            7.443119525909419,
+            7.443119525909429
+          ],
+          [
+            184.03764343261707,
+            184.0376434326173
+          ],
+          [
+            21.923759460449208,
+            21.92375946044923
+          ]
+        ],
+        "witnessReference": null,
+        "referenceDifference": null,
+        "destinationResidual": null,
+        "destinationAttribution": null
+      },
+      "nativeNormal": {
+        "idealDirectionErrorDegrees": 0.04193302410886377,
+        "destinationArithmeticErrorDegrees": 0.0003778441812733513,
+        "maximumErrorDegrees": 0.04231086829013713,
+        "node": 42,
+        "primitive": 0,
+        "vertex": 771
+      },
+      "localMilliseconds": 0,
+      "geometryMilliseconds": 102528.2753,
+      "sourceMilliseconds": 441.427,
+      "destinationMilliseconds": 10217.9773,
+      "paletteMilliseconds": 3532.2828,
+      "otherMilliseconds": 319.0022,
+      "lastRefusal": "Native geometry window exceeds its fixed allowance.",
+      "lastAcceptedClip": 0,
+      "lastAcceptedWindow": [
+        2.7939678E-11,
+        3.1044087E-11
+      ],
+      "lastRefusedClip": 0,
+      "lastRefusedWindow": [
+        3.1044087E-11,
+        3.4148497E-11
+      ],
+      "lastRefusedNode": 42,
+      "lastRefusedVertex": 161,
+      "lastRefusedBound": null,
+      "lastRefusedPositionBound": 0.0005882848252106441,
+      "lastRefusedNormalDegrees": 0.0016812874493703138,
+      "lastRefusedRawNormalLengthChange": 0.00021207847572912722,
+      "lastRefusedNativeNormal": {
+        "idealDirectionErrorDegrees": 0.0013003908462943321,
+        "destinationArithmeticErrorDegrees": 0.00038089660307598133,
+        "maximumErrorDegrees": 0.0016812874493703138,
+        "node": 42,
+        "primitive": 0,
+        "vertex": 132
+      }
+    }
+  },
+  "evidence": [
+    {
+      "path": "TestOutput/native-normal-adoption-20261005/build30.log",
+      "sha256": "f3710d8b143da214b429a5c83e1b729b9f5986e7ece32d8b152172c1f2412968"
+    },
+    {
+      "path": "TestOutput/native-export-integration-20261005/retail-native-d4c1bf79/progress.json",
+      "sha256": "d111ff4d9ba6298d55c05561c24cb967e6e3eb3fce745d3b3a239eee28961fe6"
+    },
+    {
+      "path": "TestOutput/native-export-integration-20261005/retail-native-d4c1bf79/process.json",
+      "sha256": "7a1116dd5e230dc5b96b01b3dab9c9cc54389b6450941f596ce240708146e76f"
+    }
+  ],
+  "conclusion": "Candidate endpoint TRS avoids fitting unqualified matrix-chord shear. Real Reporter still fails to complete: two resampling batches request116 keys, then full-window enclosure stalls near3.1e-11s. No accepted native animated file or file-size improvement is claimed.",
+  "next": "Reproduce both actual production repair batches and the exact refused bound using the same payload, then isolate written hierarchy versus geometry without relaxing limits. Preserve accepted pin."
+}

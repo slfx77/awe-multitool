@@ -6,12 +6,12 @@
     "acceptedPin": "703e34e6089a500eb846f3cd637383177f502b30",
     "acceptedCandidate": "repairPreflightCandidate",
     "accepted": "Full portable563/0 and Windows215/0; static9; sparse and quadratic native export/replay/seek pass with unchanged120s limits. Real Reporter native export remains incomplete.",
-    "latestTestedPin": "6da4c1827571a9ba56a89612f8c90e6f37b230b0",
-    "latestTestedCandidate": "correlatedSine",
-    "latestOutcome": "Full build29 565/0 and Shared133 cases pass. Two exact-identity S1244 warnings have a narrow justification. Real Reporter still cancels at120s (121.324s); no output. Recorded vertex153 position .0005435200104837954 at [3.1044386E-12,3.1044444E-12]; complete same-payload followup .000754513484480994. Accepted pin unchanged.",
-    "next": "Trace the written hierarchy at the recorded stored-complement transition. Source-only normalization refinement is not supported by the measured destination-dominated bound; no repeated full export without a useful change.",
+    "latestTestedPin": "d4c1bf794b2d50a836c9e68295f1b51e848f2b1e",
+    "latestTestedCandidate": "nativeTrsCandidate",
+    "latestOutcome": "Full build30 563/0; component checks pass after new assertion correction. Real Reporter cancels at120s (121.238s), peak107651072 bytes, no output. Two refinement passes/116 requested keys; refusal node42 vertex161 position .0005882848252106441 over [3.1044087E-11,3.4148497E-11]. Accepted pin unchanged.",
+    "next": "Reproduce both actual production repair batches and the exact refused bound using the same payload, then isolate written hierarchy versus geometry without relaxing limits. Preserve accepted pin.",
     "legacyRootFields": "Original dated attempt below remains historical; newer named candidate records retain each successive execution.",
-    "latestReceipt": "docs/validation/native-correlated-sine-adoption-20261006.json"
+    "latestReceipt": "docs/validation/native-trs-candidate-adoption-20261006.json"
   },
   "date": "2026-10-05",
   "status": "static-and-quadratic-adoption-passed-sparse-root-conversion-incomplete",

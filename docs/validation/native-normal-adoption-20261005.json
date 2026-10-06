@@ -3,13 +3,13 @@
   "current": {
     "date": "2026-10-06",
     "applicationRuntime": "cf086303409333c2e9e05b0c525c5a51182a743f",
-    "acceptedPin": "cee508393093b5f62c850bd708639ee1bd36c3aa",
-    "acceptedCandidate": "deferredNormalCandidate",
-    "accepted": "Full portable/Windows build,static9,sparse106.638s,quadratic81.787s; native retail still incomplete",
-    "latestTestedPin": "d31cde86a2d52e3f76dc433af41daa06a7a6c9b2",
-    "latestTestedCandidate": "sharedTimesCandidate",
-    "latestOutcome": "Full563/0; sparse120s aborted; real native export fails aggregate source-work64.2343994s; not adopted. Partition work drops333856 to117864 but more discovery/refinement remains.",
-    "next": "Reuse completed destination local bounds for same-window motion retries; investigate near-zero discovery resampling independently.",
+    "acceptedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+    "acceptedCandidate": "repairPreflightCandidate",
+    "accepted": "Full portable563/0 and Windows215/0; static9; sparse and quadratic native export/replay/seek pass with unchanged120s limits. Real Reporter native export remains incomplete.",
+    "latestTestedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+    "latestTestedCandidate": "repairPreflightCandidate",
+    "latestOutcome": "Component adopted after passing consumer checks. Reporter10.301637s refuses a completed position bound0.0005055947043673954 at clip0,time0,node42,vertex155 against0.0005; no output. This bound is not a measured displacement.",
+    "next": "Retain signed completed destination deviations at hierarchy cuts as an independent tighter candidate; no tolerance or sampling changes. Endpoint interpolation already uses exact held/zero-fraction destination images.",
     "legacyRootFields": "Original dated attempt below remains historical; newer named candidate records retain each successive execution."
   },
   "date": "2026-10-05",
@@ -980,7 +980,7 @@
       "progress": null
     }
   },
-  "latestCandidate": "deferredNormalCandidate",
+  "latestCandidate": "repairPreflightCandidate",
   "motionRuntimeImagesCandidate": {
     "sparse120": {
       "runnerSeconds": 120.041,
@@ -1528,5 +1528,318 @@
         "path": "TestOutput/native-export-integration-20261005/retail-native-d31cde86/progress.json"
       }
     ]
+  },
+  "repairPreflightCandidate": {
+    "sharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+    "application": "8f69c3b9689b760e093e503d6e19de0bad77fa52",
+    "status": "adopted-component-checks-pass-retail-incomplete",
+    "build": {
+      "profile": "Full",
+      "warnings": 563,
+      "errors": 0,
+      "elapsed": "00:03:44.93",
+      "log": "TestOutput/native-normal-adoption-20261005/build16.log"
+    },
+    "excludedBuild": {
+      "log": "TestOutput/native-normal-adoption-20261005/build15.log",
+      "outcome": "Canceled and excluded: build began before local submodule switch finished; fresh build16 starts after exact clean pin confirmed."
+    },
+    "tests": {
+      "quadratic-preflight1": {
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "seconds": 78.613,
+        "exitCode": 0,
+        "report": "TestOutput/native-normal-adoption-20261005/quadratic-preflight1/tests.xml",
+        "run": "TestOutput/native-normal-adoption-20261005/quadratic-preflight1/run.json",
+        "payload": [
+          {
+            "sha256": "89d5bb481ca9c6f21cf0fe65f0b2670163840261faee89a5000dffa8360a1fea",
+            "file": "AweMultitool.dll"
+          },
+          {
+            "sha256": "4fdc9c6db0c06ddf75f7c60868746c75539331bca42363bc7b63a4d9186b347b",
+            "file": "AweMultitool.Tests.dll"
+          },
+          {
+            "sha256": "c019716fe0efb436ea032f84b192d58a31f8a2e53a58a4e0ea2a3f0a603168e5",
+            "file": "Slfx77.Multitool.Core.dll"
+          },
+          {
+            "sha256": "5d2415bb34206c338b67c657d370829873edabbdbf244144d47ef1b8be449b4b",
+            "file": "Slfx77.Multitool.Media.dll"
+          }
+        ]
+      },
+      "sparse-preflight1": {
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "seconds": 90.805,
+        "exitCode": 0,
+        "report": "TestOutput/native-normal-adoption-20261005/sparse-preflight1/tests.xml",
+        "run": "TestOutput/native-normal-adoption-20261005/sparse-preflight1/run.json",
+        "payload": [
+          {
+            "file": "AweMultitool.dll",
+            "sha256": "89d5bb481ca9c6f21cf0fe65f0b2670163840261faee89a5000dffa8360a1fea"
+          },
+          {
+            "file": "AweMultitool.Tests.dll",
+            "sha256": "4fdc9c6db0c06ddf75f7c60868746c75539331bca42363bc7b63a4d9186b347b"
+          },
+          {
+            "file": "Slfx77.Multitool.Core.dll",
+            "sha256": "c019716fe0efb436ea032f84b192d58a31f8a2e53a58a4e0ea2a3f0a603168e5"
+          },
+          {
+            "file": "Slfx77.Multitool.Media.dll",
+            "sha256": "5d2415bb34206c338b67c657d370829873edabbdbf244144d47ef1b8be449b4b"
+          }
+        ]
+      },
+      "static-preflight1": {
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "seconds": 2.214,
+        "exitCode": 0,
+        "report": "TestOutput/native-normal-adoption-20261005/static-preflight1/tests.xml",
+        "run": "TestOutput/native-normal-adoption-20261005/static-preflight1/run.json",
+        "payload": [
+          {
+            "sha256": "89d5bb481ca9c6f21cf0fe65f0b2670163840261faee89a5000dffa8360a1fea",
+            "file": "AweMultitool.dll"
+          },
+          {
+            "sha256": "4fdc9c6db0c06ddf75f7c60868746c75539331bca42363bc7b63a4d9186b347b",
+            "file": "AweMultitool.Tests.dll"
+          },
+          {
+            "sha256": "c019716fe0efb436ea032f84b192d58a31f8a2e53a58a4e0ea2a3f0a603168e5",
+            "file": "Slfx77.Multitool.Core.dll"
+          },
+          {
+            "sha256": "5d2415bb34206c338b67c657d370829873edabbdbf244144d47ef1b8be449b4b",
+            "file": "Slfx77.Multitool.Media.dll"
+          }
+        ]
+      }
+    },
+    "runnerSeconds": {
+      "static": 2.96,
+      "sparse": 91.605,
+      "quadratic": 79.517
+    },
+    "retail": {
+      "outcome": "represented-initial-key-exceeds-position-bound",
+      "published": false,
+      "elapsedSeconds": 10.301637,
+      "peakWorkingSetBytes": 100126720,
+      "sourceWork": 87730,
+      "attempts": 2,
+      "requestedKeys": 0,
+      "refinementPasses": 0,
+      "clip": 0,
+      "window": [
+        0,
+        0
+      ],
+      "node": 42,
+      "vertex": 155,
+      "positionBound": 0.0005055947043673954,
+      "positionLimit": 0.0005,
+      "normalDegrees": 0.003028820917619845,
+      "normalLimit": 0.1,
+      "nativePosition": {
+        "originalBound": 0.007030352755781389,
+        "optionalBound": 0.0005055947043673954,
+        "refinedBound": 0.0005055947043673954,
+        "optionalProofCompleted": true,
+        "optionalProofUsed": true,
+        "sourceReference": [
+          [
+            -37.7095985412598,
+            -37.70959854125973
+          ],
+          [
+            184.34518432617176,
+            184.345184326172
+          ],
+          [
+            -14.462385177612312,
+            -14.4623851776123
+          ]
+        ],
+        "witnessReference": [
+          [
+            -37.709589575049236,
+            -37.70958957504824
+          ],
+          [
+            184.3451954767711,
+            184.3451954767727
+          ],
+          [
+            -14.462381974337468,
+            -14.462381974337127
+          ]
+        ],
+        "referenceDifference": [
+          8.966211559879868E-06,
+          1.1150600926157496E-05,
+          3.2032751846600154E-06
+        ],
+        "destinationResidual": [
+          0.00025603225596583295,
+          0.00038047636603288085,
+          0.00017576637599631955
+        ],
+        "destinationAttribution": {
+          "refinementRan": true,
+          "influenceCount": 4,
+          "activeCount": 1,
+          "hasSingleUnitInfluence": true,
+          "slotJoints": [
+            40,
+            0,
+            0,
+            0
+          ],
+          "writtenWeights": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "witnessOriginal": [
+            0.004430200342518732,
+            0.004152999801096532,
+            0.0036281193518892256
+          ],
+          "witnessRefined": [
+            0.00025603225596583295,
+            0.00038047636603288085,
+            0.00017576637599631955
+          ],
+          "witnessRefinedWins": [
+            true,
+            true,
+            true
+          ],
+          "inherited": [
+            0.00023313662179148595,
+            0.00035183633421830555,
+            0.00016920986507102656
+          ],
+          "hierarchyContraction": [
+            0.0001930095597026469,
+            0.00031365121792055126,
+            0.00015537533942851006
+          ],
+          "paletteRoundoff": [
+            4.012706208883897E-05,
+            3.81851162977541E-05,
+            1.3834525642516415E-05
+          ],
+          "contractedSlots": 1,
+          "singleUnitCutDepth": [
+            9,
+            5,
+            6
+          ],
+          "weightConversion": [
+            0,
+            0,
+            0
+          ],
+          "weightedPointRounding": [
+            2.7391478887716055E-05,
+            5.061617743110545E-05,
+            8.280971379902764E-06
+          ],
+          "groupedMatrixRounding": [
+            8.304313591781318E-05,
+            6.642561046926868E-05,
+            2.69982831146141E-05
+          ],
+          "singleUnitRounding": [
+            2.2895634174346958E-05,
+            2.8640031814575233E-05,
+            6.556510925292981E-06
+          ],
+          "pointRounding": [
+            2.2895634174346958E-05,
+            2.8640031814575233E-05,
+            6.556510925292981E-06
+          ],
+          "pointRoundingSource": [
+            2,
+            2,
+            2
+          ]
+        }
+      },
+      "actualDisplacementMeasured": false,
+      "report": "TestOutput/native-export-integration-20261005/retail-native-703e34e6/progress.json"
+    },
+    "next": "Retain signed completed destination deviations at hierarchy cuts as an independent tighter candidate; no tolerance or sampling changes. Endpoint interpolation already uses exact held/zero-fraction destination images.",
+    "windowsBuild": {
+      "profile": "Full",
+      "isolated": true,
+      "maxNodes": 1,
+      "framework": "net10.0-windows10.0.26100.0",
+      "warnings": 215,
+      "errors": 0,
+      "elapsed": "00:07:26.48",
+      "log": "TestOutput/native-normal-adoption-20261005/windows-build2.log",
+      "admittedPhysicalGiB": 2.26,
+      "admittedCurrentCommitHeadroomGiB": 49.44,
+      "startupOrVisualCheck": false
+    },
+    "evidence": [
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/build16.log",
+        "sha256": "428532ad657d95d4bbe5dfec5891df3d0feeda00f2d197ffb78879dbd8f8105d"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/windows-build2.log",
+        "sha256": "15207e2534ed22c081ffce9dbe33af5eb3cf35d8255d6c7db6f4f9297b1b0e9e"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/quadratic-preflight1/run.json",
+        "sha256": "508a2c661882590a741a2c6281baa6262c9810fd6199b8574434c462e4c50013"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/quadratic-preflight1/tests.xml",
+        "sha256": "b55f7de6e424a13c745f2b4bb6b21bd10bb7c8122960b12904228fc4eb719027"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/sparse-preflight1/run.json",
+        "sha256": "de6c218fae06d77e3023392cb2858e37b9a36bc91101c101440e916e5a34c8af"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/sparse-preflight1/tests.xml",
+        "sha256": "bfd2aee87b6650b97675f9f176fafd4e98e3ea3e633824e9e8456effa6d02513"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/static-preflight1/run.json",
+        "sha256": "de1737706f5e26ff1f380d27af99b3f08ce30fa2305103b10d27833456d0201f"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/static-preflight1/tests.xml",
+        "sha256": "ae2587f5d59b815c7f7bdfbd7d57c10e06bdbc3fa14cea22f9ad0d0f70f15aac"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/retail-native-703e34e6/progress.json",
+        "sha256": "3b33a01186867cd9be33b65068cb28161bfbdad62523a2ddf73a948dd57d3040"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/retail-native-703e34e6/process.json",
+        "sha256": "12ed2893b46e5f6a6c91aeafb3d93f8d1a4652b42e98d6a6bcd64fd143e013eb"
+      }
+    ],
+    "acceptance": "Portable and Windows compilation, two retained native animation exports with saved-GLB replay/seek, and nine static cases pass. Reporter still refuses a completed conservative endpoint bound; no retail output, new GUI interaction, or release acceptance is claimed."
   }
 }

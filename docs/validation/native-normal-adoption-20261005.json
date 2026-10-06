@@ -1,7 +1,7 @@
 {
   "schema": "consumer-component-validation-v1",
   "date": "2026-10-05",
-  "status": "static-adoption-passed-animated-conversion-incomplete",
+  "status": "static-and-quadratic-adoption-passed-sparse-root-conversion-incomplete",
   "applicationBaseCommit": "7cc38b71b1209acdd67d3c727d9596384f7d7b58",
   "sharedPin": "4510b4d84261723d3b8c2ef3d2a87a1dd5c0807d",
   "scope": "Destination-only common-single-joint Granny normal correction through the existing ModelExportOperation; original source and fixture expectations unchanged.",
@@ -522,5 +522,246 @@
       }
     ],
     "interpretation": "Separating completed target maps reduces the last refused destination arithmetic term to .000514 degrees, but ideal comparison remains .136365 degrees. Whole-clip conversion is still unresolved; this canceled diagnostic is not a throughput or saved-file pass. Static consumer checks pass. Next scoped work retains correlation between t and 1-t inside existing generated morph interpolation."
+  },
+  "morphCorrelationCandidate": {
+    "sharedPin": "3204d8846d3e2ac70329a7cc72d8ce11a32bb52d",
+    "applicationBaseCommit": "5fcdfe2f0886ec99e5cac6d63bff399e63cae192",
+    "build": {
+      "framework": "net10.0",
+      "analyzerProfile": "Full",
+      "warnings": 563,
+      "errors": 0,
+      "elapsed": "00:05:05.59",
+      "physicalAvailableGiBAtAdmission": 3.19,
+      "commitHeadroomGiBAtAdmission": 43.2
+    },
+    "diagnostic": {
+      "outcome": "cooperatively-canceled-progressed-not-complete",
+      "elapsedSeconds": 45.1720164,
+      "peakWorkingSetBytes": 81223680,
+      "progress": {
+        "attempts": 15815,
+        "sourceWork": 174915,
+        "acceptedWindows": 5111,
+        "refinedAttempts": 4967,
+        "requestedKeys": 64,
+        "refinementPasses": 1,
+        "clip": 0,
+        "window": [
+          1.2522583,
+          1.2525635
+        ],
+        "pendingSiblings": 4,
+        "stage": "destination",
+        "node": null,
+        "primitive": null,
+        "vertex": null,
+        "visitedVertices": 39865,
+        "declinedPositionBound": null,
+        "declinedNormalDegrees": null,
+        "declinedRawNormalLengthChange": null,
+        "nativePosition": null,
+        "nativeNormal": null,
+        "localMilliseconds": 0,
+        "geometryMilliseconds": 11245.1873,
+        "sourceMilliseconds": 3831.8909,
+        "destinationMilliseconds": 18941.5471,
+        "paletteMilliseconds": 3236.6838,
+        "otherMilliseconds": 206.579,
+        "lastRefusal": "Native geometry window exceeds its fixed allowance.",
+        "lastAcceptedClip": 0,
+        "lastAcceptedWindow": [
+          1.2519531,
+          1.2522583
+        ],
+        "lastRefusedClip": 0,
+        "lastRefusedWindow": [
+          1.2519531,
+          1.2525635
+        ],
+        "lastRefusedNode": null,
+        "lastRefusedVertex": null,
+        "lastRefusedBound": null,
+        "lastRefusedPositionBound": 0.0006697534363012659,
+        "lastRefusedNormalDegrees": 0.09391620366581027,
+        "lastRefusedRawNormalLengthChange": 0.2106797723974452,
+        "lastRefusedNativeNormal": {
+          "idealDirectionErrorDegrees": 0.09332633676135949,
+          "destinationArithmeticErrorDegrees": 0.0005898669044507695,
+          "maximumErrorDegrees": 0.09391620366581027,
+          "node": 2,
+          "primitive": 0,
+          "vertex": 0
+        }
+      },
+      "payload": [
+        {
+          "file": "AweMultitool.dll",
+          "sha256": "72e55001391413b5cd6a1595a011d86c701da119baa48834f725961acc4040f0"
+        },
+        {
+          "file": "AweMultitool.Tests.dll",
+          "sha256": "c08fd2109294c9de827a5c8f2f1ba538ed38fdb9832bcd5e7d33951b1d9c9a3e"
+        },
+        {
+          "file": "Slfx77.Multitool.Core.dll",
+          "sha256": "ce038f2dc4eeefc28f08f655ec625c08a51acf8ab03319250c2d985c09dce35f"
+        },
+        {
+          "file": "Slfx77.Multitool.Media.dll",
+          "sha256": "d24cee5d9384c45be5338c0c7189e4fb02bb40e2bc2245a8d54a11a5eef2d856"
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/build5.log",
+        "sha256": "b382987e0a2bec40f6d2e146a82291f9b83de975d03069f79c7b01521308738f"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/quadratic5/progress.json",
+        "sha256": "e0a9db47df30b147d5a126cbd2f44906d5d154acb2772ccef1e00bc3996b60dc"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/quadratic5/process.json",
+        "sha256": "0e8b3c43a72184f6060255cebc891d62a5ebcea7324b2ddc4847d854284cd1b0"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/quadratic5/diagnostic.log",
+        "sha256": "4a8fa5a9083c389c1f34843ce51edf78ce995c9649958af300cf6a22bd71e168"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/quadratic3/tests.xml",
+        "sha256": "07155e15aaa22709b8cb69c12f8d7670021230ce7213db1c6277dca9a3ae6271"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/quadratic3/tests.log",
+        "sha256": "891902366a66f65a2be0d77d47a213c49087b4ec2c80412d3f09d5873979da94"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/quadratic3/run.json",
+        "sha256": "7d5a567cacbcd11f5b98f63eb8a4890fe89fd483207571db4240ab7cce05bc4f"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/sparse1/tests.log",
+        "sha256": "1e319955d949009dcc7a645f595fc7d8adccd93b22d8d38d7df4cfad1ce9cdad"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/sparse1/run.json",
+        "sha256": "af598c5ce75479e192e0432d7a281e009e77815a9a46c2cedfedc9137ca54baf"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/sparse-3204/progress.json",
+        "sha256": "bba46c547c1e84c6db2381f1bea2c1c78a356f9df6ad417693d38087c3f89c7a"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/sparse-3204/process.json",
+        "sha256": "bc34d619dd0e9faffe47559d926417a5705112eed57874f8d3ff2f469ef0cc5d"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/sparse-3204/diagnostic.log",
+        "sha256": "014698cbc5bf154e139e01e945ff0963bfa7f1f0d6982bc0600fec66f0a2943f"
+      }
+    ],
+    "interpretation": "The unchanged quadratic120s regression passes in91.619s, including actual saved-file and forward/backward replay. The separate sparse-root120s regression still aborts with zero completed cases. Its45s diagnostic reaches approximately .1047s of2s after one refinement pass; last refused position .0014026 exceeds .0005, while normal .0003843 is below .1. Source-position and destination-position interval dependency is next; no normal-limit relaxation or test change. Retail-corpus throughput, full animation support and GUI acceptance remain open.",
+    "quadraticRegression": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "runnerSeconds": 91.619,
+      "caseSeconds": "89.465000",
+      "scope": "Unchanged source preparation, actual ModelExportOperation conversion, saved GLB readback, independent forward/backward replay, and retained compatibility projection. Original120s timeout and assertions preserved."
+    },
+    "sparseRootRegression": {
+      "outcome": "aborted-at-120-second-timeout",
+      "completed": 0,
+      "exitCode": 3,
+      "accepted": false
+    },
+    "sparseRootDiagnostic": {
+      "outcome": "cooperatively-canceled-position-bound-unresolved",
+      "elapsedSeconds": 45.1262616,
+      "peakWorkingSetBytes": 83320832,
+      "progress": {
+        "attempts": 14821,
+        "sourceWork": 189141,
+        "acceptedWindows": 4401,
+        "refinedAttempts": 4314,
+        "requestedKeys": 64,
+        "refinementPasses": 1,
+        "clip": 0,
+        "window": [
+          0.10469055,
+          0.10469055
+        ],
+        "pendingSiblings": 3,
+        "stage": "geometry",
+        "node": 2,
+        "primitive": 0,
+        "vertex": 1,
+        "visitedVertices": 39889,
+        "declinedPositionBound": null,
+        "declinedNormalDegrees": null,
+        "declinedRawNormalLengthChange": null,
+        "nativePosition": null,
+        "nativeNormal": {
+          "idealDirectionErrorDegrees": 8.373757447243484e-06,
+          "destinationArithmeticErrorDegrees": 0.00037550930312000463,
+          "maximumErrorDegrees": 0.00038388306056724817,
+          "node": 2,
+          "primitive": 0,
+          "vertex": 0
+        },
+        "localMilliseconds": 0,
+        "geometryMilliseconds": 14562.3092,
+        "sourceMilliseconds": 4646.1732,
+        "destinationMilliseconds": 20212.019,
+        "paletteMilliseconds": 3843.4426,
+        "otherMilliseconds": 331.0468,
+        "lastRefusal": "Native geometry window exceeds its fixed allowance.",
+        "lastAcceptedClip": 0,
+        "lastAcceptedWindow": [
+          0.10467148,
+          0.10467529
+        ],
+        "lastRefusedClip": 0,
+        "lastRefusedWindow": [
+          0.10467529,
+          0.10470581
+        ],
+        "lastRefusedNode": null,
+        "lastRefusedVertex": null,
+        "lastRefusedBound": null,
+        "lastRefusedPositionBound": 0.0014026018186586667,
+        "lastRefusedNormalDegrees": 0.0003843427423342864,
+        "lastRefusedRawNormalLengthChange": 5.96046432210784e-08,
+        "lastRefusedNativeNormal": {
+          "idealDirectionErrorDegrees": 8.514717747071579e-06,
+          "destinationArithmeticErrorDegrees": 0.0003758280245872148,
+          "maximumErrorDegrees": 0.0003843427423342864,
+          "node": 2,
+          "primitive": 0,
+          "vertex": 0
+        }
+      },
+      "payload": [
+        {
+          "file": "AweMultitool.dll",
+          "sha256": "72e55001391413b5cd6a1595a011d86c701da119baa48834f725961acc4040f0"
+        },
+        {
+          "file": "AweMultitool.Tests.dll",
+          "sha256": "c08fd2109294c9de827a5c8f2f1ba538ed38fdb9832bcd5e7d33951b1d9c9a3e"
+        },
+        {
+          "file": "Slfx77.Multitool.Core.dll",
+          "sha256": "ce038f2dc4eeefc28f08f655ec625c08a51acf8ab03319250c2d985c09dce35f"
+        },
+        {
+          "file": "Slfx77.Multitool.Media.dll",
+          "sha256": "d24cee5d9384c45be5338c0c7189e4fb02bb40e2bc2245a8d54a11a5eef2d856"
+        }
+      ]
+    }
   }
 }

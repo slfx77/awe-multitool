@@ -968,7 +968,7 @@
       "progress": null
     }
   },
-  "latestCandidate": "motionRuntimeImagesCandidate",
+  "latestCandidate": "deferredNormalCandidate",
   "motionRuntimeImagesCandidate": {
     "sparse120": {
       "runnerSeconds": 120.041,
@@ -1121,5 +1121,108 @@
       "errors": 0,
       "warnings": 563
     }
+  },
+  "deferredNormalCandidate": {
+    "applicationBaseCommit": "edd22670364200db1015fe0a861a2e3bdfe473cc",
+    "sharedCommit": "cee508393093b5f62c850bd708639ee1bd36c3aa",
+    "status": "static-sparse-and-quadratic-passed",
+    "change": "Allows one same-source full motion retry for a conservative first normal refusal after useful raw-position rejection. Original domain admission, thresholds, work limits and per-item publication policy remain.",
+    "build": {
+      "framework": "net10.0",
+      "warnings": 563,
+      "elapsed": "00:03:53.76",
+      "profile": "Full",
+      "changedFileDiagnostics": 0,
+      "errors": 0
+    },
+    "tests": {
+      "sparse": {
+        "receipt": "TestOutput/native-normal-adoption-20261005/sparse-deferred1/run.json",
+        "skipped": 0,
+        "caseSeconds": [
+          106.638
+        ],
+        "passed": 1,
+        "unchangedTimeoutSeconds": 120,
+        "failed": 0
+      },
+      "quadratic": {
+        "receipt": "TestOutput/native-normal-adoption-20261005/quadratic-deferred1/run.json",
+        "skipped": 0,
+        "caseSeconds": [
+          81.787
+        ],
+        "passed": 1,
+        "unchangedTimeoutSeconds": 120,
+        "failed": 0
+      },
+      "static": {
+        "receipt": "TestOutput/native-normal-adoption-20261005/static-deferred1/run.json",
+        "skipped": 0,
+        "caseSeconds": [
+          0.409,
+          0.942,
+          0.408,
+          0.009,
+          0.428,
+          0.089,
+          0.086,
+          0.027,
+          0.002
+        ],
+        "passed": 9,
+        "unchangedTimeoutSeconds": 120,
+        "failed": 0
+      }
+    },
+    "payload": [
+      {
+        "file": "AweMultitool.dll",
+        "sha256": "6baacf6277c8313f540f8f952d2378e009cd38e53544eb8cea0e31c95e0146f0"
+      },
+      {
+        "file": "AweMultitool.Tests.dll",
+        "sha256": "be29e8cb0582081e88c73dfe29e18bf59dc768d1abfe112aa95aa583e8d08512"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "sha256": "be4422bb3ad219bc22c8ee4b054cbcf59a667444cacdd4ee726d4addad2f175a"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "sha256": "9863295197d6ecd152c6cfd281d2a556593e1d099fdd1a43b8116d3eb2399ee6"
+      }
+    ],
+    "evidence": [
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/build10.log",
+        "sha256": "c3ce054191817decdee3f018614ea0447c9eb8e5d8e4f7ce8b835ef091f1e7d0"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/sparse-deferred1/tests.xml",
+        "sha256": "43737ec25385106c79d3c2d13bc79067b9b37b211f96a34e061dc1a1961284f5"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/sparse-deferred1/run.json",
+        "sha256": "571e92e75b71131e0bfe072e5c845e90e561a3cace2dabffec3ddf49f23cf653"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/quadratic-deferred1/tests.xml",
+        "sha256": "bbeec0e8e9c38e0b99df8f3f06236391c5257b5c88df49878330a67bf2931ed4"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/quadratic-deferred1/run.json",
+        "sha256": "fe0a15f240769584c73781a361647e12befb8c6c38dcce3dc4cc1ff48aed7154"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/static-deferred1/tests.xml",
+        "sha256": "c8a012e50ec75b0b05f7aec30273393d4e74571863d066ae1e061e30e1b4c3ca"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/static-deferred1/run.json",
+        "sha256": "e5f1964a564b81d1b0fc084abb12bb763b84111c595306c1eae39448c4f5feae"
+      }
+    ],
+    "interpretation": "Both previously incomplete native animation fixture paths now publish through the actual operation and pass independent saved-GLB forward/backward replay plus compatibility preparation. All nine static cases remain passing. Original120s test timeout and assertions unchanged; no additional45s diagnostic required. These synthetic fixture passes do not establish full retail animation, rendered export, GUI or release acceptance."
   }
 }

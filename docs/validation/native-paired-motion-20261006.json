@@ -1,0 +1,224 @@
+{
+  "schema": "consumer-comparison-v1",
+  "date": "2026-10-06",
+  "applicationHead": "308883f64e3797f89bc71f44887bfbd0229f9834",
+  "runtimeSource": "cf086303409333c2e9e05b0c525c5a51182a743f",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "workingSharedCandidate": "750f5dfc9b4e4da465672b040b30b56d8aca568f",
+  "build": {
+    "errors": 0,
+    "seconds": 289.51,
+    "log": "C:/dev/Multitool/AweMultitool/TestOutput/native-export-integration-20261005/build52.log",
+    "warnings": 563,
+    "profile": "Full Release"
+  },
+  "runtimeDlls": [
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+      "sha256": "21e9d6e01fb875de2ca4f02c36d782c12cb7886bdcfbb3997ba15dabedd812f1",
+      "bytes": 2235392
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+      "sha256": "34c65ef5cf4cc0a627e7ddd8f6da27f291cf1cb21678611dd2f58786bed2cd48",
+      "bytes": 2426880
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+      "sha256": "c5778efc446a411b46a80abbd20d7c64387dca383c431d277b623953a4794e2a",
+      "bytes": 1456640
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+      "sha256": "9afcd9e4c139813b7e58bd088d6f462ff2a033418cc5bb34b3f098286d48d278",
+      "bytes": 105984
+    }
+  ],
+  "sharedValidation": {
+    "failed": 0,
+    "skipped": 0,
+    "receipt": "Multitool.Shared/docs/validation/granny2-paired-motion-20261006.json",
+    "newCases": 19,
+    "passed": 440
+  },
+  "baseline": {
+    "peakWorkingSetBytes": 108761088,
+    "diagnostic": "Multitool.Shared/TestOutput/near-zero-position-20261006/normalized-component-late-1bd0/probe.json",
+    "shared": "1bd0e53d09a26f164cffbef21e56a0637350bb6d",
+    "seconds": 40.6639776
+  },
+  "candidate": {
+    "peakWorkingSetBytes": 108003328,
+    "completedWindows": 0,
+    "diagnostic": "Multitool.Shared/TestOutput/near-zero-position-20261006/paired-native-descent-750f/probe.json",
+    "stopReason": "twelve-window diagnostic limit",
+    "focusMode": "complete-and-last",
+    "normalDegreesLimit": 0.1,
+    "positionLimit": 0.0005,
+    "seconds": 43.0700326
+  },
+  "comparisons": [
+    {
+      "depth": 0,
+      "first": 0,
+      "last": 0.0004166667,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselinePosition": 0.000889550668216562,
+      "candidatePosition": 0.0007827953493426389,
+      "baselineVertex": 0,
+      "candidateVertex": 0,
+      "candidateNode": 42,
+      "candidateNormalDegrees": 0.0006567372916925172
+    },
+    {
+      "depth": 1,
+      "first": 0,
+      "last": 0.00020833335,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselinePosition": 0.0006226040290093955,
+      "candidatePosition": 0.0005502928305686722,
+      "baselineVertex": 0,
+      "candidateVertex": 0,
+      "candidateNode": 42,
+      "candidateNormalDegrees": 0.0005916204022019942
+    },
+    {
+      "depth": 2,
+      "first": 0,
+      "last": 0.00010416668,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselinePosition": 0.0005321434366764444,
+      "candidatePosition": 0.0005020748896393522,
+      "baselineVertex": 0,
+      "candidateVertex": 2,
+      "candidateNode": 42,
+      "candidateNormalDegrees": 0.0006929682372876873
+    },
+    {
+      "depth": 3,
+      "first": 0,
+      "last": 5.208334E-05,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselinePosition": 0.000502374721628877,
+      "candidatePosition": 0.0005437545920389978,
+      "baselineVertex": 0,
+      "candidateVertex": 37,
+      "candidateNode": 42,
+      "candidateNormalDegrees": 0.0006678628630180445
+    },
+    {
+      "depth": 4,
+      "first": 0,
+      "last": 2.604167E-05,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselinePosition": 0.0005209135233932525,
+      "candidatePosition": 0.0005361054673981384,
+      "baselineVertex": 2,
+      "candidateVertex": 37,
+      "candidateNode": 42,
+      "candidateNormalDegrees": 0.0006661207803313267
+    },
+    {
+      "depth": 5,
+      "first": 0,
+      "last": 1.3020835E-05,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselinePosition": 0.0005139732177382068,
+      "candidatePosition": 0.0005296851775785178,
+      "baselineVertex": 2,
+      "candidateVertex": 37,
+      "candidateNode": 42,
+      "candidateNormalDegrees": 0.000665253300724764
+    },
+    {
+      "depth": 6,
+      "first": 0,
+      "last": 6.5104173E-06,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselinePosition": 0.0005001762760215228,
+      "candidatePosition": 0.0005142783694070518,
+      "baselineVertex": 2,
+      "candidateVertex": 37,
+      "candidateNode": 42,
+      "candidateNormalDegrees": 0.0006602794958706937
+    },
+    {
+      "depth": 7,
+      "first": 0,
+      "last": 3.2552086E-06,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselinePosition": 0.0005121143224886777,
+      "candidatePosition": 0.0005132442964544633,
+      "baselineVertex": 3,
+      "candidateVertex": 37,
+      "candidateNode": 42,
+      "candidateNormalDegrees": 0.0006600650296967686
+    },
+    {
+      "depth": 8,
+      "first": 0,
+      "last": 1.6276043E-06,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselinePosition": 0.0005117268881437379,
+      "candidatePosition": 0.0005128117758071025,
+      "baselineVertex": 3,
+      "candidateVertex": 37,
+      "candidateNode": 42,
+      "candidateNormalDegrees": 0.0006599558699397009
+    },
+    {
+      "depth": 9,
+      "first": 0,
+      "last": 8.1380216E-07,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselinePosition": 0.0005115496924244694,
+      "candidatePosition": 0.0005126128839250889,
+      "baselineVertex": 3,
+      "candidateVertex": 37,
+      "candidateNode": 42,
+      "candidateNormalDegrees": 0.0006599017347202429
+    },
+    {
+      "depth": 10,
+      "first": 0,
+      "last": 4.0690108E-07,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselinePosition": 0.0005111711168456081,
+      "candidatePosition": 0.0005122264212065734,
+      "baselineVertex": 3,
+      "candidateVertex": 37,
+      "candidateNode": 42,
+      "candidateNormalDegrees": 0.0006596590672199226
+    },
+    {
+      "depth": 11,
+      "first": 0,
+      "last": 2.0345054E-07,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselinePosition": 0.0005437956213796199,
+      "candidatePosition": 0.0005135089063253774,
+      "baselineVertex": 88,
+      "candidateVertex": 101,
+      "candidateNode": 42,
+      "candidateNormalDegrees": 0.0006301684185235076
+    }
+  ],
+  "evidence": [
+    "Multitool.Shared/TestOutput/near-zero-position-20261006/paired-native-descent-750f/run.json",
+    "Multitool.Shared/TestOutput/near-zero-position-20261006/paired-native-750f-payload.json"
+  ],
+  "assessment": "All twelve complete-window verdicts remain declines. Selected first-failure bounds improve; later first-failing vertices mean these are partial-prefix measurements, not full-window maxima. Final-depth first failure moves from vertex88 to101. Original two repair batches/116keys and all input identities/caps/accuracy limits remain unchanged. One paired run is not a speedup benchmark. No unchanged full export retry, new native animated output, accepted pin adoption or release/GUI claim.",
+  "next": "Use final vertex101 source-frame and written hierarchy evidence to address the remaining native animated position floor; do not relax tolerances or repeat an unchanged full conversion."
+}

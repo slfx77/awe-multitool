@@ -6,10 +6,10 @@
     "acceptedPin": "703e34e6089a500eb846f3cd637383177f502b30",
     "acceptedCandidate": "repairPreflightCandidate",
     "accepted": "Full portable563/0 and Windows215/0; static9; sparse and quadratic native export/replay/seek pass with unchanged120s limits. Real Reporter native export remains incomplete.",
-    "latestTestedPin": "0fae107f82728cb1dd1dd246517755782dd59597",
-    "latestTestedCandidate": "signedLocalDefectCandidate",
-    "latestOutcome": "Full563/0; Reporter refuses initial vertex199, position bound0.0005026058708414 exceeds0.0005; no output. Candidate not adopted.",
-    "next": "Preserve a direct destination point image across hierarchy cuts, retaining separately accumulated descendant rounding and every original traversal guard. Existing checks and accuracy limits remain unchanged.",
+    "latestTestedPin": "8fd52929a10e0939282dadbd3cb678a44812f145",
+    "latestTestedCandidate": "destinationPathCandidate",
+    "latestOutcome": "Full563/0; original endpoint passes, then64 native sample requests and1repair precede refusal at t0.00020833335 vertex161: position bound0.0005059094854534485 exceeds0.0005. No output; candidate not adopted.",
+    "next": "Diagnose the winning hierarchy candidate at the exact repaired sample: current cut depth does not distinguish accumulated execution rounding from the completed destination image. No broader build or relaxed accuracy/timeout checks.",
     "legacyRootFields": "Original dated attempt below remains historical; newer named candidate records retain each successive execution."
   },
   "date": "2026-10-05",
@@ -2128,5 +2128,82 @@
       }
     ],
     "remaining": "Animation, static and Windows validation were not rerun after retail refusal. Candidate is not adopted; prior accepted consumer pin remains703e34e6."
+  },
+  "destinationPathCandidate": {
+    "sharedPin": "8fd52929a10e0939282dadbd3cb678a44812f145",
+    "application": "e9672318c23c8e27495913b5b81b7716bc1d68f3",
+    "status": "candidate-build-passed-repaired-sample-refused-not-adopted",
+    "acceptedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+    "build": {
+      "profile": "Full",
+      "warnings": 563,
+      "errors": 0,
+      "elapsed": "00:03:30.40",
+      "changedFileDiagnostics": 0,
+      "diagnosticScope": "SceneHierarchyPointComparison.cs; filename(line,column): warning/error matches only."
+    },
+    "retail": {
+      "outcome": "represented-repaired-sample-exceeds-position-bound",
+      "elapsedSeconds": 16.5588603,
+      "peakWorkingSetBytes": 126844928,
+      "sourceWork": 262507,
+      "attempts": 70,
+      "requestedKeys": 64,
+      "refinementPasses": 1,
+      "clip": 0,
+      "window": [
+        0.00020833335,
+        0.00020833335
+      ],
+      "node": 42,
+      "vertex": 161,
+      "positionBound": 0.0005059094854534485,
+      "positionLimit": 0.0005,
+      "exitCode": 1,
+      "watchdogKilled": false,
+      "cancellationRequested": false,
+      "publicationSucceeded": false,
+      "fidelityVerified": false,
+      "actualDisplacementMeasured": false,
+      "progress": "Clears the prior initial-key refusal and reaches one refinement pass with64 requested keys, then refuses an already represented sample at0.00020833335 seconds. This is a conservative bound at a different sample/vertex, not measured displacement, completed clip coverage or a performance comparison."
+    },
+    "payload": [
+      {
+        "file": "AweMultitool.dll",
+        "bytes": 2235392,
+        "sha256": "b66cde08003319491725f480c44db7404d97f997ba89eeb43abcff160ecefacb"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "bytes": 2381312,
+        "sha256": "001f4ee68583d31e0af82ed8f0ac76aa8790650ddfdb72b82db2d62bdba54e5c"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "bytes": 1448960,
+        "sha256": "4aa6b6705dae0b878a0fa340bdce73d90c2aea013b2432dc390d7a36276c5598"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.Processing.dll",
+        "bytes": 100352,
+        "sha256": "71b84817df3acd2166164f805c668740ea6caeee29589a05b98d0873a3087eac"
+      }
+    ],
+    "payloadVerification": "All four live AWE tests/AweMultitool.Tests/bin/Release/net10.0 DLL hashes and byte lengths match progress.json.",
+    "evidence": [
+      {
+        "path": "../AweMultitool/TestOutput/native-normal-adoption-20261005/build19.log",
+        "sha256": "101a41dc2f820533ee7f8519b323d3bdcfac57f1d056f0740cdb7121a1c884fd"
+      },
+      {
+        "path": "../AweMultitool/TestOutput/native-export-integration-20261005/retail-native-8fd52929/progress.json",
+        "sha256": "803212bd61c367b6e1b6ba72b92df61705543cc4dcf28693b546c362a5a0e469"
+      },
+      {
+        "path": "../AweMultitool/TestOutput/native-export-integration-20261005/retail-native-8fd52929/process.json",
+        "sha256": "7eaf47cb74b4a74f319a508121d5c47ffc5c2f9e3f6b88a53cc243037a2c3019"
+      }
+    ],
+    "remaining": "No other consumer checks were run after retail refusal; animation/static/Windows checks and saved-file verification are not claimed for this candidate."
   }
 }

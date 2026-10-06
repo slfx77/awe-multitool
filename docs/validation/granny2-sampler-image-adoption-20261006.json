@@ -1,0 +1,200 @@
+{
+  "schema": "consumer-component-validation-v1",
+  "date": "2026-10-06",
+  "status": "build-pass-retail-animation-incomplete",
+  "applicationHead": "63165cd81fd3b7fe63e2ea3662ae23da1b03cc63",
+  "applicationRuntime": "cf086303409333c2e9e05b0c525c5a51182a743f",
+  "sharedCandidate": "5337f5ba9898cc564d9d2e76d3a159dee83fb8c6",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "change": "Complete bounded PC24 sampler normalization images after original finite-domain admission, with unchanged native kernel, source grids, accuracy and work limits.",
+  "build": {
+    "profile": "Full Release",
+    "framework": "net10.0",
+    "log": "TestOutput/native-export-integration-20261005/build40.log",
+    "sha256": "148881acd3d54edecb2e4ee764fa24c67595cbd987fb78ea9e3ac0ed5a43aaf8",
+    "warnings": 563,
+    "errors": 0,
+    "seconds": 145.26,
+    "changedFileDiagnostics": []
+  },
+  "sharedChecks": {
+    "receipt": "../Multitool.Shared/docs/validation/granny2-sampler-images-20261006.json",
+    "focusedPassed": 268,
+    "testBraceWarningCleanupRerunPassed": 11,
+    "failed": 0,
+    "skipped": 0
+  },
+  "retail": {
+    "path": "TestOutput/native-export-integration-20261005/retail-native-5337f5ba",
+    "progressSha256": "8ed4a3608858954c0a8d822e2b7cd4315135d2dcd49af9ceebfb8d3dbcac07fb",
+    "processSha256": "c6eb54dc1e15e4454c9e4b3e71225bf7edda3a6f931425557ba402cd11f701aa",
+    "publicationSucceeded": false,
+    "fidelityVerified": false,
+    "watchdogKilled": false,
+    "cooperativeCancellationSeconds": 120,
+    "elapsedSeconds": 114.1351218,
+    "peakWorkingSetBytes": 103841792,
+    "failure": {
+      "type": "System.NotSupportedException",
+      "Message": "Source pose bounds exceed the aggregate work budget.",
+      "StackTrace": "   at Slfx77.Multitool.Core.Models.Export.SceneSourcePoseBounds.EncloseCore(ScenePoseEvaluator evaluator, Nullable`1 animationIndex, Single startSeconds, Single stopSeconds, Func`4 encloseOrdinaryLocal, Int32 maximumWorkItems, Action`1 chargeWork, CancellationToken cancellationToken) in C:\\dev\\Multitool\\AweMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Core\\Models\\Export\\SceneSourcePoseBounds.cs:line 160\r\n   at Slfx77.Multitool.Media.Models.ModelGltfGranny2StaticEvidence.MeasureWindowCore(ModelDocument derived, ModelGltfAnimationMap animationMap, Int32 sourceAnimation, Single first, Single last, Boolean stopAfterExceededAllowance, CancellationToken token) in C:\\dev\\Multitool\\AweMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Media\\Models\\ModelGltfGranny2StaticEvidence.cs:line 210\r\n   at Slfx77.Multitool.Media.Models.ModelGltfGranny2StaticEvidence.MeasureWindowAttempt(ModelDocument derived, ModelGltfAnimationMap animationMap, Int32 sourceAnimation, ValueTuple`2 window, Int32 pendingSiblings, Boolean stopAfterExceededAllowance, CancellationToken token) in C:\\dev\\Multitool\\AweMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Media\\Models\\ModelGltfGranny2StaticEvidence.cs:line 182\r\n   at Slfx77.Multitool.Media.Models.ModelGltfGranny2AnimationConversion.MeasureClip(ModelGlbPlan plan, ModelDocument derived, ModelGltfAnimationMap map, ModelGltfGranny2StaticEvidence context, ModelGltfGranny2NormalCorrection normals, Int32 clip, Int32 prepared, IReadOnlyList`1 nativeTracks, SortedSet`1 keys, IReadOnlyList`1 representedRequests, CancellationToken token) in C:\\dev\\Multitool\\AweMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Media\\Models\\ModelGltfGranny2AnimationConversion.cs:line 193\r\n   at Slfx77.Multitool.Media.Models.ModelGltfGranny2AnimationConversion.ApplyCore(ModelGlbPlan plan, ModelDocument derived, ModelGltfAnimationMap map, ModelGltfGranny2StaticEvidence context, CancellationToken token) in C:\\dev\\Multitool\\AweMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Media\\Models\\ModelGltfGranny2AnimationConversion.cs:line 68\r\n   at Slfx77.Multitool.Media.Models.ModelGltfGranny2AnimationConversion.Apply(ModelGlbPlan plan, ModelDocument derived, ModelGltfAnimationMap map, CancellationToken token) in C:\\dev\\Multitool\\AweMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Media\\Models\\ModelGltfGranny2AnimationConversion.cs:line 30\r\n   at Slfx77.Multitool.Media.Models.ModelGltfLowering.Apply(ModelGlbPlan plan, Int64 maximumImageWorkingBytes, CancellationToken token) in C:\\dev\\Multitool\\AweMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Media\\Models\\ModelGltfLowering.cs:line 73\r\n   at Slfx77.Multitool.Media.Models.ModelGlbWriter.WriteAsync(ModelWriteRequest request, CancellationToken cancellationToken) in C:\\dev\\Multitool\\AweMultitool\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Media\\Models\\ModelGlbWriter.cs:line 122\r\n   at AweMultitool.Core.Operations.ModelExportOperation.ExportNativeAsync(ModelExportRequest request, ModelPreviewPreparation prepared, ModelDocument scene, CancellationToken cancellationToken) in C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\Core\\Operations\\ModelExportOperation.cs:line 107\r\n   at AweMultitool.Core.Operations.ModelExportOperation.ExecuteCoreAsync(ModelExportRequest request, CancellationToken cancellationToken) in C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\Core\\Operations\\ModelExportOperation.cs:line 40\r\n   at Program.<Main>$(String[] args) in C:\\dev\\Multitool\\AweMultitool\\TestOutput\\native-export-integration-20261005\\retail-runner\\Program.cs:line 113",
+      "data": {
+        "Slfx77.Multitool.SceneBounds.ResourceFailure": true,
+        "Slfx77.Multitool.Media.Models.HierarchyProgress": {
+          "attempts": 750,
+          "sourceWork": 1048571,
+          "sourceWorkByStage": {
+            "partition": 13653,
+            "refinement": 97664,
+            "locals": 0,
+            "geometry": 589363,
+            "source": 100593,
+            "destination": 150726,
+            "palette": 74382,
+            "other": 22190
+          },
+          "acceptedWindows": 69,
+          "refinedAttempts": 104,
+          "requestedKeys": 116,
+          "refinementPasses": 2,
+          "clip": 0,
+          "window": [
+            1.7384803E-10,
+            1.7384803E-10
+          ],
+          "pendingSiblings": 35,
+          "stage": "source",
+          "node": null,
+          "primitive": null,
+          "vertex": null,
+          "visitedVertices": 542267,
+          "declinedPositionBound": null,
+          "declinedNormalDegrees": null,
+          "declinedRawNormalLengthChange": null,
+          "nativePosition": null,
+          "nativeNormal": null,
+          "localMilliseconds": 0,
+          "geometryMilliseconds": 90943.199,
+          "sourceMilliseconds": 663.9581,
+          "destinationMilliseconds": 14085.9359,
+          "paletteMilliseconds": 4617.8051,
+          "otherMilliseconds": 265.9278,
+          "lastRefusal": "GLB source geometry certification exceeds 1,048,576 aggregate source work items.",
+          "lastAcceptedClip": 0,
+          "lastAcceptedWindow": [
+            1.7384727E-10,
+            1.7384766E-10
+          ],
+          "lastRefusedClip": 0,
+          "lastRefusedWindow": [
+            1.7384766E-10,
+            1.7384841E-10
+          ],
+          "lastRefusedNode": null,
+          "lastRefusedVertex": null,
+          "lastRefusedBound": null,
+          "lastRefusedPositionBound": 0.0005179333078449047,
+          "lastRefusedNormalDegrees": 0.001681087542224057,
+          "lastRefusedRawNormalLengthChange": 0.00021201765671141629,
+          "lastRefusedNativeNormal": null
+        }
+      },
+      "inner": null
+    },
+    "metrics": {
+      "attempts": 750,
+      "sourceWork": 1048571,
+      "sourceWorkByStage": {
+        "partition": 13653,
+        "refinement": 97664,
+        "locals": 0,
+        "geometry": 589363,
+        "source": 100593,
+        "destination": 150726,
+        "palette": 74382,
+        "other": 22190
+      },
+      "acceptedWindows": 69,
+      "refinedAttempts": 104,
+      "requestedKeys": 116,
+      "refinementPasses": 2,
+      "clip": 0,
+      "window": [
+        1.7384803E-10,
+        1.7384803E-10
+      ],
+      "pendingSiblings": 35,
+      "stage": "source",
+      "node": null,
+      "primitive": null,
+      "vertex": null,
+      "visitedVertices": 542267,
+      "declinedPositionBound": null,
+      "declinedNormalDegrees": null,
+      "declinedRawNormalLengthChange": null,
+      "nativePosition": null,
+      "nativeNormal": null,
+      "localMilliseconds": 0,
+      "geometryMilliseconds": 90943.199,
+      "sourceMilliseconds": 663.9581,
+      "destinationMilliseconds": 14085.9359,
+      "paletteMilliseconds": 4617.8051,
+      "otherMilliseconds": 265.9278,
+      "lastRefusal": "GLB source geometry certification exceeds 1,048,576 aggregate source work items.",
+      "lastAcceptedClip": 0,
+      "lastAcceptedWindow": [
+        1.7384727E-10,
+        1.7384766E-10
+      ],
+      "lastRefusedClip": 0,
+      "lastRefusedWindow": [
+        1.7384766E-10,
+        1.7384841E-10
+      ],
+      "lastRefusedNode": null,
+      "lastRefusedVertex": null,
+      "lastRefusedBound": null,
+      "lastRefusedPositionBound": 0.0005179333078449047,
+      "lastRefusedNormalDegrees": 0.001681087542224057,
+      "lastRefusedRawNormalLengthChange": 0.00021201765671141629,
+      "lastRefusedNativeNormal": null
+    },
+    "runtimeDlls": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+        "bytes": 2235392,
+        "sha256": "86b187a9bce3b93e2a1d50a2b457a7d23913944243f03d8ede29f1713215bcc2"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+        "bytes": 2404864,
+        "sha256": "3d5d3648ce2958f64fa0fd464497474ffb22d167e041b7cf297ba19437ab0b5d"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+        "bytes": 1458176,
+        "sha256": "fb7ce605949f7fc941d63400f113f7b669c4b1b843f95234eeee15c07715fd85"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+        "bytes": 100352,
+        "sha256": "1ac8de24403f1daa491a046dcf8c1ed9b802fa5d7173719f2ff0256a8c7cfabb"
+      }
+    ],
+    "inputs": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\Models\\NewsReporter\\reporter_model.GR2",
+        "bytes": 83352,
+        "sha256": "5075c22256bb07187ac2fdbb7b12f9bd950a12b2bd79dfd029b06f034288aa28"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\Models\\NewsReporter\\reporter_idle1.GR2",
+        "bytes": 36925,
+        "sha256": "e4fa9174e0b83e9537cc04a4e9466e49d9dbb586c9e8187e59ce7acf59bde08d"
+      }
+    ]
+  },
+  "acceptance": "Actual consumer build and bounded original Reporter operation. Publication and full fidelity are separate; accepted pin unchanged. Blender, native GUI, broader corpus and full program acceptance remain open.",
+  "comparison": "Previous1c2e5e2d hit the same1048576 source-work limit at105.157s with482800 vertex visits and55 tiny accepted windows. Current5337f5ba hits it at114.135s with542267 visits and69 tiny accepted windows. The accepted extent remains near the beginning of the clip (1.7384766e-10s); this is not useful complete-clip coverage or an export-completion claim.",
+  "next": "Replay the exact failed window with the matching frozen payload and original116 requested keys/two repair batches, recovering the node/vertex erased by the terminal source-budget exception. Do not rerun the complete clip unchanged."
+}

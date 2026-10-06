@@ -898,5 +898,228 @@
       }
     ],
     "interpretation": "Source-component Taylor contraction passes233Core checks, plus9 corrected-fixture reruns. AWE quadratic unchanged regression still passes within120s. Sparse45s diagnostic reaches.1084/2s compared with prior.1047/2s; this is not a material throughput fix or a complete conversion. Position remains above.0005 and normal below.1. Shared-time derivative propagation through native worlds, skin and written transforms remains active. No GUI/render/release acceptance."
+  },
+  "motionComparisonCandidate": {
+    "interpretation": "Same-time position comparison advances sparse diagnostic to about .769 of 2 seconds, but neither complete animation acceptance passes. Quadratic now exceeds aggregate work because optional graphs are eagerly prepared. Keep old committed pin while making motion lazy and reusing qualified images for direction bounds. No new GUI/render/release claim.",
+    "sparse120": {
+      "completed": 0,
+      "outcome": "aborted-at-existing-120-second-timeout"
+    },
+    "build": {
+      "elapsed": "4:16.73",
+      "framework": "net10.0",
+      "warnings": 563,
+      "profile": "Full",
+      "errors": 0
+    },
+    "committedPin": "b5b4099a",
+    "consumerHead": "d0cab45",
+    "evidence": [
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/build8.log",
+        "sha256": "16644f42d89884a9d6ba9578d6fc9f4e33241b41f9d195a051f46b5ccabe5684"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/sparse-motion1/run.json",
+        "sha256": "a03638fa57c0985253641ed99efbfa4b3692071a81cb04485642d3cead0feab1"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/quadratic-motion1/run.json",
+        "sha256": "f4268d62a25d5528b902a9bcbdd00d9920429031bd07d2f083bef293c14167e6"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/quadratic-motion1/tests.xml",
+        "sha256": "0f6dfb84996bacbd38e2ed45f5d00ecc06264a7b76b1fbdcce2a8b0b735ea611"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/sparse-37affd94/progress.json",
+        "sha256": "79bac0af4943ced1c6597fd735511aaf08d0ec41aff2e1d0f47939a36affd649"
+      }
+    ],
+    "status": "build-passed-animation-regression-not-adopted",
+    "quadratic": {
+      "outcome": "failed-source-work-allowance",
+      "failed": 1,
+      "previousPassedSeconds": 96.338,
+      "seconds": 106.136
+    },
+    "sharedCommit": "37affd94a1f4c2c533fb7865b13dff5a52f70c41",
+    "sparse45": {
+      "elapsedSeconds": 45.1368663,
+      "payload": [
+        {
+          "file": "AweMultitool.dll",
+          "sha256": "c5ff3c7fb2446df5fa99f2332d4b10534a6769023023cdae6a1ff38c3eff8973"
+        },
+        {
+          "file": "AweMultitool.Tests.dll",
+          "sha256": "bbaffa09c71d90567265a5a97c853d3b2dda7c2bb30d99813229904b92a139c1"
+        },
+        {
+          "file": "Slfx77.Multitool.Core.dll",
+          "sha256": "0c4f8aee74cbef970cabddbbc3b7ccccc0edfbcc1c2c7663cce58a0cd1e05e3c"
+        },
+        {
+          "file": "Slfx77.Multitool.Media.dll",
+          "sha256": "66fca101577fd643bc575874b6b0ee4fbf6713c5f37fe7c667fd8788316a68d7"
+        }
+      ],
+      "outcome": "cooperatively-canceled",
+      "progress": null
+    }
+  },
+  "latestCandidate": "motionRuntimeImagesCandidate",
+  "motionRuntimeImagesCandidate": {
+    "sparse120": {
+      "runnerSeconds": 120.041,
+      "completed": 0,
+      "outcome": "aborted-at-existing-timeout"
+    },
+    "sparse45": {
+      "elapsedSeconds": 45.1179393,
+      "progress": {
+        "attempts": 13982,
+        "sourceWork": 345919,
+        "acceptedWindows": 2797,
+        "refinedAttempts": 2544,
+        "requestedKeys": 64,
+        "refinementPasses": 1,
+        "clip": 0,
+        "window": [
+          0.74316406,
+          0.74365234
+        ],
+        "pendingSiblings": 2,
+        "stage": "destination",
+        "node": null,
+        "primitive": null,
+        "vertex": null,
+        "visitedVertices": 31444,
+        "declinedPositionBound": 0.0021854359448754894,
+        "declinedNormalDegrees": 0.0006151543146447735,
+        "declinedRawNormalLengthChange": 5.96046432210784E-08,
+        "nativePosition": null,
+        "nativeNormal": {
+          "idealDirectionErrorDegrees": 8.126122887186045E-05,
+          "destinationArithmeticErrorDegrees": 0.0005338930857729129,
+          "maximumErrorDegrees": 0.0006151543146447735,
+          "node": 2,
+          "primitive": 0,
+          "vertex": 0
+        },
+        "localMilliseconds": 0,
+        "geometryMilliseconds": 14252.9135,
+        "sourceMilliseconds": 3122.8509,
+        "destinationMilliseconds": 22379.3495,
+        "paletteMilliseconds": 3628.9354,
+        "otherMilliseconds": 280.1899,
+        "lastRefusal": "Direction transport cannot prove a finite nonzero vector and invariant determinant; narrow the parameter window or retain the diagnostic.",
+        "lastAcceptedClip": 0,
+        "lastAcceptedWindow": [
+          0.7426758,
+          0.74316406
+        ],
+        "lastRefusedClip": 0,
+        "lastRefusedWindow": [
+          0.74316406,
+          0.7441406
+        ],
+        "lastRefusedNode": null,
+        "lastRefusedVertex": null,
+        "lastRefusedBound": null,
+        "lastRefusedPositionBound": null,
+        "lastRefusedNormalDegrees": null,
+        "lastRefusedRawNormalLengthChange": null,
+        "lastRefusedNativeNormal": null
+      },
+      "peakWorkingSetBytes": 84287488,
+      "outcome": "cooperatively-canceled"
+    },
+    "payload": [
+      {
+        "file": "AweMultitool.dll",
+        "sha256": "7a2677d63d97b9c24fd14b64efb3cb76c6b5fcb399ce0f69464e1cdac57369af"
+      },
+      {
+        "file": "AweMultitool.Tests.dll",
+        "sha256": "0e5a574bb558c7577e374b3efb1b3355ca330cee494c8528df1a7cdf4bed8de7"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "sha256": "751e6d73b3103eba2ab90bacd59236225bc1409772ef25d4b6f7af5c4d142680"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "sha256": "237484dc2c9025edca1818bf90decd04a0cf93711fe1e902187913605b742ebf"
+      }
+    ],
+    "applicationBaseCommit": "d0cab45a5b380d13a0ed68faf1b8e48914010406",
+    "status": "static-and-quadratic-passed-sparse-incomplete",
+    "interpretation": "Restores the preceding quadratic pass after37affd94 work regression. Sparse remains incomplete near .743/2s in45 seconds; the latest refusal still concerns finite nonzero direction/invariant determinant. This pin preserves the static/previous quadratic gates; it does not complete sparse, real-corpus animation, GUI, rendered export or release acceptance. Fixed limits, tests, source arithmetic and successful-output policy unchanged.",
+    "evidence": [
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/build9.log",
+        "sha256": "72a245ab1cd875ee6f8b80a5c3788e69fc45d34a81b481883d42fd466f2d225c"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/static-motion2/tests.xml",
+        "sha256": "9d2f0447941814a86e5d569fa3cb9b9d487bb6492b72a77be8c78912816ad556"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/static-motion2/run.json",
+        "sha256": "b5f7f8aa19e69bce8c8f6b8cd8b2a0bd5f5d0c8239eba34329ac7cdbb0c702b7"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/quadratic-motion2/tests.xml",
+        "sha256": "fd9bb3f67ddbd02fe0a07412c99e414f8b4121074531f965f458253e0755b577"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/quadratic-motion2/run.json",
+        "sha256": "cfbf5cf3d61e015b4ae4c119a2d1033cae3c4bddd46258afbe983d99962647ac"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/sparse-motion2/run.json",
+        "sha256": "75fc129440b277d9f8b137488fd365daa4507b3c9e361783c5d446add120425f"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/sparse-1e2cd790/progress.json",
+        "sha256": "a7172f97b5460915c58056efc05ae3352afa2c2fe37bac52c18b786aa59537ef"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/sparse-1e2cd790/process.json",
+        "sha256": "933ea3430fbb8b50884a1a3893f8a2561c70a097f10c77aa1b2dec30ec634dbd"
+      }
+    ],
+    "sharedCommit": "1e2cd790064d739c3929450398191d7f5d25fc70",
+    "static": {
+      "passed": 9,
+      "failed": 0,
+      "runnerSeconds": 4.968,
+      "skipped": 0
+    },
+    "quadratic": {
+      "validates": [
+        "actual operation publication",
+        "saved GLB readback",
+        "independent forward/backward source expectations",
+        "seek/replay",
+        "retained compatibility preparation"
+      ],
+      "runnerSeconds": 83.819,
+      "caseSeconds": 82.138,
+      "failed": 0,
+      "skipped": 0,
+      "unchangedTimeoutSeconds": 120,
+      "passed": 1
+    },
+    "build": {
+      "profile": "Full",
+      "framework": "net10.0",
+      "physicalAvailableGiB": 3.15,
+      "elapsed": "00:04:59.52",
+      "commitHeadroomGiB": 52.42,
+      "errors": 0,
+      "warnings": 563
+    }
   }
 }

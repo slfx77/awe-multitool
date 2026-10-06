@@ -1,0 +1,88 @@
+{
+  "schema": "consumer-component-validation-v1",
+  "date": "2026-10-05",
+  "status": "static-adoption-passed-animated-conversion-incomplete",
+  "applicationBaseCommit": "7cc38b71b1209acdd67d3c727d9596384f7d7b58",
+  "sharedPin": "4510b4d84261723d3b8c2ef3d2a87a1dd5c0807d",
+  "scope": "Destination-only common-single-joint Granny normal correction through the existing ModelExportOperation; original source and fixture expectations unchanged.",
+  "build": {
+    "configuration": "Release",
+    "framework": "net10.0",
+    "analyzerProfile": "Full",
+    "isolated": true,
+    "maxNodes": 1,
+    "warnings": 563,
+    "errors": 0,
+    "elapsed": "00:03:09.60",
+    "physicalAvailableGiBAtAdmission": 3.32,
+    "commitHeadroomGiBAtAdmission": 63.16
+  },
+  "validation": {
+    "staticAppearance": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 4.818
+    },
+    "quadraticAnimation": {
+      "outcome": "aborted-at-120-second-timeout",
+      "completed": 0,
+      "exitCode": 3,
+      "accepted": false
+    },
+    "sharedComponent": {
+      "passed": 77,
+      "receipt": "../Multitool.Shared/docs/validation/native-normal-correction-20261005.json"
+    }
+  },
+  "evidence": [
+    {
+      "path": "TestOutput/native-normal-adoption-20261005/build1.log",
+      "sha256": "400b5a7476df549c049f71d60972725e1d1d08bc3d79ad6e8807ed09410b6a05"
+    },
+    {
+      "path": "TestOutput/native-normal-adoption-20261005/static1/tests.xml",
+      "sha256": "78a07670a4db35b7127ebffa0492499577a333d9c87f39bf51d088ee8e335776"
+    },
+    {
+      "path": "TestOutput/native-normal-adoption-20261005/static1/tests.log",
+      "sha256": "032b981240ecdb706df7dc2d6645afdb37dd7e64e53dcb5fa4c2c390c815c3d2"
+    },
+    {
+      "path": "TestOutput/native-normal-adoption-20261005/static1/run.json",
+      "sha256": "78a90a9e74309de9265190fe4fd0b1d136caf46ab6bc5b55a90bb7695b00de69"
+    },
+    {
+      "path": "TestOutput/native-normal-adoption-20261005/quadratic1/tests.log",
+      "sha256": "963df7c0cbc12643fc958632a4c644b111d1255b68df60f4d91ac70e31c3f05a"
+    },
+    {
+      "path": "TestOutput/native-normal-adoption-20261005/quadratic1/run.json",
+      "sha256": "d5208101baf4d5c6687b1d0323d8b5dfbff54f817e9961359b492be76d94325a"
+    }
+  ],
+  "payload": [
+    {
+      "path": "tests/AweMultitool.Tests/bin/Release/net10.0/AweMultitool.dll",
+      "sha256": "ab5959b01d03e6142d6fcc83f301f22cdcf6d4f3893aafe0ab13b2f0cbaa968f"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/bin/Release/net10.0/AweMultitool.Tests.dll",
+      "sha256": "d84a519def565be680b752e876df038661ad39da14acf8ef7ab814b97356b3a6"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/bin/Release/net10.0/Slfx77.Multitool.Core.dll",
+      "sha256": "c0e6d9149668e081c75f04659ff38b618c08a01f98ef8ecac4eaf0b07e7ad678"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/bin/Release/net10.0/Slfx77.Multitool.Media.dll",
+      "sha256": "b9cce7a4c258e7493fbedca2140f403803dc764609d20cc4aff3c59c80b51535"
+    }
+  ],
+  "remaining": [
+    "Animated quadratic and sparse-root exports are incomplete; timeout is not accepted conversion.",
+    "General multi-joint normal correction and production corpus/rendered readback remain open.",
+    "This pin has a portable build; Windows GUI build/interaction remains to be checked.",
+    "No new visual or full-program completion claim."
+  ]
+}

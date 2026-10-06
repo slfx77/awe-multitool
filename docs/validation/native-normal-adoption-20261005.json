@@ -1,5 +1,17 @@
 {
   "schema": "consumer-component-validation-v1",
+  "current": {
+    "date": "2026-10-06",
+    "applicationRuntime": "cf086303409333c2e9e05b0c525c5a51182a743f",
+    "acceptedPin": "cee508393093b5f62c850bd708639ee1bd36c3aa",
+    "acceptedCandidate": "deferredNormalCandidate",
+    "accepted": "Full portable/Windows build,static9,sparse106.638s,quadratic81.787s; native retail still incomplete",
+    "latestTestedPin": "58b7db644a8044592cc9856f47c17bbf14b89b5d",
+    "latestTestedCandidate": "intervalRefinementCandidate",
+    "latestOutcome": "Full563/0; sparse120s aborted; real native export fails aggregate source-work46.4197194s; not adopted.",
+    "next": "Validate canonical immutable emitted-key sharing, then unchanged actual consumer checks; accepted pin remains cee50839.",
+    "legacyRootFields": "Original dated attempt below remains historical; newer named candidate records retain each successive execution."
+  },
   "date": "2026-10-05",
   "status": "static-and-quadratic-adoption-passed-sparse-root-conversion-incomplete",
   "applicationBaseCommit": "7cc38b71b1209acdd67d3c727d9596384f7d7b58",
@@ -1235,5 +1247,200 @@
       "sha256": "e12c1363a984771e9ad3ba0ac39b59d4dc072b349e1bca505f2d42db51a3edc3",
       "scope": "Actual Windows GUI project builds; native offscreen capture tested separately. Does not establish interactive GUI acceptance."
     }
+  },
+  "nativeKeyRetentionCandidate": {
+    "commit": "646528853e5a784b49e2d94be4b2b6ca85f7abc6",
+    "build": {
+      "errors": 0,
+      "log": "AweMultitool/TestOutput/native-normal-adoption-20261005/build11.log",
+      "warnings": 563,
+      "elapsed": "00:04:16.30",
+      "profile": "Full"
+    },
+    "sparse": {
+      "failure": "Aggregate source-work exhaustion in normal correction WithClip",
+      "previousCaseSeconds": 106.638,
+      "passed": 0,
+      "unchangedTimeoutSeconds": 120,
+      "receipt": "AweMultitool/TestOutput/native-normal-adoption-20261005/sparse-native-keys1/run.json",
+      "caseSeconds": 71.849,
+      "failed": 1,
+      "previousPassed": true
+    },
+    "quadratic": "Not rerun after sparse regression; no new pass claimed.",
+    "retail": {
+      "published": false,
+      "elapsedSeconds": 53.4657386,
+      "peakWorkingSetBytes": 147689472,
+      "progress": {
+        "attempts": 267,
+        "sourceWork": 1048576,
+        "acceptedWindows": 1,
+        "refinedAttempts": 0,
+        "requestedKeys": 256,
+        "refinementPasses": 4,
+        "clip": 0,
+        "window": null,
+        "pendingSiblings": 0,
+        "stage": "partition",
+        "node": null,
+        "primitive": null,
+        "vertex": null,
+        "visitedVertices": 47937,
+        "declinedPositionBound": null,
+        "declinedNormalDegrees": null,
+        "declinedRawNormalLengthChange": null,
+        "nativePosition": null,
+        "nativeNormal": null,
+        "localMilliseconds": 0,
+        "geometryMilliseconds": 21338.0757,
+        "sourceMilliseconds": 518.1736,
+        "destinationMilliseconds": 5559.1709,
+        "paletteMilliseconds": 1684.0617,
+        "otherMilliseconds": 11759.7491,
+        "lastRefusal": null,
+        "lastAcceptedClip": -1,
+        "lastAcceptedWindow": null,
+        "lastRefusedClip": null,
+        "lastRefusedWindow": null,
+        "lastRefusedNode": null,
+        "lastRefusedVertex": null,
+        "lastRefusedBound": null,
+        "lastRefusedPositionBound": null,
+        "lastRefusedNormalDegrees": null,
+        "lastRefusedRawNormalLengthChange": null,
+        "lastRefusedNativeNormal": null
+      },
+      "receipt": "AweMultitool/TestOutput/native-export-integration-20261005/retail-native-64652885/progress.json",
+      "failure": "GLB source geometry certification exceeds 1,048,576 aggregate source work items."
+    },
+    "next": "Target native resampling around failed key neighborhoods, preserve all original/native/selector keys, and regenerate factors under unchanged limits; complete consumer evidence remains required."
+  },
+  "localRefinementCandidate": {
+    "sharedReceipt": "../Multitool.Shared/docs/validation/granny2-local-refinement-20261005.json",
+    "build": {
+      "admittedPhysicalGiB": 1.69,
+      "warnings": 563,
+      "candidatePin": "6d0fa80fbca63a3baac1b23b3220e7e214b7c38f",
+      "elapsed": "00:04:42.17",
+      "note": "Build verifies the final exact-time annotation. No new consumer runtime pass or pin adoption yet.",
+      "profile": "Full",
+      "errors": 0,
+      "log": "AweMultitool/TestOutput/native-normal-adoption-20261005/build12.log",
+      "changedFileWarnings": 0,
+      "sha256": "f9278e9e6f2e9c1fe585b8f343b0de309a4d569d05108837bcb42b6b006a71ed",
+      "admittedCurrentCommitHeadroomGiB": 52.08,
+      "applicationCommit": "cf086303409333c2e9e05b0c525c5a51182a743f"
+    },
+    "tests": {
+      "quadratic": "Not rerun after sparse failure.",
+      "retail": {
+        "receipt": "AweMultitool/TestOutput/native-export-integration-20261005/retail-native-6d0fa80f/progress.json",
+        "progress": {
+          "attempts": 263,
+          "sourceWork": 1048576,
+          "sourceWorkByStage": {
+            "partition": 310934,
+            "refinement": 411863,
+            "locals": 0,
+            "geometry": 217121,
+            "source": 45553,
+            "destination": 0,
+            "palette": 0,
+            "other": 63105
+          },
+          "acceptedWindows": 1,
+          "refinedAttempts": 0,
+          "requestedKeys": 256,
+          "refinementPasses": 4,
+          "clip": 0,
+          "window": null,
+          "pendingSiblings": 0,
+          "stage": "partition",
+          "node": null,
+          "primitive": null,
+          "vertex": null,
+          "visitedVertices": 42470,
+          "declinedPositionBound": null,
+          "declinedNormalDegrees": null,
+          "declinedRawNormalLengthChange": null,
+          "nativePosition": null,
+          "nativeNormal": null,
+          "localMilliseconds": 0,
+          "geometryMilliseconds": 20210.0946,
+          "sourceMilliseconds": 283.3839,
+          "destinationMilliseconds": 4838.3378,
+          "paletteMilliseconds": 1782.9279,
+          "otherMilliseconds": 10992.2935,
+          "lastRefusal": null,
+          "lastAcceptedClip": -1,
+          "lastAcceptedWindow": null,
+          "lastRefusedClip": null,
+          "lastRefusedWindow": null,
+          "lastRefusedNode": null,
+          "lastRefusedVertex": null,
+          "lastRefusedBound": null,
+          "lastRefusedPositionBound": null,
+          "lastRefusedNormalDegrees": null,
+          "lastRefusedRawNormalLengthChange": null,
+          "lastRefusedNativeNormal": null
+        },
+        "peakWorkingSetBytes": 137629696,
+        "elapsedSeconds": 45.4394154,
+        "failure": "GLB source geometry certification exceeds 1,048,576 aggregate source work items.",
+        "published": false
+      },
+      "sparse": {
+        "receipt": "AweMultitool/TestOutput/native-normal-adoption-20261005/sparse-local-keys1/run.json",
+        "passed": 0,
+        "failed": 1,
+        "unchangedTimeoutSeconds": 120,
+        "failure": "Aggregate source work in normal-correction sample regeneration",
+        "runnerSeconds": 43.044,
+        "caseSeconds": 41.246
+      }
+    },
+    "pin": "6d0fa80fbca63a3baac1b23b3220e7e214b7c38f",
+    "accepted": false
+  },
+  "intervalRefinementCandidate": {
+    "sharedPin": "58b7db644a8044592cc9856f47c17bbf14b89b5d",
+    "status": "not-adopted",
+    "build": {
+      "profile": "Full",
+      "warnings": 563,
+      "errors": 0,
+      "elapsed": "00:04:56.02",
+      "log": "TestOutput/native-normal-adoption-20261005/build13.log"
+    },
+    "sparse": {
+      "outcome": "aborted-at-unchanged-120-second-limit",
+      "exitCode": 3,
+      "completed": 0,
+      "junitCancelledCaseSeconds": 118.212,
+      "report": "TestOutput/native-normal-adoption-20261005/sparse-interval-keys1/tests.xml"
+    },
+    "retail": {
+      "outcome": "aggregate-source-work-exhausted",
+      "published": false,
+      "elapsedSeconds": 46.4197194,
+      "peakWorkingSetBytes": 140140544,
+      "sourceWork": 1048576,
+      "sourceWorkByStage": {
+        "partition": 333856,
+        "refinement": 388941,
+        "locals": 0,
+        "geometry": 217121,
+        "source": 45553,
+        "destination": 0,
+        "palette": 0,
+        "other": 63105
+      },
+      "requestedKeys": 256,
+      "refinementPasses": 4,
+      "report": "TestOutput/native-export-integration-20261005/retail-native-58b7db64/progress.json"
+    },
+    "quadratic": "Not rerun after sparse regression",
+    "next": "Validate canonical immutable emitted-key sharing, then unchanged actual consumer checks; accepted pin remains cee50839."
   }
 }

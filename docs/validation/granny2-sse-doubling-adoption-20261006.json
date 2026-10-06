@@ -1,0 +1,78 @@
+{
+  "schema": "consumer-validation-v1",
+  "date": "2026-10-06",
+  "applicationHead": "b280089f5839d6c72548e549dfd7e516c0e54a1d",
+  "runtimeCheckpoint": "cf086303409333c2e9e05b0c525c5a51182a743f",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "candidateSharedPin": "30a3b4595fd4da73ad4d2e90310968b12cee177f",
+  "status": "candidate-build-pass-selected-retail-bound-unchanged",
+  "build": {
+    "log": "C:/dev/Multitool/AweMultitool/TestOutput/native-export-integration-20261005/build47.log",
+    "sha256": "fd7f767a96ebeacec1a4785341da3f12f2585a52d0e323b0d5a4698acd43bbcb",
+    "profile": "Full Release",
+    "warnings": 563,
+    "errors": 0,
+    "seconds": 165.34
+  },
+  "runtimeDlls": [
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+      "bytes": 2235392,
+      "sha256": "0ad4a4a221a6df519ff5e4d414fa8d94a965a7234c05b3adfdf460812be6cc0d"
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+      "bytes": 2409472,
+      "sha256": "0ad67cdc730f7261941d8e88e0ab6a25c933733ef457f827aac1de69a8f7a4b6"
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+      "bytes": 1456640,
+      "sha256": "5cb15fb9a5fbdb2041bb1f005dc246667f0bc1c6ff3cfe0c13081527f059c8f5"
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+      "bytes": 100352,
+      "sha256": "481eb53089f12b68c8ec4e21768a6a299bc2d18f963df513a2fa511077b06af1"
+    }
+  ],
+  "boundedNative": {
+    "peakBytes": 96059392,
+    "newNativeOutput": false,
+    "performanceClaim": "No performance improvement established by these single runs.",
+    "requiredBound": 0.0005,
+    "sourceWork": 2395,
+    "seconds": 27.6822154,
+    "previousSelectedBound": 0.0006239690072778793,
+    "verdict": "finite-decline",
+    "selectedBound": 0.0006239690072778793,
+    "optionalMotionBound": 0.0006359442465367991,
+    "previousOptionalMotionBound": 0.0006359546226037689,
+    "window": [
+      0,
+      0.00020833335
+    ]
+  },
+  "evidence": [
+    {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\near-zero-position-20261006\\sse-doubling-30a3-payload.json",
+      "sha256": "60cc39862bad73821b1770e1636ef498bd409e14d4fbd02d36647dd356b21a94"
+    },
+    {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\near-zero-position-20261006\\sse-doubling-window-30a3\\probe.json",
+      "sha256": "e349b2f81171a0bca350ec6202575a75d26a5f7c8299cdc50b4692e65529faac"
+    },
+    {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\docs\\validation\\granny2-sse-doubling-20261006.json",
+      "sha256": "575d0b3bd800d30fda043fef17db6182fe6af980ea08c831827154deeab86eb1"
+    }
+  ],
+  "acceptance": {
+    "nativeAnimatedRetailOutput": false,
+    "candidateCompiled": true,
+    "gui": false,
+    "release": false,
+    "pinAdopted": false
+  },
+  "next": "Keep native Reporter fidelity incomplete; correct shared processing memory admission to use current Windows commit headroom plus a physical floor, then attempt production static Blender export independently."
+}

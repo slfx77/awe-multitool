@@ -1,0 +1,99 @@
+{
+  "schema": "consumer-component-validation-v1",
+  "date": "2026-10-06",
+  "status": "build-pass-retail-native-animation-incomplete",
+  "applicationHead": "0004f96acd9a560305bb8854447fb0355ab484c8",
+  "applicationRuntime": "cf086303409333c2e9e05b0c525c5a51182a743f",
+  "sharedCandidate": "e0538d879ac15a374c02dec46f026c1d23eccd1a",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "build": {
+    "profile": "Full",
+    "framework": "net10.0",
+    "log": "TestOutput/native-normal-adoption-20261005/build31.log",
+    "warnings": 563,
+    "errors": 0,
+    "seconds": 178.85
+  },
+  "sharedComponent": {
+    "receipt": "../Multitool.Shared/docs/validation/taylor-store-runtime-image-20261006.json",
+    "passed": 176,
+    "failed": 0,
+    "skipped": 0
+  },
+  "retail": {
+    "path": "TestOutput/native-export-integration-20261005/retail-native-e0538d87",
+    "publicationSucceeded": false,
+    "watchdogKilled": false,
+    "cooperativeCancellationSeconds": 120,
+    "elapsedSeconds": 121.4294725,
+    "peakWorkingSetBytes": 103051264,
+    "runtimeDlls": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+        "bytes": 2235392,
+        "sha256": "a42b86f383f8fb08f090c7dae2f0b4f85346a78320c0aa7201095d3e1910924d"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+        "bytes": 2392576,
+        "sha256": "5ea1a4b9480f8216506d31b779cf0eb97e1beab3fd4167099ea49846cdf9584c"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+        "bytes": 1455104,
+        "sha256": "091cc8c3413bb6477281fa3383782e869f1a2f62c1130b83a20fbf69867b0ad7"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+        "bytes": 100352,
+        "sha256": "ff5f8ac99f023326e50189719c2d6013d49c1c90118dd666e6f4fab17c9c0520"
+      }
+    ],
+    "inputs": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\Models\\NewsReporter\\reporter_model.GR2",
+        "bytes": 83352,
+        "sha256": "5075c22256bb07187ac2fdbb7b12f9bd950a12b2bd79dfd029b06f034288aa28"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\Models\\NewsReporter\\reporter_idle1.GR2",
+        "bytes": 36925,
+        "sha256": "e4fa9174e0b83e9537cc04a4e9466e49d9dbb586c9e8187e59ce7acf59bde08d"
+      }
+    ],
+    "metrics": {
+      "attempts": 480,
+      "acceptedWindows": 14,
+      "refinementPasses": 2,
+      "requestedKeys": 116,
+      "lastAcceptedWindow": [
+        2.4836785E-11,
+        2.4838302E-11
+      ],
+      "lastRefusedWindow": [
+        2.4835271E-11,
+        2.4835273E-11
+      ],
+      "lastRefusedNode": 42,
+      "lastRefusedVertex": 149,
+      "lastRefusedPositionBound": 0.0017386122680494358,
+      "lastRefusedNormalDegrees": 0.001681293977584962
+    }
+  },
+  "evidence": [
+    {
+      "path": "TestOutput/native-normal-adoption-20261005/build31.log",
+      "sha256": "0cb3c373719935d4cf15edc1ec545ef4483dce305adb3ec7181e3c72ed4cb8ec"
+    },
+    {
+      "path": "TestOutput/native-export-integration-20261005/retail-native-e0538d87/progress.json",
+      "sha256": "4145494f94f475bae521cc455ce5cc762f99196d54911a9bf72d5ae2d88ac747"
+    },
+    {
+      "path": "TestOutput/native-export-integration-20261005/retail-native-e0538d87/process.json",
+      "sha256": "d8feb87a22d6c8470335c465f670a981f2bf859164e68f20b532a9e4bce2650f"
+    }
+  ],
+  "conclusion": "Float32 stored-image contraction is tested, but real Reporter still cancels without a native file. No speedup, output-size or animation-completion claim.",
+  "next": "Inspect generic PC24 arithmetic error before the store; retain existing complete-domain admission and original exponent range. Actual same-payload motion terms are linked from Shared receipt."
+}

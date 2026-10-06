@@ -6,10 +6,10 @@
     "acceptedPin": "703e34e6089a500eb846f3cd637383177f502b30",
     "acceptedCandidate": "repairPreflightCandidate",
     "accepted": "Full portable563/0 and Windows215/0; static9; sparse and quadratic native export/replay/seek pass with unchanged120s limits. Real Reporter native export remains incomplete.",
-    "latestTestedPin": "d65cc523750612622a9ec4a64fc0caedc9597e9e",
-    "latestTestedCandidate": "storedProductCandidate",
-    "latestOutcome": "Full 563/0; stored-product candidate reduces the same repaired-sample position bound from 0.0005059094854534485 to 0.0005031278978741897, still above 0.0005 at t0.00020833335/node42/vertex161. Work remains262507/70 attempts/64 keys/1 repair; no output, cancellation or watchdog. Accepted703e34e6 retained.",
-    "next": "Select the next bounded numerical refinement from the preserved refusal attribution, retaining the complete original proof, accuracy limits and work/timeout budgets. Consumer adoption remains pending; this numerical run excludes the separate image-payload component.",
+    "latestTestedPin": "ace259f2bb0a6bbf55c54ee0b6e8b9a398d286c4",
+    "latestTestedCandidate": "signedDotCandidate",
+    "latestOutcome": "Full 563/0; signed-dot candidate slightly reduces the same repaired-sample bound from 0.0005031278978741897 to 0.0005030968122623574, still above 0.0005 at t0.00020833335/node42/vertex161. Work remains 262507, 70 attempts, 64 keys and 1 repair; no output, cancellation or watchdog. Accepted703e34e6 retained.",
+    "next": "The next bounded numerical direction remains under review against the preserved refusal attribution. Keep the complete original proof, accuracy limits and work/timeout budgets; adoption remains pending.",
     "legacyRootFields": "Original dated attempt below remains historical; newer named candidate records retain each successive execution."
   },
   "date": "2026-10-05",
@@ -2577,5 +2577,130 @@
     ],
     "remaining": "No animation/static/Windows rerun, saved-file verification or Blender preview follows this refusal. Accepted pin703e34e6 remains; candidate d65cc523 is not adopted.",
     "sharedReceipt": "../Multitool.Shared/docs/validation/granny2-stored-products-20261006.json"
+  },
+  "signedDotCandidate": {
+    "sharedPin": "ace259f2bb0a6bbf55c54ee0b6e8b9a398d286c4",
+    "application": "592fb85fa8b9e40f3815345c8b6a7a33f997bc8a",
+    "status": "candidate-build-passed-smaller-retail-bound-still-refused-not-adopted",
+    "acceptedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+    "scope": "Signed dot-defect numerical candidate; this refused retail run provides no published GLB or image-payload consumer acceptance.",
+    "build": {
+      "profile": "Full",
+      "warnings": 563,
+      "errors": 0,
+      "elapsed": "00:03:02.69",
+      "changedProductionDiagnostics": 0,
+      "diagnosticScope": "SceneHierarchyDotArithmetic.cs and SceneHierarchyStoredProductRounding.cs; filename(line,column): warning/error matches only."
+    },
+    "retail": {
+      "outcome": "represented-repaired-sample-exceeds-position-bound",
+      "elapsedSeconds": 15.6364048,
+      "peakWorkingSetBytes": 126689280,
+      "sourceWork": 262507,
+      "attempts": 70,
+      "requestedKeys": 64,
+      "refinementPasses": 1,
+      "clip": 0,
+      "window": [
+        0.00020833335,
+        0.00020833335
+      ],
+      "node": 42,
+      "vertex": 161,
+      "positionBound": 0.0005030968122623574,
+      "positionLimit": 0.0005,
+      "priorCandidate": "d65cc523750612622a9ec4a64fc0caedc9597e9e",
+      "priorPositionBound": 0.0005031278978741897,
+      "exitCode": 1,
+      "publicationSucceeded": false,
+      "fidelityVerified": false,
+      "cancellationRequested": false,
+      "watchdogKilled": false,
+      "actualDisplacementMeasured": false,
+      "singleUnitHierarchyAttribution": [
+        {
+          "kind": "DestinationPath",
+          "cutDepth": 10,
+          "prefix": 9.363471956984726E-05,
+          "tail": 8.720734093969897E-05,
+          "descendantRoundoff": 9.363471956984726E-05,
+          "hasSignedDifference": true,
+          "signedDifference": [
+            -7.162742008404167E-07,
+            8.720734093969897E-05
+          ],
+          "largestLocalRoundoff": 1.0396458466912776E-05,
+          "largestLocalRoundoffDepth": 5
+        },
+        {
+          "kind": "DestinationPath",
+          "cutDepth": 7,
+          "prefix": 0.0002026778100183131,
+          "tail": 0.00012146677741498026,
+          "descendantRoundoff": 0.0002026778100183131,
+          "hasSignedDifference": true,
+          "signedDifference": [
+            -0.00012146677741498026,
+            1.068057244424381E-05
+          ],
+          "largestLocalRoundoff": 2.3841857927919856E-05,
+          "largestLocalRoundoffDepth": 3
+        },
+        {
+          "kind": "DestinationPath",
+          "cutDepth": 7,
+          "prefix": 4.031080190022381E-05,
+          "tail": 8.536849550289106E-05,
+          "descendantRoundoff": 4.031080190022381E-05,
+          "hasSignedDifference": true,
+          "signedDifference": [
+            -9.199290505357284E-06,
+            8.536849550289106E-05
+          ],
+          "largestLocalRoundoff": 6.669693572112434E-06,
+          "largestLocalRoundoffDepth": 5
+        }
+      ],
+      "comparison": "At the same clip/time/node/vertex, the conservative position bound decreases slightly from 0.0005031278978741897 to 0.0005030968122623574 but still exceeds 0.0005. Source-work breakdown, attempts, requested keys and refinement passes are unchanged. This is a smaller bound at this point, not measured displacement, completed conversion or a performance improvement."
+    },
+    "payload": [
+      {
+        "file": "AweMultitool.dll",
+        "bytes": 2235392,
+        "sha256": "2847c766da9e4f08b39b70f847fca43c6a05dc1f6f6c4d93eee0168fb4c250f9"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "bytes": 2392064,
+        "sha256": "dbd2db051e411ca40526da555020d3b3086c9470a0568758b73da0823208950d"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "bytes": 1451520,
+        "sha256": "b3b825980c37944e8fc2604ad1fcbecf93085b9c77a9dd7d2f656fdd9eb6b6ca"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.Processing.dll",
+        "bytes": 100352,
+        "sha256": "e49b79e3a181a18f6c0a6528329a99963780533d977c8a6a9598214455e1bcb2"
+      }
+    ],
+    "payloadVerification": "All four live AWE tests/AweMultitool.Tests/bin/Release/net10.0 runtime DLL hashes and lengths match progress.json.",
+    "evidence": [
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/build23.log",
+        "sha256": "752380935e10f3fd784756baf49a5df6ab36faa63f2b65e98885709429403072"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/retail-native-ace259f2/progress.json",
+        "sha256": "5b624ac46f35da82453283184fe125f66432b18a9ad486977bd3abe4526aeb98"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/retail-native-ace259f2/process.json",
+        "sha256": "1738df757028ba595def4864903ab4305cb18c5ab35973dbed556b804c51ec7e"
+      }
+    ],
+    "remaining": "No animation/static/Windows rerun, saved-file verification or Blender preview follows this refusal. Accepted pin703e34e6 remains; candidate ace259f2 is not adopted.",
+    "sharedReceipt": "../Multitool.Shared/docs/validation/granny2-signed-dot-defects-20261006.json"
   }
 }

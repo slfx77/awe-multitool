@@ -1,0 +1,171 @@
+{
+  "schema": "consumer-component-validation-v1",
+  "date": "2026-10-06",
+  "status": "build-pass-retail-animation-incomplete",
+  "applicationHead": "aa05341dcab7509bc3b3a035fb91cc2455189f27",
+  "applicationRuntime": "cf086303409333c2e9e05b0c525c5a51182a743f",
+  "sharedCandidate": "d27fbdf7b799955cd5dd52068047ba6f1f586c31",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "change": "Retain complete native tuples through rejected point transformation; preserve all original slots, limits and source ownership. Includes exact identity child reset-key compaction.",
+  "build": {
+    "profile": "Full Release",
+    "framework": "net10.0",
+    "log": "TestOutput/native-export-integration-20261005/build38.log",
+    "sha256": "8c05327ef8b95b950fe04409685b64c73dc21767e5c74b381898ca1eded223f3",
+    "warnings": 563,
+    "errors": 0,
+    "seconds": 153.53,
+    "changedFileDiagnostics": 0
+  },
+  "sharedChecks": {
+    "receipt": "../Multitool.Shared/docs/validation/granny2-point-image-20261006.json",
+    "corePassed": 46,
+    "mediaPassed": 67,
+    "failed": 0,
+    "skipped": 0
+  },
+  "retail": {
+    "path": "TestOutput/native-export-integration-20261005/retail-native-d27fbdf7",
+    "progressSha256": "a8ee5387912089a91e8f5b420d3cc0f7217a8fe3cad877ee19c0cfb6f28cc697",
+    "processSha256": "d0a7e802dbf217f6f8e59b7ced90b33d5dbc98f1cc96b3c28ee5570a524c0d7a",
+    "publicationSucceeded": false,
+    "fidelityVerified": false,
+    "watchdogKilled": false,
+    "cooperativeCancellationSeconds": 120,
+    "elapsedSeconds": 121.3713604,
+    "peakWorkingSetBytes": 107753472,
+    "failure": "The operation was canceled.",
+    "metrics": {
+      "attempts": 505,
+      "sourceWork": 662814,
+      "sourceWorkByStage": {
+        "partition": 13653,
+        "refinement": 97664,
+        "locals": 0,
+        "geometry": 359502,
+        "source": 74793,
+        "destination": 64058,
+        "palette": 30954,
+        "other": 22190
+      },
+      "acceptedWindows": 25,
+      "refinedAttempts": 49,
+      "requestedKeys": 116,
+      "refinementPasses": 2,
+      "clip": 0,
+      "window": [
+        3.1044087E-11,
+        3.4148497E-11
+      ],
+      "pendingSiblings": 25,
+      "stage": "geometry",
+      "node": 42,
+      "primitive": 0,
+      "vertex": 57,
+      "visitedVertices": 386280,
+      "declinedPositionBound": 0.0005936595082188581,
+      "declinedNormalDegrees": 0.0016812874493703138,
+      "declinedRawNormalLengthChange": 0.00021207847572912722,
+      "nativePosition": {
+        "originalBound": 6.703838202964542E-05,
+        "optionalBound": null,
+        "refinedBound": 6.703838202964542E-05,
+        "optionalProofCompleted": false,
+        "optionalProofUsed": false,
+        "sourceReference": [
+          [
+            -37.73742294311527,
+            -37.73741912841793
+          ],
+          [
+            176.53863525390614,
+            176.53863525390636
+          ],
+          [
+            28.936033248901357,
+            28.936035156250014
+          ]
+        ],
+        "witnessReference": null,
+        "referenceDifference": null,
+        "destinationResidual": null,
+        "destinationAttribution": null
+      },
+      "nativeNormal": {
+        "idealDirectionErrorDegrees": 0.0013003908462943321,
+        "destinationArithmeticErrorDegrees": 0.00038089660307598133,
+        "maximumErrorDegrees": 0.0016812874493703138,
+        "node": 42,
+        "primitive": 0,
+        "vertex": 132
+      },
+      "localMilliseconds": 0,
+      "geometryMilliseconds": 103088.5088,
+      "sourceMilliseconds": 502.5557,
+      "destinationMilliseconds": 10029.3873,
+      "paletteMilliseconds": 3560.7958,
+      "otherMilliseconds": 297.0143,
+      "lastRefusal": "Native geometry window exceeds its fixed allowance.",
+      "lastAcceptedClip": 0,
+      "lastAcceptedWindow": [
+        2.7939678E-11,
+        3.1044087E-11
+      ],
+      "lastRefusedClip": 0,
+      "lastRefusedWindow": [
+        3.1044087E-11,
+        3.7252906E-11
+      ],
+      "lastRefusedNode": 42,
+      "lastRefusedVertex": 149,
+      "lastRefusedBound": null,
+      "lastRefusedPositionBound": 0.0010493812972745384,
+      "lastRefusedNormalDegrees": 0.0016822551884871915,
+      "lastRefusedRawNormalLengthChange": 0.00021207847572912722,
+      "lastRefusedNativeNormal": {
+        "idealDirectionErrorDegrees": 0.0013013585721163828,
+        "destinationArithmeticErrorDegrees": 0.00038089661637080854,
+        "maximumErrorDegrees": 0.0016822551884871915,
+        "node": 42,
+        "primitive": 0,
+        "vertex": 132
+      }
+    },
+    "runtimeDlls": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+        "bytes": 2235392,
+        "sha256": "a192fd31bbf03f886f7d96fcb192ea7b6b424ba4651ac773016a64f9f89cdd6e"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+        "bytes": 2403328,
+        "sha256": "4200b23c74df1ca3f83f1a954c9ed1a967fc12d41bce98de6561ab015ce5279a"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+        "bytes": 1458176,
+        "sha256": "7889b53b1f7dea89beb6971c894cae8cb39d1b419b58757a5cfe71c8874e538a"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+        "bytes": 100352,
+        "sha256": "5bdc1a5cd446e0bad88320fb3d0ff0ab128aedb631e94ed52a4bb8ea7ea99eb5"
+      }
+    ],
+    "inputs": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\Models\\NewsReporter\\reporter_model.GR2",
+        "bytes": 83352,
+        "sha256": "5075c22256bb07187ac2fdbb7b12f9bd950a12b2bd79dfd029b06f034288aa28"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\Models\\NewsReporter\\reporter_idle1.GR2",
+        "bytes": 36925,
+        "sha256": "e4fa9174e0b83e9537cc04a4e9466e49d9dbb586c9e8187e59ce7acf59bde08d"
+      }
+    ]
+  },
+  "interpretation": "No native animated GLB was published. Different terminal windows and work counts do not establish speedup; complete animation and performance acceptance remain open. Accepted pin is unchanged; the clean detached submodule remains the reviewable candidate.",
+  "next": "Inspect the new exact consumer refusal and optional-refinement cost. Do not repeat the unchanged full clip merely to obtain more measurements."
+}

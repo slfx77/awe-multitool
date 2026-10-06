@@ -1,0 +1,128 @@
+{
+  "schema": "consumer-component-validation-v1",
+  "date": "2026-10-06",
+  "status": "build-pass-retail-native-animation-incomplete",
+  "applicationHead": "8a2d68e590c6f6ae180e0049cff9f1ffb6f0230d",
+  "applicationRuntime": "cf086303409333c2e9e05b0c525c5a51182a743f",
+  "sharedCandidate": "6da4c1827571a9ba56a89612f8c90e6f37b230b0",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "build": {
+    "profile": "Full",
+    "framework": "net10.0",
+    "log": "TestOutput/native-normal-adoption-20261005/build29.log",
+    "scopedFindings": "Two S1244 exact-equality warnings. Exact stored argument identity is required by this relation; replacing equality with a tolerance is unsound. Other changed-file findings absent.",
+    "seconds": 163.63,
+    "warnings": 565,
+    "errors": 0
+  },
+  "sharedComponent": {
+    "skipped": 0,
+    "receipt": "../Multitool.Shared/docs/validation/granny2-correlated-sine-20261006.json",
+    "passed": 133,
+    "failed": 0
+  },
+  "retail": {
+    "runtimeDlls": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+        "bytes": 2235392,
+        "sha256": "f5f5983bb0d161b5c953f7032aacaba2863233d99deb01e5cccff1cf63740335"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+        "bytes": 2392576,
+        "sha256": "21bb368f803ff41eb68f95cec138a74ec831a1a08e1ff0ce444b25b1b95c9e69"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+        "bytes": 1454080,
+        "sha256": "4435017023f871251b6904268411bb2f0e8b26aa2be9eca4c619b18e477a515a"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+        "bytes": 100352,
+        "sha256": "16cf37d301211d334240dc41aa838cd8663128ad9b0fac43c9b3e8b364187cac"
+      }
+    ],
+    "metrics": {
+      "attempts": 425,
+      "sourceWork": 716557,
+      "acceptedWindows": 22,
+      "refinedAttempts": 63,
+      "requestedKeys": 63,
+      "refinementPasses": 1,
+      "visitedVertices": 320851,
+      "lastAcceptedClip": 0,
+      "lastAcceptedWindow": [
+        3.104437E-12,
+        3.1044386E-12
+      ],
+      "lastRefusedClip": 0,
+      "lastRefusedWindow": [
+        3.1044386E-12,
+        3.1044444E-12
+      ],
+      "lastRefusedNode": 42,
+      "lastRefusedVertex": 153,
+      "lastRefusedPositionBound": 0.0005435200104837954,
+      "lastRefusedNormalDegrees": 0.004226499774363783,
+      "lastRefusedNativeNormal": {
+        "idealDirectionErrorDegrees": 0.0038423087054882026,
+        "destinationArithmeticErrorDegrees": 0.00038419106887557965,
+        "maximumErrorDegrees": 0.004226499774363783,
+        "node": 42,
+        "primitive": 0,
+        "vertex": 149
+      },
+      "geometryMilliseconds": 99415.5412
+    },
+    "inputs": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\Models\\NewsReporter\\reporter_model.GR2",
+        "bytes": 83352,
+        "sha256": "5075c22256bb07187ac2fdbb7b12f9bd950a12b2bd79dfd029b06f034288aa28"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\Models\\NewsReporter\\reporter_idle1.GR2",
+        "bytes": 36925,
+        "sha256": "e4fa9174e0b83e9537cc04a4e9466e49d9dbb586c9e8187e59ce7acf59bde08d"
+      }
+    ],
+    "watchdogSeconds": 150,
+    "entryPoint": "AweMultitool.Core.Operations.ModelExportOperation.ExecuteAsync",
+    "publicationSucceeded": false,
+    "peakWorkingSetBytes": 123957248,
+    "seconds": 121.3236246,
+    "watchdogKilled": false,
+    "outcome": "cooperatively-canceled-no-output",
+    "cooperativeCancellationSeconds": 120
+  },
+  "attributionCorrection": "Probe04 on31945f31 proved vertex153 was the position failure; vertex149 was the largest completed normal. This candidate now records those independently. Earlier receipts remain historical.",
+  "evidence": [
+    {
+      "sha256": "64e8facacf968270d55396f97c171b9a568421a0e8e9c67cf5d7d7841ae6d0d9",
+      "path": "TestOutput/native-normal-adoption-20261005/build29.log"
+    },
+    {
+      "sha256": "e349643dd1da03985bc543954a39ebb8ebd08dafb90eab3feee25d8cb49e3d60",
+      "path": "TestOutput\\native-export-integration-20261005\\retail-native-6da4c182\\progress.json"
+    },
+    {
+      "sha256": "92ac3b92b11054521b800bb9175eddbb51f0e00bac4c512117f7e0b060fb7971",
+      "path": "TestOutput\\native-export-integration-20261005\\retail-native-6da4c182\\process.json"
+    }
+  ],
+  "next": "Trace the written hierarchy at the recorded stored-complement transition. Source-only normalization refinement is not supported by the measured destination-dominated bound; no repeated full export without a useful change.",
+  "limits": [
+    "Nonzero windows now pass, but progress near3.1E-12 seconds is not meaningful clip completion.",
+    "No accepted native Reporter GLB, Blender, GUI or release result. Accepted consumer pin unchanged.",
+    "Full M1-M6/TB1-TB6 scope and previous failed receipts preserved."
+  ],
+  "followup": {
+    "motionImprovesBound": false,
+    "exactFailureReproduced": true,
+    "worstVertex": 335,
+    "completeGeometryPositionBound": 0.000754513484480994,
+    "receipt": "../Multitool.Shared/docs/validation/granny2-correlated-sine-20261006.json"
+  }
+}

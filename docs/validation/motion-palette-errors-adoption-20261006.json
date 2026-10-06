@@ -1,0 +1,99 @@
+{
+  "schema": "consumer-component-validation-v1",
+  "date": "2026-10-06",
+  "status": "build-pass-retail-native-animation-incomplete",
+  "applicationHead": "fb7d3135749e7567aa8af96b591c0c4ced955d0f",
+  "applicationRuntime": "cf086303409333c2e9e05b0c525c5a51182a743f",
+  "sharedCandidate": "e3d3a882288e0082cd77b3018ca3edbb3139d64f",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "build": {
+    "profile": "Full",
+    "framework": "net10.0",
+    "log": "TestOutput/native-normal-adoption-20261005/build33.log",
+    "warnings": 563,
+    "errors": 0,
+    "seconds": 158.59
+  },
+  "sharedComponent": {
+    "receipt": "../Multitool.Shared/docs/validation/motion-palette-errors-20261006.json",
+    "passed": 196,
+    "failed": 0,
+    "skipped": 0
+  },
+  "retail": {
+    "path": "TestOutput/native-export-integration-20261005/retail-native-e3d3a882",
+    "publicationSucceeded": false,
+    "watchdogKilled": false,
+    "cooperativeCancellationSeconds": 120,
+    "elapsedSeconds": 121.4093322,
+    "peakWorkingSetBytes": 100864000,
+    "runtimeDlls": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+        "bytes": 2235392,
+        "sha256": "b8e37e6ab9120039e822a4614f22a6ca7eaae63493b3ecec4047f476de5d244b"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+        "bytes": 2393600,
+        "sha256": "d63575fcd434ebecebfe7359699379b78e65590c11f7881db99f8a26924d912c"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+        "bytes": 1455104,
+        "sha256": "88a47be8345194e475595406efb9ebd4ad7a3245747c0c35f9fd41fea17754f8"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+        "bytes": 100352,
+        "sha256": "28279a1f2e6a4c2dad84493dda966a0b7b750e9a1045d23e20d384f631275028"
+      }
+    ],
+    "inputs": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\Models\\NewsReporter\\reporter_model.GR2",
+        "bytes": 83352,
+        "sha256": "5075c22256bb07187ac2fdbb7b12f9bd950a12b2bd79dfd029b06f034288aa28"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\Models\\NewsReporter\\reporter_idle1.GR2",
+        "bytes": 36925,
+        "sha256": "e4fa9174e0b83e9537cc04a4e9466e49d9dbb586c9e8187e59ce7acf59bde08d"
+      }
+    ],
+    "metrics": {
+      "attempts": 529,
+      "acceptedWindows": 28,
+      "refinementPasses": 2,
+      "requestedKeys": 116,
+      "lastAcceptedWindow": [
+        3.2984344E-11,
+        3.303285E-11
+      ],
+      "lastRefusedWindow": [
+        3.2984344E-11,
+        3.3081357E-11
+      ],
+      "lastRefusedNode": 42,
+      "lastRefusedVertex": 429,
+      "lastRefusedPositionBound": 0.0006152362814981285,
+      "lastRefusedNormalDegrees": 0.03942518509546808
+    }
+  },
+  "evidence": [
+    {
+      "path": "TestOutput/native-normal-adoption-20261005/build33.log",
+      "sha256": "00440d48a6171564bd3b94c6ac2beb1a55eddc7c19b90a9c12659ca23d743e3b"
+    },
+    {
+      "path": "TestOutput/native-export-integration-20261005/retail-native-e3d3a882/progress.json",
+      "sha256": "b9dbb93b81adb93dc824aaeb5513e18ac79d0b5f8b438c79a8c40df5a060c0e1"
+    },
+    {
+      "path": "TestOutput/native-export-integration-20261005/retail-native-e3d3a882/process.json",
+      "sha256": "860ec6ad7b5022aa0bd462e983461b4aa1a7b0be4333151babe01993cf31d6d4"
+    }
+  ],
+  "conclusion": "Completed palette images now reach the motion calculation, but real Reporter still cancels without output. Same-payload followup reproduces the refusal; remaining source runtime uncertainty dominates. No conversion, speedup or reduced-file-size claim.",
+  "next": "Identify the first source local/world/skin interval widening for the recorded joint ancestors, comparing whole-window and endpoint enclosures without relaxing original-domain admission or arithmetic semantics."
+}

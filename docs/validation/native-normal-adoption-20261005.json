@@ -7,7 +7,7 @@
     "acceptedCandidate": "repairPreflightCandidate",
     "accepted": "Full portable563/0 and Windows215/0; static9; sparse and quadratic native export/replay/seek pass with unchanged120s limits. Real Reporter native export remains incomplete.",
     "latestTestedPin": "fa2557f69474f6c3c98d591263a4fd7b40abc57d",
-    "latestTestedCandidate": "normalPreparationPrototype",
+    "latestTestedCandidate": "discoveryProbeCap",
     "latestOutcome": "Full563/0; real native Reporter export cooperatively cancels at120s after482 attempts,929934source-work units and515269visited vertices. Geometry accounts for106.391s. No output or final refusal bound; accepted703e34e6 retained.",
     "next": "No saved-file, Blender, GUI or retail conversion acceptance. Inspect repeated geometry/normal work in refinement discovery before another full run; preserve120s cancellation,150s watchdog, fidelity and resource limits.",
     "legacyRootFields": "Original dated attempt below remains historical; newer named candidate records retain each successive execution."
@@ -2874,5 +2874,128 @@
       }
     ],
     "next": "Bound optional refinement-discovery callback work independently of failed request count. Keep mandatory complete adaptive clip certification and all fixed fidelity/resource/time limits."
+  },
+  "discoveryProbeCap": {
+    "sharedPin": "d9e3ec54d3ce5a8a081e96a33e6e1d0a63f338ba",
+    "application": "1f6341d7f7c09ca3f8a3a629cf0177b6e646b2ad",
+    "status": "candidate-build-pass-retail-cancelled-not-adopted",
+    "acceptedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+    "build": {
+      "errors": 0,
+      "profile": "Full",
+      "elapsed": "00:02:35.02",
+      "newProductionDiagnostics": 0,
+      "warnings": 563
+    },
+    "retail": {
+      "outcome": "cooperative-cancellation",
+      "exitCode": 1,
+      "peakWorkingSetBytes": 128884736,
+      "publicationSucceeded": false,
+      "watchdogKilled": false,
+      "cancellationRequested": true,
+      "elapsedSeconds": 122.1064517,
+      "hierarchyProgress": {
+        "attempts": 599,
+        "sourceWork": 847650,
+        "sourceWorkByStage": {
+          "partition": 31758,
+          "refinement": 79146,
+          "locals": 0,
+          "geometry": 448469,
+          "source": 80125,
+          "destination": 122846,
+          "palette": 27720,
+          "other": 57586
+        },
+        "acceptedWindows": 1,
+        "refinedAttempts": 135,
+        "requestedKeys": 63,
+        "refinementPasses": 1,
+        "clip": 0,
+        "window": [
+          3E-45,
+          3E-45
+        ],
+        "pendingSiblings": 134,
+        "stage": "destination",
+        "node": null,
+        "primitive": null,
+        "vertex": null,
+        "visitedVertices": 408047,
+        "declinedPositionBound": null,
+        "declinedNormalDegrees": null,
+        "declinedRawNormalLengthChange": null,
+        "nativePosition": null,
+        "nativeNormal": null,
+        "localMilliseconds": 0,
+        "geometryMilliseconds": 95197.6839,
+        "sourceMilliseconds": 605.3083,
+        "destinationMilliseconds": 14084.52,
+        "paletteMilliseconds": 4545.2801,
+        "otherMilliseconds": 1328.2908,
+        "lastRefusal": "Native geometry window exceeds its fixed allowance.",
+        "lastAcceptedClip": -1,
+        "lastAcceptedWindow": null,
+        "lastRefusedClip": 0,
+        "lastRefusedWindow": [
+          0,
+          6E-45
+        ],
+        "lastRefusedNode": null,
+        "lastRefusedVertex": null,
+        "lastRefusedBound": null,
+        "lastRefusedPositionBound": 0.001976943235614708,
+        "lastRefusedNormalDegrees": 0.0016811042727487909,
+        "lastRefusedRawNormalLengthChange": 0.00021194340370211953,
+        "lastRefusedNativeNormal": {
+          "idealDirectionErrorDegrees": 0.0013002076631441289,
+          "destinationArithmeticErrorDegrees": 0.00038089660960466187,
+          "maximumErrorDegrees": 0.0016811042727487909,
+          "node": 42,
+          "primitive": 0,
+          "vertex": 132
+        }
+      },
+      "fidelityVerified": false
+    },
+    "observation": "Preliminary discovery now yields to complete adaptive certification:135 refined attempts, compared with0 in the two preceding runs. The final recorded refused interval[0,6E-45] has position bound0.001976943235614708 over0.0005 and normal0.0016811042727487909 degrees under0.1. This is a proof-bound refusal, not a measured visual defect. Full conversion still did not finish within120s.",
+    "payload": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+        "bytes": 2235392,
+        "sha256": "27635e4a769d4eb5e01c64d248809d7a54da6b3d3e12aed260d32d5a710aef62"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+        "bytes": 2392064,
+        "sha256": "85a8747b69a4633381e1f62feb2f4b52c7ba04102c41d2b9d069c39b67f7a828"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+        "bytes": 1454080,
+        "sha256": "9c3132e259be88b837df0153f729806a29f59387d08a491b9760dc46f44537f2"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+        "bytes": 100352,
+        "sha256": "4180693c9110228ad8b29b747ac38608dfa3c5ab8712354756d41237a8477777"
+      }
+    ],
+    "evidence": [
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/build26.log",
+        "sha256": "56c116d89fa3121a9af6ae7643f9b68bc68d2885dac824b354216551d387b3bb"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/retail-native-d9e3ec54/progress.json",
+        "sha256": "55b71661e32c754445af3077a78894a02a7ecf89579c13b1e418502de1036753"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/retail-native-d9e3ec54/process.json",
+        "sha256": "854dba01ece5faf1ead456bd1bd94a8d24d4b40ffaa2004c087e2694c8ce194d"
+      }
+    ],
+    "next": "Isolate the near-zero source/destination position enclosure at[0,6E-45], including written interpolation and source clock/subnormal behavior. Compare singleton and interval attribution before changing arithmetic; retain original position/normal limits and require complete saved output/readback."
   }
 }

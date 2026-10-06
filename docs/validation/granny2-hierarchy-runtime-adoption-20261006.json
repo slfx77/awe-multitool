@@ -1,0 +1,472 @@
+{
+  "schema": "consumer-component-validation-v1",
+  "date": "2026-10-06",
+  "status": "build-pass-bounded-comparison-incomplete",
+  "applicationRuntime": "cf086303409333c2e9e05b0c525c5a51182a743f",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "candidate": {
+    "schema": "diagnostic-payload-v1",
+    "scope": "candidate-payload-for-bounded-comparison",
+    "applicationHead": "7f897e917a925c5d2ad62ff06df39874a9f69ae2",
+    "sharedCandidate": "026a061cfae120ce290abc935959e60f29f6aacd",
+    "baselineReceipt": "C:\\dev\\Multitool\\AweMultitool\\TestOutput\\native-export-integration-20261005\\retail-native-b101640f\\progress.json",
+    "baselineReceiptSha256": "5e92c83a4b34b2331609adcf7c9066f13dbe6cb8a842479ef009c72dbc8f5046",
+    "build": {
+      "log": "C:/dev/Multitool/AweMultitool/TestOutput/native-export-integration-20261005/build43.log",
+      "sha256": "7c2682cf5b67368f2ada92f75425b37c9093aa30eeb1377352b3df75d2bdbc81",
+      "profile": "Full Release",
+      "warnings": 563,
+      "errors": 0,
+      "seconds": 167.39
+    },
+    "runtimeDlls": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+        "bytes": 2235392,
+        "sha256": "77e96f40247240a844e823f33e047cb70ade35ea8519f9f254f732b9dd7befab"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+        "bytes": 2405888,
+        "sha256": "7cf0143f39141f75e8b85cf2e1b03a14338126f3a11ed90735057635a99c273c"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+        "bytes": 1458688,
+        "sha256": "a1af43e33c2260c1b4872d49e225c1d3cdc0b2dbff4db62d550b874af6fed106"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+        "bytes": 100352,
+        "sha256": "667fbacf4c11d370b521333cac2a01837f7dae0f7c1484def4c9436674759f4e"
+      }
+    ]
+  },
+  "sharedChecks": {
+    "failed": 0,
+    "receipt": "../Multitool.Shared/docs/validation/granny2-hierarchy-runtime-images-20261006.json",
+    "passed": 332,
+    "skipped": 0
+  },
+  "comparison": {
+    "axes": [
+      {
+        "axis": 0,
+        "maximum": 0.0004777356556642149,
+        "groupings": [
+          {
+            "grouping": 0,
+            "name": "point-first",
+            "firstEndpointResidual": 8.421467867947287E-06,
+            "lastEndpointResidual": 8.144523363284863E-06,
+            "maximumEndpointResidual": 8.421467867947287E-06,
+            "curvatureMagnitude": 13.528723661032862,
+            "curvatureContribution": 7.339803714275909E-08,
+            "sourceError": 0.00025550044432731184,
+            "destinationError": 0.0002119750101152029,
+            "sourceFirstValue": {
+              "Low": -38.5343292298803,
+              "High": -38.534329229872895
+            },
+            "sourceLastValue": {
+              "Low": -38.53432952339891,
+              "High": -38.53432952339152
+            },
+            "destinationFirstValue": {
+              "Low": -38.53432080841615,
+              "High": -38.53432080841243
+            },
+            "destinationLastValue": {
+              "Low": -38.53432137887924,
+              "High": -38.534321378875546
+            },
+            "sourceSecond": {
+              "Low": -13.528738974300007,
+              "High": -13.521934739303003
+            },
+            "destinationSecond": {
+              "Low": -1.5313521150525628E-05,
+              "High": -1.5313267146607306E-05
+            },
+            "completeAxisBound": 0.0004759703203476049
+          },
+          {
+            "grouping": 1,
+            "name": "matrix-first",
+            "firstEndpointResidual": 8.421467853736432E-06,
+            "lastEndpointResidual": 8.144523349074008E-06,
+            "maximumEndpointResidual": 8.421467853736432E-06,
+            "curvatureMagnitude": 13.528723661032862,
+            "curvatureContribution": 7.339803714275909E-08,
+            "sourceError": 0.00025550044432731184,
+            "destinationError": 0.00021374034544602378,
+            "sourceFirstValue": {
+              "Low": -38.5343292298803,
+              "High": -38.534329229872895
+            },
+            "sourceLastValue": {
+              "Low": -38.53432952339891,
+              "High": -38.53432952339152
+            },
+            "destinationFirstValue": {
+              "Low": -38.53432080841613,
+              "High": -38.534320808412446
+            },
+            "destinationLastValue": {
+              "Low": -38.53432137887923,
+              "High": -38.53432137887556
+            },
+            "sourceSecond": {
+              "Low": -13.528738974300007,
+              "High": -13.521934739303003
+            },
+            "destinationSecond": {
+              "Low": -1.531352115052631E-05,
+              "High": -1.531326714660668E-05
+            },
+            "completeAxisBound": 0.0004777356556642149
+          }
+        ]
+      },
+      {
+        "axis": 1,
+        "maximum": 0.000628588943347199,
+        "groupings": [
+          {
+            "grouping": 0,
+            "name": "point-first",
+            "firstEndpointResidual": 8.659960059276274E-06,
+            "lastEndpointResidual": 1.8085549868374077E-05,
+            "maximumEndpointResidual": 1.8085549868374077E-05,
+            "curvatureMagnitude": 349.5526092822601,
+            "curvatureContribution": 1.896444634562734E-06,
+            "sourceError": 8.110635528307614E-05,
+            "destinationError": 0.0005275005935611859,
+            "sourceFirstValue": {
+              "Low": 166.190178944392,
+              "High": 166.19017894439938
+            },
+            "sourceLastValue": {
+              "Low": 166.19017135863862,
+              "High": 166.190171358646
+            },
+            "destinationFirstValue": {
+              "Low": 166.19017028443932,
+              "High": 166.19017028445137
+            },
+            "destinationLastValue": {
+              "Low": 166.19015327309614,
+              "High": 166.19015327310817
+            },
+            "sourceSecond": {
+              "Low": -349.5526685987621,
+              "High": -349.5502879538488
+            },
+            "destinationSecond": {
+              "Low": -5.931655539125042E-05,
+              "High": -5.931650205118585E-05
+            },
+            "completeAxisBound": 0.000628588943347199
+          },
+          {
+            "grouping": 1,
+            "name": "matrix-first",
+            "firstEndpointResidual": 8.659960002432855E-06,
+            "lastEndpointResidual": 1.8085549811530658E-05,
+            "maximumEndpointResidual": 1.8085549811530658E-05,
+            "curvatureMagnitude": 349.5526092822601,
+            "curvatureContribution": 1.896444634562734E-06,
+            "sourceError": 8.110635528307614E-05,
+            "destinationError": 0.0005233526219967645,
+            "sourceFirstValue": {
+              "Low": 166.190178944392,
+              "High": 166.19017894439938
+            },
+            "sourceLastValue": {
+              "Low": 166.19017135863862,
+              "High": 166.190171358646
+            },
+            "destinationFirstValue": {
+              "Low": 166.19017028443938,
+              "High": 166.1901702844513
+            },
+            "destinationLastValue": {
+              "Low": 166.1901532730962,
+              "High": 166.1901532731081
+            },
+            "sourceSecond": {
+              "Low": -349.5526685987621,
+              "High": -349.5502879538488
+            },
+            "destinationSecond": {
+              "Low": -5.9316555391252105E-05,
+              "High": -5.931650205118416E-05
+            },
+            "completeAxisBound": 0.0006244409717259342
+          }
+        ]
+      },
+      {
+        "axis": 2,
+        "maximum": 0.000529612142453768,
+        "groupings": [
+          {
+            "grouping": 0,
+            "name": "point-first",
+            "firstEndpointResidual": 2.4253122679063215E-06,
+            "lastEndpointResidual": 4.102917856130262E-06,
+            "maximumEndpointResidual": 4.102917856130262E-06,
+            "curvatureMagnitude": 51.10159552797545,
+            "curvatureContribution": 2.772439515059352E-07,
+            "sourceError": 0.00025831821223188235,
+            "destinationError": 0.00026637148572534764,
+            "sourceFirstValue": {
+              "Low": -3.971797423043187,
+              "High": -3.971797423035647
+            },
+            "sourceLastValue": {
+              "Low": -3.9717963141462587,
+              "High": -3.971796314138729
+            },
+            "destinationFirstValue": {
+              "Low": -3.9717949977343845,
+              "High": -3.9717949977309193
+            },
+            "destinationLastValue": {
+              "Low": -3.9717922112318464,
+              "High": -3.9717922112284025
+            },
+            "sourceSecond": {
+              "Low": 51.09431475829427,
+              "High": 51.10157549149449
+            },
+            "destinationSecond": {
+              "Low": -2.0036480944387013E-05,
+              "High": -2.0035285645430974E-05
+            },
+            "completeAxisBound": 0.0005290698597648664
+          },
+          {
+            "grouping": 1,
+            "name": "matrix-first",
+            "firstEndpointResidual": 2.4253122679063215E-06,
+            "lastEndpointResidual": 4.102917855686173E-06,
+            "maximumEndpointResidual": 4.102917855686173E-06,
+            "curvatureMagnitude": 51.10159552797545,
+            "curvatureContribution": 2.772439515059352E-07,
+            "sourceError": 0.00025831821223188235,
+            "destinationError": 0.0002669137684146934,
+            "sourceFirstValue": {
+              "Low": -3.971797423043187,
+              "High": -3.971797423035647
+            },
+            "sourceLastValue": {
+              "Low": -3.9717963141462587,
+              "High": -3.971796314138729
+            },
+            "destinationFirstValue": {
+              "Low": -3.9717949977343845,
+              "High": -3.9717949977309193
+            },
+            "destinationLastValue": {
+              "Low": -3.9717922112318464,
+              "High": -3.971792211228403
+            },
+            "sourceSecond": {
+              "Low": 51.09431475829427,
+              "High": 51.10157549149449
+            },
+            "destinationSecond": {
+              "Low": -2.003648094438706E-05,
+              "High": -2.0035285645430924E-05
+            },
+            "completeAxisBound": 0.000529612142453768
+          }
+        ]
+      }
+    ],
+    "fixedPositionLimit": 0.0005,
+    "paletteAttribution": [
+      {
+        "slot": 0,
+        "joint": 5,
+        "weight": 1,
+        "axis": 1,
+        "inheritedError": 0.00047731424350677844,
+        "destinationDotError": 0.00050768911941196,
+        "arithmeticOnly": 3.0374875905181428E-05,
+        "dotErrorDifference": 3.037487590518156E-05,
+        "differenceIsAdditiveAttribution": false,
+        "finalPointFirstError": 0.0005275005935611859,
+        "finalMatrixFirstError": 0.0005233526219967645,
+        "rows": [
+          {
+            "row": 0,
+            "point": {
+              "Low": -38.770530700683594,
+              "High": -38.770530700683594
+            },
+            "paletteValue": {
+              "Low": -1.2765815795596774E-07,
+              "High": -9.131747054492605E-08
+            },
+            "paletteError": 2.929015744630225E-07,
+            "weightedError": 1.1355949484997181E-05
+          },
+          {
+            "row": 1,
+            "point": {
+              "Low": 3.9665746688842773,
+              "High": 3.9665746688842773
+            },
+            "paletteValue": {
+              "Low": 5.377321085129927E-08,
+              "High": 5.170268262107841E-07
+            },
+            "paletteError": 5.319578555571806E-07,
+            "weightedError": 2.110050554767115E-06
+          },
+          {
+            "row": 2,
+            "point": {
+              "Low": 166.16058349609375,
+              "High": 166.16058349609375
+            },
+            "paletteValue": {
+              "Low": 0.9999999400266991,
+              "High": 0.9999999407656861
+            },
+            "paletteError": 1.0136476172872835E-06,
+            "weightedError": 0.00016842827954788024
+          },
+          {
+            "row": 3,
+            "point": {
+              "Low": 1,
+              "High": 1
+            },
+            "paletteValue": {
+              "Low": 0.02957332780587762,
+              "High": 0.029592291238628835
+            },
+            "paletteError": 0.0002954199639191337,
+            "weightedError": 0.00029541996391913385
+          }
+        ]
+      }
+    ],
+    "probe": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\near-zero-position-20261006\\hierarchy-runtime-window-026a\\probe.json",
+    "selectedBound": 0.0008597456196489582,
+    "precedingMotionBound": 0.0009569422157443385,
+    "window": [
+      0,
+      0.00020833335
+    ],
+    "fullExportRepeated": false,
+    "peakWorkingSetBytes": 96460800,
+    "seconds": 33.3971883,
+    "sha256": "c4a9d006b239076bab5e6acbf645711ac900fe7b49cf62dc5e9cabe71d925cf8",
+    "candidateMotionBound": 0.0009507073355274673
+  },
+  "inverseBindDiagnostic": {
+    "conclusion": "Image-aware inverse-bind multiplication alone is not useful: translation allowance .0003058188 remains worse than retained .0002954200, with .0002839847 inherited before this product. No inverse-bind production change was made.",
+    "peakWorkingSetBytes": 99192832,
+    "result": {
+      "sourceNode": 5,
+      "joint": 5,
+      "axis": 1,
+      "rows": [
+        {
+          "row": 0,
+          "inheritedError": 2.9290154426484775E-07,
+          "oldProductError": 2.929015744630225E-07,
+          "newProductError": 2.929015743385546E-07,
+          "publishedError": 2.929015744630225E-07,
+          "worldValue": {
+            "Low": 0.9999999400255881,
+            "High": 0.9999999407639508
+          },
+          "worldError": 1.0136487276213323E-06,
+          "reference": {
+            "Low": -1.2765815795596774E-07,
+            "High": -9.131747054492605E-08
+          },
+          "newRuntime": {
+            "Low": -4.205597008422046E-07,
+            "High": 2.0158405789061362E-07
+          }
+        },
+        {
+          "row": 1,
+          "inheritedError": 5.319576850268968E-07,
+          "oldProductError": 5.319578555571806E-07,
+          "newProductError": 5.319578531893914E-07,
+          "publishedError": 5.319578555571806E-07,
+          "worldValue": {
+            "Low": 8.260622501687199E-07,
+            "High": 1.2893158135625762E-06
+          },
+          "worldError": 5.319559127563682E-07,
+          "reference": {
+            "Low": 5.377321085129927E-08,
+            "High": 5.170268262107841E-07
+          },
+          "newRuntime": {
+            "Low": -4.781844609169639E-07,
+            "High": 1.0489845863048686E-06
+          }
+        },
+        {
+          "row": 2,
+          "inheritedError": 1.013649452110497E-06,
+          "oldProductError": 1.0136492920587161E-06,
+          "newProductError": 1.0136492920587161E-06,
+          "publishedError": 1.0136476172872835E-06,
+          "worldValue": {
+            "Low": -9.342968907512364E-08,
+            "High": -5.708965149219458E-08
+          },
+          "worldError": 2.9290076339984333E-07,
+          "reference": {
+            "Low": 0.9999999400266991,
+            "High": 0.9999999407656861
+          },
+          "newRuntime": {
+            "Low": 0.999998927116394,
+            "High": 1.0000009536743164
+          }
+        },
+        {
+          "row": 3,
+          "inheritedError": 0.00028398466584736166,
+          "oldProductError": 0.0003068737812186558,
+          "newProductError": 0.0003058188219342813,
+          "publishedError": 0.0002954199639191337,
+          "worldValue": {
+            "Low": 154.19389495100273,
+            "High": 154.19391020979384
+          },
+          "worldError": 0.00012358870003481576,
+          "reference": {
+            "Low": 0.02957332780587762,
+            "High": 0.029592291238628835
+          },
+          "newRuntime": {
+            "Low": 0.0292816124856472,
+            "High": 0.029876714572310448
+          }
+        }
+      ],
+      "scope": "Whole-phase inverse-bind attribution. The candidate uses only the existing world scalar runtime hull, not separately retained hierarchy images. No mutation, source replacement or adoption claim."
+    },
+    "seconds": 36.4550651,
+    "probe": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\near-zero-position-20261006\\hierarchy-bind-attribution-026a\\probe.json",
+    "sha256": "1a95117bbb796b57094df4c5dfff145728539848ba306c90051570042a7bbc8f"
+  },
+  "next": "Attribute the existing local-factor and ancestor-world errors on the active head joint chain. Tighten only a measured inherited allowance against the unchanged reference; do not repeat the same full export, raise limits or add speculative inverse-bind state.",
+  "limitations": [
+    "Optional candidate improves about0.65 percent but selected position is unchanged and exceeds the fixed limit.",
+    "No strict native animated Reporter file was produced.",
+    "Accepted Shared pin remains unchanged; this is candidate evidence, not migration or release acceptance."
+  ]
+}

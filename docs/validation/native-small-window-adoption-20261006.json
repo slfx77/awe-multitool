@@ -1,0 +1,187 @@
+{
+  "schema": "consumer-component-validation-v1",
+  "date": "2026-10-06",
+  "status": "build-pass-retail-native-animation-incomplete",
+  "applicationHead": "86c15ccfb36138b2a176efa4d9dd875b8da705ba",
+  "applicationRuntime": "cf086303409333c2e9e05b0c525c5a51182a743f",
+  "sharedCandidate": "31945f319af51b42d1265b8801a891d3b7590898",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "build": {
+    "errors": 0,
+    "profile": "Full",
+    "seconds": 165.64,
+    "framework": "net10.0",
+    "warnings": 563,
+    "log": "TestOutput/native-normal-adoption-20261005/build28.log",
+    "excludedAttempt": {
+      "log": "TestOutput/native-normal-adoption-20261005/build27.log",
+      "reason": "Local candidate checkout completed after build started. Owned build stopped and excluded; build28 began after confirmed checkout and terminal build27.",
+      "receipt": "TestOutput/native-normal-adoption-20261005/build27-invalid-start.json"
+    },
+    "introducedScopedFindings": 0
+  },
+  "sharedComponent": {
+    "receipt": "../Multitool.Shared/docs/validation/granny2-small-window-position-20261006.json",
+    "passed": 73,
+    "failed": 0,
+    "skipped": 0
+  },
+  "retail": {
+    "metrics": {
+      "attempts": 544,
+      "sourceWork": 826143,
+      "sourceWorkByStage": {
+        "partition": 31758,
+        "refinement": 79146,
+        "locals": 0,
+        "geometry": 453702,
+        "source": 73761,
+        "destination": 106250,
+        "palette": 23940,
+        "other": 57586
+      },
+      "acceptedWindows": 1,
+      "refinedAttempts": 116,
+      "requestedKeys": 63,
+      "refinementPasses": 1,
+      "clip": 0,
+      "window": [
+        0,
+        1.253861E-39
+      ],
+      "pendingSiblings": 116,
+      "stage": "geometry",
+      "node": 42,
+      "primitive": 0,
+      "vertex": 134,
+      "visitedVertices": 379435,
+      "declinedPositionBound": 0.001976943235614708,
+      "declinedNormalDegrees": 0.0016811042727487909,
+      "declinedRawNormalLengthChange": 0.00021194340370211953,
+      "nativePosition": {
+        "originalBound": 7.475180378310997E-05,
+        "optionalBound": null,
+        "refinedBound": 7.475180378310997E-05,
+        "optionalProofCompleted": false,
+        "optionalProofUsed": false,
+        "sourceReference": [
+          [
+            -37.78427124023441,
+            -37.78427124023434
+          ],
+          [
+            124.916275024414,
+            124.91627502441413
+          ],
+          [
+            -5.610328674316409,
+            -5.610328674316404
+          ]
+        ],
+        "witnessReference": null,
+        "referenceDifference": null,
+        "destinationResidual": null,
+        "destinationAttribution": null
+      },
+      "nativeNormal": {
+        "idealDirectionErrorDegrees": 0.0013002076631441289,
+        "destinationArithmeticErrorDegrees": 0.00038089660960466187,
+        "maximumErrorDegrees": 0.0016811042727487909,
+        "node": 42,
+        "primitive": 0,
+        "vertex": 132
+      },
+      "localMilliseconds": 0,
+      "geometryMilliseconds": 96658.6345,
+      "sourceMilliseconds": 536.6359,
+      "destinationMilliseconds": 13272.3161,
+      "paletteMilliseconds": 4337.4013,
+      "otherMilliseconds": 1286.4272,
+      "lastRefusal": "Native geometry window exceeds its fixed allowance.",
+      "lastAcceptedClip": -1,
+      "lastAcceptedWindow": null,
+      "lastRefusedClip": 0,
+      "lastRefusedWindow": [
+        0,
+        2.507722E-39
+      ],
+      "lastRefusedNode": null,
+      "lastRefusedVertex": null,
+      "lastRefusedBound": null,
+      "lastRefusedPositionBound": 0.0005008520229178322,
+      "lastRefusedNormalDegrees": 0.003930923566814213,
+      "lastRefusedRawNormalLengthChange": 0.00021194340370211953,
+      "lastRefusedNativeNormal": {
+        "idealDirectionErrorDegrees": 0.0035467328683224915,
+        "destinationArithmeticErrorDegrees": 0.00038419069849172075,
+        "maximumErrorDegrees": 0.003930923566814213,
+        "node": 42,
+        "primitive": 0,
+        "vertex": 149
+      }
+    },
+    "inputs": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\Models\\NewsReporter\\reporter_model.GR2",
+        "bytes": 83352,
+        "sha256": "5075c22256bb07187ac2fdbb7b12f9bd950a12b2bd79dfd029b06f034288aa28"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\Models\\NewsReporter\\reporter_idle1.GR2",
+        "bytes": 36925,
+        "sha256": "e4fa9174e0b83e9537cc04a4e9466e49d9dbb586c9e8187e59ce7acf59bde08d"
+      }
+    ],
+    "watchdogKilled": false,
+    "cooperativeCancellationSeconds": 120,
+    "peakWorkingSetBytes": 124325888,
+    "publicationSucceeded": false,
+    "watchdogSeconds": 150,
+    "entryPoint": "AweMultitool.Core.Operations.ModelExportOperation.ExecuteAsync(ModelExportRequest(ModelPreviewRequest, root, output, stem, null), cancellationToken)",
+    "outcome": "cooperatively-canceled-no-output",
+    "seconds": 121.2428377,
+    "fidelityVerified": false,
+    "runtimeDlls": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+        "bytes": 2235392,
+        "sha256": "12a9676f3a7a47a687fc71f1c293187fc0a94cef92d4f1d2f2f2af81fb51de2b"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+        "bytes": 2392064,
+        "sha256": "7f64420a4e8a1d7c3a79f0a4fd2be295e6f76e7da2f2469cade7c6ce46d962a4"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+        "bytes": 1453568,
+        "sha256": "f29b3dcd470012ccafcc5d19a63712aa2f251284017fe56ea582a12b81836110"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+        "bytes": 100352,
+        "sha256": "dd3a1810b843cd36c34974d66a13c707e7538ec54b0de1481288ad181668c921"
+      }
+    ]
+  },
+  "evidence": [
+    {
+      "path": "TestOutput/native-normal-adoption-20261005/build28.log",
+      "sha256": "289f64e8d85db2562adb1daa3d10b55e296dcfb333b9879ba2e56605b9153b24"
+    },
+    {
+      "path": "TestOutput/native-export-integration-20261005/retail-native-31945f31/progress.json",
+      "sha256": "8c94504bb19c7dc5e64796724d5b2d1150d93569b2113641bc847632182264e7"
+    },
+    {
+      "path": "TestOutput/native-export-integration-20261005/retail-native-31945f31/process.json",
+      "sha256": "8da8167717ea7c1e76ed510410a5bdd3f9d61c8185182318969ef769e68f672e"
+    }
+  ],
+  "next": "Isolate vertex149 and the remaining position contribution at [0,2.507722E-39]. Last complete refused bound .0005008520229178322 still exceeds .0005. Retain complete source/destination arithmetic and four-ULP range premise; do not repeat full export before a focused useful change.",
+  "limits": [
+    "No complete accepted native Reporter GLB, Blender, GUI or release result.",
+    "The accepted consumer pin is unchanged; working submodule is a candidate.",
+    "All M1-M6/TB1-TB6 scope and prior failures preserved."
+  ]
+}

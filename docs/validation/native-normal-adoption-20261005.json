@@ -6,11 +6,12 @@
     "acceptedPin": "703e34e6089a500eb846f3cd637383177f502b30",
     "acceptedCandidate": "repairPreflightCandidate",
     "accepted": "Full portable563/0 and Windows215/0; static9; sparse and quadratic native export/replay/seek pass with unchanged120s limits. Real Reporter native export remains incomplete.",
-    "latestTestedPin": "fa2557f69474f6c3c98d591263a4fd7b40abc57d",
-    "latestTestedCandidate": "discoveryProbeCap",
-    "latestOutcome": "Full563/0; real native Reporter export cooperatively cancels at120s after482 attempts,929934source-work units and515269visited vertices. Geometry accounts for106.391s. No output or final refusal bound; accepted703e34e6 retained.",
-    "next": "No saved-file, Blender, GUI or retail conversion acceptance. Inspect repeated geometry/normal work in refinement discovery before another full run; preserve120s cancellation,150s watchdog, fidelity and resource limits.",
-    "legacyRootFields": "Original dated attempt below remains historical; newer named candidate records retain each successive execution."
+    "latestTestedPin": "31945f319af51b42d1265b8801a891d3b7590898",
+    "latestTestedCandidate": "smallWindowPosition",
+    "latestOutcome": "Full build28 563/0 and Shared73 cases pass; real native Reporter still cancels at120s (121.243s total). Last refused complete range [0,2.507722E-39] position .0005008520229178322 exceeds .0005; no output. Accepted pin unchanged.",
+    "next": "Isolate vertex149 and the remaining position contribution at [0,2.507722E-39]. Last complete refused bound .0005008520229178322 still exceeds .0005. Retain complete source/destination arithmetic and four-ULP range premise; do not repeat full export before a focused useful change.",
+    "legacyRootFields": "Original dated attempt below remains historical; newer named candidate records retain each successive execution.",
+    "latestReceipt": "docs/validation/native-small-window-adoption-20261006.json"
   },
   "date": "2026-10-05",
   "status": "static-and-quadratic-adoption-passed-sparse-root-conversion-incomplete",

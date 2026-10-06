@@ -6,10 +6,10 @@
     "acceptedPin": "cee508393093b5f62c850bd708639ee1bd36c3aa",
     "acceptedCandidate": "deferredNormalCandidate",
     "accepted": "Full portable/Windows build,static9,sparse106.638s,quadratic81.787s; native retail still incomplete",
-    "latestTestedPin": "58b7db644a8044592cc9856f47c17bbf14b89b5d",
-    "latestTestedCandidate": "intervalRefinementCandidate",
-    "latestOutcome": "Full563/0; sparse120s aborted; real native export fails aggregate source-work46.4197194s; not adopted.",
-    "next": "Validate canonical immutable emitted-key sharing, then unchanged actual consumer checks; accepted pin remains cee50839.",
+    "latestTestedPin": "d31cde86a2d52e3f76dc433af41daa06a7a6c9b2",
+    "latestTestedCandidate": "sharedTimesCandidate",
+    "latestOutcome": "Full563/0; sparse120s aborted; real native export fails aggregate source-work64.2343994s; not adopted. Partition work drops333856 to117864 but more discovery/refinement remains.",
+    "next": "Reuse completed destination local bounds for same-window motion retries; investigate near-zero discovery resampling independently.",
     "legacyRootFields": "Original dated attempt below remains historical; newer named candidate records retain each successive execution."
   },
   "date": "2026-10-05",
@@ -1442,5 +1442,91 @@
     },
     "quadratic": "Not rerun after sparse regression",
     "next": "Validate canonical immutable emitted-key sharing, then unchanged actual consumer checks; accepted pin remains cee50839."
+  },
+  "sharedTimesCandidate": {
+    "sharedPin": "d31cde86a2d52e3f76dc433af41daa06a7a6c9b2",
+    "application": "f2850a85274cc2aa0a50681b8017d3df3e6fa07b",
+    "status": "not-adopted",
+    "build": {
+      "profile": "Full",
+      "warnings": 563,
+      "errors": 0,
+      "elapsed": "00:04:32.88",
+      "log": "TestOutput/native-normal-adoption-20261005/build14.log"
+    },
+    "sparse": {
+      "outcome": "aborted-at-unchanged-120-second-limit",
+      "exitCode": 3,
+      "completed": 0,
+      "junitCancelledCaseSeconds": 118.141,
+      "report": "TestOutput/native-normal-adoption-20261005/sparse-shared-times1/tests.xml"
+    },
+    "retail": {
+      "outcome": "aggregate-source-work-exhausted",
+      "published": false,
+      "elapsedSeconds": 64.2343994,
+      "peakWorkingSetBytes": 147943424,
+      "sourceWork": 1048565,
+      "sourceWorkByStage": {
+        "partition": 117864,
+        "refinement": 502359,
+        "locals": 0,
+        "geometry": 307030,
+        "source": 58109,
+        "destination": 0,
+        "palette": 0,
+        "other": 63203
+      },
+      "requestedKeys": 324,
+      "refinementPasses": 5,
+      "attempts": 336,
+      "lastWindow": [
+        5.0862633E-07,
+        5.0862633E-07
+      ],
+      "report": "TestOutput/native-export-integration-20261005/retail-native-d31cde86/progress.json"
+    },
+    "quadratic": "Not rerun after sparse regression",
+    "next": "Reuse completed destination local bounds for same-window motion retries; investigate near-zero discovery resampling independently.",
+    "payload": [
+      {
+        "file": "AweMultitool.dll",
+        "sha256": "bd6b329f8923d17545eb791c384e5eec56f7c427335e976e3f5e54256c52edaf"
+      },
+      {
+        "file": "AweMultitool.Tests.dll",
+        "sha256": "786e97d165c56699753a637d9a4385a23dbdb1e601beed42db79825e751c2436"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "sha256": "97ffa03d23edb1621580e517edf7e2c0c4b0280ed7fcab30303b27034acdbb54"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "sha256": "31c19d4292c7b7bc7e9ebe733670ec869fc2d30f01f4b2d3a1d7db3737d606ed"
+      }
+    ],
+    "evidence": [
+      {
+        "sha256": "e349e68126570177d75ddd3dfbf18abef084a24508366edac219403583cbd2e3",
+        "path": "TestOutput/native-normal-adoption-20261005/build14.log"
+      },
+      {
+        "sha256": "3831237499b455650d9e110271b30e8ee27ededc67e8faa34ee95c9ded9825f3",
+        "path": "TestOutput/native-normal-adoption-20261005/sparse-shared-times1/run.json"
+      },
+      {
+        "sha256": "f95f907fa987c81688b1168074c00c6d4c448458e08e3f21cbd20d18e6033f27",
+        "path": "TestOutput/native-normal-adoption-20261005/sparse-shared-times1/tests.xml"
+      },
+      {
+        "sha256": "5b408e9b03d0b9bd72df4d18e1982997c4eab5ae7cd0e5be72820476c61d9a3e",
+        "path": "TestOutput/native-export-integration-20261005/retail-native-d31cde86/process.json"
+      },
+      {
+        "sha256": "593ee27e27f626423533818fc37410fadf0ec6a378e9ab5e2cb540ba31ee23fd",
+        "path": "TestOutput/native-export-integration-20261005/retail-native-d31cde86/progress.json"
+      }
+    ]
   }
 }

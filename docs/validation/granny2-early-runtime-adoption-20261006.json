@@ -1,0 +1,88 @@
+{
+  "schema": "consumer-component-validation-v1",
+  "date": "2026-10-06",
+  "status": "build-pass-bounded-comparison-incomplete",
+  "applicationHead": "dabc804a59881071d71d52f5cce97e6c701a19fa",
+  "applicationRuntime": "cf086303409333c2e9e05b0c525c5a51182a743f",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "candidate": {
+    "schema": "diagnostic-payload-v1",
+    "scope": "candidate-payload-for-bounded-comparison",
+    "applicationHead": "dabc804a59881071d71d52f5cce97e6c701a19fa",
+    "sharedCandidate": "bb29de570e37ed6408cefde7fd85db8e9cf2754b",
+    "baselineReceipt": "C:\\dev\\Multitool\\AweMultitool\\TestOutput\\native-export-integration-20261005\\retail-native-b101640f\\progress.json",
+    "baselineReceiptSha256": "5e92c83a4b34b2331609adcf7c9066f13dbe6cb8a842479ef009c72dbc8f5046",
+    "build": {
+      "log": "C:\\dev\\Multitool\\AweMultitool\\TestOutput\\native-export-integration-20261005\\build42.log",
+      "sha256": "bc95719eb15c30a1946f5a9058f9d134e1f183372c5f598e4c4b82afad79efd8",
+      "profile": "Full Release",
+      "warnings": 563,
+      "errors": 0,
+      "seconds": 189.84
+    },
+    "runtimeDlls": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+        "bytes": 2235392,
+        "sha256": "2b1d0006914b4814544abe88aa9a292a502cfff03630cd43ee37b874f1c2449d"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+        "bytes": 2405888,
+        "sha256": "43a7dfc7fc039b6774328ba8191a02de71c50c9a3b83cbd25a5e7f2cf91533d9"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+        "bytes": 1458688,
+        "sha256": "0e1a3147e0a0d52310f44a956960472026b3e52c753e0c1cd07ec5f591d4fff6"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+        "bytes": 100352,
+        "sha256": "430467f27fb0cbe4224cf2ff11e2ea9bd0197f4b2a6f6c85c6f75fbd2b588be0"
+      }
+    ]
+  },
+  "sharedChecks": {
+    "receipt": "../Multitool.Shared/docs/validation/granny2-early-runtime-contraction-20261006.json",
+    "skipped": 0,
+    "passed": 319,
+    "failed": 0
+  },
+  "comparison": {
+    "probe": "C:/dev/Multitool/Multitool.Shared/TestOutput/near-zero-position-20261006/early-runtime-window-consumer-bb29/probe.json",
+    "vertex": 0,
+    "fullExportRepeated": false,
+    "baselineMotionBound": 0.0010336917513253142,
+    "fixedPositionLimit": 0.0005,
+    "peakWorkingSetBytes": 95875072,
+    "seconds": 35.4516326,
+    "selectedBound": 0.0008597456196489582,
+    "probeSha256": "c1a01f70827a32ba380ad46731eec8089380773be956443340dcee05256e6861",
+    "candidateMotionBound": 0.0009569422157443385,
+    "window": [
+      0,
+      0.00020833335
+    ]
+  },
+  "attribution": {
+    "probe": "C:/dev/Multitool/Multitool.Shared/TestOutput/near-zero-position-20261006/early-runtime-attribution-bb29/probe.json",
+    "inheritedPaletteError": 0.0004773142525919003,
+    "joint": 5,
+    "axis": 1,
+    "peakWorkingSetBytes": 96034816,
+    "pointFirstError": 0.0005275006026463088,
+    "seconds": 34.9690066,
+    "matrixFirstError": 0.0005233526221104513,
+    "probeSha256": "04166447c4fc86035a11009a22849ca42f769da75dff6a53840d0a63a95b1bb1",
+    "interpretation": "Inherited matrix allowance is dominant. Final dot minus inherited error is not an additive arithmetic certificate because complete-image contraction can absorb inherited uncertainty.",
+    "destinationDotError": 0.0005076891284970819,
+    "weight": 1
+  },
+  "next": "Propagate the existing complete runtime matrix images through destination motion hierarchy products. Keep the accepted application pin unchanged until consumer acceptance.",
+  "limitations": [
+    "No completed strict native animated Reporter output.",
+    "Bounds remain above the unchanged fixed tolerance; a smaller optional candidate is not conversion acceptance.",
+    "No new GUI, rendered-output, broad-corpus or release claim."
+  ]
+}

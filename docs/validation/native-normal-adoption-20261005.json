@@ -1223,6 +1223,17 @@
         "sha256": "e5f1964a564b81d1b0fc084abb12bb763b84111c595306c1eae39448c4f5feae"
       }
     ],
-    "interpretation": "Both previously incomplete native animation fixture paths now publish through the actual operation and pass independent saved-GLB forward/backward replay plus compatibility preparation. All nine static cases remain passing. Original120s test timeout and assertions unchanged; no additional45s diagnostic required. These synthetic fixture passes do not establish full retail animation, rendered export, GUI or release acceptance."
+    "interpretation": "Both previously incomplete native animation fixture paths now publish through the actual operation and pass independent saved-GLB forward/backward replay plus compatibility preparation. All nine static cases remain passing. Original120s test timeout and assertions unchanged; no additional45s diagnostic required. These synthetic fixture passes do not establish full retail animation, rendered export, GUI or release acceptance.",
+    "windowsBuild": {
+      "elapsed": "00:04:36.65",
+      "framework": "net10.0-windows10.0.26100.0",
+      "warnings": 215,
+      "log": "TestOutput/native-normal-adoption-20261005/windows-build1.log",
+      "profile": "Full",
+      "applicationCommit": "544faa3084969b249abd1a8d683d09514d87fc01",
+      "errors": 0,
+      "sha256": "e12c1363a984771e9ad3ba0ac39b59d4dc072b349e1bca505f2d42db51a3edc3",
+      "scope": "Actual Windows GUI project builds; native offscreen capture tested separately. Does not establish interactive GUI acceptance."
+    }
   }
 }

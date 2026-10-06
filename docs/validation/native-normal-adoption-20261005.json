@@ -33,6 +33,91 @@
     "sharedComponent": {
       "passed": 77,
       "receipt": "../Multitool.Shared/docs/validation/native-normal-correction-20261005.json"
+    },
+    "quadraticDiagnostic": {
+      "outcome": "cooperatively-canceled-unresolved",
+      "elapsedSeconds": 45.1269423,
+      "peakWorkingSetBytes": 80629760,
+      "preparedSeconds": 2.1046112,
+      "progress": {
+        "attempts": 13815,
+        "sourceWork": 143367,
+        "acceptedWindows": 4580,
+        "refinedAttempts": 4617,
+        "requestedKeys": 34,
+        "refinementPasses": 0,
+        "clip": 0,
+        "window": [
+          0.5218296,
+          0.52183914
+        ],
+        "pendingSiblings": 6,
+        "stage": "palette",
+        "node": 2,
+        "primitive": null,
+        "vertex": null,
+        "visitedVertices": 32140,
+        "declinedPositionBound": null,
+        "declinedNormalDegrees": null,
+        "declinedRawNormalLengthChange": null,
+        "nativePosition": null,
+        "localMilliseconds": 0,
+        "geometryMilliseconds": 10427.2012,
+        "sourceMilliseconds": 4290.9303,
+        "destinationMilliseconds": 23285.8072,
+        "paletteMilliseconds": 3716.4128,
+        "otherMilliseconds": 211.5644,
+        "lastRefusal": "Native geometry window exceeds its fixed allowance.",
+        "lastAcceptedClip": 0,
+        "lastAcceptedWindow": [
+          0.52182484,
+          0.5218296
+        ],
+        "lastRefusedClip": 0,
+        "lastRefusedWindow": [
+          0.52182007,
+          0.5218296
+        ],
+        "lastRefusedNode": null,
+        "lastRefusedVertex": null,
+        "lastRefusedBound": null,
+        "lastRefusedPositionBound": 3.4612273158193058e-37,
+        "lastRefusedNormalDegrees": 0.12213557247335773,
+        "lastRefusedRawNormalLengthChange": 0.13165873645376117
+      },
+      "payload": [
+        {
+          "file": "AweMultitool.dll",
+          "sha256": "ab5959b01d03e6142d6fcc83f301f22cdcf6d4f3893aafe0ab13b2f0cbaa968f"
+        },
+        {
+          "file": "AweMultitool.Tests.dll",
+          "sha256": "d84a519def565be680b752e876df038661ad39da14acf8ef7ab814b97356b3a6"
+        },
+        {
+          "file": "Slfx77.Multitool.Core.dll",
+          "sha256": "c0e6d9149668e081c75f04659ff38b618c08a01f98ef8ecac4eaf0b07e7ad678"
+        },
+        {
+          "file": "Slfx77.Multitool.Media.dll",
+          "sha256": "b9cce7a4c258e7493fbedca2140f403803dc764609d20cc4aff3c59c80b51535"
+        }
+      ],
+      "evidence": [
+        {
+          "path": "TestOutput/native-export-integration-20261005/quadratic1/progress.json",
+          "sha256": "037b64ddd66b44c45835f846d62c0e4650275bc21b57048b97e40d5d0e849ee5"
+        },
+        {
+          "path": "TestOutput/native-export-integration-20261005/quadratic1/process.json",
+          "sha256": "71d7ccbfbcccb8a1c1dcd8bad984673094841af41ae5c6b9189a5ea1587ede7d"
+        },
+        {
+          "path": "TestOutput/native-export-integration-20261005/quadratic1/diagnostic.log",
+          "sha256": "6a79b9807de3d73d5184bbdd920309a0f6c550dd4aa358bc936076261ebb1307"
+        }
+      ],
+      "interpretation": "Preparation completed in about two seconds; export spends its time in repeated source/destination/palette geometry certification. Narrow rejected intervals exceed the fixed normal-angle limit. Failed singleton keys accumulate before candidate replacement; no accepted export was produced."
     }
   },
   "evidence": [
@@ -84,5 +169,358 @@
     "General multi-joint normal correction and production corpus/rendered readback remain open.",
     "This pin has a portable build; Windows GUI build/interaction remains to be checked.",
     "No new visual or full-program completion claim."
-  ]
+  ],
+  "preparationCandidate": {
+    "sharedPin": "536c0bf2b50602571016b5e2871120e599e178df",
+    "applicationCommit": "3951e20385762f905db590d297a245c634ead427",
+    "build": {
+      "warnings": 563,
+      "errors": 0,
+      "elapsed": "00:05:16.03",
+      "analyzerProfile": "Full",
+      "framework": "net10.0",
+      "physicalAvailableGiBAtAdmission": 1.69,
+      "commitHeadroomGiBAtAdmission": 43.73
+    },
+    "quadraticAnimation": {
+      "outcome": "aborted-at-120-second-timeout",
+      "completed": 0,
+      "exitCode": 3,
+      "accepted": false
+    },
+    "diagnostic": {
+      "outcome": "cooperatively-canceled-unresolved",
+      "elapsedSeconds": 45.1012067,
+      "peakWorkingSetBytes": 78323712,
+      "preparedSeconds": 0.4828477,
+      "progress": {
+        "attempts": 16795,
+        "sourceWork": 183626,
+        "acceptedWindows": 5343,
+        "refinedAttempts": 5341,
+        "requestedKeys": 64,
+        "refinementPasses": 1,
+        "clip": 0,
+        "window": [
+          0.020378113,
+          0.020381927
+        ],
+        "pendingSiblings": 4,
+        "stage": "palette",
+        "node": 2,
+        "primitive": null,
+        "vertex": null,
+        "visitedVertices": 39572,
+        "declinedPositionBound": null,
+        "declinedNormalDegrees": null,
+        "declinedRawNormalLengthChange": null,
+        "nativePosition": null,
+        "localMilliseconds": 0,
+        "geometryMilliseconds": 11515.2586,
+        "sourceMilliseconds": 4765.5903,
+        "destinationMilliseconds": 23311.1021,
+        "paletteMilliseconds": 4036.0786,
+        "otherMilliseconds": 238.1002,
+        "lastRefusal": "Native geometry window exceeds its fixed allowance.",
+        "lastAcceptedClip": 0,
+        "lastAcceptedWindow": [
+          0.020374298,
+          0.020378113
+        ],
+        "lastRefusedClip": 0,
+        "lastRefusedWindow": [
+          0.020378113,
+          0.020385742
+        ],
+        "lastRefusedNode": null,
+        "lastRefusedVertex": null,
+        "lastRefusedBound": null,
+        "lastRefusedPositionBound": 3.4612273158193058e-37,
+        "lastRefusedNormalDegrees": 0.11619587371533009,
+        "lastRefusedRawNormalLengthChange": 0.03419661583659029
+      },
+      "payload": [
+        {
+          "file": "AweMultitool.dll",
+          "sha256": "bb512191dc2ddf95568102d6b5820438c95f12480aa4d732f5c572870b508b09"
+        },
+        {
+          "file": "AweMultitool.Tests.dll",
+          "sha256": "402a767f5b1331bf738ceef863db6f742ef3787f96c13a76a40b3f1d5c0d2bc5"
+        },
+        {
+          "file": "Slfx77.Multitool.Core.dll",
+          "sha256": "d622ea6081b45ebb18fc5bf7e1bd49c7582fb9357ae18d33a9acd3c9c1c45ba8"
+        },
+        {
+          "file": "Slfx77.Multitool.Media.dll",
+          "sha256": "703f3ada454b57a42b46fa7437d399bee00225fc0f860aad18c731b0974695df"
+        }
+      ],
+      "watchdogKilled": false
+    },
+    "evidence": [
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/build2.log",
+        "sha256": "7e6c188885ab877b33ef688885430d7f114292543dd9d28c596b4f20791d44ea"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/quadratic2/tests.log",
+        "sha256": "032aaff8dd49f52737e74a73c01105c68cac5153dda8f0e5f5784526965fa98e"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/quadratic2/run.json",
+        "sha256": "c690468a163d9373494da8dc9aa58aa1e62e9d4662c88e337affcaa04e42a8a4"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/quadratic2/progress.json",
+        "sha256": "42aa2e309739f68493795b812e674cba580da3087417f184ef6375c1769c8239"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/quadratic2/process.json",
+        "sha256": "ec171c3ec75562f66aa96a868d8cc36c3caedcbd52c614f6fe56b46267168f99"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/quadratic2/diagnostic.log",
+        "sha256": "16f7028db8f6670365ddff2e03ce0ef2ba11ed79f44ee7090eac2b8ad8a4753f"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/diagnostic-build2.log",
+        "sha256": "8dcfc6cbd7e287f0c92b4fa9602240970607fbc2c304b850d49e8af39cd9206b"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/sparse-runner/Program.cs",
+        "sha256": "b06b9389e3759687408707375f5c1e222d81a99db0d1a59a2c18c5646a5e46e7"
+      }
+    ],
+    "interpretation": "Replacement keys are now applied before whole-clip traversal. One refinement pass completed, but normal-angle enclosure still forces small proof windows. Neither canceled run establishes conversion, speedup, or saved-file fidelity."
+  },
+  "directionCandidate": {
+    "sharedPin": "429f44e0769d9cd6556b758765335460a5c32337",
+    "build": {
+      "framework": "net10.0",
+      "analyzerProfile": "Full",
+      "warnings": 563,
+      "errors": 0,
+      "elapsed": "00:05:23.45",
+      "physicalAvailableGiBAtAdmission": 2.99,
+      "commitHeadroomGiBAtAdmission": 43.24
+    },
+    "diagnostic": {
+      "outcome": "cooperatively-canceled-unresolved",
+      "elapsedSeconds": 45.1664878,
+      "peakWorkingSetBytes": 80781312,
+      "progress": {
+        "attempts": 12874,
+        "sourceWork": 144416,
+        "acceptedWindows": 4037,
+        "refinedAttempts": 4034,
+        "requestedKeys": 64,
+        "refinementPasses": 1,
+        "clip": 0,
+        "window": [
+          0.030799866,
+          0.030799866
+        ],
+        "pendingSiblings": 4,
+        "stage": "palette",
+        "node": 2,
+        "primitive": null,
+        "vertex": null,
+        "visitedVertices": 30423,
+        "declinedPositionBound": null,
+        "declinedNormalDegrees": null,
+        "declinedRawNormalLengthChange": null,
+        "nativePosition": null,
+        "nativeNormal": null,
+        "localMilliseconds": 0,
+        "geometryMilliseconds": 9524.7366,
+        "sourceMilliseconds": 3826.2805,
+        "destinationMilliseconds": 18773.8809,
+        "paletteMilliseconds": 3269.256,
+        "otherMilliseconds": 228.8785,
+        "lastRefusal": "Native geometry window exceeds its fixed allowance.",
+        "lastAcceptedClip": 0,
+        "lastAcceptedWindow": [
+          0.030784607,
+          0.030792236
+        ],
+        "lastRefusedClip": 0,
+        "lastRefusedWindow": [
+          0.030792236,
+          0.030807495
+        ],
+        "lastRefusedNode": null,
+        "lastRefusedVertex": null,
+        "lastRefusedBound": null,
+        "lastRefusedPositionBound": 3.4612273158193058e-37,
+        "lastRefusedNormalDegrees": 0.14855142138108143,
+        "lastRefusedRawNormalLengthChange": 0.035594073246256526,
+        "lastRefusedNativeNormal": {
+          "idealDirectionErrorDegrees": 0.13587425305842005,
+          "destinationArithmeticErrorDegrees": 0.012677168322661369,
+          "maximumErrorDegrees": 0.14855142138108143,
+          "node": 2,
+          "primitive": 0,
+          "vertex": 0
+        }
+      },
+      "payload": [
+        {
+          "file": "AweMultitool.dll",
+          "sha256": "19832e5288510cc05467cf08e87496a612abdd7fb977b7921551808ca93caa2e"
+        },
+        {
+          "file": "AweMultitool.Tests.dll",
+          "sha256": "0ca26cd0e436b63a53f01f7c3d43de4bd151ed6422da322ab7b58d308941d557"
+        },
+        {
+          "file": "Slfx77.Multitool.Core.dll",
+          "sha256": "de325fb746df3ffc2a078951491f69f1f30217eb57b8a7d644e3bb0d1e74a491"
+        },
+        {
+          "file": "Slfx77.Multitool.Media.dll",
+          "sha256": "45d710b721da896c37e07d73de73bb8c5770de4eb33e160efa06e91788cdeadb"
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/build3.log",
+        "sha256": "337dbe3030da7cc761ad6f6e21d2e93aaa0f84a49dd191dd4b05f0875309b35d"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/quadratic3/progress.json",
+        "sha256": "2999c0f31ffdf1b5b99198e28f3b5b6ec60488a54ca39d27bc3104eee37edee2"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/quadratic3/process.json",
+        "sha256": "44bd9081efb9b429d816acfd8fd14edb579b84501a2f8d4b39d5a05c4276e9c2"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/quadratic3/diagnostic.log",
+        "sha256": "5c4643b294801bc357ce52bd54db958cd4f85a18bef2d94980d23ee4b6ac61f5"
+      }
+    ],
+    "interpretation": "Ideal-direction comparison dominates the last refused bound (.135874 degrees versus .012677 destination arithmetic). Angle tightening alone does not close throughput. Source inspection found the nominal destination normal map still anchors its reference to the source palette; a separate completed destination-runtime envelope is the next narrow change."
+  },
+  "destinationMapCandidate": {
+    "sharedPin": "98a22fd5029e0ca192effe88f3bc27bf0bfed21e",
+    "build": {
+      "framework": "net10.0",
+      "analyzerProfile": "Full",
+      "warnings": 563,
+      "errors": 0,
+      "elapsed": "00:05:47.55",
+      "physicalAvailableGiBAtAdmission": 3.23,
+      "commitHeadroomGiBAtAdmission": 42.4
+    },
+    "staticAppearance": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 4.838
+    },
+    "diagnostic": {
+      "outcome": "cooperatively-canceled-unresolved",
+      "elapsedSeconds": 45.1129119,
+      "peakWorkingSetBytes": 81358848,
+      "progress": {
+        "attempts": 12785,
+        "sourceWork": 144614,
+        "acceptedWindows": 4009,
+        "refinedAttempts": 4003,
+        "requestedKeys": 64,
+        "refinementPasses": 1,
+        "clip": 0,
+        "window": [
+          0.030578613,
+          0.030639648
+        ],
+        "pendingSiblings": 2,
+        "stage": "source",
+        "node": null,
+        "primitive": null,
+        "vertex": null,
+        "visitedVertices": 30282,
+        "declinedPositionBound": null,
+        "declinedNormalDegrees": null,
+        "declinedRawNormalLengthChange": null,
+        "nativePosition": null,
+        "nativeNormal": null,
+        "localMilliseconds": 0,
+        "geometryMilliseconds": 9836.7212,
+        "sourceMilliseconds": 3545.276,
+        "destinationMilliseconds": 17362.2812,
+        "paletteMilliseconds": 2986.3235,
+        "otherMilliseconds": 215.1312,
+        "lastRefusal": "Native geometry window exceeds its fixed allowance.",
+        "lastAcceptedClip": 0,
+        "lastAcceptedWindow": [
+          0.030570984,
+          0.030578613
+        ],
+        "lastRefusedClip": 0,
+        "lastRefusedWindow": [
+          0.030563354,
+          0.030578613
+        ],
+        "lastRefusedNode": null,
+        "lastRefusedVertex": null,
+        "lastRefusedBound": null,
+        "lastRefusedPositionBound": 3.4612273158193058e-37,
+        "lastRefusedNormalDegrees": 0.13687830859054528,
+        "lastRefusedRawNormalLengthChange": 0.0355630405430667,
+        "lastRefusedNativeNormal": {
+          "idealDirectionErrorDegrees": 0.13636471282466556,
+          "destinationArithmeticErrorDegrees": 0.0005135957658797025,
+          "maximumErrorDegrees": 0.13687830859054528,
+          "node": 2,
+          "primitive": 0,
+          "vertex": 0
+        }
+      },
+      "payload": [
+        {
+          "file": "AweMultitool.dll",
+          "sha256": "d2583ac7d1cba448a83251298fedc2d815e21000bbc7d6b42dc150edae601751"
+        },
+        {
+          "file": "AweMultitool.Tests.dll",
+          "sha256": "b70c04c0753bf47fb9c316e7e3d163d16a6d442b9aa9d92c80a5bbf8e21f7206"
+        },
+        {
+          "file": "Slfx77.Multitool.Core.dll",
+          "sha256": "3943a1613ca4cc2038aea430c8f4e8781ab78ced4b32fb148df80fe500aa4b7a"
+        },
+        {
+          "file": "Slfx77.Multitool.Media.dll",
+          "sha256": "7741c5644f440d012d02c89fc3a42bb0de0b3a937493984531ccee16f8dd866b"
+        }
+      ]
+    },
+    "evidence": [
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/build4.log",
+        "sha256": "7ad3818f70d923989fad648ab907867d9d6e4d5e2ecd24c415ca5a2ad6831d3e"
+      },
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/static2/tests.xml",
+        "sha256": "6d3495112cf2af31c46bfcba4eef22aceb85b24c2ffc86dee72b302adf25a477"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/quadratic4/progress.json",
+        "sha256": "dc68f94e4e7210c0e698e66ae47b2b9efe2d7540ad48dbe2253dbd389f0ee030"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/quadratic4/process.json",
+        "sha256": "5707e93f1856a00e2eb6d6f1e41b27ab17ef41d58cfd2cb3eaaec5dffc843897"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/quadratic4/diagnostic.log",
+        "sha256": "2ef812dadef89c4f0dde2f49cbf8a93fbad58493e3f11b692609b72c11dd1def"
+      }
+    ],
+    "interpretation": "Separating completed target maps reduces the last refused destination arithmetic term to .000514 degrees, but ideal comparison remains .136365 degrees. Whole-clip conversion is still unresolved; this canceled diagnostic is not a throughput or saved-file pass. Static consumer checks pass. Next scoped work retains correlation between t and 1-t inside existing generated morph interpolation."
+  }
 }

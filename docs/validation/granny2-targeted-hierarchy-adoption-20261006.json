@@ -1,0 +1,173 @@
+{
+  "schema": "consumer-component-validation-v1",
+  "date": "2026-10-06",
+  "status": "build-pass-retail-animation-incomplete",
+  "applicationHead": "b216438379e25bcaf83efde2999965bab081ef6e",
+  "applicationRuntime": "cf086303409333c2e9e05b0c525c5a51182a743f",
+  "sharedCandidate": "d18c35349bb1637db76c7fd2a2de31a4061c53c5",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "build": {
+    "profile": "Full",
+    "framework": "net10.0",
+    "log": "TestOutput/native-normal-adoption-20261005/build36.log",
+    "warnings": 563,
+    "errors": 0,
+    "seconds": 167.08
+  },
+  "sharedComponent": {
+    "receipt": "../Multitool.Shared/docs/validation/granny2-targeted-hierarchy-images-20261006.json",
+    "corePassed": 223,
+    "mediaPassed": 49
+  },
+  "retail": {
+    "path": "TestOutput/native-export-integration-20261005/retail-native-d18c3534",
+    "progressSha256": "cd5b121cce63b43fb4caa01b013c4af0293fb8daa5100cf4be3fc453ff4a04b1",
+    "publicationSucceeded": false,
+    "fidelityVerified": false,
+    "watchdogKilled": false,
+    "cooperativeCancellationSeconds": 120,
+    "elapsedSeconds": 121.2372153,
+    "peakWorkingSetBytes": 104452096,
+    "failure": "The operation was canceled.",
+    "metrics": {
+      "attempts": 551,
+      "sourceWork": 723792,
+      "sourceWorkByStage": {
+        "partition": 13527,
+        "refinement": 97664,
+        "locals": 0,
+        "geometry": 388424,
+        "source": 84831,
+        "destination": 78810,
+        "palette": 38346,
+        "other": 22190
+      },
+      "acceptedWindows": 28,
+      "refinedAttempts": 63,
+      "requestedKeys": 116,
+      "refinementPasses": 2,
+      "clip": 0,
+      "window": [
+        3.303304E-11,
+        3.303304E-11
+      ],
+      "pendingSiblings": 35,
+      "stage": "geometry",
+      "node": 42,
+      "primitive": 0,
+      "vertex": 853,
+      "visitedVertices": 417704,
+      "declinedPositionBound": null,
+      "declinedNormalDegrees": null,
+      "declinedRawNormalLengthChange": null,
+      "nativePosition": {
+        "originalBound": 2.9119366830661296E-05,
+        "optionalBound": null,
+        "refinedBound": 2.9119366830661296E-05,
+        "optionalProofCompleted": false,
+        "optionalProofUsed": false,
+        "sourceReference": [
+          [
+            -14.221568107604991,
+            -14.221568107604972
+          ],
+          [
+            3.9571700096130353,
+            3.9571700096130393
+          ],
+          [
+            7.783879280090329,
+            7.783879280090336
+          ]
+        ],
+        "witnessReference": null,
+        "referenceDifference": null,
+        "destinationResidual": null,
+        "destinationAttribution": null
+      },
+      "nativeNormal": {
+        "idealDirectionErrorDegrees": 0.04193302410886377,
+        "destinationArithmeticErrorDegrees": 0.0003778441812733513,
+        "maximumErrorDegrees": 0.04231086829013713,
+        "node": 42,
+        "primitive": 0,
+        "vertex": 771
+      },
+      "localMilliseconds": 0,
+      "geometryMilliseconds": 102776.1754,
+      "sourceMilliseconds": 529.0039,
+      "destinationMilliseconds": 10456.0789,
+      "paletteMilliseconds": 3584.5103,
+      "otherMilliseconds": 299.3936,
+      "lastRefusal": "Native geometry window exceeds its fixed allowance.",
+      "lastAcceptedClip": 0,
+      "lastAcceptedWindow": [
+        3.2984344E-11,
+        3.303285E-11
+      ],
+      "lastRefusedClip": 0,
+      "lastRefusedWindow": [
+        3.303285E-11,
+        3.303323E-11
+      ],
+      "lastRefusedNode": 42,
+      "lastRefusedVertex": 441,
+      "lastRefusedBound": null,
+      "lastRefusedPositionBound": 0.0005138195599472704,
+      "lastRefusedNormalDegrees": 0.03942518509546808,
+      "lastRefusedRawNormalLengthChange": 0.00022008224720038164,
+      "lastRefusedNativeNormal": {
+        "idealDirectionErrorDegrees": 0.03904807505327028,
+        "destinationArithmeticErrorDegrees": 0.00037711004219779116,
+        "maximumErrorDegrees": 0.03942518509546808,
+        "node": 42,
+        "primitive": 0,
+        "vertex": 400
+      }
+    },
+    "runtimeDlls": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+        "bytes": 2235392,
+        "sha256": "4d2d4c2e90e657664cd45b95ac84fc2651e2aefac02d0e6e592e7e23f25a1f45"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+        "bytes": 2399744,
+        "sha256": "7927c7d305cd528c2da52c2f2fdf54a7dd92caa5303fa2ae8ca4f0a24e4bc2c3"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+        "bytes": 1455616,
+        "sha256": "501d768cc5c124017c18e1652f31df1b653dc5512232fe2840b233224b32b058"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+        "bytes": 100352,
+        "sha256": "065dd02b8a03cd84397ab775281491b1d6859cfbc3f47e3607b5c30680192770"
+      }
+    ],
+    "inputs": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\Models\\NewsReporter\\reporter_model.GR2",
+        "bytes": 83352,
+        "sha256": "5075c22256bb07187ac2fdbb7b12f9bd950a12b2bd79dfd029b06f034288aa28"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\Models\\NewsReporter\\reporter_idle1.GR2",
+        "bytes": 36925,
+        "sha256": "e4fa9174e0b83e9537cc04a4e9466e49d9dbb586c9e8187e59ce7acf59bde08d"
+      }
+    ]
+  },
+  "comparison": {
+    "priorRegressionReceipt": "docs/validation/granny2-hierarchy-images-adoption-20261006.json",
+    "priorSourceWork": 1048555,
+    "priorSourceStageWork": 535969,
+    "currentSourceWork": 723792,
+    "currentSourceStageWork": 84831,
+    "note": "Targeted run reaches its original cooperative time limit without exhausting source work. Different terminal windows/vertices prevent treating final bound values as a controlled accuracy or speed comparison."
+  },
+  "next": "Compare the exact recorded node42/vertex441 refusal with its original and targeted source palettes and completed point evidence. Determine whether the first raw rejection targets the same joints as the later remaining failure. Preserve actual window/candidate correspondence, source arithmetic, thresholds and limits; do not assume narrower palette components finish conversion.",
+  "acceptance": "Candidate not adopted. Accepted pin unchanged. No new GLB or Blender artifact. Full native animation, GUI, Blender and release gates remain open."
+}

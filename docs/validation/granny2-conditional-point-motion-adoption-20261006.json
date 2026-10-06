@@ -1,0 +1,118 @@
+{
+  "schema": "consumer-component-validation-v1",
+  "date": "2026-10-06",
+  "status": "build-pass-retail-animation-incomplete",
+  "applicationHead": "afff5a60d565ecf55bb321db607bcc9ec8567bea",
+  "applicationRuntime": "cf086303409333c2e9e05b0c525c5a51182a743f",
+  "sharedCandidate": "1c2e5e2db9d9522c9630c395d6951725b4865536",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "change": "Admission skips optional position motion for already-compliant raw points; original source, normal and full-measurement behavior remain.",
+  "build": {
+    "profile": "Full Release",
+    "framework": "net10.0",
+    "log": "TestOutput/native-export-integration-20261005/build39.log",
+    "sha256": "2a667a8dc66b76ec01b10999072a476f684833a172ba6962a95b3c2b928c0b3d",
+    "warnings": 563,
+    "errors": 0,
+    "seconds": 149.32,
+    "changedFileDiagnostics": 0
+  },
+  "sharedChecks": {
+    "receipt": "../Multitool.Shared/docs/validation/granny2-conditional-point-motion-20261006.json",
+    "focusedPassed": 77,
+    "testOnlyWarningCleanupRerunPassed": 1,
+    "failed": 0,
+    "skipped": 0
+  },
+  "retail": {
+    "path": "TestOutput/native-export-integration-20261005/retail-native-1c2e5e2d",
+    "progressSha256": "a587683cf948ae46d239e1b45d9186634300a6db91bcf8ce85d5bf6b4992557c",
+    "processSha256": "ceb376744a5c9b2ba49cb6fa389a305ebe1de954b408ea7a32ca7052617016ef",
+    "publicationSucceeded": false,
+    "fidelityVerified": false,
+    "watchdogKilled": false,
+    "cooperativeCancellationSeconds": 120,
+    "elapsedSeconds": 105.1567855,
+    "peakWorkingSetBytes": 107339776,
+    "failureType": "System.NotSupportedException",
+    "failure": "Source pose bounds exceed the aggregate work budget.",
+    "metrics": {
+      "attempts": 653,
+      "sourceWork": 1048574,
+      "sourceWorkByStage": {
+        "partition": 13653,
+        "refinement": 97664,
+        "locals": 0,
+        "geometry": 649682,
+        "source": 90101,
+        "destination": 117534,
+        "palette": 57750,
+        "other": 22190
+      },
+      "acceptedWindows": 55,
+      "refinedAttempts": 80,
+      "requestedKeys": 116,
+      "refinementPasses": 2,
+      "window": [
+        7.605802E-11,
+        7.605802E-11
+      ],
+      "pendingSiblings": 25,
+      "stage": "source",
+      "visitedVertices": 482800,
+      "geometryMilliseconds": 84591.5456,
+      "sourceMilliseconds": 572.1089,
+      "destinationMilliseconds": 11995.065,
+      "paletteMilliseconds": 4073.2548,
+      "lastAcceptedWindow": [
+        7.450581E-11,
+        7.450581E-11
+      ],
+      "lastRefusedWindow": [
+        7.450581E-11,
+        7.7610224E-11
+      ],
+      "lastRefusedNode": null,
+      "lastRefusedVertex": null,
+      "lastRefusedPositionBound": 0.0005179333078449047,
+      "lastRefusedNormalDegrees": 0.0016807635472930865
+    },
+    "runtimeDlls": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+        "bytes": 2235392,
+        "sha256": "06019dfcac296c6fd8fe8e7c6ec0e8d7f3a34bc7d0839f64670ba44558ee0064"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+        "bytes": 2403328,
+        "sha256": "db1e113cb473bbe4b9e4d1d67c38b2bf9bb2a8e420bec91f589b7c7f30f4b462"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+        "bytes": 1458176,
+        "sha256": "8caa273ff577b016c3e12f5692256bf6a79651b89cff5262e84d10e7f8c41e8f"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+        "bytes": 100352,
+        "sha256": "2965f73c8391bfa4a5ee76c42ba46e7a10bf3476662ed7f8b7f92ca2888b3b48"
+      }
+    ],
+    "inputs": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\Models\\NewsReporter\\reporter_model.GR2",
+        "bytes": 83352,
+        "sha256": "5075c22256bb07187ac2fdbb7b12f9bd950a12b2bd79dfd029b06f034288aa28"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Lights Camera Pants (2005-9-16, PC - Final)\\DATA1\\Models\\NewsReporter\\reporter_idle1.GR2",
+        "bytes": 36925,
+        "sha256": "e4fa9174e0b83e9537cc04a4e9466e49d9dbb586c9e8187e59ce7acf59bde08d"
+      }
+    ]
+  },
+  "comparison": "Earlier d27 completed386280 vertex visits/25 accepted tiny windows in121.371s before120s cancellation. Current candidate completed482800 visits/55 accepted tiny windows in105.157s before reaching the unchanged1048576 aggregate work allowance. Cutoffs differ; this is evidence of avoided work, not a complete-clip speedup or acceptance.",
+  "acceptance": "No new GLB, Blender, complete animation or GUI result. Existing accepted pin unchanged; clean working candidate checkout retains the exact build source.",
+  "next": "Use existing exact refusal data to attribute source frame widths before another full-clip run; do not increase tolerances, caps or invent intermediate state correlation."
+}

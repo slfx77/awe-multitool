@@ -1,0 +1,108 @@
+{
+  "schema": "consumer-validation-v1",
+  "date": "2026-10-06",
+  "applicationHead": "0a6c2c3d282e2754ce379084acb48283910a7fbd",
+  "runtimeCheckpoint": "cf086303409333c2e9e05b0c525c5a51182a743f",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "candidateSharedPin": "19baf456a1c8d813b45bfba7a8c1e1cd0ad5864d",
+  "status": "candidate-build-and-storage-equivalence-pass-native-animation-still-declined",
+  "build": {
+    "log": "C:/dev/Multitool/AweMultitool/TestOutput/native-export-integration-20261005/build46.log",
+    "sha256": "6f856c611d9916388a199efdb9519fd5b136c69bff8a3b10f12bce239054e6d6",
+    "profile": "Full Release",
+    "warnings": 563,
+    "errors": 0,
+    "seconds": 153.97
+  },
+  "runtimeDlls": [
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+      "bytes": 2235392,
+      "sha256": "d36f057e8c5421cd3079638dce0c9987fc6a1b09d3b75bf439b6eea11ede6851"
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+      "bytes": 2409472,
+      "sha256": "a817621ded50b1b954418a0b0800640eb1cd2f9da4b94a917d255e98d8935d0f"
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+      "bytes": 1456640,
+      "sha256": "85bfb25789d3a552740ce143ea3b084bc8c4ecac557c78ebcbf4d3eb1631ca77"
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+      "bytes": 100352,
+      "sha256": "39b70d5a7d5d57fadbf00d68102b65ad9d8a671aa5fe48048a93dff4ed91cb19"
+    }
+  ],
+  "boundedNative": {
+    "newNativeOutput": false,
+    "requiredBound": 0.0005,
+    "seconds": 23.4668491,
+    "sourceWork": 2395,
+    "verdict": "finite-decline",
+    "peakBytes": 96137216,
+    "optionalMotionBound": 0.0006359546226037689,
+    "window": [
+      0,
+      0.00020833335
+    ],
+    "previousSelectedBound": 0.0006948511464806923,
+    "inputIdentity": "Fixed original Reporter model/idle and baseline repair batches; baseline receipt/hash retained by candidate manifest.",
+    "selectedBound": 0.0006239690072778793
+  },
+  "compatibilityStorage": {
+    "imageBytesEqual": true,
+    "nativeFidelityVerified": false,
+    "timestampViewsAfter": 1,
+    "inputAccessorsAfter": 81,
+    "inputAccessorsBefore": 81,
+    "previousBytes": 579848,
+    "currentBytes": 498580,
+    "peakBytes": 76140544,
+    "otherRootJsonEqual": true,
+    "all172AccessorPayloadsAndMetadataEqual": true,
+    "seconds": 1.6028443,
+    "jsonSavings": 4148,
+    "keysPerChannelRetained": 241,
+    "savedBytes": 81268,
+    "blenderVerified": false,
+    "sourceIdentityEqual": true,
+    "timestampPayloadSavings": 77120,
+    "savedPercent": 14.01539713856045,
+    "timestampViewsBefore": 81,
+    "channelsRetained": 81
+  },
+  "evidence": [
+    {
+      "sha256": "b4d306bfb63d8ed641822d86c695bc9e939855e274a12a9c8b1d8e84bb0f159d",
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\near-zero-position-20261006\\stored-norm-19ba-payload.json"
+    },
+    {
+      "sha256": "545d0e030f1559d60ba060c0233b06d8e1d89a9d7137095068a4bbb514c282e1",
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\near-zero-position-20261006\\stored-norm-window-19ba\\probe.json"
+    },
+    {
+      "sha256": "1a9bbefe5b12506ad97f169d45206bd436113b5c8cad5af9bf1ebc3fdcaef940",
+      "path": "TestOutput/native-export-integration-20261005/retail-size-19ba/storage-comparison.json"
+    },
+    {
+      "sha256": "ca7dd32c9ae694945eb7a7cbc63e3e74b3ddb37cfdaa232af54fa72e583b02a8",
+      "path": "TestOutput/native-export-integration-20261005/retail-size-19ba/progress.json"
+    },
+    {
+      "sha256": "1ac5c106190837af14b381c264b63058032bf31dfb634bb61de6e95d3086e3d5",
+      "path": "TestOutput/native-export-integration-20261005/retail-size-19ba/process.json"
+    }
+  ],
+  "acceptance": {
+    "release": false,
+    "storageOnlyComparison": true,
+    "pinAdopted": false,
+    "candidateCompiled": true,
+    "nativeAnimatedRetailOutput": false,
+    "gui": false
+  },
+  "next": "Reduce demonstrated native arithmetic overestimation without altering source evaluation, error threshold or retained keys; preserve successful compatibility output and original receipts."
+}

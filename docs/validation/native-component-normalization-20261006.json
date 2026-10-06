@@ -1,0 +1,213 @@
+{
+  "schema": "consumer-comparison-v1",
+  "date": "2026-10-06",
+  "applicationHead": "a65c023912324ff4e4e662e4822c182026b76fb0",
+  "runtimeSource": "cf086303409333c2e9e05b0c525c5a51182a743f",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "workingSharedCandidate": "1bd0e53d09a26f164cffbef21e56a0637350bb6d",
+  "build": {
+    "errors": 0,
+    "seconds": 219.01,
+    "log": "C:/dev/Multitool/AweMultitool/TestOutput/native-export-integration-20261005/build51.log",
+    "warnings": 563,
+    "profile": "Full Release"
+  },
+  "runtimeDlls": [
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+      "sha256": "1044add00e4febb77de5b8e51bba124ad5b9e85f4dd25f65613edd12bea63b12",
+      "bytes": 2235392
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+      "sha256": "70861d2cf57360b45377a5cef944f0b8b7caf6ed67d88ae613e28e368e121c17",
+      "bytes": 2425856
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+      "sha256": "719ce239c959c610b1e4358efab55fb50c5ee8994c8792313461c7e67f378c0a",
+      "bytes": 1456640
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+      "sha256": "40067d9713e36412ee1279d1c60d4ac0b35b0e1678993f88e9362588fa3b21b6",
+      "bytes": 105984
+    }
+  ],
+  "sharedValidation": {
+    "newCases": 12,
+    "receipt": "Multitool.Shared/docs/validation/granny2-normalized-components-20261006.json",
+    "passed": 421,
+    "failed": 0,
+    "skipped": 0
+  },
+  "baseline": {
+    "warnings": 563,
+    "buildLog": "TestOutput/native-export-integration-20261005/build50.log",
+    "shared": "45b6375b95a297e523676b8e2b8dea33f71e6a4c",
+    "errors": 0,
+    "note": "The preceding half-spacing change passed 193 shared checks but produced the same twelve selected bounds as Shared4823fbb8.",
+    "seconds": 32.0257926
+  },
+  "candidate": {
+    "completedWindows": 0,
+    "stopReason": "twelve-window diagnostic limit",
+    "positionLimit": 0.0005,
+    "peakWorkingSetBytes": 104038400,
+    "normalDegreesLimit": 0.1,
+    "seconds": 36.1161713
+  },
+  "comparisons": [
+    {
+      "depth": 0,
+      "first": 0,
+      "last": 0.0004166667,
+      "verdict": "finite-decline",
+      "baselinePosition": 0.0008982701838498088,
+      "candidatePosition": 0.000889550668216562,
+      "candidateNormalDegrees": 0.0007102833281541954,
+      "firstFailingNode": 42,
+      "firstFailingVertex": 0,
+      "completeWindow": null
+    },
+    {
+      "depth": 1,
+      "first": 0,
+      "last": 0.00020833335,
+      "verdict": "finite-decline",
+      "baselinePosition": 0.0006239690072778793,
+      "candidatePosition": 0.0006226040290093955,
+      "candidateNormalDegrees": 0.0006248348180295149,
+      "firstFailingNode": 42,
+      "firstFailingVertex": 0,
+      "completeWindow": null
+    },
+    {
+      "depth": 2,
+      "first": 0,
+      "last": 0.00010416668,
+      "verdict": "finite-decline",
+      "baselinePosition": 0.0005327795245934622,
+      "candidatePosition": 0.0005321434366764444,
+      "candidateNormalDegrees": 0.0005978325255897766,
+      "firstFailingNode": 42,
+      "firstFailingVertex": 0,
+      "completeWindow": null
+    },
+    {
+      "depth": 3,
+      "first": 0,
+      "last": 5.208334E-05,
+      "verdict": "finite-decline",
+      "baselinePosition": 0.0005031301343849622,
+      "candidatePosition": 0.000502374721628877,
+      "candidateNormalDegrees": 0.0005811925431953351,
+      "firstFailingNode": 42,
+      "firstFailingVertex": 0,
+      "completeWindow": null
+    },
+    {
+      "depth": 4,
+      "first": 0,
+      "last": 2.604167E-05,
+      "verdict": "finite-decline",
+      "baselinePosition": 0.0005215148135578815,
+      "candidatePosition": 0.0005209135233932525,
+      "candidateNormalDegrees": 0.0007093598219802077,
+      "firstFailingNode": 42,
+      "firstFailingVertex": 2,
+      "completeWindow": null
+    },
+    {
+      "depth": 5,
+      "first": 0,
+      "last": 1.3020835E-05,
+      "verdict": "finite-decline",
+      "baselinePosition": 0.0005145724018312123,
+      "candidatePosition": 0.0005139732177382068,
+      "candidateNormalDegrees": 0.0007085073041571951,
+      "firstFailingNode": 42,
+      "firstFailingVertex": 2,
+      "completeWindow": null
+    },
+    {
+      "depth": 6,
+      "first": 0,
+      "last": 6.5104173E-06,
+      "verdict": "finite-decline",
+      "baselinePosition": 0.0005007830973271291,
+      "candidatePosition": 0.0005001762760215228,
+      "candidateNormalDegrees": 0.0007036829318523869,
+      "firstFailingNode": 42,
+      "firstFailingVertex": 2,
+      "completeWindow": null
+    },
+    {
+      "depth": 7,
+      "first": 0,
+      "last": 3.2552086E-06,
+      "verdict": "finite-decline",
+      "baselinePosition": 0.0005127215153390181,
+      "candidatePosition": 0.0005121143224886777,
+      "candidateNormalDegrees": 0.0007033341295854318,
+      "firstFailingNode": 42,
+      "firstFailingVertex": 3,
+      "completeWindow": null
+    },
+    {
+      "depth": 8,
+      "first": 0,
+      "last": 1.6276043E-06,
+      "verdict": "finite-decline",
+      "baselinePosition": 0.0005123336525617853,
+      "candidatePosition": 0.0005117268881437379,
+      "candidateNormalDegrees": 0.0007032268349103169,
+      "firstFailingNode": 42,
+      "firstFailingVertex": 3,
+      "completeWindow": null
+    },
+    {
+      "depth": 9,
+      "first": 0,
+      "last": 8.1380216E-07,
+      "verdict": "finite-decline",
+      "baselinePosition": 0.0005121562575005859,
+      "candidatePosition": 0.0005115496924244694,
+      "candidateNormalDegrees": 0.0007031736328442672,
+      "firstFailingNode": 42,
+      "firstFailingVertex": 3,
+      "completeWindow": null
+    },
+    {
+      "depth": 10,
+      "first": 0,
+      "last": 4.0690108E-07,
+      "verdict": "finite-decline",
+      "baselinePosition": 0.0005117770901301104,
+      "candidatePosition": 0.0005111711168456081,
+      "candidateNormalDegrees": 0.000702929828264937,
+      "firstFailingNode": 42,
+      "firstFailingVertex": 3,
+      "completeWindow": null
+    },
+    {
+      "depth": 11,
+      "first": 0,
+      "last": 2.0345054E-07,
+      "verdict": "finite-decline",
+      "baselinePosition": 0.0005437956213796199,
+      "candidatePosition": 0.0005437956213796199,
+      "candidateNormalDegrees": 0.0006782736893440948,
+      "firstFailingNode": 42,
+      "firstFailingVertex": 88,
+      "completeWindow": null
+    }
+  ],
+  "evidence": [
+    "Multitool.Shared/TestOutput/near-zero-position-20261006/normalized-component-1bd0-payload.json",
+    "Multitool.Shared/TestOutput/near-zero-position-20261006/normalized-component-descent-1bd0/run.json",
+    "Multitool.Shared/TestOutput/near-zero-position-20261006/normalized-component-descent-1bd0/probe.json",
+    "Multitool.Shared/TestOutput/near-zero-position-20261006/half-spacing-descent-45b6/probe.json"
+  ],
+  "acceptance": "Actual consumer builds and the bounded diagnostic completes. Eleven selected first-failure bounds improve slightly; the twelfth is unchanged. All twelve decline, with different first-failing vertices as windows shrink. These are not full-clip bounds. No new native animated output, performance improvement, full conversion retry or accepted pin adoption is claimed."
+}

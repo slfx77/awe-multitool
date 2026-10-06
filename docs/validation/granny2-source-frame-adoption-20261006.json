@@ -1,0 +1,448 @@
+{
+  "schema": "component-adoption-v1",
+  "date": "2026-10-06",
+  "status": "build-and-bounded-comparison-complete-native-retail-export-incomplete",
+  "applicationRuntime": "cf086303409333c2e9e05b0c525c5a51182a743f",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "candidate": {
+    "schema": "diagnostic-payload-v1",
+    "scope": "candidate-payload-for-bounded-comparison",
+    "applicationHead": "27b6bdd504af5ce71279adbcf05798988418365b",
+    "sharedCandidate": "236f7c1fbf3c69c89f1cabe77e4f53f5ab167494",
+    "baselineReceipt": "C:\\dev\\Multitool\\AweMultitool\\TestOutput\\native-export-integration-20261005\\retail-native-b101640f\\progress.json",
+    "baselineReceiptSha256": "5e92c83a4b34b2331609adcf7c9066f13dbe6cb8a842479ef009c72dbc8f5046",
+    "build": {
+      "log": "C:/dev/Multitool/AweMultitool/TestOutput/native-export-integration-20261005/build45.log",
+      "sha256": "54ef1065ecf16a4ccd17f3f4ff149199f5297c614220db79e57036f11fad0523",
+      "profile": "Full Release",
+      "warnings": 563,
+      "errors": 0,
+      "seconds": 131.42
+    },
+    "runtimeDlls": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+        "bytes": 2235392,
+        "sha256": "ad4c9497aed1efb7e8f7e6abdefb1ac704cc166ae22c0b8fa28eb8701dcda248"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+        "bytes": 2408960,
+        "sha256": "11ad06c361ce0e11367a751cb9caa7917e86c54460f20ec5087eb10e45654272"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+        "bytes": 1456640,
+        "sha256": "b139843935b853d3da172c98a224a4ae61237450cdfb94843189e7a1ba381f93"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+        "bytes": 100352,
+        "sha256": "4d9d80f4d550d42cdfe5fc029a7d3a7e24f1c64cd074013a26d422934f503f87"
+      }
+    ]
+  },
+  "sharedChecks": {
+    "coreCases": 352,
+    "sourceReceipt": "Multitool.Shared/docs/validation/granny2-source-frame-contraction-20261006.json",
+    "qualification": "Exact source and tests compiled before all352 focused cases; no maintained edits during build."
+  },
+  "comparison": {
+    "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\near-zero-position-20261006\\source-frame-window-236f\\probe.json",
+    "sha256": "309111f1c71cd46e9645d8b8a4666ded95275a801c281ccd7495e1e6818ea176",
+    "seconds": 27.7807994,
+    "peakWorkingSetBytes": 95670272,
+    "first": 0,
+    "last": 0.00020833335,
+    "previousSelected": 0.0006948511464806923,
+    "selected": 0.0006948511464806923,
+    "limit": 0.0005,
+    "previousMotion": 0.000698381436457634,
+    "motion": 0.0006979614372650643,
+    "withinAllowance": false,
+    "completeWindow": false,
+    "axes": [
+      {
+        "axis": 0,
+        "maximum": 0.00043455312010026677,
+        "groupings": [
+          {
+            "grouping": 0,
+            "name": "point-first",
+            "firstEndpointResidual": 8.42146783242015E-06,
+            "lastEndpointResidual": 8.144523334863154E-06,
+            "maximumEndpointResidual": 8.42146783242015E-06,
+            "curvatureMagnitude": 13.528723661032862,
+            "curvatureContribution": 7.339803714275909E-08,
+            "sourceError": 0.0002554077657405517,
+            "destinationError": 0.00016885103874693874,
+            "sourceFirstValue": {
+              "Low": -38.5343292298803,
+              "High": -38.534329229872895
+            },
+            "sourceLastValue": {
+              "Low": -38.53432952339891,
+              "High": -38.53432952339152
+            },
+            "destinationFirstValue": {
+              "Low": -38.534320808416105,
+              "High": -38.53432080841247
+            },
+            "destinationLastValue": {
+              "Low": -38.53432137887919,
+              "High": -38.534321378875575
+            },
+            "sourceSecond": {
+              "Low": -13.528738974300007,
+              "High": -13.521934739303003
+            },
+            "destinationSecond": {
+              "Low": -1.531352115052514E-05,
+              "High": -1.5313267146607848E-05
+            },
+            "completeAxisBound": 0.00043275367035705347
+          },
+          {
+            "grouping": 1,
+            "name": "matrix-first",
+            "firstEndpointResidual": 8.421467818209296E-06,
+            "lastEndpointResidual": 8.144523320652299E-06,
+            "maximumEndpointResidual": 8.421467818209296E-06,
+            "curvatureMagnitude": 13.528723661032862,
+            "curvatureContribution": 7.339803714275909E-08,
+            "sourceError": 0.0002554077657405517,
+            "destinationError": 0.00017065048850436294,
+            "sourceFirstValue": {
+              "Low": -38.5343292298803,
+              "High": -38.534329229872895
+            },
+            "sourceLastValue": {
+              "Low": -38.53432952339891,
+              "High": -38.53432952339152
+            },
+            "destinationFirstValue": {
+              "Low": -38.53432080841609,
+              "High": -38.53432080841248
+            },
+            "destinationLastValue": {
+              "Low": -38.534321378879184,
+              "High": -38.53432137887559
+            },
+            "sourceSecond": {
+              "Low": -13.528738974300007,
+              "High": -13.521934739303003
+            },
+            "destinationSecond": {
+              "Low": -1.5313521150525767E-05,
+              "High": -1.531326714660722E-05
+            },
+            "completeAxisBound": 0.00043455312010026677
+          }
+        ]
+      },
+      {
+        "axis": 1,
+        "maximum": 0.00034430703467589965,
+        "groupings": [
+          {
+            "grouping": 0,
+            "name": "point-first",
+            "firstEndpointResidual": 8.659959689794052E-06,
+            "lastEndpointResidual": 1.8085549498891854E-05,
+            "maximumEndpointResidual": 1.8085549498891854E-05,
+            "curvatureMagnitude": 349.5526092822601,
+            "curvatureContribution": 1.896444634562734E-06,
+            "sourceError": 8.110635528307614E-05,
+            "destinationError": 0.00024321868525936882,
+            "sourceFirstValue": {
+              "Low": 166.190178944392,
+              "High": 166.19017894439938
+            },
+            "sourceLastValue": {
+              "Low": 166.19017135863862,
+              "High": 166.190171358646
+            },
+            "destinationFirstValue": {
+              "Low": 166.1901702844397,
+              "High": 166.19017028445091
+            },
+            "destinationLastValue": {
+              "Low": 166.1901532730965,
+              "High": 166.19015327310774
+            },
+            "sourceSecond": {
+              "Low": -349.5526685987621,
+              "High": -349.5502879538488
+            },
+            "destinationSecond": {
+              "Low": -5.931655539124868E-05,
+              "High": -5.931650205118758E-05
+            },
+            "completeAxisBound": 0.00034430703467589965
+          },
+          {
+            "grouping": 1,
+            "name": "matrix-first",
+            "firstEndpointResidual": 8.659959661372342E-06,
+            "lastEndpointResidual": 1.8085549470470145E-05,
+            "maximumEndpointResidual": 1.8085549470470145E-05,
+            "curvatureMagnitude": 349.5526092822601,
+            "curvatureContribution": 1.896444634562734E-06,
+            "sourceError": 8.110635528307614E-05,
+            "destinationError": 0.00023875136537299116,
+            "sourceFirstValue": {
+              "Low": 166.190178944392,
+              "High": 166.19017894439938
+            },
+            "sourceLastValue": {
+              "Low": 166.19017135863862,
+              "High": 166.190171358646
+            },
+            "destinationFirstValue": {
+              "Low": 166.19017028443972,
+              "High": 166.19017028445086
+            },
+            "destinationLastValue": {
+              "Low": 166.19015327309654,
+              "High": 166.19015327310768
+            },
+            "sourceSecond": {
+              "Low": -349.5526685987621,
+              "High": -349.5502879538488
+            },
+            "destinationSecond": {
+              "Low": -5.931655539125037E-05,
+              "High": -5.9316502051185895E-05
+            },
+            "completeAxisBound": 0.0003398397147611003
+          }
+        ]
+      },
+      {
+        "axis": 2,
+        "maximum": 0.00042398870219962915,
+        "groupings": [
+          {
+            "grouping": 0,
+            "name": "point-first",
+            "firstEndpointResidual": 2.4253122408168797E-06,
+            "lastEndpointResidual": 4.102917828152642E-06,
+            "maximumEndpointResidual": 4.102917828152642E-06,
+            "curvatureMagnitude": 51.10159552797545,
+            "curvatureContribution": 2.772439515059352E-07,
+            "sourceError": 0.0002577220273417418,
+            "destinationError": 0.00016132034776663014,
+            "sourceFirstValue": {
+              "Low": -3.971797423043187,
+              "High": -3.971797423035647
+            },
+            "sourceLastValue": {
+              "Low": -3.9717963141462587,
+              "High": -3.971796314138729
+            },
+            "destinationFirstValue": {
+              "Low": -3.9717949977343587,
+              "High": -3.9717949977309464
+            },
+            "destinationLastValue": {
+              "Low": -3.9717922112318207,
+              "High": -3.9717922112284305
+            },
+            "sourceSecond": {
+              "Low": 51.09431475829427,
+              "High": 51.10157549149449
+            },
+            "destinationSecond": {
+              "Low": -2.0036480944386834E-05,
+              "High": -2.0035285645431134E-05
+            },
+            "completeAxisBound": 0.00042342253688803063
+          },
+          {
+            "grouping": 1,
+            "name": "matrix-first",
+            "firstEndpointResidual": 2.4253122408168797E-06,
+            "lastEndpointResidual": 4.102917828152642E-06,
+            "maximumEndpointResidual": 4.102917828152642E-06,
+            "curvatureMagnitude": 51.10159552797545,
+            "curvatureContribution": 2.772439515059352E-07,
+            "sourceError": 0.0002577220273417418,
+            "destinationError": 0.0001618865130782287,
+            "sourceFirstValue": {
+              "Low": -3.971797423043187,
+              "High": -3.971797423035647
+            },
+            "sourceLastValue": {
+              "Low": -3.9717963141462587,
+              "High": -3.971796314138729
+            },
+            "destinationFirstValue": {
+              "Low": -3.9717949977343587,
+              "High": -3.9717949977309464
+            },
+            "destinationLastValue": {
+              "Low": -3.9717922112318207,
+              "High": -3.9717922112284305
+            },
+            "sourceSecond": {
+              "Low": 51.09431475829427,
+              "High": 51.10157549149449
+            },
+            "destinationSecond": {
+              "Low": -2.0036480944386885E-05,
+              "High": -2.0035285645431086E-05
+            },
+            "completeAxisBound": 0.00042398870219962915
+          }
+        ]
+      }
+    ]
+  },
+  "sourceChainAttribution": {
+    "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\near-zero-position-20261006\\source-chain-attribution-236f\\probe.json",
+    "sha256": "e73e1a2f1e5d61e09a1e7a1babaa13361bc8ff063b41dbbe4f8593eb61814ff5",
+    "seconds": 21.6015575,
+    "peakWorkingSetBytes": 94326784,
+    "rootNode": 0,
+    "rootName": "Bip01",
+    "rootWorldErrors": [
+      {
+        "lane": 0,
+        "error": 3.1015265326977963E-06
+      },
+      {
+        "lane": 1,
+        "error": 1.9888127953842782E-13
+      },
+      {
+        "lane": 2,
+        "error": 3.336858410807331E-06
+      },
+      {
+        "lane": 4,
+        "error": 3.336674185172584E-06
+      },
+      {
+        "lane": 5,
+        "error": 1.848653872429011E-13
+      },
+      {
+        "lane": 6,
+        "error": 3.09875875545429E-06
+      },
+      {
+        "lane": 8,
+        "error": 1.43E-322
+      },
+      {
+        "lane": 9,
+        "error": 7.771561172376097E-16
+      },
+      {
+        "lane": 10,
+        "error": 7.940933880509067E-23
+      },
+      {
+        "lane": 12,
+        "error": 5.589447977377705E-09
+      },
+      {
+        "lane": 13,
+        "error": 2.0903017841078512E-05
+      },
+      {
+        "lane": 14,
+        "error": 3.4088569300649856E-06
+      }
+    ],
+    "rootFrameErrors": [
+      {
+        "lane": 0,
+        "before": 7.452093105791981E-09,
+        "after": 5.589447956561023E-09
+      },
+      {
+        "lane": 1,
+        "before": 5.723207502583706E-06,
+        "after": 2.8621845533649552E-06
+      },
+      {
+        "lane": 2,
+        "before": 2.4391892644495966E-05,
+        "after": 1.9073486342335858E-05
+      },
+      {
+        "lane": 3,
+        "before": 3.5E-323,
+        "after": 3.5E-323
+      },
+      {
+        "lane": 4,
+        "before": 3.5E-323,
+        "after": 3.5E-323
+      },
+      {
+        "lane": 5,
+        "before": 4.063331270610624E-06,
+        "after": 1.1333967198101649E-06
+      },
+      {
+        "lane": 6,
+        "before": 4.370208189136327E-06,
+        "after": 1.2403626822310445E-06
+      },
+      {
+        "lane": 7,
+        "before": 0,
+        "after": 0
+      },
+      {
+        "lane": 8,
+        "before": 0,
+        "after": 0
+      },
+      {
+        "lane": 9,
+        "before": 0,
+        "after": 0
+      },
+      {
+        "lane": 10,
+        "before": 0,
+        "after": 0
+      },
+      {
+        "lane": 11,
+        "before": 0,
+        "after": 0
+      },
+      {
+        "lane": 12,
+        "before": 0,
+        "after": 0
+      },
+      {
+        "lane": 13,
+        "before": 0,
+        "after": 0
+      },
+      {
+        "lane": 14,
+        "before": 0,
+        "after": 0
+      },
+      {
+        "lane": 15,
+        "before": 0,
+        "after": 0
+      }
+    ]
+  },
+  "next": "Root native quaternion finalization already carries about1.1e-6/1.2e-6 component error and3.1e-6 basis error. Assess exact bounded stored-norm polynomial images within existing caps before more full export runs.",
+  "limitations": [
+    "No native animated Reporter file was published.",
+    "Selected position bound remains unchanged; optional motion improvement is minor.",
+    "No accepted application pin change, full clip, GUI, renderer or release acceptance.",
+    "Original accuracy, source arithmetic, two recorded repair batches and116 requested keys retained."
+  ]
+}

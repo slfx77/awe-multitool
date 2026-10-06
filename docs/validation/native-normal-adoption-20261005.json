@@ -6,10 +6,10 @@
     "acceptedPin": "703e34e6089a500eb846f3cd637383177f502b30",
     "acceptedCandidate": "repairPreflightCandidate",
     "accepted": "Full portable563/0 and Windows215/0; static9; sparse and quadratic native export/replay/seek pass with unchanged120s limits. Real Reporter native export remains incomplete.",
-    "latestTestedPin": "ace259f2bb0a6bbf55c54ee0b6e8b9a398d286c4",
-    "latestTestedCandidate": "signedDotCandidate",
-    "latestOutcome": "Full 563/0; signed-dot candidate slightly reduces the same repaired-sample bound from 0.0005031278978741897 to 0.0005030968122623574, still above 0.0005 at t0.00020833335/node42/vertex161. Work remains 262507, 70 attempts, 64 keys and 1 repair; no output, cancellation or watchdog. Accepted703e34e6 retained.",
-    "next": "The next bounded numerical direction remains under review against the preserved refusal attribution. Keep the complete original proof, accuracy limits and work/timeout budgets; adoption remains pending.",
+    "latestTestedPin": "fa2557f69474f6c3c98d591263a4fd7b40abc57d",
+    "latestTestedCandidate": "singleTrsCandidate",
+    "latestOutcome": "Full563/0; real native Reporter export cooperatively cancels at120s after482 attempts,929934source-work units and515269visited vertices. Geometry accounts for106.391s. No output or final refusal bound; accepted703e34e6 retained.",
+    "next": "No saved-file, Blender, GUI or retail conversion acceptance. Inspect repeated geometry/normal work in refinement discovery before another full run; preserve120s cancellation,150s watchdog, fidelity and resource limits.",
     "legacyRootFields": "Original dated attempt below remains historical; newer named candidate records retain each successive execution."
   },
   "date": "2026-10-05",
@@ -2702,5 +2702,90 @@
     ],
     "remaining": "No animation/static/Windows rerun, saved-file verification or Blender preview follows this refusal. Accepted pin703e34e6 remains; candidate ace259f2 is not adopted.",
     "sharedReceipt": "../Multitool.Shared/docs/validation/granny2-signed-dot-defects-20261006.json"
+  },
+  "singleTrsCandidate": {
+    "sharedPin": "fa2557f69474f6c3c98d591263a4fd7b40abc57d",
+    "application": "ec9c845aa790bf70c5d7cf16879da995110fbbaa",
+    "status": "candidate-build-passed-retail-cancelled-not-adopted",
+    "acceptedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+    "scope": "Single-TRS-first native candidates and shared timestamp storage; no real GLB was published.",
+    "build": {
+      "errors": 0,
+      "newProductionDiagnostics": 0,
+      "profile": "Full",
+      "elapsed": "00:03:13.84",
+      "warnings": 563
+    },
+    "retail": {
+      "elapsedSeconds": 121.2431166,
+      "exitCode": 1,
+      "requestedKeys": 124,
+      "geometryMilliseconds": 106391.4015,
+      "sourceWork": 929934,
+      "sourceWorkByStage": {
+        "partition": 31772,
+        "refinement": 79375,
+        "locals": 0,
+        "geometry": 677980,
+        "source": 83221,
+        "destination": 0,
+        "palette": 0,
+        "other": 57586
+      },
+      "watchdogKilled": false,
+      "cancellationRequested": true,
+      "node": 42,
+      "vertex": 1366,
+      "attempts": 482,
+      "window": [
+        0.023050576,
+        0.023050576
+      ],
+      "visitedVertices": 515269,
+      "fidelityVerified": false,
+      "refinementPasses": 1,
+      "outcome": "cooperative-cancellation",
+      "peakWorkingSetBytes": 119496704,
+      "lastRefusal": null,
+      "stage": "geometry",
+      "publicationSucceeded": false
+    },
+    "payload": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+        "bytes": 2235392,
+        "sha256": "02ef6b591119ac1351226a22928c408ae209bb4e935d41c9b36bb273a035aaa4"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+        "bytes": 2392064,
+        "sha256": "6009829dc5b9c2205351c57d6c2b029226b26b6cbc5ab0631e922dde162c6baf"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+        "bytes": 1453568,
+        "sha256": "94fc327e4ffd6f2eb5803aa65f874c9ccf9567107487189c2424b0c0b0ccdc64"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+        "bytes": 100352,
+        "sha256": "cc5ece2f8eff21f24e2b0fef4195798778cc26c731cfdb4de25459b1f75a5ad1"
+      }
+    ],
+    "evidence": [
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/build24.log",
+        "sha256": "6ad438dcbc5c2ceeddede22f18a30c8c10e0192cb7106e57e37ddfc50353ce57"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/retail-native-fa2557f6/progress.json",
+        "sha256": "4dd319b088fa9f9d7563e431618952e8c2d3f7747cde4a3e30f8be423df42912"
+      },
+      {
+        "path": "TestOutput/native-export-integration-20261005/retail-native-fa2557f6/process.json",
+        "sha256": "40f3f0b00401ebeb4065758aedcf37bbe943ad5ca14948be102e08a7d0ac5b14"
+      }
+    ],
+    "remaining": "No saved-file, Blender, GUI or retail conversion acceptance. Inspect repeated geometry/normal work in refinement discovery before another full run; preserve120s cancellation,150s watchdog, fidelity and resource limits."
   }
 }

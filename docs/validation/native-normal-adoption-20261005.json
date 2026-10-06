@@ -6,10 +6,10 @@
     "acceptedPin": "703e34e6089a500eb846f3cd637383177f502b30",
     "acceptedCandidate": "repairPreflightCandidate",
     "accepted": "Full portable563/0 and Windows215/0; static9; sparse and quadratic native export/replay/seek pass with unchanged120s limits. Real Reporter native export remains incomplete.",
-    "latestTestedPin": "703e34e6089a500eb846f3cd637383177f502b30",
-    "latestTestedCandidate": "repairPreflightCandidate",
-    "latestOutcome": "Component adopted after passing consumer checks. Reporter10.301637s refuses a completed position bound0.0005055947043673954 at clip0,time0,node42,vertex155 against0.0005; no output. This bound is not a measured displacement.",
-    "next": "Retain signed completed destination deviations at hierarchy cuts as an independent tighter candidate; no tolerance or sampling changes. Endpoint interpolation already uses exact held/zero-fraction destination images.",
+    "latestTestedPin": "839cda872fcd6b76e5cd8c3a027eb71e8eed0e29",
+    "latestTestedCandidate": "signedDestinationCandidate",
+    "latestOutcome": "Full563/0; Reporter fails at initial vertex157 instead of155, bound0.000502604064560766 exceeds0.0005; no output. Candidate not adopted.",
+    "next": "Inspect signed destination local reference defects before componentwise magnitude, keeping independently executed rounding and full original traversal. No further code change or measured benefit yet.",
     "legacyRootFields": "Original dated attempt below remains historical; newer named candidate records retain each successive execution."
   },
   "date": "2026-10-05",
@@ -1841,5 +1841,214 @@
       }
     ],
     "acceptance": "Portable and Windows compilation, two retained native animation exports with saved-GLB replay/seek, and nine static cases pass. Reporter still refuses a completed conservative endpoint bound; no retail output, new GUI interaction, or release acceptance is claimed."
+  },
+  "signedDestinationCandidate": {
+    "sharedPin": "839cda872fcd6b76e5cd8c3a027eb71e8eed0e29",
+    "application": "7e790bd49e8f6a8c51acbbb3416e605d7eb1e5b4",
+    "status": "built-retail-incomplete-not-adopted",
+    "build": {
+      "profile": "Full",
+      "warnings": 563,
+      "errors": 0,
+      "elapsed": "00:03:54.27",
+      "log": "TestOutput/native-normal-adoption-20261005/build17.log",
+      "admittedPhysicalGiB": 1.49,
+      "admittedCurrentCommitHeadroomGiB": 42.03
+    },
+    "sharedTests": "173 focused passes, plus eight overlapping changed-case passes after test-only analyzer repair",
+    "retail": {
+      "outcome": "represented-initial-key-exceeds-position-bound",
+      "published": false,
+      "elapsedSeconds": 11.3912382,
+      "peakWorkingSetBytes": 100864000,
+      "sourceWork": 87774,
+      "attempts": 2,
+      "requestedKeys": 0,
+      "refinementPasses": 0,
+      "clip": 0,
+      "window": [
+        0,
+        0
+      ],
+      "node": 42,
+      "primitive": 0,
+      "vertex": 157,
+      "positionBound": 0.000502604064560766,
+      "positionLimit": 0.0005,
+      "normalDegrees": 0.003028820917619845,
+      "normalLimit": 0.1,
+      "nativePosition": {
+        "originalBound": 0.007128366282153799,
+        "optionalBound": 0.000502604064560766,
+        "refinedBound": 0.000502604064560766,
+        "optionalProofCompleted": true,
+        "optionalProofUsed": true,
+        "sourceReference": [
+          [
+            -38.835136413574254,
+            -38.83513641357418
+          ],
+          [
+            189.11402893066395,
+            189.11402893066418
+          ],
+          [
+            1.5263557434082025,
+            1.526355743408204
+          ]
+        ],
+        "witnessReference": [
+          [
+            -38.83512481950041,
+            -38.83512481949941
+          ],
+          [
+            189.11403086269075,
+            189.11403086269235
+          ],
+          [
+            1.5263611966762682,
+            1.5263611966766049
+          ]
+        ],
+        "referenceDifference": [
+          1.1594074841525527E-05,
+          1.9320283968227163E-06,
+          5.453268402400014E-06
+        ],
+        "destinationResidual": [
+          0.000256090925128856,
+          0.0003801131485344894,
+          0.00018162176811338263
+        ],
+        "destinationAttribution": {
+          "refinementRan": true,
+          "influenceCount": 4,
+          "activeCount": 1,
+          "hasSingleUnitInfluence": true,
+          "slotJoints": [
+            40,
+            0,
+            0,
+            0
+          ],
+          "writtenWeights": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "witnessOriginal": [
+            0.0044912090217721365,
+            0.00420538488050644,
+            0.003673345407538387
+          ],
+          "witnessRefined": [
+            0.000256090925128856,
+            0.0003801131485344894,
+            0.00018162176811338263
+          ],
+          "witnessRefinedWins": [
+            true,
+            true,
+            true
+          ],
+          "inherited": [
+            0.0002331729392127182,
+            0.00035126450046320024,
+            0.00017512486183286503
+          ],
+          "hierarchyContraction": [
+            0.0001929079300412456,
+            0.0003125469462195154,
+            0.00016023069655474073
+          ],
+          "paletteRoundoff": [
+            4.026500917147252E-05,
+            3.871755424368463E-05,
+            1.4894165278124222E-05
+          ],
+          "contractedSlots": 1,
+          "singleUnitCutDepth": [
+            9,
+            6,
+            7
+          ],
+          "weightConversion": [
+            0,
+            0,
+            0
+          ],
+          "weightedPointRounding": [
+            2.754800989021051E-05,
+            5.139328847472709E-05,
+            6.67928747107285E-06
+          ],
+          "groupedMatrixRounding": [
+            8.33283287358547E-05,
+            6.763392433088677E-05,
+            3.104942643911865E-05
+          ],
+          "singleUnitRounding": [
+            2.291798591613773E-05,
+            2.88486480712891E-05,
+            6.496906280517588E-06
+          ],
+          "pointRounding": [
+            2.291798591613773E-05,
+            2.88486480712891E-05,
+            6.496906280517588E-06
+          ],
+          "pointRoundingSource": [
+            2,
+            2,
+            2
+          ]
+        }
+      },
+      "actualDisplacementMeasured": false,
+      "priorFailedVertex": 155,
+      "currentFailedVertex": 157,
+      "note": "Earlier failed vertex now passes; distinct-vertex bounds are not a same-vertex error comparison or a general performance improvement.",
+      "report": "TestOutput\\native-export-integration-20261005\\retail-native-839cda87\\progress.json"
+    },
+    "payload": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+        "bytes": 2235392,
+        "sha256": "473b4e617aa25f6f86bfe1ec383691a5a7351a5946fb7c0b0aca5e1bbd6096a6"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+        "bytes": 2378752,
+        "sha256": "5c87f0e0126fb4e01cbe025287dd9294ffea6441f652f9829184234ab557ccfe"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+        "bytes": 1448960,
+        "sha256": "e33761d7e6c6f861446935a13bb9017234f5bfbf6392c2ec6075de75f4bd2404"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+        "bytes": 100352,
+        "sha256": "d98cf7aea3b33cf838749e5ba6d146a2b707ffefdb8479ed2dd802591d55e0a4"
+      }
+    ],
+    "remaining": "Actual retained sparse/quadratic, static and Windows checks not repeated after retail refusal; accepted pin703e34e6 remains.",
+    "evidence": [
+      {
+        "path": "TestOutput/native-normal-adoption-20261005/build17.log",
+        "sha256": "31eef0fd528858535061057b2c57be4167123c5969758abe0b5621af450787c0"
+      },
+      {
+        "path": "TestOutput\\native-export-integration-20261005\\retail-native-839cda87\\progress.json",
+        "sha256": "824c29d5cb6340fb751cdf353db3aa516a9c442b63406fc3080db644a8949fc2"
+      },
+      {
+        "path": "TestOutput\\native-export-integration-20261005\\retail-native-839cda87\\process.json",
+        "sha256": "8e1a718c40ebe8785609fcf15b3e9139613d36d363badc85543a013b78405053"
+      }
+    ],
+    "next": "Inspect signed destination local reference defects before componentwise magnitude, keeping independently executed rounding and full original traversal. No further code change or measured benefit yet."
   }
 }

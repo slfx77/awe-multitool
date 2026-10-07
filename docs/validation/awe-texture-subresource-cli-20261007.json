@@ -1,0 +1,114 @@
+{
+  "component": "AWE canvas CLI authored frame/mip export",
+  "implementationCommit": "ecd2215f417812c99315211637dceaea7cf44d65",
+  "runtimeBaseCommit": "a0f6cfc3c4f525631e2f32ca46dd7de358a8af48",
+  "sharedWorkingCommit": "4cb4d234cd1293624829e1b61085a7edbdbaafb4",
+  "acceptedSharedGitlink": "703e34e6",
+  "sources": [
+    {
+      "path": "src/AweMultitool/CLI/CanvasCommand.cs",
+      "sha256": "336DD25AD89C1E3330A7E142CF67982CA3327F431426C6B4A642501756A33BF0"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Canvas/TexturePreviewPreparation.cs",
+      "sha256": "92D926F0D87878A15D334280F0236DE346BE4471F45B313ED987FA5456D8CE70"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/TextureExportOperation.cs",
+      "sha256": "0E5E607C18357495BB0C4E2444E85A45DD4D6877DEC69786062F9C70220B9B06"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/CLI/CanvasCommandExportTests.cs",
+      "sha256": "7532C1F07BB5EB82107833141C3B805B1EBE0BABA231042502F35B3B847E86F5"
+    }
+  ],
+  "readmeSha256": "4B457F41470D730BCF8BBA686122842934131983D339BAF4D2DF7C2BEE7DC87F",
+  "builds": [
+    {
+      "profile": "Full",
+      "path": "C:\\dev\\Multitool\\AweMultitool\\TestOutput\\native-export-integration-20261005\\texture-subresource-cli-build2.log",
+      "sha256": "C811FF0AD6AB4F74A1A81A322820810BB1B846AB09E83CCC99B37043F6186F45",
+      "warnings": 0,
+      "errors": 0,
+      "elapsed": "00:01:05.90"
+    },
+    {
+      "profile": "Full",
+      "path": "C:\\dev\\Multitool\\AweMultitool\\TestOutput\\native-export-integration-20261005\\texture-subresource-cli-windows-build1.log",
+      "sha256": "10D024231EDA235CCA53DEC3877EF1D64BD780CF32F5D1BC13C21392E827D115",
+      "warnings": 0,
+      "errors": 0,
+      "elapsed": "00:03:18.83"
+    }
+  ],
+  "tests": {
+    "failed": 0,
+    "payload": [
+      {
+        "file": "AweMultitool.dll",
+        "sha256": "BEC56BBF4D7564ECB0BC8D4AC353B62CAB342C23C9BCC03F361AD6CACC28FFEB"
+      },
+      {
+        "file": "AweMultitool.Tests.dll",
+        "sha256": "6A85A087DF1344F1C949087A684567BA14AA703B9DF5826C34506C36C4FAF7EF"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "sha256": "3FE28B0E32B237356EC69ECDBE87ABD57E22AD47885A88191325E421D55D96B4"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "sha256": "84C5E1B697B2DA6B340C2C1AA424A1F030052AA63EBFCD8C109A24358451A3ED"
+      }
+    ],
+    "run": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\cli-tests2\\run.json",
+    "passed": 56,
+    "skipped": 0
+  },
+  "actualCli": {
+    "sourceCommit": "a0f6cfc3c4f525631e2f32ca46dd7de358a8af48",
+    "sharedCommit": "4cb4d234cd1293624829e1b61085a7edbdbaafb4",
+    "productionAssembly": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0\\AweMultitool.dll",
+    "sha256": "BEC56BBF4D7564ECB0BC8D4AC353B62CAB342C23C9BCC03F361AD6CACC28FFEB",
+    "checks": [
+      {
+        "input": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\archive-waveform-20260914\\GuiDdsFramesFixtures\\two-frames-red-blue.gif",
+        "option": "--frame",
+        "index": 1,
+        "exitCode": 0,
+        "output": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\cli-smoke1\\two-frames-red-blue.frame-1.mip-0.png",
+        "sha256": "BBE37F60F715FB04E5186F71F119BC7850AC7B5D8FDC98C6451F69E5FA4E5089",
+        "equalGuiOutput": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\check2\\export\\gif\\loose\\two-frames-red-blue.frame-1.mip-0.png"
+      },
+      {
+        "input": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\archive-waveform-20260914\\GuiDdsFramesFixtures\\bc7-authored-orange-blue.dds",
+        "option": "--mip",
+        "index": 1,
+        "exitCode": 0,
+        "output": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\cli-smoke1\\bc7-authored-orange-blue.frame-0.mip-1.png",
+        "sha256": "4520599087E3227CC418D5E079BD05F319B5D60592D34A2A8011CD89568A3B3E",
+        "equalGuiOutput": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\check2\\export\\dds\\loose\\bc7-authored-orange-blue.frame-0.mip-1.png"
+      }
+    ],
+    "invalidNumericOptionExitCode": 1,
+    "publishedBinary": false,
+    "finishedUtc": "2026-10-07T07:09:53.901978Z"
+  },
+  "initialFailure": {
+    "failed": 1,
+    "cause": "Command validator read a failed numeric conversion. Validator now checks original tokens; unchanged failing test passes.",
+    "passed": 55,
+    "run": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\cli-tests1\\run.json"
+  },
+  "behavior": "Optional zero-based frame/mip selection uses one opened source, shared loose preparation, invariant naming and existing PNG publisher. No-option route remains unchanged; unsupported requests do not substitute base pixels.",
+  "coverage": [
+    "Authored GIF and DDS pixels, explicit zero and omitted options, unchanged legacy output layout.",
+    "Unsupported source and subresource rejection; positioned borrowed-stream ownership, cancellation and output preservation.",
+    "Actual production CLI GIF/DDS PNGs are byte-identical to earlier GUI exports; invalid numeric input exits1."
+  ],
+  "limitations": [
+    "Synthetic retained fixtures; no private-corpus, publish or cross-platform acceptance.",
+    "Windows compilation passes; GUI interaction evidence remains the preceding 0320185 source checkpoint. No redundant GUI batch rerun.",
+    "No Shared runtime change, accepted pin adoption or animation acceptance. Initial portable build retains16 pre-existing test warnings."
+  ]
+}

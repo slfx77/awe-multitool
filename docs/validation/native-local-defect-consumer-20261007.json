@@ -1,0 +1,170 @@
+{
+  "date": "2026-10-07",
+  "scope": "One bounded original Reporter consumer comparison of the paired native local-defect recurrence",
+  "applicationSource": "9164756a7276d5222355658546cce3d4d5205923",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "sharedCandidate": "4cb4d234cd1293624829e1b61085a7edbdbaafb4",
+  "build": {
+    "profile": "Full Release",
+    "warnings": 563,
+    "errors": 0,
+    "seconds": 194.58,
+    "log": "C:\\dev\\Multitool\\AweMultitool\\TestOutput\\native-export-integration-20261005\\build57.log"
+  },
+  "runtimeDlls": [
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+      "sha256": "08504e5ffbfdf98080ab1272cd8b9aa46f69721082b1b5e630f2dd99d422b42e",
+      "bytes": 2242560
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+      "sha256": "3fe28b0e32b237356ec69ecdbe87abd57e22ad47885a88191325e421d55d96b4",
+      "bytes": 2448896
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+      "sha256": "84c5e1b697b2da6b340c2c1aa424a1f030052aa63ebfcd8c109a24358451a3ed",
+      "bytes": 1458176
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+      "sha256": "f631677c984d3c0321bacd0df25744d9664a559d7509cc7980cd1983e70ae9b9",
+      "bytes": 105984
+    }
+  ],
+  "componentReceipt": "Multitool.Shared/docs/validation/granny2-local-defect-20261006.json",
+  "measurement": {
+    "receipt": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\near-zero-position-20261006/local-defect-descent-4cb4/probe.json",
+    "passedDiagnostic": true,
+    "seconds": 42.5177545,
+    "peakWorkingSetBytes": 109572096,
+    "requestedTimeCount": 116,
+    "requestedTimeBitsUnchanged": true,
+    "positionLimit": 0.0005,
+    "normalDegreesLimit": 0.1,
+    "comparisons": [
+      {
+        "depth": 0,
+        "verdict": "finite-decline",
+        "completedWindow": null,
+        "vertex": 137,
+        "previousVertex": 137,
+        "positionBound": 0.0008962999806005657,
+        "previousPositionBound": 0.0009077121310178841,
+        "normalDegrees": 0.00203144566371243
+      },
+      {
+        "depth": 1,
+        "verdict": "finite-decline",
+        "completedWindow": null,
+        "vertex": 137,
+        "previousVertex": 137,
+        "positionBound": 0.0007463278656054747,
+        "previousPositionBound": 0.000752822207177742,
+        "normalDegrees": 0.0017466279769163368
+      },
+      {
+        "depth": 2,
+        "verdict": "finite-decline",
+        "completedWindow": null,
+        "vertex": 137,
+        "previousVertex": 137,
+        "positionBound": 0.0006869546871116669,
+        "previousPositionBound": 0.0006914125230248779,
+        "normalDegrees": 0.0017329813655418734
+      },
+      {
+        "depth": 3,
+        "verdict": "finite-decline",
+        "completedWindow": null,
+        "vertex": 137,
+        "previousVertex": 137,
+        "positionBound": 0.0006620859967128842,
+        "previousPositionBound": 0.0006672077471459497,
+        "normalDegrees": 0.0017241345680017197
+      },
+      {
+        "depth": 4,
+        "verdict": "finite-decline",
+        "completedWindow": null,
+        "vertex": 137,
+        "previousVertex": 137,
+        "positionBound": 0.0006555863850075939,
+        "previousPositionBound": 0.0006608024488974869,
+        "normalDegrees": 0.0017210972210204714
+      },
+      {
+        "depth": 5,
+        "verdict": "finite-decline",
+        "completedWindow": null,
+        "vertex": 137,
+        "previousVertex": 137,
+        "positionBound": 0.0006527245732569163,
+        "previousPositionBound": 0.0006589583321874367,
+        "normalDegrees": 0.0017195793577003007
+      },
+      {
+        "depth": 6,
+        "verdict": "finite-decline",
+        "completedWindow": null,
+        "vertex": 137,
+        "previousVertex": 137,
+        "positionBound": 0.0006487581366702942,
+        "previousPositionBound": 0.0006548369529033116,
+        "normalDegrees": 0.0017182136683526806
+      },
+      {
+        "depth": 7,
+        "verdict": "finite-decline",
+        "completedWindow": null,
+        "vertex": 137,
+        "previousVertex": 137,
+        "positionBound": 0.0006468308140774626,
+        "previousPositionBound": 0.0006526036655952025,
+        "normalDegrees": 0.0017178382510838585
+      },
+      {
+        "depth": 8,
+        "verdict": "finite-decline",
+        "completedWindow": null,
+        "vertex": 137,
+        "previousVertex": 137,
+        "positionBound": 0.0006468308056157598,
+        "previousPositionBound": 0.0006526036559621632,
+        "normalDegrees": 0.0017176463132220273
+      },
+      {
+        "depth": 9,
+        "verdict": "finite-decline",
+        "completedWindow": null,
+        "vertex": 137,
+        "previousVertex": 137,
+        "positionBound": 0.000635290119989389,
+        "previousPositionBound": 0.0006410734117969245,
+        "normalDegrees": 0.0017175498681876393
+      },
+      {
+        "depth": 10,
+        "verdict": "finite-decline",
+        "completedWindow": null,
+        "vertex": 137,
+        "previousVertex": 137,
+        "positionBound": 0.0006352901186180573,
+        "previousPositionBound": 0.0006410734101181975,
+        "normalDegrees": 0.0017174591524109159
+      },
+      {
+        "depth": 11,
+        "verdict": "finite-decline",
+        "completedWindow": null,
+        "vertex": 137,
+        "previousVertex": 137,
+        "positionBound": 0.000576944457654254,
+        "previousPositionBound": 0.0005790903328431947,
+        "normalDegrees": 0.0017053381403826359
+      }
+    ]
+  },
+  "conclusion": "All twelve whole-window verdicts still decline at vertex137. The deepest bound improves from .0005790903328431947 to .000576944457654254 but remains above .0005. This is not animation-conversion acceptance or a performance benchmark. No full export retry or accepted pin adoption. Independent Recovery canvas preview implementation continues."
+}

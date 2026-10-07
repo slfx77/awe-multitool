@@ -247,12 +247,14 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     /// <param name="error">The original workflow-settings failure.</param>
     private void OnViewSettingsFailed(object? sender, Exception error) => Workflow.Window.ReportFailure(nameof(TexturesTab), error);
 
-    /// <summary>Refreshes retained tile labels and tooltips without decoding or replacing source items.</summary>
+    /// <summary>Refreshes retained source rows, tile labels and tooltips without decoding or replacing source items.</summary>
     /// <param name="sender">The window's display-language service.</param>
     /// <param name="args">The applied language change.</param>
     private void OnDisplayLanguageChanged(object? sender, EventArgs args)
     {
-        foreach (var item in _items) item.SetDisplayCatalog(Workflow.Window.Localization.Language.Catalog);
+        var catalog = Workflow.Window.Localization.Language.Catalog;
+        foreach (var source in _sources.OfType<CanvasSourceRow>()) source.SetDisplayCatalog(catalog);
+        foreach (var item in _items) item.SetDisplayCatalog(catalog);
     }
 
     /// <summary>Uses the window's artwork cache without touching storage or replacing any source.</summary>
@@ -367,15 +369,18 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         _catalogue = catalogue;
 
         _sources.Clear();
+        var displayCatalog = Workflow.Window.Localization.Language.Catalog;
         foreach (var source in catalogue)
         {
-            _sources.Add(new CanvasSourceRow
+            var row = new CanvasSourceRow
             {
                 Source = source,
                 Items = source.Live,
                 DisplayName = source.DisplayName,
                 Summary = $"{source.Live.Count} image(s)"
-            });
+            };
+            row.SetDisplayCatalog(displayCatalog);
+            _sources.Add(row);
         }
 
         var total = catalogue.Sum(source => source.Live.Count);

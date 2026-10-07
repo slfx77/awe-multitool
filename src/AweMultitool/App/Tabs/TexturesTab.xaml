@@ -54,10 +54,10 @@
                                           MinWidth="0" Width="32" Padding="0"
                                           VerticalAlignment="Center"
                                           AutomationProperties.AutomationId="Textures.SourceCheck"
-                                          AutomationProperties.Name="{x:Bind DisplayName}"
-                                          AutomationProperties.HelpText="{x:Bind Summary}" />
-                                <browsing:BrowserRowView Grid.Column="1" Title="{x:Bind DisplayName}" Summary="{x:Bind Summary}"
-                                    AutomationProperties.Name="{x:Bind DisplayName}" />
+                                          AutomationProperties.Name="{x:Bind DisplayTitle, Mode=OneWay}"
+                                          AutomationProperties.HelpText="{x:Bind DisplaySummary, Mode=OneWay}" />
+                                <browsing:BrowserRowView Grid.Column="1" Title="{x:Bind DisplayTitle, Mode=OneWay}" Summary="{x:Bind DisplaySummary, Mode=OneWay}"
+                                    AutomationProperties.Name="{x:Bind DisplayTitle, Mode=OneWay}" />
                             </Grid>
                         </DataTemplate>
                     </ListView.ItemTemplate>

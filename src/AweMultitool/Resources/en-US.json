@@ -80,6 +80,8 @@
   "Canvas.Caption": "{0}×{1} · {2}-bit",
   "Canvas.Recovered": "Recovered",
   "Canvas.Loose": "Loose file",
+  "Canvas.Source.LooseFiles": "Loose files",
+  "Canvas.Source.ImageCount": "{0} image(s)",
   "Canvas.Live": "Live chunk",
   "Canvas.Offset": "Offset",
   "Canvas.Depth": "{0}-bit",

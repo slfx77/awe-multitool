@@ -1,0 +1,111 @@
+{
+  "date": "2026-10-06",
+  "scope": "Live display-language refresh of retained AWE texture source rows",
+  "sourceBase": "9fd2fca4d6d34efb2d91afee1626d03cc93bc6d9",
+  "sharedCandidate": "916ea8593bab138ae141aeddd102c83de670f6a9",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "sourceHashes": [
+    {
+      "sha256": "DF1AB6CC6F8A2980F8904892EAA1836A29952FD20F5C53E39EBED47158BFF54E",
+      "path": "src/AweMultitool/App/Tabs/CanvasSourceRow.cs"
+    },
+    {
+      "sha256": "9ECDB3DCC41AB14BBA2847598C499512B475470104C733E4667A83ED0A2DA45C",
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml"
+    },
+    {
+      "sha256": "738365AF8B71B48A2479E8E20964D4EA87D2AF6C3B007CAB4E316FC5336371F6",
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs"
+    },
+    {
+      "sha256": "7928CB6CF35BA3F74310BA62322F2F87971C1834B1145014ECD7A7C9CE97B72D",
+      "path": "src/AweMultitool/Resources/en-US.json"
+    }
+  ],
+  "assemblySha256": "1E5495C190FD1CA1068E66B10C692C5657923F70B4A0088125F9EA26F06A1530",
+  "build": {
+    "log": "TestOutput/native-export-integration-20261005/texture-localization-windows-build1.log",
+    "incremental": true,
+    "errors": 0,
+    "seconds": 168.85,
+    "profile": "Full",
+    "framework": "net10.0-windows10.0.26100.0",
+    "configuration": "Release",
+    "warnings": 0
+  },
+  "guiChecks": [
+    "Pseudo source name/help text changed; source count, query, check, List, image selection, Alpha and 100% retained.",
+    "Exact original language/source labels restored; image and requested browser state retained."
+  ],
+  "states": {
+    "baseline": {
+      "sourceName": "Loose files",
+      "sourceHelp": "5 image(s)",
+      "sourceCheck": "On",
+      "list": "On",
+      "query": "png",
+      "selectedImage": "png-fallback-green.png",
+      "channel": {
+        "name": "Alpha",
+        "id": "",
+        "index": 5
+      },
+      "zoom": {
+        "name": "100%",
+        "id": "",
+        "index": 1
+      }
+    },
+    "pseudo": {
+      "sourceName": "[Loose files~~~~]",
+      "sourceHelp": "[5 image(s)~~~~]",
+      "sourceCheck": "On",
+      "list": "On",
+      "query": "png",
+      "selectedImage": "png-fallback-green.png",
+      "channel": {
+        "name": "[Alpha~~~~]",
+        "id": "",
+        "index": 5
+      },
+      "zoom": {
+        "name": "100%",
+        "id": "",
+        "index": 1
+      }
+    },
+    "restored": {
+      "sourceName": "Loose files",
+      "sourceHelp": "5 image(s)",
+      "sourceCheck": "On",
+      "list": "On",
+      "query": "png",
+      "selectedImage": "png-fallback-green.png",
+      "channel": {
+        "name": "Alpha",
+        "id": "",
+        "index": 5
+      },
+      "zoom": {
+        "name": "100%",
+        "id": "",
+        "index": 1
+      }
+    }
+  },
+  "evidenceDirectory": "C:/dev/Multitool/Multitool.Shared/TestOutput/archive-waveform-20260914/texture-localization-20261006",
+  "successfulRun": "check6",
+  "ownedGuiExitedNormally": true,
+  "review": "OneWay bindings and existing UI-thread language event refresh retained rows; source identities and export names unchanged; existing catalog service reused.",
+  "visualReview": "Viewed pseudo.png and restored.png. Source title/count update, selected PNG and Alpha/100% preview remain visible. Existing longer sidebar recovery label truncation and English status footer remain outside this source-row fix.",
+  "automationCorrections": [
+    "WinApp reported duplicate native combo identities while popups were expanded; harness deduplicates only identical runtime IDs.",
+    "Explicit combo focus and bounded wait for temporary absent UIA entries after popup closure; no app changes needed.",
+    "check1 through check5 preserve harness failures; check6 is the successful actual GUI run."
+  ],
+  "limitations": [
+    "No complete AWE localization/accessibility or GUI parity claim.",
+    "Pending GIF/APNG discovery source edits were made after this built payload and are not covered by this receipt.",
+    "No animation acceptance or shared-pin adoption."
+  ]
+}

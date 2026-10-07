@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using AweMultitool.Core.Formats.Canvas;
+using Slfx77.Multitool.Core.Localization;
 
 namespace AweMultitool;
 
@@ -10,8 +11,27 @@ namespace AweMultitool;
 /// </remarks>
 public sealed partial class CanvasSourceRow : ListRow
 {
+    private IStringCatalog? _catalog;
     private bool? _isChecked;
     private bool _canCheck;
+
+    /// <summary>The localized group label or unchanged source filename, independent of export identity.</summary>
+    public string DisplayTitle => Source?.IsLooseFiles == true
+        ? _catalog?.GetString("Canvas.Source.LooseFiles") ?? DisplayName
+        : DisplayName;
+
+    /// <summary>The current language's image count without changing the source's retained items.</summary>
+    public string DisplaySummary => _catalog?.Format("Canvas.Source.ImageCount", Items.Count) ?? Summary;
+
+    /// <summary>Refreshes native display and accessibility bindings on the owning UI thread.</summary>
+    /// <param name="catalog">The current application display catalog.</param>
+    public void SetDisplayCatalog(IStringCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        _catalog = catalog;
+        OnPropertyChanged(nameof(DisplayTitle));
+        OnPropertyChanged(nameof(DisplaySummary));
+    }
 
     /// <summary>The current source group's aggregate export check, independent of its selected preview.</summary>
     public bool? IsChecked => _isChecked;

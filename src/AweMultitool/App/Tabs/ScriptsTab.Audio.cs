@@ -129,7 +129,7 @@ public sealed partial class ScriptsTab
     private void ShowDialogueEvidence(ScriptTableRow table, ScriptLineRow line, DialogueAudioReport report)
     {
         if (_scriptPresentation is not { } presentation) return;
-        try { ShowDocument(presentation.Line(table.Table, line.Line, report, table.Sha256)); }
+        try { ShowDocument(presentation.Line(table.Table, line.Line, report, table.Sha256), preserveView: true); }
         catch (ArgumentException error) { Workflow.Window.ReportFailure(nameof(ScriptsTab), error); }
     }
 

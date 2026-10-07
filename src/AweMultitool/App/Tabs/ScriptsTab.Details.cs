@@ -81,11 +81,12 @@ public sealed partial class ScriptsTab
 
     /// <summary>Binds immutable details only while their exact accepted browser source remains current.</summary>
     /// <param name="document">A document belonging to the accepted source and catalog mapping.</param>
-    private void ShowDocument(StructuredDocument document)
+    /// <param name="preserveView">Whether a same-row metadata refresh retains the existing native workflow and view state.</param>
+    private void ShowDocument(StructuredDocument document, bool preserveView = false)
     {
         if (_disposed || _dialogueRowsSnapshot is not { } snapshot ||
             _folder?.IsCurrent(snapshot) != true || snapshot.CancellationToken.IsCancellationRequested) return;
-        DetailsPane.SetDocument(document, NavigateDocumentReference, snapshot.CancellationToken);
+        DetailsPane.SetDocument(document, preserveView, NavigateDocumentReference, snapshot.CancellationToken);
     }
 
     /// <summary>Rejects retired references and delegates accepted entity or level jumps to the existing Back stack.</summary>

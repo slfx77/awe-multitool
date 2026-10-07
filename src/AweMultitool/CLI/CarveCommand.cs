@@ -3,6 +3,7 @@ using System.Diagnostics;
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Omt;
 using AweMultitool.Core.Operations;
+using Slfx77.Multitool.Core.Operations;
 using Spectre.Console;
 
 namespace AweMultitool.CLI;
@@ -147,51 +148,63 @@ public static class CarveCommand
         AnsiConsole.MarkupLine(
             $"[green]{Markup.Escape(Path.GetFileName(file))}[/] [grey]{assets.Count} recovered[/]");
 
-        var destination = Path.Combine(output, Path.GetFileNameWithoutExtension(file));
-        foreach (var asset in assets)
+        if (list)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            run.Totals[asset.Kind] = run.Totals.GetValueOrDefault(asset.Kind) + 1;
-            run.RecoveredBytes += asset.Length;
-
-            var origin = asset.Origin == CarvedOrigin.FreeBlock ? "free block" : "gap";
-            var tags = string.Concat(
-                asset.IsDuplicate ? " [yellow](duplicate)[/]" : "",
-                asset.IsSilent ? " [yellow](silent)[/]" : "");
-            AnsiConsole.MarkupLine(
-                $"  [blue]{asset.Kind}[/] @{asset.Offset:N0} " +
-                $"[grey]{asset.Length:N0} bytes, {origin} — {Markup.Escape(asset.Description)}[/]{tags}");
-
-            if (!list)
+            foreach (var asset in assets)
             {
-                run.Failed += Write(source, asset, destination, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                ReportAsset(asset, run);
             }
+            return;
         }
+
+        var destination = Path.Combine(output, Path.GetFileNameWithoutExtension(file));
+        Write(source, assets, destination, run, cancellationToken);
     }
 
-    /// <summary>
-    ///     Writes one recovered asset. Canvases are decoded to PNG so they are viewable; everything else
-    ///     is written as the raw payload, which for a wave is already a playable file.
-    /// </summary>
-    /// <param name="source">The retained container handle, borrowed until publication completes.</param>
-    /// <param name="asset">The exact recovered extent and established suggested name.</param>
-    /// <param name="destination">The per-container output directory.</param>
-    /// <param name="cancellationToken">Cancels the registered operation before publication.</param>
-    /// <returns>One for an expected item failure; otherwise zero.</returns>
-    private static int Write(FileStream source, CarvedAsset asset, string destination, CancellationToken cancellationToken)
+    /// <summary>Counts and reports one original finding before its optional publication, retaining the command's ordering.</summary>
+    /// <param name="asset">The captured recovery occurrence, including duplicate and silence evidence.</param>
+    /// <param name="run">The invocation's original counters.</param>
+    private static void ReportAsset(CarvedAsset asset, CarveRun run)
     {
-        try
-        {
-            AweOperations.ExportCarvedAsync(new CarvedAssetExportRequest(source.SafeFileHandle, asset, destination),
-                cancellationToken).GetAwaiter().GetResult();
+        run.Totals[asset.Kind] = run.Totals.GetValueOrDefault(asset.Kind) + 1;
+        run.RecoveredBytes += asset.Length;
+        var origin = asset.Origin == CarvedOrigin.FreeBlock ? "free block" : "gap";
+        var tags = string.Concat(
+            asset.IsDuplicate ? " [yellow](duplicate)[/]" : "",
+            asset.IsSilent ? " [yellow](silent)[/]" : "");
+        AnsiConsole.MarkupLine(
+            $"  [blue]{asset.Kind}[/] @{asset.Offset:N0} " +
+            $"[grey]{asset.Length:N0} bytes, {origin} — {Markup.Escape(asset.Description)}[/]{tags}");
+    }
 
-            return 0;
-        }
-        catch (Exception ex) when (ex is InvalidDataException or IOException or ArgumentException or UnauthorizedAccessException)
-        {
-            AnsiConsole.MarkupLine($"    [red]{Markup.Escape(asset.SuggestedName)}: {Markup.Escape(ex.Message)}[/]");
-            return 1;
-        }
+    /// <summary>Runs original-order recovered exports through Shared while the scanned container remains open.</summary>
+    /// <param name="source">The retained container handle, borrowed until every admitted item and observer completes.</param>
+    /// <param name="assets">The exact recovered extents and established suggested names in scan order.</param>
+    /// <param name="destination">The per-container output directory.</param>
+    /// <param name="run">The invocation's counters, updated only by synchronous ordered observers.</param>
+    /// <param name="cancellationToken">Cancels shared execution, decoding and publication; complete outputs remain.</param>
+    /// <remarks>The existing exporter still writes canvases as PNG and other kinds verbatim. Only its original four
+    /// command failure categories become item results; unsupported formats and cancellation remain terminal.</remarks>
+    private static void Write(FileStream source, IReadOnlyList<CarvedAsset> assets, string destination,
+        CarveRun run, CancellationToken cancellationToken)
+    {
+        var plan = new SequentialOperationRequest<CarvedAssetExportRequest, OperationAttempt<bool>>(
+            assets.Select(asset => new CarvedAssetExportRequest(source.SafeFileHandle, asset, destination)),
+            starting: (_, item) => ReportAsset(item.Asset, run),
+            completed: item => ReportExportOutcome(item, run));
+        CarvedAssetExportOperation.CreateCommandLineBatch().ExecuteAsync(plan, cancellationToken).GetAwaiter().GetResult();
+    }
+
+    /// <summary>Reports an expected item failure before the shared runner starts the next original occurrence.</summary>
+    /// <param name="item">The confirmed result with its exact input occurrence and original failure.</param>
+    /// <param name="run">The invocation's existing failure count.</param>
+    private static void ReportExportOutcome(
+        SequentialOperationItemResult<CarvedAssetExportRequest, OperationAttempt<bool>> item, CarveRun run)
+    {
+        if (item.Result.Failure is not { } failure) return;
+        run.Failed++;
+        AnsiConsole.MarkupLine($"    [red]{Markup.Escape(item.Input.Asset.SuggestedName)}: {Markup.Escape(failure.Message)}[/]");
     }
 
     /// <summary>Reports the established recovered-byte, kind, skipped-item and elapsed-time summary.</summary>

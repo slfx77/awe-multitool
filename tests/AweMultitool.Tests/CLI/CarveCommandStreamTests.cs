@@ -130,17 +130,18 @@ public sealed class CarveCommandStreamTests
         Assert.Single(Directory.GetFiles(destination));
     }
 
-    /// <summary>A blocked asset destination is counted as failed while subsequent successful payloads are retained.</summary>
+    /// <summary>A middle blocked destination is reported in scan order while earlier and later successful payloads remain.</summary>
     [Fact]
     public void IndividualOutputFailureDoesNotDiscardLaterSuccess()
     {
         using var directory = new ModelExportTestDirectory();
         var first = StreamingOmtCarverFixture.Wave([1, 2, 3, 4]);
         var second = StreamingOmtCarverFixture.Wave([5, 6, 7, 8]);
-        var input = WriteContainer(directory.Root, [(128, first, false), (256, second, false)]);
+        var third = StreamingOmtCarverFixture.Wave([9, 10, 11, 12]);
+        var input = WriteContainer(directory.Root, [(128, first, false), (256, second, false), (384, third, false)]);
         var output = Path.Combine(directory.Root, "output");
         var destination = Path.Combine(output, "fixture");
-        var blocked = Path.Combine(destination, "wave_00000080.wav");
+        var blocked = Path.Combine(destination, "wave_00000100.wav");
         Directory.CreateDirectory(blocked);
         var marker = Path.Combine(blocked, "retain.txt");
         File.WriteAllText(marker, "retain");
@@ -149,11 +150,18 @@ public sealed class CarveCommandStreamTests
             TestContext.Current.CancellationToken));
 
         Assert.Equal(1, result.ExitCode);
-        Assert.Contains("wave_00000080:", result.Output);
-        Assert.Contains("Recovered 2 unique asset(s) — 2 wave, 1 failed", result.Output);
+        Assert.Contains("wave_00000100:", result.Output);
+        Assert.Contains("Recovered 3 unique asset(s) — 3 wave, 1 failed", result.Output);
+        var firstReport = result.Output.IndexOf("Wave @128", StringComparison.Ordinal);
+        var secondReport = result.Output.IndexOf("Wave @256", StringComparison.Ordinal);
+        var failureReport = result.Output.IndexOf("wave_00000100:", StringComparison.Ordinal);
+        var thirdReport = result.Output.IndexOf("Wave @384", StringComparison.Ordinal);
+        Assert.True(firstReport >= 0 && firstReport < secondReport && secondReport < failureReport && failureReport < thirdReport,
+            result.Output);
         Assert.Equal("retain", File.ReadAllText(marker));
-        Assert.Equal(second, File.ReadAllBytes(Path.Combine(destination, "wave_00000100.wav")));
-        Assert.Equal(2, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
+        Assert.Equal(first, File.ReadAllBytes(Path.Combine(destination, "wave_00000080.wav")));
+        Assert.Equal(third, File.ReadAllBytes(Path.Combine(destination, "wave_00000180.wav")));
+        Assert.Equal(3, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
     }
 
     /// <summary>Unrecognized input is ignored, while recognized malformed containers retain their failure result.</summary>

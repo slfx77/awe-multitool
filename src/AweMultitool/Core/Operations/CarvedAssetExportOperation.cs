@@ -10,6 +10,15 @@ namespace AweMultitool.Core.Operations;
 /// <summary>Adapts recovered OMT ranges to shared raw and PNG publication without loading the container.</summary>
 internal sealed class CarvedAssetExportOperation : IExecutableOperation<CarvedAssetExportRequest, bool>
 {
+    /// <summary>Composes ordered recovered exports with the CLI's existing per-item failure policy.</summary>
+    /// <returns>A shared sequential runner retaining each successful write or original recoverable failure.</returns>
+    /// <remarks>The caller retains all source handles through completion. Unlike the native recovery pane,
+    /// the command does not recover unsupported-format failures. Cancellation and observer failures propagate;
+    /// already published outputs remain intact.</remarks>
+    internal static SequentialOperation<CarvedAssetExportRequest, OperationAttempt<bool>> CreateCommandLineBatch() =>
+        new(new RecoverableOperation<CarvedAssetExportRequest, bool>(new CarvedAssetExportOperation(),
+            static error => error is InvalidDataException or IOException or ArgumentException or UnauthorizedAccessException));
+
     /// <summary>Copies or decodes one captured occurrence away from the caller's UI thread.</summary>
     /// <param name="request">The borrowed source handle, validated range and independent output plan.</param>
     /// <param name="cancellationToken">Cancels decoding, copying, encoding and the final publication boundary.</param>

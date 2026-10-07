@@ -1,0 +1,202 @@
+{
+  "schema": "awe-independent-native-timeline-v1",
+  "recordedUtc": "2026-10-07T18:30:48.9774947Z",
+  "commit": "824dfd2a9b2e0df39e0d00ff57f3abeac2595d91",
+  "sharedCommit": "6771da4c12c83ec1a0b5375d4d264961b39cb8ea",
+  "recordedShared": "6771da4c12c83ec1a0b5375d4d264961b39cb8ea",
+  "behavior": "Certified native GLB exports accept separable independent full-weight clip selections with bounded intervals. Exact source and lowered graph dependency ownership is checked after existing per-clip qualification; final output animation indices, order, weights and clocks are retained. Shared import restores ordinary lowered playback; native source carriers remain nonexecuting. AWE uses the same operation and retains original GLB byte-authoritative reexport.",
+  "limits": "No numerical tolerance, curve key cap or sampling change. Coupled hierarchies/skins, partial-weight blends, unsupported presentation and selected clips without output remain explicit prepublication refusals. Standard glTF viewers are not promised simultaneous playback; compatible-consumer limitation is reported as Metadata.",
+  "sourceCorrespondence": "Final changed source hashes matched immediately before this receipt. AWE runtime payload hashes are identical between the 57 neighboring passes and the final two repaired fixture tests. Windows compiled afterward without runtime source changes.",
+  "aweSources": [
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Conversion/AweGlbTimelineReader.cs",
+      "sha256": "4A006C2B613472E2AA0EE25F9D1A5E561E2C902938DDCA7DE052EC4402FE533F"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Conversion/ModelPreviewPreparation.cs",
+      "sha256": "20E98E85236FFF51737CC278DC77B48811F8A7C9A74B831BAE295990AA3248FF"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/ModelExportOperation.cs",
+      "sha256": "B8426DA35D066B5829A126E490E9FBDDA0D9BF1DAFCC0B54EF61BBA43F5E709C"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/ModelNativeTimelineExportTests.cs",
+      "sha256": "CF22E66D3CFBFF9D40E61CACFE177C744F91417424AF49DEB318293F6BAA4802"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/NativeModelExportOperationTests.cs",
+      "sha256": "3942FF2D0D7FDADCDCAA967C0D6CCB150FBFB41CD0DE3AB9984AAE23CB682C55"
+    }
+  ],
+  "sharedSources": [
+    {
+      "path": "src/Slfx77.Multitool.Media/Models/Import/SceneGlbTimelineReader.cs",
+      "sha256": "03526DE43A0D28E3E6958A9CD72D3745554E5F981A03B6BCBEA960CC6A80E823"
+    },
+    {
+      "path": "src/Slfx77.Multitool.Media/Models/ModelGlbWriter.cs",
+      "sha256": "64F2034A16229196DA3B3EAE92AE03BEF7E547E271D7FCEAAFB7DFAF40285735"
+    },
+    {
+      "path": "src/Slfx77.Multitool.Media/Models/ModelGltfTimelineAdmission.cs",
+      "sha256": "EAFF0985C178D9F782F837C3AA5419FA7988122C66C476DE53FEC41BD57C2704"
+    },
+    {
+      "path": "src/Slfx77.Multitool.Media/Models/ModelGltfTimelineMetadata.cs",
+      "sha256": "DEE7B634E729489ED2D8AC17CB44B1524C7254B7921EF04CB6743423603892C7"
+    },
+    {
+      "path": "tests/Slfx77.Multitool.Media.Tests/Models/ModelGlbTimelineTests.cs",
+      "sha256": "72699F832A5DC391B472AA321917C7466E22C6C40F5E37ADA4C338F1E2A8C8BE"
+    }
+  ],
+  "tests": {
+    "awe": {
+      "distinctPassed": 59,
+      "failed": 0,
+      "skipped": 0,
+      "finalFixtureRun": "awe-tests3",
+      "neighbors": "57 passes in awe-tests2",
+      "finalPayload": [
+        {
+          "file": "AweMultitool.Tests.dll",
+          "sha256": "4D2A2F0EE381111DA7A8A052B2EBCF31459D11283AD212829B37B5447BF9358D"
+        },
+        {
+          "file": "AweMultitool.dll",
+          "sha256": "673ADD12C1A553FA39BF5A38230DA746C3C4B8D10B544097DB9A7B745DC55FF6"
+        },
+        {
+          "file": "Slfx77.Multitool.Core.dll",
+          "sha256": "D7F899D1429164BA6B2FF17E00E65894D863F1F0FEBA5CBCA93C1DC0C9B644C2"
+        },
+        {
+          "file": "Slfx77.Multitool.Media.dll",
+          "sha256": "C12D10D90008090F7C5FFB2012DFBCD1F480CEC993EECA461C3707C03F4FE255"
+        }
+      ],
+      "previousPayload": [
+        {
+          "file": "AweMultitool.Tests.dll",
+          "sha256": "57E6A1712D6DEAB500ED5385A14599BE41A75F22FA0E25F6553C83CF7F4EFF33"
+        },
+        {
+          "file": "AweMultitool.dll",
+          "sha256": "673ADD12C1A553FA39BF5A38230DA746C3C4B8D10B544097DB9A7B745DC55FF6"
+        },
+        {
+          "file": "Slfx77.Multitool.Core.dll",
+          "sha256": "D7F899D1429164BA6B2FF17E00E65894D863F1F0FEBA5CBCA93C1DC0C9B644C2"
+        },
+        {
+          "file": "Slfx77.Multitool.Media.dll",
+          "sha256": "C12D10D90008090F7C5FFB2012DFBCD1F480CEC993EECA461C3707C03F4FE255"
+        }
+      ]
+    },
+    "shared": {
+      "distinctPassed": 35,
+      "failed": 0,
+      "skipped": 0,
+      "finalTimelineCases": 11,
+      "finalRun": "shared-tests3",
+      "neighbors": "24 passing unchanged neighboring cases in shared-tests2",
+      "finalPayload": [
+        {
+          "file": "Slfx77.Multitool.Media.Tests.dll",
+          "sha256": "1A6257E0625AD42E99611EFB8418592609A515E56F370AE283F641617986F5C2"
+        },
+        {
+          "file": "Slfx77.Multitool.Core.dll",
+          "sha256": "C030BDBB92C949F5D9421EA390D7A63CF05BD7F5308E4C31610F430D93FA6D79"
+        },
+        {
+          "file": "Slfx77.Multitool.Media.dll",
+          "sha256": "46F6CFBFCE4FEB436FFD8E488246D9C65645BD59F1C48AFE6C26F4782690A861"
+        }
+      ]
+    },
+    "observed": "Actual writer/import/evaluator output compares independent native Pc24/Pc53 poses, bounded positions/normals, duplicate clip names, omitted-middle remapping, static helpers and loop clocks. Refusal, cancellation and malformed-policy cases preserve completed outputs. No real-game timeline visual acceptance."
+  },
+  "builds": {
+    "sharedInitial": {
+      "seconds": 79.53,
+      "log": "shared-build1.log",
+      "warnings": 701,
+      "errors": 0
+    },
+    "sharedFinal": {
+      "seconds": 25.3,
+      "note": "Incremental Full build; no changed-file diagnostics, warning counts not comparable to full graph.",
+      "log": "shared-build2.log",
+      "warnings": 456,
+      "errors": 0
+    },
+    "aweInitial": {
+      "seconds": 144.12,
+      "log": "awe-portable-build1.log",
+      "warnings": 548,
+      "errors": 0
+    },
+    "aweFinal": {
+      "seconds": 30.38,
+      "note": "Incremental Full Release portable build after fixture repairs.",
+      "log": "awe-portable-build3.log",
+      "warnings": 0,
+      "errors": 0
+    },
+    "windows": {
+      "note": "No changed-path diagnostics or WIN2D0001; broader Shared warnings remain open.",
+      "seconds": 156.63,
+      "warnings": 758,
+      "errors": 0,
+      "configuration": "Release",
+      "analyzerProfile": "Full",
+      "log": "awe-windows-build1.log",
+      "platform": "x64"
+    }
+  },
+  "windowsPayload": [
+    {
+      "file": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\x64\\Release\\net10.0-windows10.0.26100.0\\win-x64\\AweMultitool.dll",
+      "bytes": 3357696,
+      "sha256": "AAB325AEF44C60D7DFAD2B4737B4612B16CCCE2B1C8EED8FBA2B722B1545CE34"
+    },
+    {
+      "file": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\x64\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Slfx77.Multitool.Core.dll",
+      "bytes": 2496512,
+      "sha256": "36EE9B16DD72D8D0EF978DFD7F74D701338FC538C7E325C818A477EBDEA6FDE0"
+    },
+    {
+      "file": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\x64\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Slfx77.Multitool.Media.dll",
+      "bytes": 1472512,
+      "sha256": "48D4A8433C60E5D292918B06EBBBC9646BE914B7933CBF3CF166D427198335B6"
+    },
+    {
+      "file": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\x64\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Slfx77.Multitool.WinUI.dll",
+      "bytes": 871936,
+      "sha256": "87BBE07D919B9096EC4BD9FEA7917EA01B1F764519AEB7E7E68A13C20C423160"
+    },
+    {
+      "file": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\x64\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Slfx77.Multitool.WinUI.Direct3D12.dll",
+      "bytes": 542208,
+      "sha256": "02190F06E881B4D3E8BBFAA5FCB77013915490C6C388E0DDA1D4DF66FB11577B"
+    }
+  ],
+  "preservedFailures": [
+    "Shared tests1 rejected obsolete report switch before execution; tests2 used correct Shared MTP flag.",
+    "AWE tests1: 57 pass / 2 fail; new fixture used raw coordinates at AWE prepared-scene boundary. Fixture only repaired.",
+    "AWE tests2: 57 pass / 2 fail; new omitted middle clip lacked required channel/event/clock. Source event and assertion added; production validation unchanged.",
+    "Initial new S1244 and S3358 Shared diagnostics resolved by exact-unit documented suppression and test refactoring; AWE CA1861 fixed with static assertion arrays."
+  ],
+  "validationGaps": [
+    "Real-game simultaneous native timeline export/reimport and GUI rendering not claimed.",
+    "General blended/coupled native playback and outstanding Granny numerical certification remain unfinished.",
+    "No fresh Windows GUI interaction, Linux/macOS or release/publish evidence for this slice.",
+    "Broader Shared analyzer findings remain open."
+  ],
+  "scratchRoot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\independent-native-timeline-20261007",
+  "scratchBytes": 916675.0,
+  "storage": "Small logs and receipts only; no payload copies, backups, clones or new worktrees."
+}

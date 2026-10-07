@@ -2,6 +2,7 @@ using System.Globalization;
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
+using AweMultitool.Core.Formats.Omt;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Media.Images;
@@ -77,6 +78,46 @@ internal sealed class TextureExportOperation : IExecutableOperation<TextureExpor
         return WriteImage(LooseImageFile.Decode(file, cancellationToken), name, directory, cancellationToken);
     }
 
+    /// <summary>Exports an explicitly selected stored frame or authored mip through the same decoder and PNG publisher as the texture pane.</summary>
+    /// <param name="file">One loose image file; containers and raw canvases are rejected.</param>
+    /// <param name="name">The captured original stem, before the shared subresource suffix.</param>
+    /// <param name="directory">The endpoint's planned output directory.</param>
+    /// <param name="frameIndex">The zero-based stored frame; zero for DDS textures.</param>
+    /// <param name="mipLevel">The zero-based authored mip; zero for ordinary images.</param>
+    /// <param name="cancellationToken">Cancels before opening, during decoding and before PNG publication.</param>
+    /// <returns>The exact selected pixels after publication, for endpoint metadata reporting.</returns>
+    /// <exception cref="NotSupportedException">The source is a container or does not expose the requested kind of subresource.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A requested index is negative or absent.</exception>
+    /// <remarks>No fallback to base pixels or generated mips is permitted. The same handle supplies the format probe, selected pixels and metadata.</remarks>
+    public static CanvasImage ExecuteLooseSubresource(string file, string name, string directory,
+        int frameIndex, int mipLevel, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var outputName = SubresourceName(name, frameIndex, mipLevel);
+        using var source = File.OpenRead(file);
+        Span<byte> header = stackalloc byte[8];
+        var count = source.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (OmtFile.IsOmt(header[..count]) || OmCvDecoder.IsCanvas(header[..count]))
+            throw new NotSupportedException("Frame and mip selection requires one loose image file, not an OMT container or raw canvas.");
+        source.Position = 0;
+        var prepared = TexturePreviewPreparation.ReadLoose(source, Path.GetFileName(file), mipLevel, frameIndex, cancellationToken);
+        return WriteImage(prepared.Image, outputName, directory, cancellationToken);
+    }
+
+    /// <summary>Names explicit frame and mip exports identically across the GUI and CLI without changing the source occurrence.</summary>
+    /// <param name="name">The original source name or endpoint-planned stem.</param>
+    /// <param name="frameIndex">The nonnegative zero-based frame index.</param>
+    /// <param name="mipLevel">The nonnegative zero-based authored mip.</param>
+    /// <returns>An invariant suffixed stem, without the final PNG extension.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">An index is negative.</exception>
+    public static string SubresourceName(string name, int frameIndex, int mipLevel)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(frameIndex);
+        ArgumentOutOfRangeException.ThrowIfNegative(mipLevel);
+        return string.Create(CultureInfo.InvariantCulture, $"{name}.frame-{frameIndex}.mip-{mipLevel}");
+    }
+
     /// <summary>Reserves the original name and retains the source extension on an admitted loose-file collision.</summary>
     /// <param name="name">The endpoint's original display or file stem.</param>
     /// <param name="sourcePath">The original source path supplying a collision suffix.</param>
@@ -133,12 +174,9 @@ internal sealed class TextureExportOperation : IExecutableOperation<TextureExpor
         var preparedName = item.Name;
         if (request.Subresource is { } subresource)
         {
-            ArgumentOutOfRangeException.ThrowIfNegative(subresource.FrameIndex);
-            ArgumentOutOfRangeException.ThrowIfNegative(subresource.MipLevel);
+            preparedName = SubresourceName(item.Name, subresource.FrameIndex, subresource.MipLevel);
             if (request.PreparedImage is null)
                 throw new ArgumentException("A displayed frame or mip export requires its captured pixels.", nameof(request));
-            preparedName = string.Create(CultureInfo.InvariantCulture,
-                $"{item.Name}.frame-{subresource.FrameIndex}.mip-{subresource.MipLevel}");
         }
         var directory = DirectoryFor(request.OutputRoot, item);
         if (request.PreparedImage is { } image)

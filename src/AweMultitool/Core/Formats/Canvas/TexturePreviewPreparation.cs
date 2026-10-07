@@ -101,16 +101,59 @@ internal sealed class TexturePreviewPreparation
         if (source is LooseTextureSource && reference.Origin == CanvasOrigin.LooseFile)
         {
             using var stream = File.OpenRead(reference.SourcePath);
+            return ReadLoose(stream, Path.GetFileName(reference.SourcePath), level, frameIndex,
+                framePolicy, cancellationToken);
+        }
+
+        if (level != 0) throw new NotSupportedException("This texture source does not expose authored DDS mip levels.");
+        if (frameIndex != 0) throw new NotSupportedException("This texture source does not expose ordinary image frames.");
+        var decoded = source.Decode(reference, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        return new TexturePreviewPreparation(decoded, 0);
+    }
+
+    /// <summary>Prepares one loose image through a borrowed handle, restoring its incoming position on every outcome.</summary>
+    /// <param name="stream">A readable seekable stream positioned at the image signature; it remains open and caller-owned.</param>
+    /// <param name="name">The actual source filename retained for DDS metadata, independent of the output name.</param>
+    /// <param name="level">The authored DDS mip level, or zero for ordinary images.</param>
+    /// <param name="frameIndex">The ordinary image frame index, or zero for DDS textures.</param>
+    /// <param name="cancellationToken">Cancels reads, decoding, inspection and result publication.</param>
+    /// <returns>Owned selected pixels and copied metadata without retaining the stream.</returns>
+    internal static TexturePreviewPreparation ReadLoose(Stream stream, string name, int level,
+        int frameIndex, CancellationToken cancellationToken) =>
+        ReadLoose(stream, name, level, frameIndex, DefaultFramePolicy, cancellationToken);
+
+    /// <summary>Shares the existing loose decoder and discovery policy across opened GUI and CLI source handles.</summary>
+    /// <param name="stream">The borrowed seekable input positioned at its image signature.</param>
+    /// <param name="name">The original filename used in DDS metadata.</param>
+    /// <param name="level">The selected authored mip level.</param>
+    /// <param name="frameIndex">The selected ordinary image frame.</param>
+    /// <param name="framePolicy">The existing bounded frame discovery and replay policy.</param>
+    /// <param name="cancellationToken">Cancels source reads and publication.</param>
+    /// <returns>Independent pixels and metadata; the input stays open at its original position.</returns>
+    private static TexturePreviewPreparation ReadLoose(Stream stream, string name, int level,
+        int frameIndex, ImageFramePolicy framePolicy, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        ArgumentNullException.ThrowIfNull(framePolicy);
+        ArgumentOutOfRangeException.ThrowIfNegative(level);
+        ArgumentOutOfRangeException.ThrowIfNegative(frameIndex);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!stream.CanRead || !stream.CanSeek)
+            throw new ArgumentException("Loose image preparation requires a readable, seekable stream.", nameof(stream));
+        var start = stream.Position;
+        try
+        {
             Span<byte> magic = stackalloc byte[4];
             var read = stream.ReadAtLeast(magic, magic.Length, throwOnEndOfStream: false);
             cancellationToken.ThrowIfCancellationRequested();
-            stream.Position = 0;
+            stream.Position = start;
             if (DdsFile.IsDds(magic[..read]))
             {
                 if (frameIndex != 0)
                     throw new NotSupportedException("DDS textures expose authored mip levels, not ordinary image frames.");
-                var image = DdsFile.ParseLevel(stream, level, Path.GetFileName(reference.SourcePath), cancellationToken);
-                stream.Position = 0;
+                var image = DdsFile.ParseLevel(stream, level, name, cancellationToken);
+                stream.Position = start;
                 DdsMipChainInfo? mips = null;
                 string? diagnostic = null;
                 try { mips = DdsImageDecoder.InspectMipChain(stream, cancellationToken); }
@@ -125,12 +168,10 @@ internal sealed class TexturePreviewPreparation
                 throw new NotSupportedException("This texture source does not expose authored DDS mip levels.");
             return ReadFrame(stream, frameIndex, framePolicy, cancellationToken);
         }
-
-        if (level != 0) throw new NotSupportedException("This texture source does not expose authored DDS mip levels.");
-        if (frameIndex != 0) throw new NotSupportedException("This texture source does not expose ordinary image frames.");
-        var decoded = source.Decode(reference, cancellationToken);
-        cancellationToken.ThrowIfCancellationRequested();
-        return new TexturePreviewPreparation(decoded, 0);
+        finally
+        {
+            stream.Position = start;
+        }
     }
 
     /// <summary>Decodes first, then discovers frame choices without invalidating a usable first frame on later damage.</summary>

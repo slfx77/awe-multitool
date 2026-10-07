@@ -1,5 +1,6 @@
 using System.CommandLine;
 using System.Diagnostics;
+using System.Globalization;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
 using AweMultitool.Core.Formats.Omt;
@@ -12,13 +13,13 @@ namespace AweMultitool.CLI;
 /// <summary>Decodes OMT canvas chunks to PNG.</summary>
 public static class CanvasCommand
 {
-    /// <summary>Creates the canvas command with its existing input, output, verbosity and loose-image options.</summary>
+    /// <summary>Creates the canvas command with unchanged batch defaults and optional single-image frame or mip selection.</summary>
     /// <returns>The executable command using the shared texture operation.</returns>
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "An .omt file, a directory of them, or a raw OmCv payload"
+            Description = "An .omt file, a directory of them, a raw OmCv payload, or one loose image with --frame/--mip"
         };
         var outputOption = new Option<string>("-o", "--output")
         {
@@ -34,21 +35,92 @@ public static class CanvasCommand
             Description =
                 "Also decode loose image files. Defaults on when the directory holds no containers"
         };
+        var frameOption = new Option<int?>("--frame")
+        {
+            Description = "Export one loose image's zero-based stored frame; omitted --mip is zero"
+        };
+        var mipOption = new Option<int?>("--mip")
+        {
+            Description = "Export one loose DDS image's zero-based authored mip; omitted --frame is zero"
+        };
 
         var command = new Command("canvas", "Decode game images to PNG");
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);
         command.Options.Add(looseOption);
+        command.Options.Add(frameOption);
+        command.Options.Add(mipOption);
+        command.Validators.Add(result =>
+        {
+            // Preserve parser errors for missing or nonnumeric values instead of reading a failed conversion.
+            if (result.GetResult(frameOption) is { Tokens.Count: 1 } frameResult &&
+                int.TryParse(frameResult.Tokens[0].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var frame) && frame < 0)
+                result.AddError("--frame must be zero or greater.");
+            if (result.GetResult(mipOption) is { Tokens.Count: 1 } mipResult &&
+                int.TryParse(mipResult.Tokens[0].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var mip) && mip < 0)
+                result.AddError("--mip must be zero or greater.");
+        });
 
-        command.SetAction((parseResult, cancellationToken) => Task.FromResult(Execute(
-            parseResult.GetValue(inputArgument)!,
-            parseResult.GetValue(outputOption)!,
-            parseResult.GetValue(verboseOption),
-            parseResult.GetValue(looseOption),
-            cancellationToken)));
+        command.SetAction((parseResult, cancellationToken) =>
+        {
+            var frame = parseResult.GetValue(frameOption);
+            var mip = parseResult.GetValue(mipOption);
+            return Task.FromResult(frame.HasValue || mip.HasValue
+                ? ExecuteSubresource(parseResult.GetValue(inputArgument)!, parseResult.GetValue(outputOption)!,
+                    parseResult.GetValue(verboseOption), frame ?? 0, mip ?? 0, cancellationToken)
+                : Execute(parseResult.GetValue(inputArgument)!, parseResult.GetValue(outputOption)!,
+                    parseResult.GetValue(verboseOption), parseResult.GetValue(looseOption), cancellationToken));
+        });
 
         return command;
+    }
+
+    /// <summary>Exports one explicitly selected loose-image subresource without entering container or directory discovery.</summary>
+    /// <param name="input">One loose image path; a directory is not an implicit batch selection.</param>
+    /// <param name="output">The flat output directory for this single-file request.</param>
+    /// <param name="verbose">Whether the committed image reports its selected dimensions and bit depth.</param>
+    /// <param name="frameIndex">The requested zero-based stored frame, or zero when omitted.</param>
+    /// <param name="mipLevel">The requested zero-based authored mip, or zero when omitted.</param>
+    /// <param name="cancellationToken">Cancels before source access, during decoding and before publication.</param>
+    /// <returns>One for an invalid source or classified image failure; otherwise zero after PNG publication.</returns>
+    /// <remarks>Cancellation and unexpected faults propagate. Expected decode and output failures retain the loose-image CLI classification.</remarks>
+    internal static int ExecuteSubresource(string input, string output, bool verbose,
+        int frameIndex, int mipLevel, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (Directory.Exists(input))
+        {
+            AnsiConsole.MarkupLine("[red]Error:[/] --frame and --mip require one loose image file, not a directory.");
+            return 1;
+        }
+        if (!File.Exists(input))
+        {
+            AnsiConsole.MarkupLine($"[red]Error:[/] Not found: {Markup.Escape(input)}");
+            return 1;
+        }
+        var stopwatch = Stopwatch.StartNew();
+        var decoded = 0;
+        var failed = 0;
+        var name = Path.GetFileNameWithoutExtension(input);
+        try
+        {
+            var outputName = TextureExportOperation.SubresourceName(name, frameIndex, mipLevel);
+            var image = TextureExportOperation.ExecuteLooseSubresource(input, name, output, frameIndex, mipLevel, cancellationToken);
+            decoded++;
+            if (verbose)
+                AnsiConsole.MarkupLine($"  {Markup.Escape(outputName)} [grey]{image.Width}x{image.Height} {image.Depth}bpp[/]");
+        }
+        catch (Exception error) when (LooseImageFile.IsDecodeFailure(error))
+        {
+            AnsiConsole.MarkupLine($"  [red]{Markup.Escape(name)}: {Markup.Escape(error.Message)}[/]");
+            failed++;
+        }
+        stopwatch.Stop();
+        AnsiConsole.MarkupLine(
+            $"Decoded [green]{decoded}[/] image(s){(failed > 0 ? $", [red]{failed} failed[/]" : "")} " +
+            $"in {stopwatch.Elapsed.TotalSeconds:F2}s");
+        return failed > 0 ? 1 : 0;
     }
 
     /// <summary>Preserves CLI discovery and reporting while exporting each admitted image through the texture operation.</summary>

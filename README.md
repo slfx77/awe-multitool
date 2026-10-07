@@ -81,6 +81,19 @@ AweMultitool canvas  extracted -o png
 AweMultitool audio   extracted -o wav
 ```
 
+To export one stored image frame or authored DDS mip, select a single loose file:
+
+```text
+AweMultitool canvas animation.gif --frame 1 -o png
+AweMultitool canvas texture.dds --mip 2 -o png
+```
+
+These indices start at zero; the omitted frame or mip is zero. Output names include
+`.frame-N.mip-N.png`. Unsupported selections fail instead of substituting base pixels.
+Without either option, existing directory and container exports retain their defaults.
+The Textures pane's **Export current frame/mip PNG** action exports the same authored
+pixels, including their original colors and alpha rather than the selected display channel.
+
 `audio` recognizes both OMT `Wave` chunks and the later games' loose `.sbv`/`.wav` RIFF files by
 magic. Directory export keeps standalone sounds below `wav/loose/` in their install-relative tree,
 so repeated dialogue basenames do not overwrite one another.

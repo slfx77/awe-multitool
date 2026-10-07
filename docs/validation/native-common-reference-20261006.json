@@ -1,0 +1,261 @@
+{
+  "schema": "consumer-comparison-v1",
+  "date": "2026-10-06",
+  "applicationHead": "7f652c3e58f6b1965f46e0c057a746c188443299",
+  "runtimeSource": "cf086303409333c2e9e05b0c525c5a51182a743f",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "workingSharedCandidate": "e4a046203c357dffa710da339434637065783e89",
+  "build": {
+    "profile": "Full Release",
+    "warnings": 563,
+    "errors": 0,
+    "seconds": 220.21,
+    "log": "C:\\dev\\Multitool\\AweMultitool\\TestOutput\\native-export-integration-20261005\\build54.log"
+  },
+  "runtimeDlls": [
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+      "sha256": "dec3486422e12ac19908c89a4ff327537769b27a6371a6970a963415247a38ad",
+      "bytes": 2235392
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+      "sha256": "a0a068d435815bc6eb8dedda521735216e6eef037eb0b27e14eb2d5279771c22",
+      "bytes": 2434048
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+      "sha256": "9ae8e362c4a14b48075aa9cf0bdd9e25952c4b25eed06d9b8560e125e31ef7ce",
+      "bytes": 1457664
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+      "sha256": "1af77b3fe2dbc0fb711249c8f867724ffc9a1c316d467f299f2df9aa896e1e85",
+      "bytes": 105984
+    }
+  ],
+  "sharedValidation": {
+    "corePassed": 95,
+    "failed": 0,
+    "receipts": [
+      "Multitool.Shared/docs/validation/granny2-common-reference-20261006.json",
+      "Multitool.Shared/docs/validation/granny2-stored-image-contraction-20261006.json"
+    ],
+    "precedingLatticePassed": 584,
+    "mediaPassed": 38,
+    "skipped": 0
+  },
+  "baseline": {
+    "shared": "2e89456704b87fdd36b3283e54cfdf76f4410a61",
+    "diagnostic": "Multitool.Shared/TestOutput/near-zero-position-20261006/normalized-basis-descent-2e89/probe.json",
+    "seconds": 39.4280203,
+    "peakWorkingSetBytes": 109047808
+  },
+  "candidate": {
+    "peakWorkingSetBytes": 108748800,
+    "seconds": 40.7309924,
+    "diagnostic": "Multitool.Shared/TestOutput/near-zero-position-20261006/common-reference-descent-e4a0-r2/probe.json",
+    "repairTimesIdenticalToBaseline": true,
+    "stopReason": "twelve-window diagnostic limit",
+    "normalDegreesLimit": 0.1,
+    "repairTimesCompared": 116,
+    "positionLimit": 0.0005,
+    "focusMode": "complete-and-last",
+    "completedWindows": 0
+  },
+  "comparisons": [
+    {
+      "depth": 0,
+      "first": 0,
+      "last": 0.0004166667,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselineVertex": 0,
+      "candidateVertex": 41,
+      "baselinePosition": 0.0007184285734693157,
+      "candidatePosition": 0.0005006559976738035,
+      "candidateNode": 42,
+      "comparisonKind": "common-source-world",
+      "candidateNormalDegrees": 0.0007306713914101898
+    },
+    {
+      "depth": 1,
+      "first": 0,
+      "last": 0.00020833335,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselineVertex": 0,
+      "candidateVertex": 111,
+      "baselinePosition": 0.0005009693020815396,
+      "candidatePosition": 0.0005904416719535509,
+      "candidateNode": 42,
+      "comparisonKind": "independent-reference-intervals",
+      "candidateNormalDegrees": 0.0006568644304661735
+    },
+    {
+      "depth": 2,
+      "first": 0,
+      "last": 0.00010416668,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselineVertex": 37,
+      "candidateVertex": 111,
+      "baselinePosition": 0.0005203560348406267,
+      "candidatePosition": 0.0005179271718592403,
+      "candidateNode": 42,
+      "comparisonKind": "independent-reference-intervals",
+      "candidateNormalDegrees": 0.0006363650743911856
+    },
+    {
+      "depth": 3,
+      "first": 0,
+      "last": 5.208334E-05,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselineVertex": 62,
+      "candidateVertex": 127,
+      "baselinePosition": 0.0005010677244667645,
+      "candidatePosition": 0.0006088770111077874,
+      "candidateNode": 42,
+      "comparisonKind": "independent-reference-intervals",
+      "candidateNormalDegrees": 0.0006857498925910602
+    },
+    {
+      "depth": 4,
+      "first": 0,
+      "last": 2.604167E-05,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselineVertex": 88,
+      "candidateVertex": 127,
+      "baselinePosition": 0.0005712838062010061,
+      "candidatePosition": 0.0005995122452699998,
+      "candidateNode": 42,
+      "comparisonKind": "independent-reference-intervals",
+      "candidateNormalDegrees": 0.0006856508982609912
+    },
+    {
+      "depth": 5,
+      "first": 0,
+      "last": 1.3020835E-05,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselineVertex": 88,
+      "candidateVertex": 127,
+      "baselinePosition": 0.0005712838062010061,
+      "candidatePosition": 0.0005943336400098485,
+      "candidateNode": 42,
+      "comparisonKind": "independent-reference-intervals",
+      "candidateNormalDegrees": 0.000685579012281931
+    },
+    {
+      "depth": 6,
+      "first": 0,
+      "last": 6.5104173E-06,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselineVertex": 88,
+      "candidateVertex": 127,
+      "baselinePosition": 0.0005595850900383342,
+      "candidatePosition": 0.0005729709890828781,
+      "candidateNode": 42,
+      "comparisonKind": "independent-reference-intervals",
+      "candidateNormalDegrees": 0.0006822531297723995
+    },
+    {
+      "depth": 7,
+      "first": 0,
+      "last": 3.2552086E-06,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselineVertex": 88,
+      "candidateVertex": 127,
+      "baselinePosition": 0.0005595850900383342,
+      "candidatePosition": 0.0005723336879594763,
+      "candidateNode": 42,
+      "comparisonKind": "independent-reference-intervals",
+      "candidateNormalDegrees": 0.0006822355362182105
+    },
+    {
+      "depth": 8,
+      "first": 0,
+      "last": 1.6276043E-06,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselineVertex": 88,
+      "candidateVertex": 127,
+      "baselinePosition": 0.0005595850900383342,
+      "candidatePosition": 0.0005717024311234265,
+      "candidateNode": 42,
+      "comparisonKind": "independent-reference-intervals",
+      "candidateNormalDegrees": 0.0006822266696853329
+    },
+    {
+      "depth": 9,
+      "first": 0,
+      "last": 8.1380216E-07,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselineVertex": 88,
+      "candidateVertex": 127,
+      "baselinePosition": 0.0005595850900383342,
+      "candidatePosition": 0.0005714800185788854,
+      "candidateNode": 42,
+      "comparisonKind": "independent-reference-intervals",
+      "candidateNormalDegrees": 0.0006822222258715923
+    },
+    {
+      "depth": 10,
+      "first": 0,
+      "last": 4.0690108E-07,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselineVertex": 88,
+      "candidateVertex": 127,
+      "baselinePosition": 0.0005595850900383342,
+      "candidatePosition": 0.0005712268636897008,
+      "candidateNode": 42,
+      "comparisonKind": "independent-reference-intervals",
+      "candidateNormalDegrees": 0.0006822183129092389
+    },
+    {
+      "depth": 11,
+      "first": 0,
+      "last": 2.0345054E-07,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselineVertex": 122,
+      "candidateVertex": 137,
+      "baselinePosition": 0.0005709839622651747,
+      "candidatePosition": 0.000701905272940601,
+      "candidateNode": 42,
+      "comparisonKind": "common-source-world",
+      "candidateNormalDegrees": 0.0017053381403826359
+    }
+  ],
+  "interpretation": "The first failing vertex advances from0to41 at depth0 and122to137 at depth11. These are later-vertex bounds, not same-vertex regressions or whole-window maxima. All twelve windows still decline; no full conversion retry, new native animated output or accepted-pin adoption. One bounded run is not a performance benchmark.",
+  "finalAttribution": {
+    "nativeReferenceErrors": [
+      3.1763404933502915E-05,
+      7.608725003151167E-05,
+      3.553331302739666E-05
+    ],
+    "destinationResidual": [
+      0.00038968920477654845,
+      0.00028382658093116883,
+      0.0003951762692112306
+    ],
+    "vertex": 137,
+    "hierarchyContraction": [
+      0.00035531132017576917,
+      0.00022094048470858477,
+      0.00035030586438033703
+    ],
+    "name": "Bip01 R Forearm",
+    "joint": 34,
+    "next": "Investigate the dominant destination hierarchy bound at this exact source/payload; preserve the native reference and fixed limits.",
+    "node": 42
+  },
+  "preservedAttempt": "common-reference-descent-e4a0 failed before execution because the diagnostic project recursively included the newly created nested regression-probe source. Added that directory to existing Compile exclusions; r2 uses unchanged consumer binaries and all original diagnostic limits.",
+  "acceptance": "Component implementation and actual portable consumer build/measurement only. GUI, full native animated GLB/Blender, broader corpus and release acceptance remain open. BMT S1 and peer pins/source remain untouched."
+}

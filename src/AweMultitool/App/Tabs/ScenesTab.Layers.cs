@@ -79,12 +79,17 @@ public sealed partial class ScenesTab
 
         return new SceneCompositorOptions
         {
-            DepthOrder = DepthOrderCombo.SelectedItem is ComboBoxItem { Tag: nameof(SceneDepthOrder.SmallestInFront) }
-                ? SceneDepthOrder.SmallestInFront : SceneDepthOrder.LargestInFront,
+            DepthOrder = CurrentDepthOrder(),
             IncludeBackground = BackgroundCheckBox.IsChecked == true,
             IncludedBodyOffsets = included.Count == _layerOffsets.Count ? null : included
         };
     }
+
+    /// <summary>Reads the same depth choice for preview, selected export and full-scene batch export.</summary>
+    /// <returns>The invariant selected order, retaining largest-in-front when the choices are reset or unavailable.</returns>
+    private SceneDepthOrder CurrentDepthOrder() =>
+        DepthOrderCombo.SelectedItem is ComboBoxItem { Tag: nameof(SceneDepthOrder.SmallestInFront) }
+            ? SceneDepthOrder.SmallestInFront : SceneDepthOrder.LargestInFront;
 
     /// <summary>Recomposes a user background choice; programmatic resets remain suppressed by the existing refill guard.</summary>
     /// <param name="sender">The independent background checkbox.</param>

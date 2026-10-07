@@ -49,7 +49,8 @@ public sealed partial class ScenesTab
         }
     }
 
-    /// <summary>Captures the complete catalog and format while retaining PNG-specific batch skip rules.</summary>
+    /// <summary>Captures the complete catalog, format and depth order before destination picking.</summary>
+    /// <remarks>Every batch scene includes all of its layers and background; selected-scene visibility does not carry across scenes.</remarks>
     /// <param name="sender">The existing all-scenes command.</param>
     /// <param name="e">The native activation event.</param>
     private async void ExportAll_Click(object sender, RoutedEventArgs e)
@@ -64,11 +65,12 @@ public sealed partial class ScenesTab
             var entries = _browserItems;
             if (entries.Length == 0 || _root is not { } root) return;
             var format = CurrentExportFormat();
+            var depthOrder = CurrentDepthOrder();
             await _exportActions.RunAsync(() => ExportAsync(snapshot, revision, status, async folder =>
             {
                 var requests = entries.Select(item => item.Scene is { } entry
                     ? new SceneBrowserExportRequest(new SceneExportRequest(entry, root, folder,
-                        new SceneCompositorOptions(), requireDrawableArt: true,
+                        new SceneCompositorOptions { DepthOrder = depthOrder }, requireDrawableArt: true,
                         useRelativeLayout: true, format: format))
                     : new SceneBrowserExportRequest(item.Chapter!, root, folder));
                 await RunExportAsync(requests, batch: true, snapshot, revision);

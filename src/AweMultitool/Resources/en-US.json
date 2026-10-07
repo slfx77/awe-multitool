@@ -6,7 +6,7 @@
   "Export.SceneFormat.Json": "JSON metadata",
   "Export.SceneFormat.Grids": "Walk grids and tile maps (PNG)",
   "Scene.ExportGridsWritten": "Exported walk grids and tile maps from {0}.",
-  "Scene.ExportFormatsHelp": "Export composed scenes, authored walk grids and tile maps as PNG, or records as decoded text or JSON. Grid exports ignore art-layer visibility and omit default grids. Chapter indexes always export as .loc.txt. Export all includes the complete file catalog, regardless of search or filters.",
+  "Scene.ExportFormatsHelp": "Export composed scenes, authored walk grids and tile maps as PNG, or records as decoded text or JSON. Composed PNGs use the chosen depth order. Selected PNG export uses the current layer and background choices; Export all includes every scene's layers and background and the complete catalog, regardless of search or filters. Grid exports ignore art-layer visibility and omit default grids. Chapter indexes always export as .loc.txt.",
   "Gen4.ExportHeading": "Export level",
   "Gen4.ExportFormatsHelp": "Export the raw collision grid as PNG, or level objects and properties as decoded text or JSON. Metadata exports include levels without a marked grid.",
   "Gen4.ExportSelectedMetadata": "Export this level…",

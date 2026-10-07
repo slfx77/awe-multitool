@@ -1,0 +1,101 @@
+{
+  "date": "2026-10-06",
+  "scope": "Batch scene PNG exports capture the current depth order before folder selection; batch retains every scene layer rather than selected preview visibility.",
+  "source": {
+    "pid": 68920,
+    "startedUtc": "2026-10-07T04:33:45.9702851Z",
+    "sourceCommit": "d0b040ef023021d86e7b5b5bab7001ff241b5425",
+    "sharedCommit": "311a82f745f13d969700a0d6196ead032fae7192",
+    "sourceHashes": [
+      {
+        "path": "src/AweMultitool/App/Tabs/ScenesTab.Export.cs",
+        "sha256": "FB6E6C4DEAB520082DDE27734C1DB0B9DFFEB0E4784D50FC82F76363DE265254"
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/ScenesTab.Layers.cs",
+        "sha256": "83014F4D13F1030C5E787F6AE2CAAB9D9D9D7939411D2518270DAEC13168F810"
+      },
+      {
+        "path": "src/AweMultitool/Resources/en-US.json",
+        "sha256": "DCF7C20BC9EDF413AB98B480B97E2E16988ED31853DA5D0A38CE6CCCC4C115C3"
+      }
+    ],
+    "assemblySha256": "8FA10E7EC2C112ED3FF55EB124078A89A423FD000CA244EC49008DD9D2CF26C1",
+    "fixture": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-scene-depth-order-20261006\\fixture"
+  },
+  "build": {
+    "profile": "Full Release Windows isolated serial",
+    "log": "TestOutput/native-export-integration-20261005/scenes-batch-depth-windows-build1.log",
+    "warnings": 0,
+    "errors": 0,
+    "elapsedSeconds": 179.61
+  },
+  "gui": {
+    "result": "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-scene-depth-order-20261006/batch-check3/result.json",
+    "checks": [
+      {
+        "check": "selected-hidden-largest",
+        "depth": "LargestInFront",
+        "hiddenLayer": "Scenes.Layers.Layer.5564",
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-scene-depth-order-20261006\\batch-check3\\selected-hidden-largest\\Scenes\\room.png",
+        "rgba": [
+          "255,0,0,255",
+          "255,0,0,255"
+        ]
+      },
+      {
+        "check": "batch-full-layers-largest",
+        "initiatingDepth": "LargestInFront",
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-scene-depth-order-20261006\\batch-check3\\batch-largest\\Scenes\\room.png",
+        "rgba": [
+          "0,0,255,255",
+          "0,0,255,255"
+        ],
+        "cli": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-scene-depth-order-20261006\\cli-largest\\room.png",
+        "selectedBaseline": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-scene-depth-order-20261006\\check3\\gui-largest\\Scenes\\room.png",
+        "sha256": "6484749759F2D91E0417FC750091CDBF0B4D2C2E8A54A78B768E02B9E6361641",
+        "cliSha256": "6484749759F2D91E0417FC750091CDBF0B4D2C2E8A54A78B768E02B9E6361641"
+      },
+      {
+        "check": "selected-hidden-smallest",
+        "depth": "SmallestInFront",
+        "hiddenLayer": "Scenes.Layers.Layer.4430",
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-scene-depth-order-20261006\\batch-check3\\selected-hidden-smallest\\Scenes\\room.png",
+        "rgba": [
+          "0,0,255,255",
+          "0,0,255,255"
+        ]
+      },
+      {
+        "check": "batch-full-layers-smallest",
+        "initiatingDepth": "SmallestInFront",
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-scene-depth-order-20261006\\batch-check3\\batch-smallest\\Scenes\\room.png",
+        "rgba": [
+          "255,0,0,255",
+          "255,0,0,255"
+        ],
+        "cli": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-scene-depth-order-20261006\\cli-smallest\\room.png",
+        "selectedBaseline": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-scene-depth-order-20261006\\check3\\gui-smallest\\Scenes\\room.png",
+        "sha256": "3BD9135867B1AABAEDB24C16A578B358C5530AA744E9F484BCF7BFDFC076BF97",
+        "cliSha256": "3BD9135867B1AABAEDB24C16A578B358C5530AA744E9F484BCF7BFDFC076BF97"
+      }
+    ],
+    "screenshots": [
+      "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-scene-depth-order-20261006/batch-check3/selected-hidden-largest.png",
+      "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-scene-depth-order-20261006/batch-check3/selected-hidden-smallest.png"
+    ],
+    "screenshotsReviewed": true,
+    "ownedProcessClosedNormally": true,
+    "restorationFailures": 0
+  },
+  "limitations": [
+    "One-room 2x1 synthetic fixture; no authored background or multi-scene ordering check.",
+    "Native picker disables owner; during-picker depth mutation unverified. Source captures depth before awaiting picker.",
+    "No new portable runtime change, broad test repeat, release acceptance or accepted Shared pin adoption."
+  ],
+  "priorFailures": [
+    "batch-check1: stale Background selector.",
+    "batch-check2: managed UIA omitted native picker Edit and buttons; root canceled picker normally, final harness uses native winapp metadata and semantic button names."
+  ],
+  "review": "Existing GUI event remains dialog/request coordination; format and depth captured before asynchronous picker; existing source snapshot, job lifetime and processing operation unchanged. Common depth reader preserves invariant tags and default. Shared localization catalog retained."
+}

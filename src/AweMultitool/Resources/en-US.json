@@ -491,6 +491,7 @@
   "Status.ScriptsTabxaml.2": "Found {0} level(s) and {1} table(s), {2} link(s){3}.",
   "Status.TexturesTabxaml.1": "Scanning for images…",
   "Status.TexturesTabxaml.2": "Found {0} image(s) across {1} container(s) and loose files.",
+  "Textures.PreviewReady": "Image ready: {0} · {1} × {2}",
   "NativeModels.Loaded": "Loaded {0}.",
   "NativeModels.OwnGranny2Unsupported": "The native renderer cannot display this Granny 2 model's embedded animation: {0}",
   "NativeModels.InspectionPrompt": "Drag to orbit or look; middle or right drag to pan. Click a model part to inspect it.",

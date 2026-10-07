@@ -724,7 +724,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             Preview.SetLoading(true);
             await _previewJob.RunOnContextAsync(
                 token => PreparePreviewAsync(source, reference, 0, 0, sourceCancellation, token),
-                result => ShowPreview(reference, result.Preview, result.Snapshot, preserveViewport: false),
+                result => ShowPreview(reference, result.Preview, result.Snapshot, status, preserveViewport: false),
                 sourceCancellation);
         }
         catch (Exception ex)
@@ -762,10 +762,11 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     /// <param name="reference">The source occurrence admitted by the current preview job.</param>
     /// <param name="result">The decoded image, bounded frame or mip choices and optional nonfatal discovery diagnostic.</param>
     /// <param name="snapshot">The source retained for this decode, used to reject obsolete publication.</param>
+    /// <param name="status">The initiating pane, source and request authority retained for localized success status.</param>
     /// <param name="preserveViewport">Whether this is a frame or mip change within the retained preview occurrence.</param>
     /// <remarks>The PNG capture uses decoded original pixels, independently of asynchronous channel visualization.</remarks>
     private void ShowPreview(CanvasRef reference, TexturePreviewPreparation result, BrowserSnapshot snapshot,
-        bool preserveViewport)
+        IWindowWorkflowServices status, bool preserveViewport)
     {
         if (_disposed || _folder?.IsCurrent(snapshot) != true || snapshot.CancellationToken.IsCancellationRequested ||
             !ReferenceEquals(_selected, reference)) return;
@@ -784,11 +785,14 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         _selectedImage = result.Level == 0 && result.FrameIndex == 0 ? image : null;
         _displayedMipLevel = result.Level;
         _displayedFrameIndex = result.FrameIndex;
-        _displayedTexture = new DisplayedTexture(reference, image, snapshot, result.FrameIndex, result.Level);
+        var displayed = new DisplayedTexture(reference, image, snapshot, result.FrameIndex, result.Level);
+        _displayedTexture = displayed;
         RefreshExportAvailability();
         UpdateDetails(reference, image, snapshot, result.Mips is null ? null : result.Level, result.MipDiagnostic,
             result.Frames?.FrameCount > 1 ? result.FrameIndex : null,
             result.Frames is { IsComplete: true } frames ? frames.FrameCount : null, result.FrameDiagnostic);
+        WindowWorkflowContext.CaptureStatus(status, () => ReferenceEquals(_displayedTexture, displayed))
+            .SetStatusResource("Textures.PreviewReady", reference.Name, image.Width, image.Height);
     }
 
     /// <summary>Serializes both subresource selectors through the existing latest-only job and source lease.</summary>
@@ -818,7 +822,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
                 {
                     if (revision == _previewImageRevision && Preview.SelectedMipLevel == level &&
                         Preview.SelectedFrameIndex == frameIndex)
-                        ShowPreview(reference, result.Preview, result.Snapshot, preserveViewport: true);
+                        ShowPreview(reference, result.Preview, result.Snapshot, status, preserveViewport: true);
                 }, sourceCancellation);
         }
         catch (Exception error)

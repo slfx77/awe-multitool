@@ -1,0 +1,206 @@
+{
+  "date": "2026-10-06",
+  "scope": "AWE Textures native source-row accessibility and retained status localization; independent of animation work.",
+  "source": {
+    "pid": 74048,
+    "startedUtc": "2026-10-07T03:12:20.1504527Z",
+    "sourceCommit": "0568e86ad6c54200699f7ceec851aac3fe230127",
+    "sharedCommit": "311a82f745f13d969700a0d6196ead032fae7192",
+    "sourceHashes": [
+      {
+        "path": "src/AweMultitool/App/Tabs/ScenesTab.Layers.cs",
+        "sha256": "6E6D4B27A6D06678EED06D1BB7B1F89DDB4F9956B917A781C5307BC33CEA2137"
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/ScenesTab.xaml",
+        "sha256": "6F08E90F37F55157D0F90974D9801E48B812E71CA240889870599FAD3A6A5B4E"
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml",
+        "sha256": "6F6352D50157DC3A1DEB26602370A7B0954BA3F96567CB152CCC55E31B27B5AD"
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+        "sha256": "9C903CFB55F3618EC5FC18BF57858AFC364B1E44D4D18CB36E6325EC29EFDCE2"
+      },
+      {
+        "path": "src/AweMultitool/Resources/en-US.json",
+        "sha256": "012F469F8EEAFC984DB4B51338A187B822C90F5D6701DC30B8457E7D30A71DA2"
+      }
+    ],
+    "assemblySha256": "C40C8954BCCCC107DE096494D0E2836F5FC3EFEC33D435527CB7EF243AD6699A",
+    "fixture": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\archive-waveform-20260914\\GuiDdsFramesFixtures"
+  },
+  "build": {
+    "configuration": "Release Windows x64",
+    "analyzerProfile": "Full",
+    "incremental": true,
+    "warnings": 0,
+    "errors": 0,
+    "seconds": 178.4,
+    "log": "TestOutput/native-export-integration-20261005/texture-scene-controls-windows-build2.log"
+  },
+  "implementation": [
+    "Explicit OneWay source bindings on realized native ListViewItem Name and HelpText; clear bindings on recycling.",
+    "Retained keyed status resolves the source label through ResourceArgument without changing source or preview ownership.",
+    "Stable automation identifiers and localized names on texture filters and contextual controls."
+  ],
+  "actualGui": {
+    "passed": true,
+    "result": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\archive-waveform-20260914\\texture-accessibility-20261006\\check4\\result.json",
+    "screenshot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\archive-waveform-20260914\\texture-accessibility-20261006\\check4\\pseudo.png",
+    "english": {
+      "rowName": "Loose files",
+      "rowHelp": "7 image(s)",
+      "rowClass": "ListViewItem",
+      "rowRuntimeId": "42,7536750,4,116",
+      "listName": "Containers",
+      "checkName": "Loose files",
+      "checkHelp": "7 image(s)",
+      "checkState": "On",
+      "status": "Loose files: 7 image(s)."
+    },
+    "pseudo": {
+      "rowName": "[Loose files~~~~]",
+      "rowHelp": "[7 image(s)~~~~]",
+      "rowClass": "ListViewItem",
+      "rowRuntimeId": "42,7536750,4,116",
+      "listName": "[Containers~~~~]",
+      "checkName": "[Loose files~~~~]",
+      "checkHelp": "[7 image(s)~~~~]",
+      "checkState": "On",
+      "status": "[[Loose files~~~~]: 7 image(s).~~~~~~~~~~]"
+    },
+    "restored": {
+      "rowName": "Loose files",
+      "rowHelp": "7 image(s)",
+      "rowClass": "ListViewItem",
+      "rowRuntimeId": "42,7536750,4,116",
+      "listName": "Containers",
+      "checkName": "Loose files",
+      "checkHelp": "7 image(s)",
+      "checkState": "On",
+      "status": "Loose files: 7 image(s)."
+    },
+    "previewBeforeCheck": {
+      "selectedImage": "png-fallback-green.png",
+      "channel": "RGBA",
+      "zoom": "Zoom to fit"
+    },
+    "previewAfterCheck": {
+      "selectedImage": "png-fallback-green.png",
+      "channel": "RGBA",
+      "zoom": "Zoom to fit"
+    },
+    "controlIds": [
+      {
+        "id": "Textures.Sources",
+        "name": "Containers",
+        "class": "ListView"
+      },
+      {
+        "id": "Textures.SourceCheck",
+        "name": "Loose files",
+        "class": "CheckBox"
+      },
+      {
+        "id": "Textures.Recovered",
+        "name": "Recovered",
+        "class": "CheckBox"
+      },
+      {
+        "id": "Textures.Preview",
+        "name": "",
+        "class": "ImagePreviewControl"
+      },
+      {
+        "id": "Textures.DetailsPanel",
+        "name": "Details",
+        "class": "Microsoft.UI.Xaml.Controls.SelectorBarItem"
+      },
+      {
+        "id": "Textures.ExportPanel",
+        "name": "Export",
+        "class": "Microsoft.UI.Xaml.Controls.SelectorBarItem"
+      },
+      {
+        "id": "Browser.Filters",
+        "name": "Filters",
+        "class": "Microsoft.UI.Xaml.Controls.DropDownButton"
+      },
+      {
+        "id": "Textures.Filter.Depth",
+        "name": "Depth",
+        "class": "ComboBox"
+      },
+      {
+        "id": "Textures.Filter.Size",
+        "name": "Size",
+        "class": "ComboBox"
+      },
+      {
+        "id": "Textures.Filter.Transparent",
+        "name": "Transparent",
+        "class": "CheckBox"
+      },
+      {
+        "id": "Textures.ExportSelected",
+        "name": "Export this image…",
+        "isEnabled": true
+      },
+      {
+        "id": "Textures.ExportShown",
+        "name": "Export what is shown…",
+        "isEnabled": true
+      },
+      {
+        "id": "Textures.ExportAll",
+        "name": "Export every image…",
+        "isEnabled": true
+      },
+      {
+        "id": "Textures.ExportChecked",
+        "name": "Export checked",
+        "isEnabled": true
+      },
+      {
+        "id": "Textures.CheckVisible",
+        "name": "Check visible",
+        "isEnabled": true
+      },
+      {
+        "id": "Textures.ClearChecks",
+        "name": "Clear checks",
+        "isEnabled": true
+      }
+    ],
+    "restoredOriginalLanguage": "Settings.Language.System",
+    "ownedGuiClosedNormally": true
+  },
+  "review": {
+    "blockingIssues": 0,
+    "checks": [
+      "Native container recycling and observable row lifetime",
+      "Existing keyed localization and invariant source identity",
+      "Checkbox selection independent from preview",
+      "No shared runtime duplication or new owner"
+    ],
+    "visual": "Reviewed actual pseudo screenshot: source row and count, footer and preview retained. Existing long sidebar captions remain clipped; not closed by this slice."
+  },
+  "priorAttempts": [
+    {
+      "run": "check1",
+      "result": "Real native ListViewItem remained class name/empty help through ItemContainerStyle bindings; fixed with explicit Source bindings."
+    },
+    {
+      "run": "check2/check3",
+      "result": "Harness incorrectly expected a separate PopupHost for the filter flyout. Actual filter controls exist in main HWND; harness corrected, same built application then passed check4."
+    }
+  ],
+  "limits": [
+    "No full clean rebuild, platform publish, retail scene or animation acceptance claimed.",
+    "Idle hidden Cancel/Progress elements were not asserted.",
+    "Unchanged prior tests and animation diagnostics were not rerun.",
+    "Accepted Shared pin remains 703e34e6; candidate payload 311a82f7 is not an adopted pin."
+  ]
+}

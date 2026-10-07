@@ -20,8 +20,10 @@
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,12">
-            <Button Visibility="Collapsed" x:Name="BrowseButton" Click="Browse_Click" loc:UiText.Resources="Content=Gui.TexturesTab.BrowseButton.Content" />
+            <Button Visibility="Collapsed" x:Name="BrowseButton" Click="Browse_Click"
+                    AutomationProperties.AutomationId="Textures.Browse" loc:UiText.Resources="Content=Gui.TexturesTab.BrowseButton.Content" />
             <CheckBox x:Name="RecoveredCheckBox"
+                      AutomationProperties.AutomationId="Textures.Recovered"
                       IsChecked="True"
                       VerticalAlignment="Center"
                       Checked="Recovered_Changed"
@@ -39,7 +41,10 @@
                                  InitialInspectorWidth="400" InspectorMinimumWidth="300">
             <layout:BrowserWorkspace.BrowserContent>
                 <ListView x:Name="SourceList"
+                          AutomationProperties.AutomationId="Textures.Sources"
+                          loc:UiText.Resources="AutomationName=Gui.TexturesTab.Containers.Text"
                           SelectionMode="Single"
+                          ContainerContentChanging="SourceList_ContainerContentChanging"
                           SelectionChanged="SourceList_SelectionChanged">
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="local:CanvasSourceRow">
@@ -75,8 +80,9 @@
                         <browsing:BrowserFilterToolbar.Filters>
                             <StackPanel Spacing="12" MinWidth="208">
                                 <ComboBox x:Name="DepthFilter" HorizontalAlignment="Stretch"
+                                          AutomationProperties.AutomationId="Textures.Filter.Depth"
                                           SelectedIndex="0" SelectionChanged="Filter_Changed"
-                                          loc:UiText.Resources="Header=Fact.Depth">
+                                          loc:UiText.Resources="Header=Fact.Depth;AutomationName=Fact.Depth">
                                     <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.Anydepth.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.Anydepth.Content" /></ComboBoxItem>
                                     <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.8bit.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.8bit.Content" /></ComboBoxItem>
                                     <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.16bit.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.16bit.Content" /></ComboBoxItem>
@@ -84,14 +90,16 @@
                                     <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.32bit.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.32bit.Content" /></ComboBoxItem>
                                 </ComboBox>
                                 <ComboBox x:Name="SizeFilter" HorizontalAlignment="Stretch"
+                                          AutomationProperties.AutomationId="Textures.Filter.Size"
                                           SelectedIndex="0" SelectionChanged="Filter_Changed"
-                                          loc:UiText.Resources="Header=Fact.Size">
+                                          loc:UiText.Resources="Header=Fact.Size;AutomationName=Fact.Size">
                                     <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.Anysize.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.Anysize.Content" /></ComboBoxItem>
                                     <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.Tiny16px.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.Tiny16px.Content" /></ComboBoxItem>
                                     <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.Sprite17128.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.Sprite17128.Content" /></ComboBoxItem>
                                     <ComboBoxItem loc:UiText.Resources="AutomationName=Gui.TexturesTab.Large128.Content"><TextBlock loc:UiText.Resources="Text=Gui.TexturesTab.Large128.Content" /></ComboBoxItem>
                                 </ComboBox>
                                 <CheckBox x:Name="TransparentOnly" MinWidth="0"
+                                          AutomationProperties.AutomationId="Textures.Filter.Transparent"
                                           Checked="Filter_Changed" Unchecked="Filter_Changed"
                                           loc:UiText.Resources="Content=Gui.TexturesTab.TransparentOnly.Content" />
                             </StackPanel>
@@ -113,12 +121,14 @@
                         <RowDefinition Height="Auto" MaxHeight="340" />
                     </Grid.RowDefinitions>
 
-                    <images:ImagePreviewControl x:Name="Preview" Grid.Row="0" Margin="12" />
+                    <images:ImagePreviewControl x:Name="Preview" Grid.Row="0" Margin="12"
+                                                AutomationProperties.AutomationId="Textures.Preview" />
 
                     <layout:ResponsiveSelectorBar x:Name="PanelSelector" Grid.Row="1" Margin="4,0"
+                                 AutomationProperties.AutomationId="Textures.PanelSelector"
                                  SelectionChanged="PanelSelector_SelectionChanged">
-                        <SelectorBarItem x:Name="DetailsPanelItem" loc:UiText.Resources="Text=Gui.TexturesTab.DetailsPanelItem.Text" />
-                        <SelectorBarItem x:Name="ExportPanelItem" loc:UiText.Resources="Text=Gui.TexturesTab.ExportPanelItem.Text" />
+                        <SelectorBarItem x:Name="DetailsPanelItem" AutomationProperties.AutomationId="Textures.DetailsPanel" loc:UiText.Resources="Text=Gui.TexturesTab.DetailsPanelItem.Text" />
+                        <SelectorBarItem x:Name="ExportPanelItem" AutomationProperties.AutomationId="Textures.ExportPanel" loc:UiText.Resources="Text=Gui.TexturesTab.ExportPanelItem.Text" />
                     </layout:ResponsiveSelectorBar>
 
                     <documents:StructuredDetailsView x:Name="DetailsPane" Grid.Row="2"
@@ -156,19 +166,25 @@
                                 </Button>
                             </Grid>
                             <Button x:Name="ExportSelectedButton"
+                                    AutomationProperties.AutomationId="Textures.ExportSelected"
                                     HorizontalAlignment="Stretch" IsEnabled="False"
                                     Click="ExportSelected_Click" Style="{StaticResource AccentButtonStyle}" loc:UiText.Resources="Content=Gui.TexturesTab.ExportSelectedButton.Content" />
                             <Button x:Name="ExportContainerButton"
+                                    AutomationProperties.AutomationId="Textures.ExportShown"
                                     HorizontalAlignment="Stretch" IsEnabled="False"
                                     Click="ExportShown_Click" loc:UiText.Resources="Content=Audio.ExportContainer;Content=Gui.TexturesTab.ExportContainerButton.Content" />
                             <Button x:Name="ExportAllButton"
+                                    AutomationProperties.AutomationId="Textures.ExportAll"
                                     HorizontalAlignment="Stretch"
                                     Click="ExportAll_Click" loc:UiText.Resources="Content=Gui.TexturesTab.ExportAllButton.Content" />
                             <Button x:Name="CancelExportButton"
+                                    AutomationProperties.AutomationId="Textures.CancelExport"
                                     HorizontalAlignment="Stretch" Visibility="Collapsed"
                                     Click="CancelExport_Click" loc:UiText.Resources="Content=Gui.TexturesTab.CancelExportButton.Content" />
-                            <ProgressBar x:Name="ExportProgress" Visibility="Collapsed" />
+                            <ProgressBar x:Name="ExportProgress" Visibility="Collapsed"
+                                         AutomationProperties.AutomationId="Textures.ExportProgress" />
                             <TextBlock x:Name="ExportStatus"
+                                       AutomationProperties.AutomationId="Textures.ExportStatus"
                                        Style="{StaticResource CaptionTextBlockStyle}"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                        TextWrapping="Wrap" />

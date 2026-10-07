@@ -172,6 +172,23 @@
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                 TextWrapping="Wrap" loc:UiText.Resources="Text=Gui.ScenesTab.ShoworhideeachindependentplacementTheroomkeepsit.Text" />
 
+                            <ComboBox x:Name="DepthOrderCombo" SelectedIndex="0" IsEnabled="False"
+                                      MinWidth="0" HorizontalAlignment="Stretch"
+                                      SelectionChanged="DepthOrder_SelectionChanged"
+                                      AutomationProperties.AutomationId="Scenes.DepthOrder"
+                                      loc:UiText.Resources="Header=Scenes.DepthOrder;AutomationName=Scenes.DepthOrder">
+                                <ComboBoxItem Tag="LargestInFront"
+                                              AutomationProperties.AutomationId="Scenes.DepthOrder.LargestInFront"
+                                              loc:UiText.Resources="AutomationName=Scenes.DepthOrder.LargestInFront">
+                                    <TextBlock TextWrapping="Wrap" loc:UiText.Resources="Text=Scenes.DepthOrder.LargestInFront" />
+                                </ComboBoxItem>
+                                <ComboBoxItem Tag="SmallestInFront"
+                                              AutomationProperties.AutomationId="Scenes.DepthOrder.SmallestInFront"
+                                              loc:UiText.Resources="AutomationName=Scenes.DepthOrder.SmallestInFront">
+                                    <TextBlock TextWrapping="Wrap" loc:UiText.Resources="Text=Scenes.DepthOrder.SmallestInFront" />
+                                </ComboBoxItem>
+                            </ComboBox>
+
                             <CheckBox x:Name="BackgroundCheckBox"
 
                                       IsChecked="True"

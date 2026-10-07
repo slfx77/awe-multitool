@@ -1,0 +1,283 @@
+{
+  "date": "2026-10-06",
+  "scope": "Expose existing scene-compositor depth order in AWE GUI and preserve preview/selected-export parity.",
+  "source": {
+    "pid": 75904,
+    "startedUtc": "2026-10-07T03:18:00.6120517Z",
+    "sourceCommit": "0568e86ad6c54200699f7ceec851aac3fe230127",
+    "sharedCommit": "311a82f745f13d969700a0d6196ead032fae7192",
+    "sourceHashes": [
+      {
+        "path": "src/AweMultitool/App/Tabs/ScenesTab.Layers.cs",
+        "sha256": "6E6D4B27A6D06678EED06D1BB7B1F89DDB4F9956B917A781C5307BC33CEA2137"
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/ScenesTab.xaml",
+        "sha256": "6F08E90F37F55157D0F90974D9801E48B812E71CA240889870599FAD3A6A5B4E"
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/ScenesTab.xaml.cs",
+        "sha256": "ED1F0C2C341DA75F83BD1F2BEF42EA6E46369E51CBB8B4CF8BD4B64D1BFE78FD"
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml",
+        "sha256": "6F6352D50157DC3A1DEB26602370A7B0954BA3F96567CB152CCC55E31B27B5AD"
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+        "sha256": "9C903CFB55F3618EC5FC18BF57858AFC364B1E44D4D18CB36E6325EC29EFDCE2"
+      },
+      {
+        "path": "src/AweMultitool/Resources/en-US.json",
+        "sha256": "012F469F8EEAFC984DB4B51338A187B822C90F5D6701DC30B8457E7D30A71DA2"
+      }
+    ],
+    "assemblySha256": "A9BC7058F0B7CAA390C363CAC86D56ACCF83A5D6A474A7FE161A6F5ACC576F28",
+    "fixture": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-scene-depth-order-20261006\\fixture"
+  },
+  "build": {
+    "configuration": "Release Windows x64",
+    "analyzerProfile": "Full",
+    "incremental": true,
+    "warnings": 0,
+    "errors": 0,
+    "seconds": 157.65,
+    "log": "TestOutput/native-export-integration-20261005/texture-scene-controls-windows-build3.log"
+  },
+  "implementation": [
+    "Native localized depth selector passes existing SceneCompositorOptions to preview and selected export.",
+    "Current option survives layer/background changes; source replacement restores default.",
+    "Existing window BindChoice owns detached selector captions and accessible names; no selection replacement."
+  ],
+  "fixture": {
+    "manifest": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-scene-depth-order-20261006\\fixture\\fixture.json",
+    "synthetic": true,
+    "dimensions": [
+      2,
+      1
+    ],
+    "layers": [
+      "Opaque red at depth 1",
+      "Opaque blue at depth 2"
+    ],
+    "privateDataCopied": false
+  },
+  "actualGui": {
+    "passed": true,
+    "result": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-scene-depth-order-20261006\\check3\\result.json",
+    "checks": [
+      {
+        "check": "unopened-depth-localization",
+        "english": {
+          "name": "Larger depth values in front",
+          "id": "Scenes.DepthOrder.LargestInFront",
+          "index": null
+        },
+        "pseudo": {
+          "name": "[Larger depth values in front~~~~~~~~~]",
+          "id": "Scenes.DepthOrder.LargestInFront",
+          "index": null
+        },
+        "options": [
+          "[Larger depth values in front~~~~~~~~~]",
+          "[Smaller depth values in front~~~~~~~~~]"
+        ]
+      },
+      {
+        "check": "largest-front",
+        "screenshot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-scene-depth-order-20261006\\check3\\largest-front.png",
+        "screenCenter": [
+          822,
+          505
+        ],
+        "rgb": [
+          "0,0,255",
+          "0,0,255",
+          "0,0,255",
+          "0,0,255",
+          "0,0,255",
+          "0,0,255",
+          "0,0,255",
+          "0,0,255",
+          "0,0,255"
+        ]
+      },
+      {
+        "check": "selected-export-largest",
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-scene-depth-order-20261006\\check3\\gui-largest\\Scenes\\room.png",
+        "rgba": [
+          "0,0,255,255",
+          "0,0,255,255"
+        ],
+        "cli": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-scene-depth-order-20261006\\cli-largest\\room.png",
+        "sha256": "6484749759F2D91E0417FC750091CDBF0B4D2C2E8A54A78B768E02B9E6361641",
+        "cliSha256": "6484749759F2D91E0417FC750091CDBF0B4D2C2E8A54A78B768E02B9E6361641"
+      },
+      {
+        "check": "smallest-front",
+        "screenshot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-scene-depth-order-20261006\\check3\\smallest-front.png",
+        "screenCenter": [
+          822,
+          505
+        ],
+        "rgb": [
+          "255,0,0",
+          "255,0,0",
+          "255,0,0",
+          "255,0,0",
+          "255,0,0",
+          "255,0,0",
+          "255,0,0",
+          "255,0,0",
+          "255,0,0"
+        ]
+      },
+      {
+        "check": "selected-export-smallest",
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-scene-depth-order-20261006\\check3\\gui-smallest\\Scenes\\room.png",
+        "rgba": [
+          "255,0,0,255",
+          "255,0,0,255"
+        ],
+        "cli": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-scene-depth-order-20261006\\cli-smallest\\room.png",
+        "sha256": "3BD9135867B1AABAEDB24C16A578B358C5530AA744E9F484BCF7BFDFC076BF97",
+        "cliSha256": "3BD9135867B1AABAEDB24C16A578B358C5530AA744E9F484BCF7BFDFC076BF97"
+      },
+      {
+        "check": "background-retains-depth",
+        "screenshot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-scene-depth-order-20261006\\check3\\background-retains-depth.png",
+        "screenCenter": [
+          822,
+          505
+        ],
+        "rgb": [
+          "255,0,0",
+          "255,0,0",
+          "255,0,0",
+          "255,0,0",
+          "255,0,0",
+          "255,0,0",
+          "255,0,0",
+          "255,0,0",
+          "255,0,0"
+        ]
+      },
+      {
+        "check": "low-layer-hidden-retains-depth",
+        "screenshot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-scene-depth-order-20261006\\check3\\low-layer-hidden-retains-depth.png",
+        "screenCenter": [
+          822,
+          505
+        ],
+        "rgb": [
+          "0,0,255",
+          "0,0,255",
+          "0,0,255",
+          "0,0,255",
+          "0,0,255",
+          "0,0,255",
+          "0,0,255",
+          "0,0,255",
+          "0,0,255"
+        ]
+      },
+      {
+        "check": "low-layer-restored-retains-depth",
+        "screenshot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-scene-depth-order-20261006\\check3\\low-layer-restored-retains-depth.png",
+        "screenCenter": [
+          822,
+          505
+        ],
+        "rgb": [
+          "255,0,0",
+          "255,0,0",
+          "255,0,0",
+          "255,0,0",
+          "255,0,0",
+          "255,0,0",
+          "255,0,0",
+          "255,0,0",
+          "255,0,0"
+        ]
+      },
+      {
+        "check": "refresh-resets-depth",
+        "screenshot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-scene-depth-order-20261006\\check3\\refresh-resets-depth.png",
+        "screenCenter": [
+          822,
+          505
+        ],
+        "rgb": [
+          "0,0,255",
+          "0,0,255",
+          "0,0,255",
+          "0,0,255",
+          "0,0,255",
+          "0,0,255",
+          "0,0,255",
+          "0,0,255",
+          "0,0,255"
+        ]
+      }
+    ],
+    "firstUnopenedMenuEvidence": [
+      {
+        "check": "unopened-depth-localization",
+        "english": {
+          "name": "Larger depth values in front",
+          "id": "Scenes.DepthOrder.LargestInFront",
+          "index": null
+        },
+        "pseudo": {
+          "name": "[Larger depth values in front~~~~~~~~~]",
+          "id": "Scenes.DepthOrder.LargestInFront",
+          "index": null
+        },
+        "options": [
+          "[Larger depth values in front~~~~~~~~~]",
+          "[Smaller depth values in front~~~~~~~~~]"
+        ]
+      }
+    ],
+    "firstUnopenedMenuRun": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-scene-depth-order-20261006\\check2\\result.json",
+    "ownedGuiClosedNormally": true
+  },
+  "cli": {
+    "exitCodes": [
+      0,
+      0
+    ],
+    "logs": [
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-scene-depth-order-20261006\\cli-largest.log",
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-scene-depth-order-20261006\\cli-smallest.log"
+    ],
+    "payload": "Existing Full portable build56, AWE5456457 plus GIF/APNG discovery. Scene processing unchanged by these GUI-only edits.",
+    "pixelAndByteParity": true
+  },
+  "review": {
+    "blockingIssues": 0,
+    "checks": [
+      "Constructor/refill/disposal guards",
+      "Existing latest-only render publication and source authority",
+      "Retained selected-export option snapshot",
+      "Invariant option tags with live unopened localization"
+    ],
+    "visual": "Reviewed actual largest/smallest screenshots: blue/red map and visible depth selector agree, card/layout remains intact."
+  },
+  "priorAttempts": [
+    {
+      "run": "check1",
+      "result": "Harness started before application main window appeared; no application failure."
+    },
+    {
+      "run": "check2",
+      "result": "Unopened localization and blue preview passed. Harness supplied relative output directory, correctly rejected by existing control; no output created. Corrected harness to absolute path, then same built application passes all checks."
+    }
+  ],
+  "limits": [
+    "Only focused synthetic scene GUI/CLI parity; retail scene corpus, animation fidelity and release readiness remain open.",
+    "Catalog-wide export retains original default options.",
+    "This is an incremental Windows build, not a clean published consumer check.",
+    "Accepted Shared pin remains 703e34e6; candidate 311a82f7 remains uncommitted."
+  ]
+}

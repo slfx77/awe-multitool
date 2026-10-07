@@ -8,6 +8,7 @@ using Slfx77.Multitool.WinUI.Workflows;
 using AweMultitool.Core.Browsing;
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.WinUI.Images;
+using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Operations;
 using AweMultitool.Core.Operations;
 using System.Collections.ObjectModel;
@@ -16,7 +17,9 @@ using Slfx77.Multitool.Core.Settings;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Data;
 
 namespace AweMultitool;
 
@@ -96,6 +99,24 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
 
         Loaded += OnLoaded;
         _constructed = true;
+    }
+
+    /// <summary>Binds accessible source metadata directly to native containers and releases recycled row references.</summary>
+    /// <param name="sender">The retained source list.</param>
+    /// <param name="args">The current row, native container and realization phase.</param>
+    private void SourceList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (args.InRecycleQueue || _disposed || args.Item is not CanvasSourceRow row)
+        {
+            args.ItemContainer.ClearValue(AutomationProperties.NameProperty);
+            args.ItemContainer.ClearValue(AutomationProperties.HelpTextProperty);
+            return;
+        }
+        if (args.Phase != 0) return;
+        args.ItemContainer.SetBinding(AutomationProperties.NameProperty,
+            new Binding { Source = row, Path = new PropertyPath(nameof(CanvasSourceRow.DisplayTitle)), Mode = BindingMode.OneWay });
+        args.ItemContainer.SetBinding(AutomationProperties.HelpTextProperty,
+            new Binding { Source = row, Path = new PropertyPath(nameof(CanvasSourceRow.DisplaySummary)), Mode = BindingMode.OneWay });
     }
 
     /// <summary>Binds the window and shared workspace shell while retaining gallery and preview content.</summary>
@@ -569,9 +590,12 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             ApplyFilter();
 
             var recovered = result.Items.Count(item => item.Origin == CanvasOrigin.Recovered);
-            status.SetStatus(recovered > 0
-                ? $"{source.DisplayName}: {result.Items.Count} image(s), {recovered} recovered."
-                : $"{source.DisplayName}: {result.Items.Count} image(s).");
+            object sourceLabel = source.IsLooseFiles
+                ? new ResourceArgument("Canvas.Source.LooseFiles")
+                : source.DisplayName;
+            status.SetStatusResource(recovered > 0
+                ? "Canvas.Status.SourceRecovered" : "Canvas.Status.SourceImages",
+                sourceLabel, result.Items.Count, recovered);
         }
         catch
         {

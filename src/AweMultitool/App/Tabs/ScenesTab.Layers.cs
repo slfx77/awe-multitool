@@ -2,6 +2,7 @@ using AweMultitool.Core.Formats.Scene;
 using AweMultitool.Core.Operations;
 using System.Globalization;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Presentation;
 
@@ -10,7 +11,7 @@ namespace AweMultitool;
 /// <summary>The layer-selection pane and the renders it starts.</summary>
 public sealed partial class ScenesTab
 {
-    /// <summary>Clears the retired source's layer identities without starting a composition from programmatic changes.</summary>
+    /// <summary>Clears retired layer identities and restores default depth order without starting a composition.</summary>
     private void ResetLayers()
     {
         _refillingLayers = true;
@@ -21,6 +22,8 @@ public sealed partial class ScenesTab
             _layerSelection.ReplaceOptions([]);
             BackgroundCheckBox.IsChecked = true;
             BackgroundCheckBox.IsEnabled = false;
+            DepthOrderCombo.SelectedIndex = 0;
+            DepthOrderCombo.IsEnabled = false;
         }
         finally
         {
@@ -54,6 +57,8 @@ public sealed partial class ScenesTab
             _layerEntry = render.Entry;
             BackgroundCheckBox.IsChecked = render.Options.IncludeBackground;
             BackgroundCheckBox.IsEnabled = true;
+            DepthOrderCombo.SelectedIndex = render.Options.DepthOrder == SceneDepthOrder.SmallestInFront ? 1 : 0;
+            DepthOrderCombo.IsEnabled = true;
         }
         finally
         {
@@ -62,7 +67,7 @@ public sealed partial class ScenesTab
     }
 
     /// <summary>Copies selected stable identities back to original body offsets for the existing compositor and export snapshot.</summary>
-    /// <returns>The current background choice and exact included offsets; all selected retains the compositor's null convention.</returns>
+    /// <returns>The current depth order, background choice and exact included offsets; all selected retains the compositor's null convention.</returns>
     private SceneCompositorOptions CurrentLayerOptions()
     {
         if (_selected is null || !ReferenceEquals(_layerEntry, _selected))
@@ -74,6 +79,8 @@ public sealed partial class ScenesTab
 
         return new SceneCompositorOptions
         {
+            DepthOrder = DepthOrderCombo.SelectedItem is ComboBoxItem { Tag: nameof(SceneDepthOrder.SmallestInFront) }
+                ? SceneDepthOrder.SmallestInFront : SceneDepthOrder.LargestInFront,
             IncludeBackground = BackgroundCheckBox.IsChecked == true,
             IncludedBodyOffsets = included.Count == _layerOffsets.Count ? null : included
         };
@@ -83,6 +90,12 @@ public sealed partial class ScenesTab
     /// <param name="sender">The independent background checkbox.</param>
     /// <param name="e">The native checked-state notification.</param>
     private async void Background_Changed(object sender, RoutedEventArgs e) =>
+        await RecomposeForLayerChangeAsync();
+
+    /// <summary>Recomposes a user depth choice with the current layers and background; initialization and resets stay suppressed.</summary>
+    /// <param name="sender">The native depth-order selector.</param>
+    /// <param name="e">The completed selection change, independent of localized option captions.</param>
+    private async void DepthOrder_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
         await RecomposeForLayerChangeAsync();
 
     /// <summary>Recomposes only after the shared native checklist commits a user selection gesture.</summary>

@@ -107,7 +107,14 @@
     "observed": "Matched line5 evidence and waveform are present, but stock transport and elapsed caption remain blank on initial selection. The initial readiness wait timed out before any seek/play/row replacement/Settings return assertions could pass.",
     "failure": "{\r\n  \"found\": false,\r\n  \"waitedMs\": 15208,\r\n  \"timedOut\": true\r\n}\r\n",
     "cleanupFailures": [],
-    "closure": null
+    "closure": {
+      "pid": 51664,
+      "startUtc": "2026-10-07T10:03:43.0519041Z",
+      "closeRequested": true,
+      "closedNormally": true,
+      "exitCode": null,
+      "observedUtc": "2026-10-07T10:07:15.9450630Z"
+    }
   },
   "limits": [
     "This candidate does not resolve the actual initial blank transport regression. Native workflow row retention is committed in Shared e569d5ff; application caller edits remain pending.",

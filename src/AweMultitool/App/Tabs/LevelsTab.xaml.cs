@@ -10,6 +10,7 @@ using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Omt;
 using AweMultitool.Core.Presentation.Maps;
+using AweMultitool.Core.Presentation.Levels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Automation;
@@ -38,6 +39,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
 
     private readonly BrowserFilterController<LevelEntry> _levelFilter = new(LevelBrowserCatalog.SearchFields);
     private readonly BrowserTypeFilterSelection _levelTypes = new();
+    private readonly LevelLayerSelection _layerChoices = new();
     private IReadOnlyList<LevelEntry> _levels = [];
     private LevelEntry? _selectedLevel;
     private bool _updatingLevelProjection;
@@ -92,10 +94,8 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         _levelTypes.Changed += OnLevelTypesChanged;
         LevelList.ItemsSource = _levelFilter.VisibleItems;
         SearchToolbar.SearchChanged += LevelSearch_Changed;
+        LevelLayers.UserSelectionChanged += Layers_Changed;
         Loaded += OnLoaded;
-
-        // A checkbox declared IsChecked="True" raises Checked while the XAML tree is still being
-        // built, so its handler runs before the rest of this control's fields exist.
         _constructed = true;
         UpdateLayerAvailability(null);
     }
@@ -117,6 +117,8 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         _workflowContext = context;
         SearchToolbar.InitializeSearch(context.Window.Localization);
         LevelTypeFilters.Initialize(_levelTypes, context.Window.Localization, "Levels.Filter.Kinds");
+        LevelLayers.LayerAutomationIdPrefix = "Levels.Layers.";
+        LevelLayers.Initialize(_layerChoices.Selection, context.Window.Localization, "Levels.Layers");
         context.Workspace.Changed += OnSourceChanged;
         Workspace.Initialize(context.Window.Localization, "Gui.LevelsTab.Levels.Text",
             "Gui.ModelsTab.DetailsPanelItem.Text", "Levels");
@@ -341,6 +343,8 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         CollectCleanupFailure(() => Loaded -= OnLoaded, failures);
         CollectCleanupFailure(() => SearchToolbar.SearchChanged -= LevelSearch_Changed, failures);
         CollectCleanupFailure(() => _levelTypes.Changed -= OnLevelTypesChanged, failures);
+        CollectCleanupFailure(() => LevelLayers.UserSelectionChanged -= Layers_Changed, failures);
+        CollectCleanupFailure(LevelLayers.Dispose, failures);
         CollectCleanupFailure(LevelTypeFilters.Dispose, failures);
         CollectCleanupFailure(_levelFilter.Dispose, failures);
         _levels = [];
@@ -543,16 +547,16 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         if (!_updatingLevelProjection) ApplyLevelFilter();
     }
 
-    /// <summary>Refreshes the selected level while retaining the admitted request for failure publication.</summary>
-    /// <param name="sender">The selection or layer control.</param><param name="e">The native control event.</param>
-    private async void Layers_Changed(object sender, RoutedEventArgs e)
+    /// <summary>Recomposes once after a shared row or bulk gesture commits, preserving the current camera and story.</summary>
+    /// <param name="sender">The shared layer chooser.</param><param name="e">The single committed user action.</param>
+    private async void Layers_Changed(object? sender, EventArgs e)
     {
         // Re-convert with the new settings. Every layer is resolved during scene assembly rather
         // than hidden at render time, so the level has to be rebuilt.
         IWindowWorkflowServices? status = null;
         try
         {
-            if (_constructed && !_selectingLevel && SelectedLevel is not null)
+            if (_constructed && !_disposed && !Workflow.IsClosing && !_selectingLevel && SelectedLevel is not null)
             {
                 var preview = ShowSelectedAsync(preserveCamera: true);
                 status = CapturePreviewStatus(Volatile.Read(ref _previewCts));
@@ -657,11 +661,8 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     /// <param name="entry">The current level, prop or sky, or null before selection.</param>
     private void UpdateLayerAvailability(LevelEntry? entry)
     {
-        var level = entry?.Kind == ContainerKind.Level;
-        SpritesCheckBox.IsEnabled = level;
-        IconsCheckBox.IsEnabled = level;
-        SkyCheckBox.IsEnabled = level;
-        CollisionCheckBox.IsEnabled = entry is not null;
+        _layerChoices.SetContext(entry?.Kind);
+        LayersButton.IsEnabled = entry is not null;
     }
 
     /// <summary>Creates a retained native choice whose numeric identity is independent of its display language.</summary>
@@ -722,15 +723,10 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         }
         await Task.WhenAll(clear, _clearingPreview);
         if (!IsCurrent(entry, cts, snapshot, token)) return;
-        var options = new LevelAssemblyOptions
+        var options = _layerChoices.ApplyTo(new LevelAssemblyOptions
         {
-            IncludeCollision = CollisionCheckBox.IsChecked == true,
-            IncludeSprites = SpritesCheckBox.IsChecked == true,
-            IncludeEntityMeshes = SpritesCheckBox.IsChecked == true,
-            IncludeEditorIcons = IconsCheckBox.IsChecked == true,
-            IncludeSky = SkyCheckBox.IsChecked == true,
             StoryProgress = SelectedStoryProgress
-        };
+        });
         ModelViewer.SetError(null);
         ModelViewer.SetLoading(true);
         ModelViewer.SetInfoResource("Viewer.ConvertingModel", entry.DisplayName);
@@ -953,10 +949,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
             await TrackPreview(_ => RefillStoryPickerAsync());
             lease.Snapshot.CancellationToken.ThrowIfCancellationRequested();
             if (_disposed || !ReferenceEquals(SelectedLevel, selected) || !_folder.IsCurrent(lease.Snapshot)) return;
-            SpritesCheckBox.IsChecked = options.IncludeSprites || options.IncludeEntityMeshes;
-            IconsCheckBox.IsChecked = options.IncludeEditorIcons;
-            CollisionCheckBox.IsChecked = options.IncludeCollision;
-            SkyCheckBox.IsChecked = options.IncludeSky;
+            _layerChoices.SetSelection(options);
             if (options.StoryProgress is { } story)
             {
                 var item = StoryCombo.Items.OfType<ComboBoxItem>().FirstOrDefault(value => value.Tag is int gate && gate == story);

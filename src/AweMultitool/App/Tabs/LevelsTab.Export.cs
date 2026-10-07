@@ -86,15 +86,10 @@ public sealed partial class LevelsTab
             if (lease is null || !CanExportLevelSource(lease.Snapshot, revision)) return;
             var snapshot = lease.Snapshot;
             status = WindowWorkflowContext.CaptureStatus(status, () => CanExportLevelSource(snapshot, revision));
-            var options = new LevelAssemblyOptions
+            var options = _layerChoices.ApplyTo(new LevelAssemblyOptions
             {
-                IncludeCollision = CollisionCheckBox.IsChecked == true,
-                IncludeSprites = SpritesCheckBox.IsChecked == true,
-                IncludeEntityMeshes = SpritesCheckBox.IsChecked == true,
-                IncludeEditorIcons = IconsCheckBox.IsChecked == true,
-                IncludeSky = SkyCheckBox.IsChecked == true,
                 StoryProgress = SelectedStoryProgress
-            };
+            });
             var overwrite = OverwriteExportBox.IsChecked == true;
             var preserveScene = PreserveSceneExportBox.IsChecked == true;
             var stem = LevelExportStem(selected);

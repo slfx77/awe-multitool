@@ -10,6 +10,7 @@
     xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
     xmlns:operations="using:Slfx77.Multitool.WinUI.Operations"
+    xmlns:presentation="using:Slfx77.Multitool.WinUI.Presentation"
     xmlns:native="using:Slfx77.Multitool.WinUI.Direct3D12.Scenes">
 
     <Grid Padding="16">
@@ -20,32 +21,18 @@
 
         <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,12">
             <Button Visibility="Collapsed" x:Name="BrowseButton" Click="Browse_Click" loc:UiText.Resources="Content=Gui.LevelsTab.BrowseButton.Content" />
-            <CheckBox x:Name="SpritesCheckBox"
-                      AutomationProperties.AutomationId="Levels.Layers.Entities"
-                     
-                      IsChecked="True"
-                      VerticalAlignment="Center"
-                      Checked="Layers_Changed"
-                      Unchecked="Layers_Changed" loc:UiText.Resources="Content=Gui.LevelsTab.SpritesCheckBox.Content;ToolTip=Gui.LevelsTab.SpritesCheckBox.ToolTip"
-                      />
-            <CheckBox x:Name="IconsCheckBox"
-                      AutomationProperties.AutomationId="Levels.Layers.Icons"
-                     
-                      VerticalAlignment="Center"
-                      Checked="Layers_Changed"
-                      Unchecked="Layers_Changed" loc:UiText.Resources="Content=Gui.LevelsTab.IconsCheckBox.Content;ToolTip=Gui.LevelsTab.IconsCheckBox.ToolTip"
-                      />
-            <CheckBox x:Name="CollisionCheckBox"
-                      AutomationProperties.AutomationId="Levels.Layers.Collision"
-                     
-                      VerticalAlignment="Center"
-                      Checked="Layers_Changed"
-                      Unchecked="Layers_Changed" loc:UiText.Resources="Content=Gui.LevelsTab.CollisionCheckBox.Content;ToolTip=Gui.LevelsTab.CollisionCheckBox.ToolTip"
-                      />
-            <CheckBox x:Name="SkyCheckBox" IsChecked="True" VerticalAlignment="Center"
-                      AutomationProperties.AutomationId="Levels.Layers.Sky"
-                      Checked="Layers_Changed" Unchecked="Layers_Changed"
-                      loc:UiText.Resources="Content=Gui.LevelsTab.SkyCheckBox.Content;ToolTip=Gui.LevelsTab.SkyCheckBox.ToolTip" />
+            <DropDownButton x:Name="LayersButton" IsEnabled="False" VerticalAlignment="Center"
+                            AutomationProperties.AutomationId="Levels.Layers.Open"
+                            loc:UiText.Resources="Content=Gui.ScenesTab.LayersPanelItem.Text">
+                <DropDownButton.Flyout>
+                    <Flyout>
+                        <ScrollViewer MaxHeight="420" MaxWidth="420"
+                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <presentation:LayerSelectionControl x:Name="LevelLayers" />
+                        </ScrollViewer>
+                    </Flyout>
+                </DropDownButton.Flyout>
+            </DropDownButton>
             <ComboBox x:Name="StoryCombo"
                       AutomationProperties.AutomationId="Levels.Story"
                       MinWidth="150"

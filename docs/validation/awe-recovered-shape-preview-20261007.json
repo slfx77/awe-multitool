@@ -1,0 +1,160 @@
+{
+  "component": "Native AWE recovered OMT Shape preview",
+  "date": "2026-10-07",
+  "status": "Implementation and focused portable/nonvisual GUI checks pass; rendered appearance and picking acceptance remain open",
+  "implementationCommit": "9ffb0dfda4b2f29d19106e884ca68d0e9dca58b2",
+  "workingSharedCommit": "527e35331689dd86a28b6c4bdca481e01dc31449",
+  "acceptedSharedGitlink": "703e34e6089a500eb846f3cd637383177f502b30",
+  "implementation": [
+    "Revision-two shape decoding borrows the original scan range, observes existing byte/geometry limits, and produces an owned Shared scene without reopening its pathname.",
+    "Existing OMT polygon preparation and native model presenter supply geometry, camera, inspection and graphics retirement; unresolved companion materials use explicit neutral double-sided lighting.",
+    "Native preparation, failed selection and scan replacement join the existing latest-job and source-retirement owners. Original raw .bin export and other Recovery inputs remain independent.",
+    "Ready/unsupported/limit/diagnostic text uses the existing live localization catalog."
+  ],
+  "sources": [
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "sha256": "79F23FC9E7A6534BA955ECD71FB8673CCBA5B8AD0327E10990B5791B56849573"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.Models.cs",
+      "sha256": "A67324464EC71C236946C93E1867FADF0574091AF401D266B977C71DDE762595"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.Preview.cs",
+      "sha256": "FD34F55C1212EA9147676A035019FB751E49E7F3BBE0F4C1AC9214970AA25155"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml",
+      "sha256": "25A32DFB26F3247AB97ADDBD35A351A8EF5417BB01329FD67E2F5EE62D8D0750"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/AweOperations.cs",
+      "sha256": "CEB84917E7B410D74977A3FB3C401D412E927D459F48EDFDDDB78C0B7820C486"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/CarvedShapePreviewOperation.cs",
+      "sha256": "6A94D1A0076B39DE01324E6486EDA32E83C4A95268FD2882FB629337AD458EFF"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/CarvedShapePreviewRequest.cs",
+      "sha256": "D701E209226F63739BD87D8606F01AD3BEE8178D8C81CED53005CF5AAA6BE228"
+    },
+    {
+      "path": "src/AweMultitool/Resources/en-US.json",
+      "sha256": "81CBC42DBC9643E59A5D1F1BF48344B0896F73488DDBD46159D6389AD1974F9C"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/CarvedShapePreviewOperationTests.cs",
+      "sha256": "641BAF32D1BF6125EB28C56366D8EC82CEA0D30DF55DA47B4585CF08102EF98D"
+    }
+  ],
+  "portable": {
+    "profile": "Full",
+    "buildWarnings": 0,
+    "buildErrors": 0,
+    "buildSeconds": 40.09,
+    "buildLog": "TestOutput/native-export-integration-20261005/recovery-shape-portable-build2.log",
+    "passed": 79,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 2.495,
+    "manifest": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-shape-20261007\\portable-tests2\\run.json",
+    "payload": [
+      {
+        "file": "AweMultitool.Tests.dll",
+        "sha256": "A896CFC21B78FA4BFC451EC0F79D36E1DC5280A6BF4D1ABE0F58342BAF3350D3"
+      },
+      {
+        "file": "AweMultitool.dll",
+        "sha256": "8D17FE39057C4126B0560A05FBE52EA29C912157FF8BFED825D3FCAB0E991D47"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "sha256": "BE2C7792DB39144910D1A4F4F4F67993FA7BA5ECD5DDB5DF050EFCE4F1794046"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "sha256": "D0A911B4B86B62336AA03FA56CD1226E7E53DFB92F68D4698C87AE7C01409C6A"
+      }
+    ],
+    "firstFailure": "portable-tests1:75passed/4failed. Generic JsonArray.Add<int> requires reflection metadata disabled by portable builds. Replaced with explicit JsonValue.Create; assertions unchanged. Original failure retained."
+  },
+  "windows": {
+    "profile": "Full",
+    "warnings": 0,
+    "errors": 0,
+    "seconds": 114.24,
+    "buildLog": "TestOutput/native-export-integration-20261005/recovery-shape-windows-build1.log",
+    "runtimeManifest": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-shape-20261007\\runtime1\\process.json",
+    "assemblies": [
+      {
+        "file": "AweMultitool.dll",
+        "sha256": "63C0117E00724CBF66160A6C7AFCDDDD750034706C1257CC70F5748A57F01FF2"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "sha256": "BE2C7792DB39144910D1A4F4F4F67993FA7BA5ECD5DDB5DF050EFCE4F1794046"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "sha256": "D0A911B4B86B62336AA03FA56CD1226E7E53DFB92F68D4698C87AE7C01409C6A"
+      },
+      {
+        "file": "Slfx77.Multitool.WinUI.dll",
+        "sha256": "B2FBAAE8D668589BDD6E9D1ECA8F8CE6849D62CBF1333F97C3AF4E4B7DB043A3"
+      },
+      {
+        "file": "Slfx77.Multitool.WinUI.Direct3D12.dll",
+        "sha256": "A258587F3CBF4777EC0665F324090FCBF3BAD14C3F4EA9C5761DBE12D6DAEE65"
+      }
+    ],
+    "guiResult": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-shape-20261007\\check2\\result.json",
+    "checks": [
+      "actual-scan-offsets",
+      "native-shape-ready",
+      "named-camera-command",
+      "native-inspection-attempt",
+      "localized-shape-retention",
+      "canvas-retires-shape",
+      "canvas-after-shape",
+      "wave-retires-shape",
+      "wave-after-shape-paused",
+      "replacement-retires-shape",
+      "original-scan-handle-retired"
+    ],
+    "failure": null,
+    "cleanupFailures": [],
+    "inspection": [
+      {
+        "selected": false,
+        "summary": [
+          "Drag to orbit or look; middle or right drag to pan. Click a scene part to inspect it."
+        ],
+        "limitation": "A missing geometric hit is recorded, not treated as inspection acceptance."
+      }
+    ],
+    "screenshots": [
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-shape-20261007\\check2\\01-shape-isometric.png",
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-shape-20261007\\check2\\02-shape-inspection.png",
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-shape-20261007\\check2\\03-shape-pseudo.png",
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-shape-20261007\\check2\\04-canvas-after-shape.png"
+    ],
+    "shutdown": {
+      "pid": 8792,
+      "startedUtc": "2026-10-07T13:27:04.1711868Z",
+      "alreadyExited": false,
+      "closedNormally": true,
+      "exitCode": null,
+      "closeRequested": true,
+      "finishedUtc": "2026-10-07T13:33:57.1242745Z"
+    },
+    "firstHarnessFailure": "check1 required a Recovery.Shape layout-panel automation peer that does not exist. Actual NativeSceneView and ready status were present. check2 targets the unique visible native viewport; all readiness/class/dimension assertions remain.",
+    "visualReview": "Ordinary capture, screen capture and one maximized capture show the whole client black. Cause unestablished; no visual pass. No inspection hit was observed. Ten nonvisual state/command/lifecycle checks pass; the eleventh row is only a failed-to-observe-pick diagnostic."
+  },
+  "limitations": [
+    "The tiny synthetic cube establishes recovered geometry presentation and lifecycle, not original material/texture/visibility fidelity or a retail corpus gate.",
+    "No new animated export, in-flight race, cross-platform publish, accepted-pin adoption or general release-readiness claim.",
+    "Full six-milestone and TB1-TB6 scope remains active."
+  ]
+}

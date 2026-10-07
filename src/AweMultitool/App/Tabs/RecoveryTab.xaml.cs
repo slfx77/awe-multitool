@@ -34,7 +34,9 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
         InitializeComponent();
         InitializePreview();
         InitializeResultTable();
+        InitializeRecoveryThumbnails();
         SearchToolbar.SearchChanged += OnSearchChanged;
+        SearchToolbar.SettingsFailed += OnRecoveryViewSettingsFailed;
     }
 
     /// <summary>Borrows the owning window's pickers and display services once, without observing its Explore workspace.</summary>
@@ -53,7 +55,7 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, localization);
         foreach (var item in KindBox.Items.OfType<ComboBoxItem>())
             localization.BindChoice(item, "Recovery.Kind." + (string)item.Tag);
-        SearchToolbar.InitializeSearch(localization);
+        _viewSettingsInitialization = InitializeRecoveryViewSettingsAsync(context);
         Workspace.Initialize(localization, "Recovery.Results", "Recovery.DetailsTitle", "Recovery");
         localization.Language.Changed += OnLanguageChanged;
         _export = new ExportJobPresenter<RecoveryExportItem, OperationAttempt<bool>>(
@@ -126,9 +128,11 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
         try
         {
             var previous = _scanResult;
+            _thumbnailScan = null;
             ReplaceResultRows([]);
             DetailsPane.Clear();
             await RetirePreviewAsync(clear: true);
+            await RetireRecoveryThumbnailsAsync();
             _scanResult = null;
             if (previous is not null) await previous.DisposeAsync();
             if (_disposed || _context!.IsClosing) return;
@@ -147,9 +151,10 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
             var rows = new List<RecoveryAssetRow>();
             foreach (var source in result.Sources)
                 foreach (var asset in source.Assets)
-                    rows.Add(new RecoveryAssetRow(source, asset, rows.Count, catalog));
+                    rows.Add(new RecoveryAssetRow(source, asset, rows.Count, catalog) { ThumbnailScan = result });
             foreach (var failure in result.Failures)
                 rows.Add(new RecoveryAssetRow(failure.SourcePath, failure.Error.Message, rows.Count, catalog));
+            _thumbnailScan = result;
             ReplaceResultRows(rows);
             UiText.Bind(LocalStatus, TextBlock.TextProperty, "Recovery.ScanComplete",
                 result.Sources.Sum(source => source.Assets.Count), result.Sources.Count, result.Failures.Count,
@@ -303,6 +308,7 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _disposeTask = completion.Task;
         _disposed = true;
+        _thumbnailScan = null;
         var actionRetirement = _actions.DisposeAsync().AsTask();
         _ = DisposeCoreAsync(completion, actionRetirement);
         return new ValueTask(_disposeTask);
@@ -320,20 +326,26 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
         Task exportRetirement = Task.CompletedTask;
         Release(() => exportRetirement = _export?.DisposeAsync().AsTask() ?? Task.CompletedTask, failures);
         Release(() => _previewActivity?.Dispose(), failures);
+        Release(() => _thumbnailActivity?.Dispose(), failures);
+        Task thumbnailRetirement = Task.CompletedTask;
+        Release(() => thumbnailRetirement = RetireRecoveryThumbnailsAsync(), failures);
         Release(() => ImagePreview.ChannelConversionFailed -= OnPreviewChannelFailed, failures);
         Task previewRetirement = Task.CompletedTask;
         Release(() => previewRetirement = RetirePreviewAsync(clear: true), failures);
         Release(() => SearchToolbar.SearchChanged -= OnSearchChanged, failures);
+        Release(() => SearchToolbar.SettingsFailed -= OnRecoveryViewSettingsFailed, failures);
+        Release(() => RecoveryGallery.ThumbnailRequested -= OnRecoveryThumbnailRequested, failures);
         if (_context is { } context)
             Release(() => context.Window.Localization.Language.Changed -= OnLanguageChanged, failures);
-        var drain = Task.WhenAll(actionRetirement, scanRetirement, exportRetirement, previewRetirement);
+        var drain = Task.WhenAll(actionRetirement, scanRetirement, exportRetirement, previewRetirement,
+            thumbnailRetirement, _viewSettingsInitialization);
         try { await drain; }
         catch (Exception error)
         {
             if (drain.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
             else failures.Add(error);
         }
-        if (_scanResult is { } scan)
+        if (thumbnailRetirement.IsCompletedSuccessfully && _scanResult is { } scan)
         {
             _scanResult = null;
             try { await scan.DisposeAsync(); }
@@ -342,6 +354,7 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
         try { await SearchToolbar.DisposeAsync(); }
         catch (Exception error) { failures.Add(error); }
         Release(RetireResultTable, failures);
+        Release(RecoveryGallery.Dispose, failures);
         Release(AudioPreview.Dispose, failures);
         Release(DetailsPane.Dispose, failures);
         Release(Workspace.Dispose, failures);

@@ -1,3 +1,6 @@
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Automation;
+using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.WinUI.Tables;
 
 namespace AweMultitool;
@@ -5,14 +8,33 @@ namespace AweMultitool;
 /// <summary>Connects retained recovery occurrences to one shared native table without changing scan or export ownership.</summary>
 public sealed partial class RecoveryTab
 {
+    /// <summary>The gallery's retained native selection owner, shared by List and Thumbnail layouts.</summary>
+    private GridView ResultList => RecoveryGallery.ItemsView;
+
     /// <summary>Assigns the retained header and list before enabling shared sorting, column resizing and cell copying.</summary>
     private void InitializeResultTable()
     {
+        RecoveryGallery.ViewMode = BrowserViewMode.List;
+        AutomationProperties.SetAutomationId(ResultList, "Recovery.Results");
+        ResultList.SelectionChanged += ResultList_SelectionChanged;
+        RecoveryGallery.ViewModeChanged += OnResultViewModeChanged;
         FileTableBehavior.SetHeader(ResultTableHost, ResultTableHeader);
         FileTableBehavior.SetItemsView(ResultTableHost, ResultList);
         FileTableBehavior.SetIsEnabled(ResultTableHost, true);
         FileTableBehavior.SetProjectionChangedHandler(ResultTableHost, RestoreResultSelection);
         FileTableBehavior.SetSource(ResultTableHost, Array.Empty<RecoveryAssetRow>());
+    }
+
+    /// <summary>Retains horizontal table access while letting thumbnail tiles wrap to the current browser width.</summary>
+    /// <param name="sender">The retained shared gallery.</param><param name="e">The completed mode change.</param>
+    private void OnResultViewModeChanged(object? sender, EventArgs e)
+    {
+        var list = RecoveryGallery.ViewMode == BrowserViewMode.List;
+        ResultTableHost.MinWidth = list ? 1000 : 0;
+        ResultHorizontalScroll.HorizontalScrollMode = list ? ScrollMode.Enabled : ScrollMode.Disabled;
+        ResultHorizontalScroll.HorizontalScrollBarVisibility = list ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+        if (!list) ResultHorizontalScroll.ChangeView(0, null, null, disableAnimation: true);
+        RestoreResultSelection();
     }
 
     /// <summary>Replaces a scan's display rows while preserving their original order for Export All.</summary>
@@ -65,6 +87,8 @@ public sealed partial class RecoveryTab
     /// <summary>Releases shared projection subscriptions while the scan owner retains responsibility for source handles.</summary>
     private void RetireResultTable()
     {
+        ResultList.SelectionChanged -= ResultList_SelectionChanged;
+        RecoveryGallery.ViewModeChanged -= OnResultViewModeChanged;
         FileTableBehavior.SetProjectionChangedHandler(ResultTableHost, null);
         FileTableBehavior.SetIsEnabled(ResultTableHost, false);
     }

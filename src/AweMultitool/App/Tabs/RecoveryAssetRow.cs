@@ -5,11 +5,12 @@ using AweMultitool.Core.Operations;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Inspection;
 using Slfx77.Multitool.Core.Localization;
+using Slfx77.Multitool.WinUI.Images;
 
 namespace AweMultitool;
 
 /// <summary>Retains one scanned occurrence or source failure for native rows and metadata-only details.</summary>
-public sealed class RecoveryAssetRow : ListRow
+public sealed class RecoveryAssetRow : ThumbnailItem<RecoveryAssetRow>
 {
     private IStringCatalog _catalog;
     private readonly InspectionDomain _domain;
@@ -24,13 +25,14 @@ public sealed class RecoveryAssetRow : ListRow
     internal RecoveryAssetRow(CarveSourceResult source, CarvedAsset asset, int index, IStringCatalog catalog)
     {
         Source = source;
+        Reference = this;
         Asset = asset;
         SourcePath = source.SourcePath;
         DisplayName = asset.SuggestedName + asset.Extension;
-        Summary = string.Empty;
         AutomationId = "Recovery.Result." + index.ToString(CultureInfo.InvariantCulture);
         _catalog = catalog;
         _domain = new InspectionDomain(source, 0, asset, typeof(RecoveryAssetRow), this, 0);
+        RefreshMetadata(catalog);
     }
 
     /// <summary>Retains a per-source error without manufacturing a recovered asset or opening a source.</summary>
@@ -42,22 +44,43 @@ public sealed class RecoveryAssetRow : ListRow
     internal RecoveryAssetRow(string sourcePath, string error, int index, IStringCatalog catalog)
     {
         SourcePath = sourcePath;
+        Reference = this;
         _error = error;
         DisplayName = Path.GetFileName(sourcePath);
-        Summary = string.Empty;
         AutomationId = "Recovery.Result." + index.ToString(CultureInfo.InvariantCulture);
         _catalog = catalog;
         _domain = new InspectionDomain(this, 0, this, typeof(RecoveryAssetRow), this, 0);
+        RefreshMetadata(catalog);
     }
 
     /// <summary>The borrowed scan source, including the handle kept open until all exports drain.</summary>
     internal CarveSourceResult? Source { get; }
     /// <summary>The original portable candidate; null identifies a source error.</summary>
     internal CarvedAsset? Asset { get; }
+    /// <summary>The borrowed scan identity used to reject retired artwork requests without creating another source owner.</summary>
+    internal CarveScanResult? ThumbnailScan { get; init; }
     /// <summary>The invariant full source identity exposed by search and accessibility.</summary>
     public string SourcePath { get; }
     /// <summary>A stable native row identifier independent of localized display text.</summary>
     public string AutomationId { get; }
+    /// <summary>Only recovered canvases and sounds request bounded background artwork.</summary>
+    public override bool CanRequestThumbnail => Source is not null && Asset is { } asset &&
+        (asset.Kind == CarvedKind.Wave || CarvedThumbnailProducer.CanRequestThumbnail(asset));
+    /// <summary>Sounds use a music note when no embedded artwork exists; other kinds retain the shared file marker.</summary>
+    public override string NoArtworkGlyph => Asset?.Kind == CarvedKind.Wave ? "\uE8D6" : base.NoArtworkGlyph;
+    /// <summary>Sounds expose verified timing or explicit unknown timing; other tiles retain their original kind.</summary>
+    public override string Caption
+    {
+        get
+        {
+            if (Asset?.Kind != CarvedKind.Wave) return KindText;
+            return MediaMetadata?.Duration is { } duration
+                ? FormatDuration(duration) : _catalog.GetString("AudioBrowser.DurationUnknown");
+        }
+    }
+    /// <summary>Includes all original table fields in hover and assistive-technology text without truncation.</summary>
+    public override string Metadata => string.Join(Environment.NewLine,
+        DisplayName, MetadataSummary, Badge, Caption);
     /// <summary>The captured byte offset for numeric sorting; source failures have no asset offset.</summary>
     public int? Offset => Asset?.Offset;
     /// <summary>The captured payload length for numeric sorting; source failures have no payload length.</summary>
@@ -110,6 +133,7 @@ public sealed class RecoveryAssetRow : ListRow
     internal void SetDisplayCatalog(IStringCatalog catalog)
     {
         _catalog = catalog;
+        RefreshMetadata(catalog);
         OnPropertyChanged(nameof(KindText));
         OnPropertyChanged(nameof(OffsetText));
         OnPropertyChanged(nameof(LengthText));
@@ -147,6 +171,13 @@ public sealed class RecoveryAssetRow : ListRow
     /// <returns>The application resource key for free-block or unreferenced-gap provenance.</returns>
     private static string OriginKey(CarvedAsset asset) => asset.Origin == CarvedOrigin.FreeBlock
         ? "Recovery.FreeBlock" : "Recovery.Gap";
+
+    /// <summary>Formats known timing without wrapping hours or altering any exported machine fields.</summary>
+    /// <param name="duration">The original recovered WAVE's admitted nonnegative duration.</param>
+    /// <returns>The same localized minute/second or hour/minute/second form used by Audio thumbnails.</returns>
+    private string FormatDuration(TimeSpan duration) => duration.TotalHours >= 1
+        ? string.Format(_catalog.Culture, "{0}:{1:00}:{2:00}", (long)duration.TotalHours, duration.Minutes, duration.Seconds)
+        : string.Format(_catalog.Culture, "{0}:{1:00}", (long)duration.TotalMinutes, duration.Seconds);
 
     /// <summary>Creates one immutable localized field label and copied value.</summary>
     /// <param name="key">The label's application resource.</param>

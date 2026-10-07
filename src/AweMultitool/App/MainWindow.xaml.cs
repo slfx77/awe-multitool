@@ -92,6 +92,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             new Slfx77.Multitool.WinUI.Workflows.WindowWorkflowServices(this, Localization,
                 SetStatus, SetStatusResource, ReportWorkflowFailure), () => _closed, _mediaDecoders);
         BindFolderWorkflows();
+        RecoveryTabContent.ConfigureThumbnailCache(ThumbnailCache);
         RecoveryTabContent.Bind(CreateWorkflowContext("Recovery"));
         GameSetupTabContent.Bind(CreateWorkflowContext("GameSetup"));
         TexturesTabContent.ConfigureThumbnailCache(ThumbnailCache);

@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using AweMultitool.Core.Formats.Canvas;
 using Slfx77.Multitool.Core.Caching;
 
@@ -6,6 +8,130 @@ namespace AweMultitool.Tests.Core.Formats.Canvas;
 /// <summary>Verifies the actual OMT producer's persistent hits, pixel parity, identity and source ownership.</summary>
 public sealed class OmtThumbnailProducerTests
 {
+    /// <summary>Both a real miss and a reopened hit stream a large eligible leaf without allocating its encoded extent.</summary>
+    [Fact]
+    public void EligibleLeafMissAndHitDoNotAllocateTheEncodedPayload()
+    {
+        using var fixture = new OmtThumbnailFixture();
+        var token = TestContext.Current.CancellationToken;
+        var cache = new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory);
+        // Warm fixed decoder/cache state with a distinct short-leaf key, outside either measurement.
+        var expected = new OmtThumbnailProducer(fixture.Source, cache).Produce(fixture.Reference, 3, token);
+        var reference = fixture.Reference with { Length = 8 * 1024 * 1024 };
+        using (var output = new FileStream(fixture.Source.Path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        {
+            output.SetLength((long)reference.Offset + reference.Length);
+            output.Position = reference.Offset;
+            output.Write(fixture.Payload);
+        }
+        using var source = OmtTextureSource.Open(fixture.Source.Path);
+        var producer = new OmtThumbnailProducer(source, cache);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+
+        var miss = producer.Produce(reference, 3, token);
+        var missAllocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        var reopened = new OmtThumbnailProducer(source,
+            new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory), OmtThumbnailProducer.RecipeVersion,
+            (_, _) => throw new InvalidOperationException("The padded leaf's persistent hit decoded again."));
+        before = GC.GetAllocatedBytesForCurrentThread();
+        var hit = reopened.Produce(reference, 3, token);
+        var hitAllocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        TestContext.Current.TestOutputHelper?.WriteLine(
+            $"Eligible OMT leaf: payloadBytes={reference.Length}, missAllocatedBytes={missAllocated}, hitAllocatedBytes={hitAllocated}.");
+        Assert.Equal((expected.Width, expected.Height), (miss.Width, miss.Height));
+        Assert.Equal((expected.Width, expected.Height), (hit.Width, hit.Height));
+        Assert.Equal(expected.Pixels.ToArray(), miss.Pixels.ToArray());
+        Assert.Equal(expected.Pixels.ToArray(), hit.Pixels.ToArray());
+        Assert.InRange(missAllocated, 0L, 2L * 1024 * 1024);
+        Assert.InRange(hitAllocated, 0L, 2L * 1024 * 1024);
+        Assert.Equal(2, Directory.EnumerateFiles(fixture.CacheDirectory, "*.thumb", SearchOption.AllDirectories).Count());
+        Assert.Equal(fixture.Payload, source.ReadPayload(fixture.Reference, token));
+    }
+
+    /// <summary>The pre-streaming binary identity and recipe still locate an already persisted thumbnail.</summary>
+    [Fact]
+    public void ExistingBinaryCacheIdentityIsReused()
+    {
+        using var fixture = new OmtThumbnailFixture();
+        var token = TestContext.Current.CancellationToken;
+        var reference = fixture.Reference;
+        const int cellPixels = 3;
+        using var identity = new MemoryStream();
+        using (var writer = new BinaryWriter(identity, new UTF8Encoding(false, true), leaveOpen: true))
+        {
+            writer.Write("awt-omt-thumbnail-key-v1");
+            writer.Write("awt-omcv-canvas-fit-v1");
+            writer.Write(Path.GetFullPath(fixture.Source.Path));
+            writer.Write(reference.SourcePath);
+            writer.Write(reference.Name);
+            writer.Write(reference.RelativeDirectory);
+            writer.Write("companions:none");
+            writer.Write((int)reference.Origin);
+            writer.Write(reference.ChunkId);
+            writer.Write(reference.Offset);
+            writer.Write(reference.Length);
+            writer.Write(cellPixels);
+            writer.Write(SHA256.HashData(fixture.Payload));
+        }
+        var key = new ThumbnailCacheKey(identity.GetBuffer().AsSpan(0, checked((int)identity.Length)));
+        var expected = CanvasThumbnailer.FitDecoded(fixture.Source.Decode(reference, token), cellPixels, token);
+        var cache = new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory).TryOpen(token);
+        Assert.NotNull(cache);
+        Assert.True(cache.TryStore(key, expected, token));
+        var producer = new OmtThumbnailProducer(fixture.Source,
+            new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory), OmtThumbnailProducer.RecipeVersion,
+            (_, _) => throw new InvalidOperationException("The pre-streaming cache entry was not reused."));
+
+        var actual = producer.Produce(reference, cellPixels, token);
+
+        Assert.Equal((expected.Width, expected.Height), (actual.Width, actual.Height));
+        Assert.Equal(expected.Pixels.ToArray(), actual.Pixels.ToArray());
+        Assert.Single(Directory.EnumerateFiles(fixture.CacheDirectory, "*.thumb", SearchOption.AllDirectories));
+    }
+
+    /// <summary>Every decoder outcome retires the borrowed snapshot cursor while retaining the original source.</summary>
+    /// <param name="outcome">Success, decode failure or cancellation after decoding the admitted snapshot.</param>
+    [Theory]
+    [InlineData("success")]
+    [InlineData("failure")]
+    [InlineData("cancellation")]
+    public void SnapshotCursorIsDisposedAfterEveryDecoderOutcome(string outcome)
+    {
+        using var fixture = new OmtThumbnailFixture();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        Stream? observed = null;
+        var producer = new OmtThumbnailProducer(fixture.Source,
+            new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory), OmtThumbnailProducer.RecipeVersion,
+            (payload, name) =>
+            {
+                observed = payload;
+                Assert.False(payload.CanWrite);
+                Assert.Equal(0, payload.Position);
+                if (outcome == "failure") throw new InvalidDataException("Synthetic snapshot decode failure.");
+                var image = OmCvDecoder.Decode(payload, name, out _, cancellation.Token);
+                if (outcome == "cancellation") cancellation.Cancel();
+                return image;
+            });
+
+        if (outcome == "failure")
+            Assert.Throws<InvalidDataException>(() => producer.Produce(fixture.Reference, 3, cancellation.Token));
+        else if (outcome == "cancellation")
+        {
+            var error = Assert.Throws<OperationCanceledException>(() => producer.Produce(fixture.Reference, 3, cancellation.Token));
+            Assert.Equal(cancellation.Token, error.CancellationToken);
+        }
+        else
+            Assert.NotNull(producer.Produce(fixture.Reference, 3, cancellation.Token));
+
+        Assert.NotNull(observed);
+        Assert.False(observed.CanRead);
+        Assert.Equal(fixture.Payload, fixture.Source.ReadPayload(fixture.Reference, TestContext.Current.CancellationToken));
+        Assert.Equal(outcome == "success" ? 1 : 0,
+            Directory.EnumerateFiles(fixture.CacheDirectory, "*.thumb", SearchOption.AllDirectories).Count());
+    }
+
     /// <summary>Reopening storage returns exact existing artwork and never invokes the decoder on a hit.</summary>
     /// <param name="cellPixels">A downscale or integer-upscale request.</param>
     /// <param name="fileBacked">Whether the source reads its exact leaf from a retained file handle.</param>
@@ -39,8 +165,8 @@ public sealed class OmtThumbnailProducerTests
             (payload, name) =>
             {
                 if (observed is null) fixture.Container[fixture.Reference.Offset + fixture.Payload.Length - 1] ^= 255;
-                observed = payload.ToArray();
-                return OmCvDecoder.Decode(payload.Span, name);
+                observed = ReadSnapshot(payload);
+                return OmCvDecoder.Decode(payload, name, out _, TestContext.Current.CancellationToken);
             });
         var first = producer.Produce(fixture.Reference, 3, TestContext.Current.CancellationToken);
         Assert.Equal(fixture.Payload, observed);
@@ -81,8 +207,8 @@ public sealed class OmtThumbnailProducerTests
             {
                 File.Move(fixture.Source.Path, Path.Combine(fixture.Root, "original.omt"));
                 File.WriteAllBytes(fixture.Source.Path, replacement);
-                observed = payload.ToArray();
-                return OmCvDecoder.Decode(payload.Span, name);
+                observed = ReadSnapshot(payload);
+                return OmCvDecoder.Decode(payload, name, out _, TestContext.Current.CancellationToken);
             });
 
         var original = producer.Produce(fixture.Reference, 3, TestContext.Current.CancellationToken);
@@ -95,7 +221,7 @@ public sealed class OmtThumbnailProducerTests
         using var reopened = OmtTextureSource.Open(fixture.Source.Path);
         var decodes = 0;
         var changed = new OmtThumbnailProducer(reopened, cache, OmtThumbnailProducer.RecipeVersion,
-            (payload, name) => { decodes++; return OmCvDecoder.Decode(payload.Span, name); });
+            (payload, name) => { decodes++; return OmCvDecoder.Decode(payload, name, out _, TestContext.Current.CancellationToken); });
         var changedImage = changed.Produce(fixture.Reference, 3, TestContext.Current.CancellationToken);
         Assert.Equal(1, decodes);
         Assert.NotEqual(original.Pixels.ToArray(), changedImage.Pixels.ToArray());
@@ -197,7 +323,7 @@ public sealed class OmtThumbnailProducerTests
         }
         var decodes = 0;
         var changed = new OmtThumbnailProducer(source, cache, recipe,
-            (payload, name) => { decodes++; return OmCvDecoder.Decode(payload.Span, name); });
+            (payload, name) => { decodes++; return OmCvDecoder.Decode(payload, name, out _, TestContext.Current.CancellationToken); });
         changed.Produce(reference, size, TestContext.Current.CancellationToken);
         Assert.Equal(1, decodes);
     }
@@ -212,7 +338,7 @@ public sealed class OmtThumbnailProducerTests
         new OmtThumbnailProducer(fixture.Source, cache).Produce(first, 96, TestContext.Current.CancellationToken);
         var decodes = 0;
         var second = new OmtThumbnailProducer(fixture.Source, cache, OmtThumbnailProducer.RecipeVersion,
-            (payload, name) => { decodes++; return OmCvDecoder.Decode(payload.Span, name); });
+            (payload, name) => { decodes++; return OmCvDecoder.Decode(payload, name, out _, TestContext.Current.CancellationToken); });
         second.Produce(first with { Name = "a", RelativeDirectory = "b|c" }, 96, TestContext.Current.CancellationToken);
         Assert.Equal(1, decodes);
     }
@@ -231,7 +357,7 @@ public sealed class OmtThumbnailProducerTests
 
         using var duringDecode = new CancellationTokenSource();
         var interrupted = new OmtThumbnailProducer(fixture.Source, cache, OmtThumbnailProducer.RecipeVersion,
-            (payload, name) => { var image = OmCvDecoder.Decode(payload.Span, name); duringDecode.Cancel(); return image; });
+            (payload, name) => { var image = OmCvDecoder.Decode(payload, name, out _, TestContext.Current.CancellationToken); duringDecode.Cancel(); return image; });
         Assert.Throws<OperationCanceledException>(() => interrupted.Produce(fixture.Reference, 96, duringDecode.Token));
         Assert.Empty(Directory.EnumerateFiles(fixture.CacheDirectory, "*.thumb", SearchOption.AllDirectories));
         Assert.NotNull(producer.Produce(fixture.Reference, 96, TestContext.Current.CancellationToken));
@@ -251,7 +377,7 @@ public sealed class OmtThumbnailProducerTests
         var cache = new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory);
         var decodes = 0;
         var producer = new OmtThumbnailProducer(fixture.Source, cache, OmtThumbnailProducer.RecipeVersion,
-            (payload, name) => { Interlocked.Increment(ref decodes); return OmCvDecoder.Decode(payload.Span, name); });
+            (payload, name) => { Interlocked.Increment(ref decodes); return OmCvDecoder.Decode(payload, name, out _, TestContext.Current.CancellationToken); });
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var worker = new Thread(() => CompleteProduction(producer, fixture.Reference, completion, token))
             { IsBackground = true };
@@ -360,7 +486,7 @@ public sealed class OmtThumbnailProducerTests
         File.WriteAllBytes(entry, [1, 2, 3]);
         var decodes = 0;
         var retry = new OmtThumbnailProducer(fixture.Source, cache, OmtThumbnailProducer.RecipeVersion,
-            (payload, name) => { decodes++; return OmCvDecoder.Decode(payload.Span, name); });
+            (payload, name) => { decodes++; return OmCvDecoder.Decode(payload, name, out _, TestContext.Current.CancellationToken); });
         var regenerated = retry.Produce(fixture.Reference, 96, TestContext.Current.CancellationToken);
         Assert.Equal(1, decodes);
         Assert.Equal(original.Pixels.ToArray(), regenerated.Pixels.ToArray());
@@ -421,6 +547,17 @@ public sealed class OmtThumbnailProducerTests
         Assert.Empty(Directory.EnumerateFiles(fixture.CacheDirectory, "*.thumb", SearchOption.AllDirectories));
         Assert.NotNull(new OmtThumbnailProducer(fixture.Source, cache).Produce(fixture.Reference, 96,
             TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Observes the tiny existing fixture without advancing the borrowed decoder input.</summary>
+    /// <param name="payload">The admitted immutable stream used by the real production path.</param>
+    /// <returns>The fixture bytes, copied only for the existing snapshot-identity assertions.</returns>
+    private static byte[] ReadSnapshot(Stream payload)
+    {
+        var bytes = new byte[checked((int)payload.Length)];
+        payload.ReadExactly(bytes);
+        payload.Position = 0;
+        return bytes;
     }
 
     /// <summary>Captures the real producer's result or original failure on a dedicated, observable test worker.</summary>

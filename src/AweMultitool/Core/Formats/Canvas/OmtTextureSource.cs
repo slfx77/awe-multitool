@@ -91,6 +91,16 @@ public sealed class OmtTextureSource : ITextureSource, IDisposable, IAsyncDispos
         return bytes;
     }
 
+    /// <summary>Opens an exact leaf cursor without copying bytes or reopening the container pathname.</summary>
+    /// <param name="reference">The occurrence owned by this source.</param>
+    /// <param name="cancellationToken">Cancels admission before acquiring a retained read.</param>
+    /// <returns>A caller-owned cursor retaining the original source until disposed.</returns>
+    internal Stream OpenPayload(CanvasRef reference, CancellationToken cancellationToken)
+    {
+        ValidateReference(reference);
+        return OpenRange(reference.Offset, reference.Length, cancellationToken);
+    }
+
     /// <summary>Decodes an owned occurrence through an independent bounded cursor.</summary>
     /// <param name="reference">The canvas occurrence in this source.</param>
     /// <returns>The decoded RGBA image.</returns>

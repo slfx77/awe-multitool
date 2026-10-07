@@ -360,6 +360,50 @@ public sealed class TextureExportOperationTests
         Assert.Equal(destination, Assert.Single(Directory.GetFiles(root, "*", SearchOption.AllDirectories)));
     }
 
+    /// <summary>Shared CLI recovery preserves a positioned borrowed payload through cancellation, malformed data and a later exact publication.</summary>
+    /// <returns>Completion after checking the original token, source bytes/cursor, failure category and published pixels.</returns>
+    [Fact]
+    public async Task PayloadRecoveryPreservesBorrowedOriginAndCancellation()
+    {
+        using var fixture = new OmtThumbnailFixture();
+        byte[] original = [7, 8, 9, .. fixture.Payload];
+        var encoded = original.ToArray();
+        using var payload = new MemoryStream(encoded, writable: false);
+        payload.Position = 3;
+        var output = Path.Combine(fixture.Root, "output");
+        var operation = TextureExportOperation.CreatePayloadRecovery();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        await cancellation.CancelAsync();
+
+        var canceled = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            operation.ExecuteAsync((payload, "face", output), cancellation.Token));
+
+        Assert.Equal(cancellation.Token, canceled.CancellationToken);
+        Assert.Equal(3, payload.Position);
+        Assert.True(payload.CanRead);
+        Assert.False(Directory.Exists(output));
+        encoded[3] = (byte)'!';
+
+        var failed = await operation.ExecuteAsync((payload, "face", output), TestContext.Current.CancellationToken);
+
+        Assert.False(failed.IsSuccess);
+        Assert.IsType<InvalidDataException>(failed.Failure);
+        Assert.Equal(3, payload.Position);
+        Assert.True(payload.CanRead);
+        Assert.False(Directory.Exists(output));
+        encoded[3] = original[3];
+
+        var written = await operation.ExecuteAsync((payload, "face", output), TestContext.Current.CancellationToken);
+
+        Assert.True(written.IsSuccess);
+        Assert.Null(written.Failure);
+        Assert.Equal((3, 2, 32), written.Value);
+        Assert.Equal(3, payload.Position);
+        Assert.Equal(original, payload.ToArray());
+        AssertPixels(Path.Combine(output, "face.png"), fixture.Source.Decode(fixture.Reference, TestContext.Current.CancellationToken));
+        Assert.Single(Directory.GetFiles(output, "*", SearchOption.AllDirectories));
+    }
+
     /// <summary>Constructs one original loose occurrence without querying the browser or changing its display stem.</summary>
     /// <param name="path">The independently owned fixture source path.</param>
     /// <param name="relativeDirectory">The original folder below the input root.</param>

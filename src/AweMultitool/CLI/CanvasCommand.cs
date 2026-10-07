@@ -6,6 +6,7 @@ using AweMultitool.Core.Formats.Images;
 using AweMultitool.Core.Formats.Omt;
 using AweMultitool.Core.Operations;
 using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Operations;
 using Spectre.Console;
 
 namespace AweMultitool.CLI;
@@ -181,6 +182,7 @@ public static class CanvasCommand
         ref int decoded)
     {
         var failed = 0;
+        var operation = TextureExportOperation.CreatePayloadRecovery();
         Span<byte> header = stackalloc byte[8];
 
         foreach (var file in files)
@@ -194,8 +196,9 @@ public static class CanvasCommand
             if (OmCvDecoder.IsCanvas(header[..probed]))
             {
                 using var payload = new ReadOnlyFileRangeStream(source.SafeFileHandle, 0, source.Length);
-                failed += WriteCanvas(
-                    payload, Path.GetFileNameWithoutExtension(file), output, verbose, cancellationToken, ref decoded);
+                var name = Path.GetFileNameWithoutExtension(file);
+                var result = operation.ExecuteAsync((payload, name, output), cancellationToken).GetAwaiter().GetResult();
+                failed += ReportOutcome(result, name, verbose, TextureExportOperation.IsPayloadFailure, ref decoded);
                 continue;
             }
 
@@ -211,8 +214,8 @@ public static class CanvasCommand
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 using var payload = new ReadOnlyFileRangeStream(source.SafeFileHandle, entry.Offset, entry.Size);
-                failed += WriteCanvas(
-                    payload, entry.Name, destination, verbose, cancellationToken, ref decoded);
+                var result = operation.ExecuteAsync((payload, entry.Name, destination), cancellationToken).GetAwaiter().GetResult();
+                failed += ReportOutcome(result, entry.Name, verbose, TextureExportOperation.IsPayloadFailure, ref decoded);
             }
         }
 
@@ -225,6 +228,7 @@ public static class CanvasCommand
     {
         var failed = 0;
         var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var operation = TextureExportOperation.CreateLooseRecovery();
 
         foreach (var file in LooseImageIndex.EnumerateSupportedImages(root, cancellationToken))
         {
@@ -239,56 +243,45 @@ public static class CanvasCommand
             var name = TextureExportOperation.PlanName(Path.GetFileNameWithoutExtension(file), file,
                 destination, taken, appendExtensionOnCollision: true);
 
-            try
-            {
-                var image = TextureExportOperation.ExecuteLoose(file, name, destination, cancellationToken);
-                decoded++;
-
-                if (verbose)
-                {
-                    AnsiConsole.MarkupLine(
-                        $"  {Markup.Escape(name)} [grey]{image.Width}x{image.Height} {image.Depth}bpp[/]");
-                }
-            }
-            catch (Exception ex) when (LooseImageFile.IsDecodeFailure(ex))
-            {
-                AnsiConsole.MarkupLine($"  [red]{Markup.Escape(name)}: {Markup.Escape(ex.Message)}[/]");
-                failed++;
-            }
+            var result = operation.ExecuteAsync((file, name, destination), cancellationToken).GetAwaiter().GetResult();
+            failed += ReportOutcome(result, name, verbose, LooseImageFile.IsDecodeFailure, ref decoded);
         }
 
         return failed;
     }
 
-    /// <summary>Exports one borrowed payload, retaining the CLI's narrow failure classification and verbose metadata.</summary>
-    /// <param name="payload">The readable, seekable canvas range, owned and disposed by the enclosing file loop.</param>
-    /// <param name="name">The original raw-file stem or disambiguated container entry name.</param>
-    /// <param name="output">The existing planned destination directory.</param>
+    /// <summary>Reports the endpoint's shared item result without changing its output name or cancellation boundary.</summary>
+    /// <param name="result">The completed publication metadata or original failure accepted by that endpoint.</param>
+    /// <param name="name">The original raw or container name, or the already collision-planned loose stem.</param>
     /// <param name="verbose">Whether to report metadata for a successfully published canvas.</param>
-    /// <param name="cancellationToken">Cancels canvas decoding and staged PNG publication.</param>
+    /// <param name="isExpectedFailure">The same endpoint policy applied to its original success-reporting code.</param>
     /// <param name="decoded">The successful publication count, incremented only after the output is committed.</param>
-    /// <returns>Zero for a completed write, or one for an expected malformed canvas or invalid output name.</returns>
-    /// <remarks>Cancellation and unclassified source or output failures propagate without counting a failed image.</remarks>
-    private static int WriteCanvas(
-        Stream payload, string name, string output, bool verbose, CancellationToken cancellationToken, ref int decoded)
+    /// <returns>Zero for a completed write, or one for an endpoint-classified failure.</returns>
+    /// <remarks>The success count precedes verbose reporting, retaining the original count if that report fails.
+    /// Error-reporting failures propagate. No cancellation check follows a committed image.</remarks>
+    private static int ReportOutcome(
+        OperationAttempt<(int Width, int Height, int Depth)> result, string name, bool verbose,
+        Func<Exception, bool> isExpectedFailure, ref int decoded)
     {
-        try
+        var failure = result.Failure;
+        if (failure is null)
         {
-            var image = TextureExportOperation.ExecutePayload(payload, name, output, cancellationToken);
-            decoded++;
-
-            if (verbose)
+            try
             {
-                AnsiConsole.MarkupLine(
-                    $"  {Markup.Escape(name)} [grey]{image.Width}x{image.Height} {image.Depth}bpp[/]");
+                decoded++;
+                if (verbose)
+                {
+                    var image = result.Value;
+                    AnsiConsole.MarkupLine($"  {Markup.Escape(name)} [grey]{image.Width}x{image.Height} {image.Depth}bpp[/]");
+                }
+                return 0;
             }
-
-            return 0;
+            catch (Exception error) when (isExpectedFailure(error))
+            {
+                failure = error;
+            }
         }
-        catch (Exception ex) when (ex is InvalidDataException or ArgumentException or OverflowException)
-        {
-            AnsiConsole.MarkupLine($"  [red]{Markup.Escape(name)}: {Markup.Escape(ex.Message)}[/]");
-            return 1;
-        }
+        AnsiConsole.MarkupLine($"  [red]{Markup.Escape(name)}: {Markup.Escape(failure.Message)}[/]");
+        return 1;
     }
 }

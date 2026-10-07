@@ -300,6 +300,40 @@ public sealed class CanvasCommandExportTests
         Assert.Equal(2, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
     }
 
+    /// <summary>A failed loose occurrence still reserves its name, with earlier and later committed pixels reported in discovery order.</summary>
+    [Fact]
+    public void FailedLooseCollisionKeepsReservedNameAndOrderedPartialSuccess()
+    {
+        using var fixture = new OmtThumbnailFixture();
+        var input = Path.Combine(fixture.Root, "input");
+        Directory.CreateDirectory(input);
+        var first = new CanvasImage(1, 1, 32, [255, 0, 0, 128]);
+        var last = new CanvasImage(1, 1, 32, [0, 0, 255, 64]);
+        WriteImage(Path.Combine(input, "0.png"), first);
+        File.WriteAllBytes(Path.Combine(input, "face.png"), [1, 2, 3]);
+        WriteImage(Path.Combine(input, "face.tga"), last);
+        WriteImage(Path.Combine(input, "tail.png"), first);
+        var output = Path.Combine(fixture.Root, "output");
+
+        var result = Capture(() => CanvasCommand.Execute(input, output, true,
+            cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("Decoded 3 image(s), 1 failed", result.Output, StringComparison.Ordinal);
+        var firstReport = result.Output.IndexOf("0 1x1 32bpp", StringComparison.Ordinal);
+        var failureReport = result.Output.IndexOf("face:", StringComparison.Ordinal);
+        var collisionReport = result.Output.IndexOf("face.tga 1x1 32bpp", StringComparison.Ordinal);
+        var lastReport = result.Output.IndexOf("tail 1x1 32bpp", StringComparison.Ordinal);
+        Assert.True(firstReport >= 0 && firstReport < failureReport && failureReport < collisionReport && collisionReport < lastReport,
+            result.Output);
+        var destination = Path.Combine(output, "loose");
+        AssertPixels(Path.Combine(destination, "0.png"), first);
+        AssertPixels(Path.Combine(destination, "face.tga.png"), last);
+        AssertPixels(Path.Combine(destination, "tail.png"), first);
+        Assert.False(File.Exists(Path.Combine(destination, "face.png")));
+        Assert.Equal(3, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
+    }
+
     /// <summary>The raw endpoint still propagates output I/O faults while loose batches report them as failed items.</summary>
     [Fact]
     public void OutputIoFailureRetainsEndpointClassification()
@@ -321,6 +355,52 @@ public sealed class CanvasCommandExportTests
         Assert.Equal(1, result.ExitCode);
         Assert.Contains("Decoded 0 image(s), 1 failed", result.Output, StringComparison.Ordinal);
         Assert.Equal("preserve me", File.ReadAllText(output));
+    }
+
+    /// <summary>Console I/O failure after publication keeps the original endpoint classification and already incremented success count.</summary>
+    /// <param name="loose">Whether the broader loose-image policy recovers the reporting failure.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SuccessReportFailureRetainsPublishedImageAndEndpointCounts(bool loose)
+    {
+        using var fixture = new OmtThumbnailFixture();
+        var input = Path.Combine(fixture.Root, loose ? "input" : "face.canvas");
+        var expected = fixture.Source.Decode(fixture.Reference, TestContext.Current.CancellationToken);
+        if (loose)
+        {
+            Directory.CreateDirectory(input);
+            WriteImage(Path.Combine(input, "face.png"), expected);
+        }
+        else File.WriteAllBytes(input, fixture.Payload);
+        var output = Path.Combine(fixture.Root, "output");
+        var failure = new IOException("Original console write failure.");
+        using var writer = new FailingCanvasReportWriter(failure);
+        var previous = AnsiConsole.Console;
+        AnsiConsole.Console = AnsiConsole.Create(new AnsiConsoleSettings
+        {
+            Out = new AnsiConsoleOutput(writer), Ansi = AnsiSupport.No,
+            ColorSystem = ColorSystemSupport.NoColors
+        });
+        try
+        {
+            if (loose)
+            {
+                Assert.Equal(1, CanvasCommand.Execute(input, output, true,
+                    cancellationToken: TestContext.Current.CancellationToken));
+                Assert.Contains("face: Original console write failure.", writer.ToString(), StringComparison.Ordinal);
+                Assert.Contains("Decoded 1 image(s), 1 failed", writer.ToString(), StringComparison.Ordinal);
+            }
+            else
+            {
+                var thrown = Assert.Throws<IOException>(() => CanvasCommand.Execute(input, output, true,
+                    cancellationToken: TestContext.Current.CancellationToken));
+                Assert.Same(failure, thrown);
+            }
+        }
+        finally { AnsiConsole.Console = previous; }
+        AssertPixels(loose ? Path.Combine(output, "loose", "face.png") : Path.Combine(output, "face.png"), expected);
+        Assert.Single(Directory.GetFiles(output, "*", SearchOption.AllDirectories));
     }
 
     /// <summary>Captures the real CLI's plain console output and restores the process console even on failure.</summary>

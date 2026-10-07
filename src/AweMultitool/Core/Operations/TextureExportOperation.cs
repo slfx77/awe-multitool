@@ -10,9 +10,54 @@ using Slfx77.Multitool.Media.Images;
 namespace AweMultitool.Core.Operations;
 
 /// <summary>Adapts captured AWE image occurrences to the shared PNG publisher and existing output layout.</summary>
-/// <remarks>Shared owns the ordered job and lifetime. This adapter retains AWE's decode-failure and collision policy.</remarks>
-internal sealed class TextureExportOperation : IExecutableOperation<TextureExportRequest, bool>
+/// <remarks>GUI jobs retain Shared ordering and lifetime; CLI loops retain their borrowed ranges and lazy discovery.
+/// This adapter preserves each endpoint's decode-failure and collision policy.</remarks>
+internal sealed class TextureExportOperation : IExecutableOperation<TextureExportRequest, bool>,
+    IExecutableOperation<(Stream Payload, string Name, string Directory), (int Width, int Height, int Depth)>,
+    IExecutableOperation<(string File, string Name, string Directory), (int Width, int Height, int Depth)>
 {
+    /// <summary>Composes borrowed canvas exports with the command's narrow malformed-data and name failure policy.</summary>
+    /// <returns>A per-item shared adapter that retains original failures or metadata without retaining decoded pixels.</returns>
+    /// <remarks>The caller still owns range admission, disposal and lazy iteration. I/O faults and cancellation propagate.</remarks>
+    internal static RecoverableOperation<(Stream Payload, string Name, string Directory), (int Width, int Height, int Depth)>
+        CreatePayloadRecovery() => new(new TextureExportOperation(), IsPayloadFailure);
+
+    /// <summary>Retains the canvas command's narrow failure policy for both publication and caller-side reporting.</summary>
+    /// <param name="error">The original operation or console failure.</param>
+    /// <returns>Whether the command historically counts this failure as an item failure instead of propagating it.</returns>
+    internal static bool IsPayloadFailure(Exception error) =>
+        error is InvalidDataException or ArgumentException or OverflowException;
+
+    /// <summary>Composes loose exports with the existing broader image failure classifier, independently of canvas ranges.</summary>
+    /// <returns>A per-item shared adapter preserving normal returns, original failures and cancellation provenance.</returns>
+    /// <remarks>Discovery, collision reservations and source opening remain in their original order; no batch snapshot is made.</remarks>
+    internal static RecoverableOperation<(string File, string Name, string Directory), (int Width, int Height, int Depth)>
+        CreateLooseRecovery() => new(new TextureExportOperation(), LooseImageFile.IsDecodeFailure);
+
+    /// <summary>Publishes one borrowed payload using the existing synchronous endpoint and returns only its metadata.</summary>
+    /// <param name="request">The already admitted range, original output name and planned directory.</param>
+    /// <param name="cancellationToken">The unchanged endpoint token; no cancellation check follows publication.</param>
+    /// <returns>Dimensions and depth after a complete PNG write; the payload remains open at its original position.</returns>
+    Task<(int Width, int Height, int Depth)>
+        IExecutableOperation<(Stream Payload, string Name, string Directory), (int Width, int Height, int Depth)>.ExecuteAsync(
+            (Stream Payload, string Name, string Directory) request, CancellationToken cancellationToken)
+    {
+        var image = ExecutePayload(request.Payload, request.Name, request.Directory, cancellationToken);
+        return Task.FromResult((image.Width, image.Height, image.Depth));
+    }
+
+    /// <summary>Publishes one original loose occurrence using the existing decoder and returns only its metadata.</summary>
+    /// <param name="request">The original source path, collision-reserved name and planned directory.</param>
+    /// <param name="cancellationToken">The unchanged endpoint token; no cancellation check follows publication.</param>
+    /// <returns>Dimensions and depth after a complete PNG write, without keeping decoded pixel buffers in results.</returns>
+    Task<(int Width, int Height, int Depth)>
+        IExecutableOperation<(string File, string Name, string Directory), (int Width, int Height, int Depth)>.ExecuteAsync(
+            (string File, string Name, string Directory) request, CancellationToken cancellationToken)
+    {
+        var image = ExecuteLoose(request.File, request.Name, request.Directory, cancellationToken);
+        return Task.FromResult((image.Width, image.Height, image.Depth));
+    }
+
     /// <summary>Writes one captured image off the caller's UI thread, without reacquiring the browser source.</summary>
     /// <param name="request">The occurrence, destination and independent batch state retained through completion.</param>
     /// <param name="cancellationToken">Cancels worker admission, container decoding, PNG encoding, and publication.</param>

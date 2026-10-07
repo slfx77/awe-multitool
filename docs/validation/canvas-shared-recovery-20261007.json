@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-07T10:29:41.2689849+00:00",
+  "component": "AWE canvas CLI shared per-item export recovery",
+  "sourceBaseCommit": "516ff2e8ba2a62dcce0e33c79d4a08e9c79eabc3",
+  "sourceCommitAtTests": "516ff2e8ba2a62dcce0e33c79d4a08e9c79eabc3",
+  "sourceCorrespondence": "Tests ran on the pending five-file canvas component atop 516ff2e. All five physical source hashes from canvas-tests1/run.json match the frozen live files. These hashes identify the tested component independently of a later commit.",
+  "shared": {
+    "testedRuntimeCommit": "e569d5fff148ce2217cf82ddee9f8a1249bd9d2a",
+    "currentWorkingCommit": "e569d5fff148ce2217cf82ddee9f8a1249bd9d2a",
+    "acceptedGitlink": "703e34e6089a500eb846f3cd637383177f502b30",
+    "acceptedGitlinkChanged": false
+  },
+  "behavior": "Container/raw and loose canvas exports now compose Shared RecoverableOperation around the existing TextureExportOperation endpoints, returning only dimensions/depth. One CLI reporter preserves original success/failure counts and output. Lazy discovery, range admission and disposal, source handles/cursors, collision reservations, output paths/order, overwrite behavior, cancellation boundaries, and explicit frame/mip execution remain unchanged. There is no eager sequential snapshot or retained RGBA result queue.",
+  "failurePolicy": "Raw/container items retain InvalidDataException, ArgumentException and OverflowException only; loose items retain LooseImageFile.IsDecodeFailure. Success-reporting console failures use the same endpoint predicate after the original success-count increment. Error-reporting failures propagate. No cancellation check follows successful publication.",
+  "sources": [
+    {
+      "path": "src/AweMultitool/CLI/CanvasCommand.cs",
+      "sha256": "925EDC6B96A62A47C1FB8F3E20D140E9580657F5CB7F38860F03E23A5AE74DAC"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/TextureExportOperation.cs",
+      "sha256": "68AA6F802F20710BEBE173BBE0D97DEE57300A682B9621F3AE5FC7AFC208EE5B"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/CLI/CanvasCommandExportTests.cs",
+      "sha256": "AD05B0CB4EB354221DC54BC145A38108B2F130C876764BEBE0B3828FC05ADC79"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/CLI/FailingCanvasReportWriter.cs",
+      "sha256": "6176AF9B044265187151BEE74509F43B0A5C4E72A1DA30D57DC33F80221BA9A2"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/TextureExportOperationTests.cs",
+      "sha256": "8DC43790407CE6EE9B95A6076A6CFE46F7811A86A1562840F3BD6C91E17DC678"
+    }
+  ],
+  "sourceHashesVerified": true,
+  "build": {
+    "log": "TestOutput/native-export-integration-20261005/canvas-shared-recovery-build1.log",
+    "sha256": "5CDDC198BDC1F8E9F1E601372B51C383B0A83F35B806ED651DE2451D227DC09C",
+    "analyzerProfile": "Full",
+    "configuration": "Release",
+    "framework": "net10.0",
+    "succeeded": true,
+    "warnings": 0,
+    "errors": 0,
+    "elapsedSeconds": 102.3
+  },
+  "tests": {
+    "receipt": "../Multitool.Shared/TestOutput/awe-seek-hint-20261007/canvas-tests1/run.json",
+    "receiptSha256": "28A78F8CA68A0BC5E3257FACF76ACB43009E2485D7CF722110D87C2555E180E9",
+    "testLog": "../Multitool.Shared/TestOutput/awe-seek-hint-20261007/canvas-tests1/tests.log",
+    "testLogSha256": "8CCE57B4F907D5330F0807CCFF2A4D46172C58B2312BF0BF5572B1E3E07A7F6B",
+    "testXml": "../Multitool.Shared/TestOutput/awe-seek-hint-20261007/canvas-tests1/tests.xml",
+    "testXmlSha256": "E1358CCE020DA257915C6222305F8C6072A7A80C909AB586EA1AC03E2CA61E93",
+    "filters": [
+      "*CanvasCommandExportTests",
+      "*TextureExportOperationTests"
+    ],
+    "exitCode": 0,
+    "total": 41,
+    "passed": 41,
+    "failed": 0,
+    "skipped": 0,
+    "runnerSeconds": 5.325,
+    "junitSeconds": 3.055
+  },
+  "testPayload": [
+    {
+      "file": "AweMultitool.dll",
+      "sha256": "7D529725E85B5CE188910BAC6F28D87AA414D655170772A8B1196DEFC20F3AA0"
+    },
+    {
+      "file": "AweMultitool.Tests.dll",
+      "sha256": "86CE181417610F55410E8D447EAE1523544926E1E02DE69E475C4D18F7CB1C90"
+    },
+    {
+      "file": "Slfx77.Multitool.Core.dll",
+      "sha256": "562DBC458FC59FD59DA7BDA7F1B79CD1CE51187E7E2D22EB3459280C0E3572D4"
+    },
+    {
+      "file": "Slfx77.Multitool.Media.dll",
+      "sha256": "403D27C47BD5D802ED5DD929639CEE0DEFCC8C1C73273C7FFB1A7F211423B468"
+    }
+  ],
+  "coverage": [
+    "Four new cases: failed loose-name reservation retains earlier/later exact outputs and report order; borrowed payload preserves origin and ownership through cancellation, malformed data and success; raw console IOException propagates unchanged after PNG publication, while loose console IOException retains decoded=1/failed=1 and that PNG.",
+    "Unchanged tests retain authored frame/mip pixels and absent-flag defaults, parser validation, refusal without base substitution, container range limits and partial outputs, loose defaults/collisions, endpoint I/O classification, prepared-image behavior, source ownership and cancellation."
+  ],
+  "limits": [
+    "Portable focused component validation only. No GUI source changed or GUI interaction performed; no new native media or tooltip acceptance claim.",
+    "The exact tested Shared runtime is e569d5ff; this receipt does not accept its independent native workflow candidate or change the accepted gitlink.",
+    "This receipt records existing evidence and adds no build, test run, commit, pin change, broad corpus or release acceptance."
+  ]
+}

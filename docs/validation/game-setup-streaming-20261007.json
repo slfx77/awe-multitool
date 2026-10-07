@@ -1,0 +1,121 @@
+{
+  "date": "2026-10-07",
+  "status": "implementation-and-focused-tests-passed",
+  "sourceCommit": "0292c1d10c7d55fe466c1f325abde02a2e16f341",
+  "workingShared": "6bf1a99b758e61d82d0d166c0fbdbd4e344878a3",
+  "acceptedSharedGitlink": "703e34e6089a500eb846f3cd637383177f502b30",
+  "scope": "Bounded immutable DLL input and staged publication for the existing GUI/CLI GameSetupOperation. No installed game was changed.",
+  "sources": [
+    {
+      "path": "src/AweMultitool/Core/Install/LauncherAssets.cs",
+      "sha256": "F78812F37D204FB294C0B2287DBA988C79D096B914036D77A3F87D184BCE8955"
+    },
+    {
+      "path": "src/AweMultitool/Core/Install/GameSetupOperation.cs",
+      "sha256": "48897C7D49F526BCDE68067A748DDC55F8A7A49CBDBA7DFB87E2D81B2B2984E8"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Install/LauncherAssetsTests.cs",
+      "sha256": "988469BF8A025B730F70434FC450EB020392C29EB9818BE0A9610546E36B870F"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Install/LauncherAssetsStreamingTests.cs",
+      "sha256": "ED3C2A3B688A3BF0F13540E395838E3AD93F11B3C59ADE6D2999B8E5DBEF6659"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Install/GameSetupOperationTests.cs",
+      "sha256": "CF127575331397A714CC69AD28D00D047E3A286D0176235E124E045783D9D68A"
+    }
+  ],
+  "testPayload": [
+    {
+      "file": "AweMultitool.dll",
+      "sha256": "A3A57372381EB9C3A92639B5FC9478B2360141481B5BADBFC66AFD2DBFBC29DE"
+    },
+    {
+      "file": "AweMultitool.Tests.dll",
+      "sha256": "F182AF1117E738FD40C942BF411B687D81DBCD98E0E248A45D219B6065154395"
+    },
+    {
+      "file": "Slfx77.Multitool.Core.dll",
+      "sha256": "964CD083A7A739F673C343D1ADF2A0FA44D04E2532F8FB6C3F453B7D9AF36B3B"
+    },
+    {
+      "file": "Slfx77.Multitool.Media.dll",
+      "sha256": "8199CBA42CE3243CC1CBBB826CDDEC2D79EB6E3730A4B93CFB0C7C1C62355CDF"
+    }
+  ],
+  "preserved": [
+    "Existing four-argument public overloads and defaults",
+    "First case-insensitive matching ZIP basename",
+    "x86 validation and existing diagnostics",
+    "Force, skip, dry-run, missing-directory and source-equals-destination behavior",
+    "Ordered operation results and exact output bytes"
+  ],
+  "improvements": [
+    "Whole loose/expanded DLL buffers replaced by Shared bounded temporary snapshots",
+    "Validated output staged before replacement",
+    "Cancellation reaches source capture and staged copy; existing output survives cancellation",
+    "Original handle closes before forced self-replacement"
+  ],
+  "builds": [
+    {
+      "sha256": "E01A9AF9872EB619097FA8891273A8B472AEAABE0FAA71FAF74778BA68366B26",
+      "errors": 0,
+      "path": "TestOutput/native-export-integration-20261005/setup-streaming-build1.log",
+      "seconds": 103.44,
+      "warnings": 9
+    },
+    {
+      "sha256": "D2AB108F0E243C1AD5B887546BE276631E4C3AC6A15FA2BFE3E9E2E0D615678E",
+      "errors": 0,
+      "path": "TestOutput/native-export-integration-20261005/setup-streaming-build2.log",
+      "seconds": 104.78,
+      "warnings": 0
+    },
+    {
+      "sha256": "EA851B8A0479F745DFDEFB95EB8EB063284A541EC3D5E48334499E30301120BA",
+      "errors": 0,
+      "path": "TestOutput/native-export-integration-20261005/timeline-setup-windows-build1.log",
+      "seconds": 262.86,
+      "warnings": 759
+    }
+  ],
+  "tests": {
+    "root": "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-seek-hint-20261007",
+    "allocationObservations": [
+      {
+        "zipped": true,
+        "sourceBytes": 8388608,
+        "allocatedCallerBytes": 100472
+      },
+      {
+        "zipped": false,
+        "sourceBytes": 8388608,
+        "allocatedCallerBytes": 73704
+      }
+    ],
+    "initial": {
+      "passed": 28,
+      "skipped": 0,
+      "reason": "A directory destination raises UnauthorizedAccessException on Windows, not the expected IOException. The corrected assertion admits only those two platform failure types and retains cleanup assertions.",
+      "failed": 1,
+      "directory": "setup-tests1"
+    },
+    "final": {
+      "passed": 29,
+      "junitSha256": "1EA81C53E02E3428F65DE11DC07877E4D4842F7D3B40917C30AA5E953696E5A2",
+      "directory": "setup-tests2",
+      "manifestSha256": "BC09B9001FD63D3ECC3C7EDDA53AC817DD1964CE2ACBF192CF45499424BC21A6",
+      "skipped": 0,
+      "failed": 0
+    }
+  },
+  "review": "Independent focused review found no remaining blocker. Full final portable analyzers report zero warnings/errors; no changed-runtime diagnostic in Windows build.",
+  "limits": [
+    "Temporary disk I/O replaces managed payload buffering; no throughput improvement claim",
+    "Allocation observation measures the synchronous calling thread, not total process allocation",
+    "Synthetic files only; no installed game or executable was run",
+    "Windows validation only; Linux/macOS and broader release checks remain outstanding"
+  ]
+}

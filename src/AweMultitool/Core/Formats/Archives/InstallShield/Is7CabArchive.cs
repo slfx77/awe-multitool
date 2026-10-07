@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using AweMultitool.Core.BinaryIO;
+using Slfx77.Multitool.Core.IO;
 
 namespace AweMultitool.Core.Formats.Archives.InstallShield;
 
@@ -19,7 +20,13 @@ public static class Is7CabArchive
     private const int FileDescriptorSize = 0x57;
 
     /// <summary>Parses the file table out of an in-memory header volume.</summary>
-    public static IReadOnlyList<ArchiveEntry> ReadFileTable(ReadOnlySpan<byte> header)
+    public static IReadOnlyList<ArchiveEntry> ReadFileTable(ReadOnlySpan<byte> header) =>
+        ReadFileTable(new BorrowedBinaryReader(header));
+
+    /// <summary>Parses original fixed-stride records from borrowed bytes or bounded stream reads.</summary>
+    /// <param name="header">The complete header-relative source and its cancellation lifetime.</param>
+    /// <returns>Original record order, names, flags, volumes and complete 64-bit payload field bits.</returns>
+    internal static IReadOnlyList<ArchiveEntry> ReadFileTable(BorrowedBinaryReader header)
     {
         var major = InstallShieldCabinet.ReadMajorVersion(header);
         if (major is not (6 or 7))
@@ -28,14 +35,15 @@ public static class Is7CabArchive
                 $"Cabinet major version {major} is not version 7.");
         }
 
-        var descriptorOffset = (int)BinaryPrimitives.ReadUInt32LittleEndian(header[0x0C..]);
+        var descriptorOffset = unchecked((int)InstallShieldCabinet.ReadUInt32(header, 0x0C));
         if (!BigEndian.IsRangeWithin(descriptorOffset, 0x30, header.Length))
         {
             throw new InvalidDataException(
                 $"Cabinet descriptor offset {descriptorOffset} lies outside the {header.Length}-byte header volume.");
         }
 
-        var descriptor = header[descriptorOffset..];
+        Span<byte> descriptor = stackalloc byte[0x30];
+        header.Read(descriptorOffset, descriptor);
         var fileTableOffset = (int)BinaryPrimitives.ReadUInt32LittleEndian(descriptor[0x0C..]);
         var directoryCount = (int)BinaryPrimitives.ReadUInt32LittleEndian(descriptor[0x1C..]);
         var fileCount = (int)BinaryPrimitives.ReadUInt32LittleEndian(descriptor[0x28..]);
@@ -47,8 +55,8 @@ public static class Is7CabArchive
                 $"Cabinet descriptor declares {directoryCount} directories and {fileCount} files.");
         }
 
-        var tableBase = descriptorOffset + fileTableOffset;
-        if (!BigEndian.IsRangeWithin(tableBase, (long)directoryCount * 4, header.Length))
+        var tableBase = checked((long)descriptorOffset + fileTableOffset);
+        if (!BigEndian.IsRangeWithin(tableBase, checked((long)directoryCount * 4), header.Length))
         {
             throw new InvalidDataException(
                 $"Directory table of {directoryCount} slots at {tableBase} overruns the " +
@@ -58,12 +66,13 @@ public static class Is7CabArchive
         var directories = new string[directoryCount];
         for (var i = 0; i < directoryCount; i++)
         {
-            var slot = (int)BinaryPrimitives.ReadUInt32LittleEndian(header[(tableBase + i * 4)..]);
-            directories[i] = InstallShieldCabinet.ReadCString(header, tableBase + slot);
+            header.CheckCancellation();
+            var slot = unchecked((int)InstallShieldCabinet.ReadUInt32(header, checked(tableBase + (long)i * 4)));
+            directories[i] = InstallShieldCabinet.ReadCString(header, checked(tableBase + slot));
         }
 
-        var descriptorBase = tableBase + fileTableOffset2;
-        if (!BigEndian.IsRangeWithin(descriptorBase, (long)fileCount * FileDescriptorSize, header.Length))
+        var descriptorBase = checked(tableBase + fileTableOffset2);
+        if (!BigEndian.IsRangeWithin(descriptorBase, checked((long)fileCount * FileDescriptorSize), header.Length))
         {
             throw new InvalidDataException(
                 $"File descriptors for {fileCount} files at {descriptorBase} overrun the " +
@@ -71,18 +80,21 @@ public static class Is7CabArchive
         }
 
         var entries = new List<ArchiveEntry>(fileCount);
+        Span<byte> record = stackalloc byte[FileDescriptorSize];
         for (var i = 0; i < fileCount; i++)
         {
-            var p = descriptorBase + i * FileDescriptorSize;
-            var flags = BinaryPrimitives.ReadUInt16LittleEndian(header[p..]);
-            var expandedSize = BinaryPrimitives.ReadUInt64LittleEndian(header[(p + 0x02)..]);
-            var compressedSize = BinaryPrimitives.ReadUInt64LittleEndian(header[(p + 0x0A)..]);
-            var dataOffset = BinaryPrimitives.ReadUInt64LittleEndian(header[(p + 0x12)..]);
-            var nameOffset = (int)BinaryPrimitives.ReadUInt32LittleEndian(header[(p + 0x3A)..]);
-            int directoryIndex = BinaryPrimitives.ReadUInt16LittleEndian(header[(p + 0x3E)..]);
-            int volume = BinaryPrimitives.ReadUInt16LittleEndian(header[(p + 0x55)..]);
+            header.CheckCancellation();
+            var p = checked(descriptorBase + (long)i * FileDescriptorSize);
+            header.Read(p, record);
+            var flags = BinaryPrimitives.ReadUInt16LittleEndian(record);
+            var expandedSize = BinaryPrimitives.ReadUInt64LittleEndian(record[0x02..]);
+            var compressedSize = BinaryPrimitives.ReadUInt64LittleEndian(record[0x0A..]);
+            var dataOffset = BinaryPrimitives.ReadUInt64LittleEndian(record[0x12..]);
+            var nameOffset = (int)BinaryPrimitives.ReadUInt32LittleEndian(record[0x3A..]);
+            int directoryIndex = BinaryPrimitives.ReadUInt16LittleEndian(record[0x3E..]);
+            int volume = BinaryPrimitives.ReadUInt16LittleEndian(record[0x55..]);
 
-            var name = InstallShieldCabinet.ReadCString(header, tableBase + nameOffset);
+            var name = InstallShieldCabinet.ReadCString(header, checked(tableBase + nameOffset));
 
             if ((flags & InstallShieldCabinet.FlagObfuscated) != 0)
             {
@@ -107,6 +119,7 @@ public static class Is7CabArchive
             });
         }
 
+        header.CheckCancellation();
         return entries;
     }
 }

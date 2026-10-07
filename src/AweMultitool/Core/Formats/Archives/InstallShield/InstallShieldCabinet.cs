@@ -17,7 +17,7 @@ namespace AweMultitool.Core.Formats.Archives.InstallShield;
 ///         out — the payload codec below is shared.
 ///     </para>
 ///     <para>
-///         Open a cabinet with <see cref="Open" />. Each <see cref="OpenEntry(ArchiveEntry, CancellationToken)" /> result owns an independent
+///         Open a cabinet with <see cref="Open(string)" />. Each <see cref="OpenEntry(ArchiveEntry, CancellationToken)" /> result owns an independent
 ///         data-volume handle and remains usable after this catalog is disposed.
 ///     </para>
 /// </remarks>
@@ -89,16 +89,53 @@ public sealed class InstallShieldCabinet : IDisposable
     ///     Opens the cabinet that <paramref name="path" /> belongs to. Either volume may be passed; the
     ///     header is located by stem.
     /// </summary>
-    public static InstallShieldCabinet Open(string path)
+    public static InstallShieldCabinet Open(string path) => Open(path, CancellationToken.None);
+
+    /// <summary>Reads the original header through bounded metadata buffers without materializing the header volume.</summary>
+    /// <param name="path">Either cabinet volume; the existing stem rules locate its header.</param>
+    /// <param name="cancellationToken">Cancels header admission, individual metadata reads and catalog publication.</param>
+    /// <returns>The independent parsed catalog; the header handle closes before return.</returns>
+    /// <remarks>Only metadata strings and descriptors are retained. The source handle denies write/delete sharing
+    /// while parsing, and an extent change fails admission. No browser-specific header limit is added.</remarks>
+    public static InstallShieldCabinet Open(string path, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var headerPath = FindHeaderVolume(path)
                          ?? throw new FileNotFoundException($"No InstallShield .hdr volume found for '{path}'.");
-
-        return OpenHeader(headerPath, File.ReadAllBytes(headerPath));
+        using var header = new FileStream(headerPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        return OpenHeader(headerPath, header, cancellationToken);
     }
 
     /// <summary>Parses one already-read header snapshot, preserving the caller's allocation and content-identity boundary.</summary>
-    internal static InstallShieldCabinet OpenHeader(string headerPath, ReadOnlySpan<byte> header)
+    internal static InstallShieldCabinet OpenHeader(string headerPath, ReadOnlySpan<byte> header) =>
+        OpenHeader(headerPath, new BorrowedBinaryReader(header));
+
+    /// <summary>Parses the remaining borrowed header extent and restores the cursor on every outcome.</summary>
+    /// <param name="headerPath">The unchanged source identity used to locate payload volumes later.</param>
+    /// <param name="header">A readable, seekable header whose owner prevents concurrent mutation.</param>
+    /// <param name="cancellationToken">Cancels before reads, between records and before catalog publication.</param>
+    /// <returns>The parsed catalog without retaining or closing the borrowed stream.</returns>
+    internal static InstallShieldCabinet OpenHeader(string headerPath, Stream header, CancellationToken cancellationToken)
+    {
+        var reader = new BorrowedBinaryReader(header, cancellationToken);
+        var position = header.Position;
+        var length = header.Length;
+        try
+        {
+            var result = OpenHeader(headerPath, reader);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (header.Length != length)
+                throw new IOException("The cabinet header changed length while it was being read; refresh before browsing.");
+            return result;
+        }
+        finally { header.Position = position; }
+    }
+
+    /// <summary>Dispatches span and stream input through the same version-specific metadata parsers.</summary>
+    /// <param name="headerPath">The original identity used by independently opened entry streams.</param>
+    /// <param name="header">The bounded borrowed source and its cancellation lifetime.</param>
+    /// <returns>The completed source-ordered metadata catalog.</returns>
+    private static InstallShieldCabinet OpenHeader(string headerPath, BorrowedBinaryReader header)
     {
         var major = ReadMajorVersion(header);
         var entries = major switch
@@ -110,7 +147,32 @@ public sealed class InstallShieldCabinet : IDisposable
                 $"(versions 5 and 7 are).")
         };
 
+        header.CheckCancellation();
         return new InstallShieldCabinet(major, entries, headerPath);
+    }
+
+    /// <summary>Reads only the original common header before selecting a descriptor layout.</summary>
+    /// <param name="header">The bounded metadata source; no whole-header copy is made.</param>
+    /// <returns>The original nibble- or hundreds-scaled major version.</returns>
+    internal static int ReadMajorVersion(BorrowedBinaryReader header)
+    {
+        header.CheckCancellation();
+        if (header.Length < CommonHeaderSize)
+            throw new InvalidDataException("Not an InstallShield cabinet: missing 'ISc(' signature.");
+        Span<byte> common = stackalloc byte[CommonHeaderSize];
+        header.Read(0, common);
+        return ReadMajorVersion(common);
+    }
+
+    /// <summary>Reads a little-endian table word through a fixed-size borrowed buffer.</summary>
+    /// <param name="header">The header source and original cancellation lifetime.</param>
+    /// <param name="offset">The validated header-relative word position.</param>
+    /// <returns>The original unsigned field bits.</returns>
+    internal static uint ReadUInt32(BorrowedBinaryReader header, long offset)
+    {
+        Span<byte> word = stackalloc byte[4];
+        header.Read(offset, word);
+        return BinaryPrimitives.ReadUInt32LittleEndian(word);
     }
 
     /// <summary>
@@ -214,15 +276,33 @@ public sealed class InstallShieldCabinet : IDisposable
         return output;
     }
 
-    internal static string ReadCString(ReadOnlySpan<byte> data, int offset)
+    internal static string ReadCString(ReadOnlySpan<byte> data, int offset) =>
+        ReadCString(new BorrowedBinaryReader(data), offset);
+
+    /// <summary>Reads one Latin-1 table string with bounded reads, retaining the legacy end-of-header terminator.</summary>
+    /// <param name="data">The borrowed header; metadata text alone is retained.</param>
+    /// <param name="offset">The original header-relative string start.</param>
+    /// <returns>The original bytes decoded up to the first NUL, or the end of the header.</returns>
+    internal static string ReadCString(BorrowedBinaryReader data, long offset)
     {
+        data.CheckCancellation();
         if (offset < 0 || offset >= data.Length)
         {
             throw new InvalidDataException($"String offset {offset} lies outside the header volume.");
         }
 
-        var end = data[offset..].IndexOf((byte)0);
-        var slice = end < 0 ? data[offset..] : data.Slice(offset, end);
-        return Encoding.Latin1.GetString(slice);
+        var text = new StringBuilder();
+        Span<byte> buffer = stackalloc byte[1024];
+        while (offset < data.Length)
+        {
+            var part = buffer[..(int)Math.Min(buffer.Length, data.Length - offset)];
+            data.Read(offset, part);
+            var end = part.IndexOf((byte)0);
+            text.Append(Encoding.Latin1.GetString(end < 0 ? part : part[..end]));
+            if (end >= 0) break;
+            offset = checked(offset + part.Length);
+        }
+        data.CheckCancellation();
+        return text.ToString();
     }
 }

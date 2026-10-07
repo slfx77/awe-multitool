@@ -18,7 +18,7 @@ public static class ArchiveAssetSources
         {
             ".omt" => new OmtAssetSource(path, cancellationToken),
             ".iso" or ".bin" or ".img" or ".cue" => new DiscImageAssetSource(path, cancellationToken),
-            _ => new InstallShieldAssetSource(path)
+            _ => new InstallShieldAssetSource(path, cancellationToken)
         };
     }
 }

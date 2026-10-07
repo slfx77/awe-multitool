@@ -55,7 +55,7 @@ internal sealed class ArchiveExtractionOperation : IExecutableOperation<ArchiveE
     /// <returns>The number of entries committed by the shared sequential runner.</returns>
     private static async Task<int> ExtractCabinetAsync(ArchiveExtractionRequest request, CancellationToken cancellationToken)
     {
-        using var cabinet = InstallShieldCabinet.Open(request.Input);
+        using var cabinet = InstallShieldCabinet.Open(request.Input, cancellationToken);
         request.CatalogOpened?.Invoke(new ArchiveExtractionCatalog(ArchiveExtractionKind.Cabinet,
             cabinet.Entries, cabinet.MajorVersion));
         return await ExtractEntriesAsync(request, request.Output, cabinet.Entries, cabinet.OpenEntry,

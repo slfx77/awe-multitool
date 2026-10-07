@@ -11,7 +11,7 @@ public sealed class InstallShieldAssetSource : IArchiveAssetSource
 {
     /// <summary>Preserves browsing's maximum stored and decoded entry sizes independently of streaming memory use.</summary>
     public const long MaximumEntryBytes = ArchiveCatalogEntry.MaximumEntryBytes;
-    /// <summary>Bounds the header allocation before the native file-table parser is invoked.</summary>
+    /// <summary>Preserves the browsing header extent limit independently of bounded metadata reads.</summary>
     public const long MaximumHeaderBytes = 16L * 1024 * 1024;
     private readonly InstallShieldCabinet _cabinet;
     private readonly SemaphoreSlim _readGate = new(1, 1);
@@ -20,29 +20,44 @@ public sealed class InstallShieldAssetSource : IArchiveAssetSource
     private bool _disposed;
 
     /// <summary>Opens a file-table snapshot; payload volumes are read only when an entry is requested.</summary>
-    public InstallShieldAssetSource(string input)
+    public InstallShieldAssetSource(string input) : this(input, CancellationToken.None) { }
+
+    /// <summary>Hashes and parses one held header stream without retaining its complete encoded bytes.</summary>
+    /// <param name="input">Either original cabinet volume; payloads remain unopened until requested.</param>
+    /// <param name="cancellationToken">Cancels header hashing, metadata parsing and catalog publication.</param>
+    /// <remarks>The same handle denies write/delete sharing during hashing and parsing, with captured extent and
+    /// source stamps checked before publication. This is file-sharing protection, not a filesystem snapshot against
+    /// noncooperating external writers on platforms that do not enforce those sharing modes.</remarks>
+    public InstallShieldAssetSource(string input, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(input);
         var full = Path.GetFullPath(input);
         if (!File.Exists(full)) throw new FileNotFoundException("Archive source is absent.", full);
         HeaderPath = Path.GetFullPath(InstallShieldCabinet.FindHeaderVolume(full)
             ?? throw new NotSupportedException("Explore currently opens InstallShield cabinets with a sibling HDR volume."));
-        var headerInfo = new FileInfo(HeaderPath);
-        if (headerInfo.Length > MaximumHeaderBytes)
+        using var header = new FileStream(HeaderPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var headerLength = header.Length;
+        if (headerLength > MaximumHeaderBytes)
             throw new NotSupportedException("Cabinet header exceeds the 16 MiB browsing limit.");
+        var headerInfo = new FileInfo(HeaderPath);
+        if (headerInfo.Length != headerLength)
+            throw new IOException("The cabinet header changed while it was opened; refresh before browsing.");
         _stamps = new Dictionary<string, (long, DateTime)>(StringComparer.Ordinal)
-            { [HeaderPath] = (headerInfo.Length, headerInfo.LastWriteTimeUtc) };
-        var header = ReadBoundedHeader(HeaderPath);
-        HeaderSha256 = Convert.ToHexStringLower(SHA256.HashData(header));
-        _cabinet = InstallShieldCabinet.OpenHeader(HeaderPath, header);
+            { [HeaderPath] = (headerLength, headerInfo.LastWriteTimeUtc) };
+        HeaderSha256 = ReadHeaderHash(header, headerLength, cancellationToken);
+        _cabinet = InstallShieldCabinet.OpenHeader(HeaderPath, header, cancellationToken);
         try
         {
+            if (header.Length != headerLength)
+                throw new IOException("The cabinet header changed length while it was being read; refresh before browsing.");
             VerifyUnchanged(HeaderPath);
             Id = "installshield:" + new Uri(HeaderPath).AbsoluteUri + "#sha256=" + HeaderSha256;
-            var planned = ArchiveExportPaths.Plan(_cabinet.Entries);
+            var planned = ArchiveExportPaths.Plan(_cabinet.Entries, cancellationToken);
             var catalog = new List<ArchiveCatalogEntry>(_cabinet.Entries.Count);
             for (var index = 0; index < _cabinet.Entries.Count; index++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var descriptor = _cabinet.Entries[index];
                 var identity = "records/" + index.ToString("D8", CultureInfo.InvariantCulture);
                 catalog.Add(new ArchiveCatalogEntry(index, new AssetReference(Id, identity), descriptor,
@@ -50,6 +65,7 @@ public sealed class InstallShieldAssetSource : IArchiveAssetSource
             }
             foreach (var number in _cabinet.Entries.Select(entry => entry.Volume).Distinct())
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var volume = FindVolume(number);
                 if (volume is null) continue;
                 var info = new FileInfo(volume);
@@ -57,6 +73,8 @@ public sealed class InstallShieldAssetSource : IArchiveAssetSource
             }
             Catalog = catalog.AsReadOnly();
             _byIdentity = catalog.ToDictionary(entry => entry.Reference.Path, StringComparer.Ordinal);
+            cancellationToken.ThrowIfCancellationRequested();
+            VerifyUnchanged(HeaderPath);
         }
         catch
         {
@@ -188,15 +206,33 @@ public sealed class InstallShieldAssetSource : IArchiveAssetSource
             throw new IOException("The cabinet source changed after it was opened; refresh it before reading entries.");
     }
 
-    /// <summary>Reads the exact bytes later hashed and parsed, with a fixed allocation even if the file grows concurrently.</summary>
-    private static byte[] ReadBoundedHeader(string path)
+    /// <summary>Hashes the exact held header extent through one fixed buffer and restores its incoming cursor.</summary>
+    /// <param name="stream">The original header handle, held against write/delete sharing until parsing completes.</param>
+    /// <param name="length">The admitted complete extent, already within the existing 16 MiB browser limit.</param>
+    /// <param name="cancellationToken">Cancels before and between bounded reads and before returning the digest.</param>
+    /// <returns>The original lowercase SHA-256 used in source and record identities.</returns>
+    private static string ReadHeaderHash(FileStream stream, long length, CancellationToken cancellationToken)
     {
-        using var stream = File.OpenRead(path);
-        var length = stream.Length;
-        if (length > MaximumHeaderBytes) throw new NotSupportedException("Cabinet header exceeds the 16 MiB browsing limit.");
-        var bytes = new byte[checked((int)length)];
-        stream.ReadExactly(bytes);
-        if (stream.ReadByte() != -1) throw new IOException("The cabinet header grew while it was being read; refresh before browsing.");
-        return bytes;
+        var position = stream.Position;
+        try
+        {
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            var buffer = new byte[64 * 1024];
+            var remaining = length;
+            while (remaining > 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var read = stream.Read(buffer.AsSpan(0, (int)Math.Min(buffer.Length, remaining)));
+                if (read == 0) throw new EndOfStreamException("The cabinet header ended before its captured extent.");
+                hash.AppendData(buffer, 0, read);
+                remaining -= read;
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            if (stream.ReadByte() != -1 || stream.Length != length)
+                throw new IOException("The cabinet header grew while it was being read; refresh before browsing.");
+            cancellationToken.ThrowIfCancellationRequested();
+            return Convert.ToHexStringLower(hash.GetHashAndReset());
+        }
+        finally { stream.Position = position; }
     }
 }

@@ -17,7 +17,7 @@ public sealed class InstallShieldEntryStreamTests
         var first = Payload(130000, 7);
         var second = Payload(90000, 13);
         using var fixture = new CabinetFixture(("same", first, true), ("same", second, false));
-        using var cabinet = InstallShieldCabinet.Open(fixture.Header);
+        using var cabinet = InstallShieldCabinet.Open(fixture.Header, TestContext.Current.CancellationToken);
         Assert.Equal(first, cabinet.ReadEntry(cabinet.Entries[0]));
         await using var left = cabinet.OpenEntry(cabinet.Entries[0], TestContext.Current.CancellationToken);
         await using var right = cabinet.OpenEntry(cabinet.Entries[1], TestContext.Current.CancellationToken);
@@ -130,7 +130,7 @@ public sealed class InstallShieldEntryStreamTests
     public async Task CancellationStopsAlreadyOpenedEntries(bool compressed)
     {
         using var fixture = new CabinetFixture(("cancel", Payload(1000, 3), compressed));
-        using var cabinet = InstallShieldCabinet.Open(fixture.Header);
+        using var cabinet = InstallShieldCabinet.Open(fixture.Header, TestContext.Current.CancellationToken);
         using var canceled = new CancellationTokenSource();
         await using var entry = cabinet.OpenEntry(cabinet.Entries[0], canceled.Token);
         Assert.NotEqual(-1, entry.ReadByte());
@@ -148,7 +148,7 @@ public sealed class InstallShieldEntryStreamTests
     public void CrossVolumeAndNegativeDescriptorsAreRejectedAtAdmission()
     {
         using var fixture = new CabinetFixture(("range", [1, 2], false));
-        using var cabinet = InstallShieldCabinet.Open(fixture.Header);
+        using var cabinet = InstallShieldCabinet.Open(fixture.Header, TestContext.Current.CancellationToken);
         Assert.Throws<NotSupportedException>(() => cabinet.OpenEntry(new ArchiveEntry { Name = "range", Size = 3 },
             TestContext.Current.CancellationToken));
         Assert.Throws<InvalidDataException>(() => cabinet.OpenEntry(new ArchiveEntry { Name = "range", Size = -1 },

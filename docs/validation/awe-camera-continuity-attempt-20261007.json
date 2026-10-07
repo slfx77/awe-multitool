@@ -1,0 +1,76 @@
+{
+  "schema": "awe-camera-continuity-attempt-v1",
+  "recordedUtc": "2026-10-07T18:57:38.9465730Z",
+  "applicationCommit": "d2933f676b24bd912e703b9281150e091423f830",
+  "sharedPin": "6771da4c12c83ec1a0b5375d4d264961b39cb8ea",
+  "payloadCorrespondence": "Five DLL hashes match docs/validation/awe-independent-native-timeline-20261007.json; all three runs use the same payload. No application source or pin changes.",
+  "status": "Incomplete: all three runs stop in automation setup before camera assertions.",
+  "runs": [
+    {
+      "run": "gui1",
+      "result": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-camera-continuity-20261007\\gui1\\result.json",
+      "sha256": "F1D2328FC29B6161C9A65331FC451D569A14A8B7E668729106038EE016B47CA8",
+      "completedChecks": 0,
+      "failure": "Distinct visible Settings.Language.en-US controls.",
+      "cleanupFailures": [
+        "Language restore: Distinct visible Settings.Language.en-US controls."
+      ],
+      "normalCloseRequested": true,
+      "exitCode": 0,
+      "originalLanguage": "Settings.Language.en-US",
+      "retainedCleanupFailures": [
+        0
+      ],
+      "droppedEvents": 0
+    },
+    {
+      "run": "gui2",
+      "result": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-camera-continuity-20261007\\gui2\\result.json",
+      "sha256": "C1674D79317E20F61EA0BF6E75F1241A739B4454BF3B192788EFD01CCF2600C3",
+      "completedChecks": 0,
+      "failure": "Ambiguous visible Settings.Language.en-US hosts.",
+      "cleanupFailures": [
+        "Language restore: Ambiguous visible Settings.Language.en-US hosts."
+      ],
+      "normalCloseRequested": true,
+      "exitCode": 0,
+      "originalLanguage": "Settings.Language.en-US",
+      "retainedCleanupFailures": [
+        0
+      ],
+      "droppedEvents": 0
+    },
+    {
+      "run": "gui3",
+      "result": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-camera-continuity-20261007\\gui3\\result.json",
+      "sha256": "B53FE8AF9D25DB360F8435516F5C1E96A4ECFC541BC4692C1C9A23155517BC41",
+      "completedChecks": 0,
+      "failure": "{\"error\":{\"code\":\"element_not_found\",\"message\":\"No element found matching \\u0027Explore.maps.Levels\\u0027\",\"selector\":\"Explore.maps.Levels\"}}\r\n",
+      "cleanupFailures": [
+        "Language restore: {\"error\":{\"code\":\"element_not_found\",\"message\":\"No element found matching \\u0027Explore.maps.Levels\\u0027\",\"selector\":\"Explore.maps.Levels\"}}\r\n"
+      ],
+      "normalCloseRequested": true,
+      "exitCode": 0,
+      "originalLanguage": "Settings.Language.en-US",
+      "retainedCleanupFailures": [
+        0
+      ],
+      "droppedEvents": 0
+    }
+  ],
+  "visual": "Manually inspected gui1/failure.png, gui2/failure.png and gui3/initial.png; client area is black. gui2/gui3 use --capture-screen. Cause is unverified; no visual acceptance.",
+  "scope": "No camera mode, named-view, panel, localization-retention or collision acceptance. AWE launched, reported a presented native frame and disposed normally each time; these do not establish visible rendering.",
+  "language": "Original en-US selected and confirmed in gui3; cleanup failure there is subsequent Levels navigation lookup, not language selection. Earlier attempts failed before language mutation.",
+  "runtimeReview": "Existing AWE SceneWalkBody uses ResolveVisualWalls=true; no duplicate wall adapter added. Phong/Blinn-Phong admission remains closed until source-specific material interpretation is verified.",
+  "sharedQuality": {
+    "commit": "441f6950",
+    "path": "src/Slfx77.Multitool.WinUI/Browsing/ThumbnailCacheControl.cs",
+    "change": "Field-scoped S2930 explanation for cancellation source drained and disposed through existing retirement.",
+    "behaviorChanged": false,
+    "build": "Full Release global x64 Shared WinUI, 546 warnings / 0 errors, 96.44 seconds",
+    "log": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-camera-continuity-20261007\\shared-winui-build1.log",
+    "newTests": "None: behavior-neutral annotation; existing disposal checks and caller ownership reviewed."
+  },
+  "storageBytes": 349912.0,
+  "next": "Repair navigation automation from actual live tree and diagnose black client rendering/capture before fresh bounded GUI acceptance. Preserve earlier failures; do not re-run unchanged suite."
+}

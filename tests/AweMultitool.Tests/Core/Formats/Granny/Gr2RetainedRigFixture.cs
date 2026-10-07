@@ -23,10 +23,13 @@ internal static class Gr2RetainedRigFixture
     /// <param name="narrowDomain">Whether a varying original channel fails to cover the complete clip.</param>
     /// <param name="accumulationFlags">The unchanged first group's controller flags.</param>
     /// <param name="missingGroupFrame">Whether the first track lacks its original group placement.</param>
+    /// <param name="rootMotion">Optional original motion metadata for the first source group.</param>
+    /// <param name="firstDuration">The first clip's authored interval, including explicit invalid admission controls.</param>
     /// <returns>Owned compatibility data and separate original records, without game corpus bytes.</returns>
     internal static Gr2PreparedModel Create(bool duplicateBinding = false, bool differentPlacement = false,
         bool invalidInverse = false, bool rawPlacementMismatch = false, bool narrowDomain = false,
-        int accumulationFlags = 2, bool missingGroupFrame = false)
+        int accumulationFlags = 2, bool missingGroupFrame = false,
+        Gr2RootMotionMetadata? rootMotion = null, float firstDuration = 1)
     {
         var negativeZero = BitConverter.Int32BitsToSingle(int.MinValue);
         var childBind = new SceneGrannySrt(new Vector3(2, 3, 4), new Quaternion(negativeZero, 0, 0, .95f),
@@ -66,8 +69,8 @@ internal static class Gr2RetainedRigFixture
             new(4, "fixture-animation.gr2", "same-name", 2, .125f,
                 [new Gr2RetainedTrack(1, 0, 0, "skeleton", "source-parent", Placement, moving, null, placementFrame)],
                 [new Gr2RetainedGroup(0, 2)]),
-            new(2, "fixture-animation.gr2", "same-name", 1, .25f, firstTracks,
-                [new Gr2RetainedGroup(0, accumulationFlags)])
+            new(2, "fixture-animation.gr2", "same-name", firstDuration, .25f, firstTracks,
+                [new Gr2RetainedGroup(0, accumulationFlags) { RootMotion = rootMotion }])
         ];
         var retained = new Gr2RetainedRig(3, "skeleton", 0, 6, Placement, SceneGranny2Precision.Pc24,
             bones, clips, placementFrame);

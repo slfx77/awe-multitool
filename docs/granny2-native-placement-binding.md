@@ -8,11 +8,23 @@ frames, authored inverse binds, clip ordinals and raw curves are retained.
 
 `Gr2AnimationReader` now preserves the exact `AccumulationFlags` field. Every
 matching source group is retained, including groups with no bound tracks.
-Native admission accepts the qualified mode-zero values `0` and `2`; other
-values report the original group ordinal and hexadecimal flags. Root-motion
-extraction, other accumulation modes and unknown flags are not silently treated
-as ordinary playback. The existing explicitly limited compatibility preview
-remains available. Native appearance cache keys use the v6 rigid-palette profile.
+Native admission accepts the qualified mode-zero values `0` and `2`. Mode-one
+values `1` and `3` also use the original local curves when all three retained
+loop-translation components have positive-zero bits, the periodic/root references
+are known null, and the original duration is finite and positive. Missing metadata
+does not imply zero. Other cases report the original group ordinal and hexadecimal
+flags. Native appearance cache keys use the v8 zero-root-motion profile.
+
+This extends the existing explicitly selected Granny 2.4.0.10 preparation policy:
+unit weight and speed, finite clocks in the noncycling clip interval, fixed outer
+placement. It does not infer the game's runtime from its filename or claim its
+controller selection. Periodic movement, nonzero loop vectors, root extraction,
+controller blending, cycling and repeated `UpdateModelMatrix` behavior remain
+unsupported. Admitted mode-one clips declare this policy in their metadata.
+
+The reader retains exact loop floats and original referenced addresses without
+dereferencing motion records. A dormant pointer that cannot be resolved keeps
+motion metadata unknown while preserving the existing compatibility reader.
 
 Raw placement presence remains required for bound tracks. An unbound group
 contributes no local track; native mode zero finalizes untouched bones from their

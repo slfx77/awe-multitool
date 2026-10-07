@@ -12,6 +12,9 @@ internal sealed record Gr2AnimationTrackGroup(
     /// <summary>Original signed accumulation flags, retained without masking or inferring a playback mode.</summary>
     internal int AccumulationFlags { get; init; }
 
+    /// <summary>Original root-motion fields; null means unknown, not a known zero displacement or null pointer.</summary>
+    internal Gr2RootMotionMetadata? RootMotion { get; init; }
+
     /// <summary>Original placement values before normalization or flag-based identity substitution.</summary>
     internal SceneGranny2Frame? RawInitialPlacement { get; init; }
 

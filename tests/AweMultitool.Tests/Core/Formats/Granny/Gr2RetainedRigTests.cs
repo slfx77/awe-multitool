@@ -195,6 +195,46 @@ public sealed class Gr2RetainedRigTests
         }
     }
 
+    /// <summary>Matching empty groups retain original metadata and unknown state independently of track binding and source names.</summary>
+    [Fact]
+    public void EmptyGroupsRetainRootMotionMetadataWithoutInventingKnownZero()
+    {
+        var model = Gr2BindShearFixture.Create(skinned: true, Matrix4x4.Identity);
+        var raw = new Gr2RootMotionMetadata(new Vector3(BitConverter.Int32BitsToSingle(int.MinValue), -7.5f,
+            BitConverter.Int32BitsToSingle(0x7fc12345)), new Gr2Address(2, 84), true, new Gr2Address(3, 108));
+        var knownZero = new Gr2RootMotionMetadata(Vector3.Zero, null, false, null);
+        var unknownGroup = new Gr2AnimationTrackGroup("Bone_00", Matrix4x4.Identity, []);
+        Gr2AnimationClip[] sources =
+        [
+            new("exact-source.gr2: clip[0]", "empty", 2, .25f,
+            [
+                new Gr2AnimationTrackGroup("other-skeleton", Matrix4x4.Identity, []) { RootMotion = knownZero },
+                new Gr2AnimationTrackGroup("Bone_00", Matrix4x4.Identity, []) { RootMotion = raw },
+                new Gr2AnimationTrackGroup("Bone_00", Matrix4x4.Identity, []) { RootMotion = knownZero },
+                unknownGroup
+            ])
+        ];
+
+        var parts = Assert.IsType<Gr2PreparedModel>(Gr2ModelBuilder.PrepareModel(model, "retained",
+            sourceAnimations: sources, cancellationToken: TestContext.Current.CancellationToken));
+        var clip = Assert.Single(Assert.Single(parts.RetainedRigs).Clips);
+
+        Assert.Equal(sources[0].Source, clip.Source);
+        Assert.Equal(sources[0].Name, clip.Name);
+        Assert.Equal(0, clip.SourceClipIndex);
+        Assert.Empty(clip.Tracks);
+        Assert.Equal(3, clip.Groups.Count);
+        Assert.Equal(1, clip.Groups[0].SourceGroupIndex);
+        Assert.Same(raw, clip.Groups[0].RootMotion);
+        Assert.Equal(int.MinValue, BitConverter.SingleToInt32Bits(clip.Groups[0].RootMotion!.LoopTranslation.X));
+        Assert.Equal(0x7fc12345, BitConverter.SingleToInt32Bits(clip.Groups[0].RootMotion!.LoopTranslation.Z));
+        Assert.Equal(2, clip.Groups[1].SourceGroupIndex);
+        Assert.Same(knownZero, clip.Groups[1].RootMotion);
+        Assert.Equal(3, clip.Groups[2].SourceGroupIndex);
+        Assert.Null(unknownGroup.RootMotion);
+        Assert.Null(clip.Groups[2].RootMotion);
+    }
+
     /// <summary>Retained collection ownership does not depend on caller arrays after preparation returns.</summary>
     [Fact]
     public void RetainedCollectionsOwnTheirSourceOrder()

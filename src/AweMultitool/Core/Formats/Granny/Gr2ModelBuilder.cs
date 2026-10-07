@@ -389,7 +389,7 @@ public static class Gr2ModelBuilder
                 context.CancellationToken.ThrowIfCancellationRequested();
                 var group = source.TrackGroups[groupIndex];
                 if (!StringComparer.Ordinal.Equals(group.Name, skeleton.Name)) continue;
-                groups.Add(new Gr2RetainedGroup(groupIndex, group.AccumulationFlags));
+                groups.Add(new Gr2RetainedGroup(groupIndex, group.AccumulationFlags) { RootMotion = group.RootMotion });
                 for (var trackIndex = 0; trackIndex < group.TransformTracks.Count; trackIndex++)
                 {
                     context.CancellationToken.ThrowIfCancellationRequested();

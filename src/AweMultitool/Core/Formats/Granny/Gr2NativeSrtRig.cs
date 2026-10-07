@@ -222,20 +222,23 @@ internal static class Gr2NativeSrtRig
             }
             var clock = tracks.Count == 0
                 ? new SceneAnimationClock(1, 0, 0, first.Duration, SceneAnimationCycle.Clamp) : null;
+            var metadata = new JsonObject
+            {
+                ["aweGr2SourceClip"] = group.Key,
+                ["source"] = first.Source,
+                ["timeStep"] = first.TimeStep,
+                ["sampling"] = "single-unit-noncycling"
+            };
+            if (group.Any(static entry => entry.Clip.Groups.Any(static source => source.AccumulationFlags is 1 or 3)))
+                metadata["aweGr2ControllerPolicy"] = "granny-2.4.0.10-mode1-zero-loop-fixed-placement";
             result.Add(new SceneAnimation(first.Name ?? $"animation_{group.Key}", [],
-                extrasJson: SceneJson.Serialize(new JsonObject
-                {
-                    ["aweGr2SourceClip"] = group.Key,
-                    ["source"] = first.Source,
-                    ["timeStep"] = first.TimeStep,
-                    ["sampling"] = "single-unit-noncycling"
-                }),
+                extrasJson: SceneJson.Serialize(metadata),
                 matrixTracks: tracks, durationSeconds: first.Duration, clock: clock));
         }
         return result;
     }
 
-    /// <summary>Admits the qualified nonaccumulating controller policy independently of placement or track coverage.</summary>
+    /// <summary>Admits mode zero and mode one with known zero root displacement under the prepared controller policy.</summary>
     /// <param name="clip">Original matched groups, including groups with no bound track.</param>
     /// <param name="token">Cancellation while checking each source group.</param>
     /// <returns>The exact original group ordinals admitted for this clip.</returns>
@@ -249,13 +252,27 @@ internal static class Gr2NativeSrtRig
             if (group.SourceGroupIndex < 0 || !groups.Add(group.SourceGroupIndex))
                 throw new NotSupportedException("Granny 2 source group controller identity is invalid or duplicated.");
             // In the qualified 2.4.0.10 default controller, masks 0x1 and 0x4 select separate accumulation modes.
-            // Retain the original value; only qualified mode-zero flags 0 and 2 are admitted here.
-            if (group.AccumulationFlags is not (0 or 2))
+            // Mode one keeps local T/Q/S, and a known positive-zero loop has no displacement in the
+            // existing unit-weight, finite, noncycling interval. Outer placement remains independent.
+            if (group.AccumulationFlags is not (0 or 2) && !HasZeroRootMotion(group, clip.Duration))
                 throw new NotSupportedException($"Granny 2 group {group.SourceGroupIndex} accumulation flags " +
                     $"0x{unchecked((uint)group.AccumulationFlags):X8} require qualified root-motion handling.");
         }
         return groups;
     }
+
+    /// <summary>Recognizes mode one's zero contribution without inferring missing metadata or supporting root extraction.</summary>
+    /// <param name="group">Original flags and owned source motion fields; null metadata remains unqualified.</param>
+    /// <param name="duration">The original finite positive interval used by the unit, noncycling sampler.</param>
+    /// <returns>Whether the declared 2.4.0.10 controller leaves the independent outer placement fixed.</returns>
+    /// <remarks>This is the prepared SDK policy, not an assertion about a game's controller choices or repeated
+    /// UpdateModelMatrix calls. Periodic motion, negative zero, unknown flags and nonzero loops remain unsupported.</remarks>
+    private static bool HasZeroRootMotion(Gr2RetainedGroup group, float duration) =>
+        group.AccumulationFlags is 1 or 3 && float.IsFinite(duration) && duration > 0 &&
+        group.RootMotion is { PeriodicLoop: null, HasRootMotionMember: true, RootMotion: null } motion &&
+        BitConverter.SingleToInt32Bits(motion.LoopTranslation.X) == 0 &&
+        BitConverter.SingleToInt32Bits(motion.LoopTranslation.Y) == 0 &&
+        BitConverter.SingleToInt32Bits(motion.LoopTranslation.Z) == 0;
 
     /// <summary>Admits the entire advertised playback interval only when every varying original curve covers it.</summary>
     /// <param name="source">The already bounded raw track.</param>

@@ -104,9 +104,32 @@ internal static class Gr2AnimationReader
                 (track, index) => ReadTransformTrack(track, index, groupPath)))
         {
             AccumulationFlags = value["AccumulationFlags"].ReadInt32(),
+            RootMotion = ReadRootMotionMetadata(value),
             RawInitialPlacement = rawPlacement,
             RawInitialPlacementLimitation = rawLimitation
         };
+    }
+
+    /// <summary>Copies stored loop fields without dereferencing optional records or tightening compatibility admission.</summary>
+    /// <param name="value">A group whose complete reflected schema has already been recognized.</param>
+    /// <returns>Original scalar and pointer metadata, or unknown when a previously ignored pointer has no relocation.</returns>
+    private static Gr2RootMotionMetadata? ReadRootMotionMetadata(Gr2Object value)
+    {
+        var translation = value["LoopTranslation"];
+        var loopTranslation = new Vector3(translation.ReadSingle(0), translation.ReadSingle(1), translation.ReadSingle(2));
+        var rootMotion = FindMember(value, "RootMotion");
+        try
+        {
+            return new Gr2RootMotionMetadata(loopTranslation,
+                value.Tree.File.ReadPointer(value["PeriodicLoop"].Address), rootMotion is not null,
+                rootMotion is null ? null : value.Tree.File.ReadPointer(rootMotion.Address));
+        }
+        catch (InvalidDataException)
+        {
+            // These pointer slots were not needed by compatibility decoding. A stale native value
+            // must remain unknown metadata rather than rejecting that path or inventing a null pointer.
+            return null;
+        }
     }
 
     /// <summary>Preserves the compatibility placement and separately retains original native components when qualified.</summary>

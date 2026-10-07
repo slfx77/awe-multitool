@@ -73,6 +73,66 @@ public sealed class Gr2AnimationReaderTests
         Assert.Equal(Orientation, orientation);
     }
 
+    /// <summary>Original loop scalar bits and optional pointer identities survive without reading the pointed records.</summary>
+    /// <param name="hasRootMotionMember">Whether the recognized schema carries an explicit RootMotion slot.</param>
+    /// <param name="referencesPresent">Whether pointer slots relocate to deliberately unreadable record extents.</param>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void ReaderRetainsRawRootMotionMetadata(bool hasRootMotionMember, bool referencesPresent)
+    {
+        var loop = new Vector3(BitConverter.Int32BitsToSingle(int.MinValue), -13.25f,
+            BitConverter.Int32BitsToSingle(0x7fc12345));
+        var baseline = Assert.Single(Gr2AnimationReader.Read(AnimationTree(false,
+            activeInitialPlacement: hasRootMotionMember, hasRootMotionMember: hasRootMotionMember)));
+        var clip = Assert.Single(Gr2AnimationReader.Read(AnimationTree(false,
+            activeInitialPlacement: hasRootMotionMember, hasRootMotionMember: hasRootMotionMember,
+            loopTranslation: loop, rootMotionReferences: referencesPresent)));
+        var group = Assert.Single(clip.TrackGroups);
+        var metadata = Assert.IsType<Gr2RootMotionMetadata>(group.RootMotion);
+
+        Assert.Equal(int.MinValue, BitConverter.SingleToInt32Bits(metadata.LoopTranslation.X));
+        Assert.Equal(BitConverter.SingleToInt32Bits(loop.Y), BitConverter.SingleToInt32Bits(metadata.LoopTranslation.Y));
+        Assert.Equal(0x7fc12345, BitConverter.SingleToInt32Bits(metadata.LoopTranslation.Z));
+        Assert.Equal(hasRootMotionMember, metadata.HasRootMotionMember);
+        Assert.Equal(referencesPresent ? new Gr2Address(0, 4095) : (Gr2Address?)null, metadata.PeriodicLoop);
+        Assert.Equal(referencesPresent && hasRootMotionMember ? new Gr2Address(0, 4094) : (Gr2Address?)null,
+            metadata.RootMotion);
+        Assert.Equal(baseline.Source, clip.Source);
+        Assert.Equal(baseline.Duration, clip.Duration);
+        var baselineGroup = Assert.Single(baseline.TrackGroups);
+        var baselineMetadata = Assert.IsType<Gr2RootMotionMetadata>(baselineGroup.RootMotion);
+        Assert.Equal(0, BitConverter.SingleToInt32Bits(baselineMetadata.LoopTranslation.X));
+        Assert.Null(baselineMetadata.PeriodicLoop);
+        Assert.Null(baselineMetadata.RootMotion);
+        Assert.Equal(baselineGroup.InitialPlacement, group.InitialPlacement);
+        Assert.Equal(baselineGroup.RawInitialPlacement, group.RawInitialPlacement);
+        var track = Assert.Single(group.TransformTracks);
+        var position = new float[3];
+        Assert.True(track.PositionCurve.TryEvaluate(1, position));
+        Assert.Equal(Position, position);
+    }
+
+    /// <summary>Previously ignored unrelocated pointer values remain unknown without rejecting legacy animation decoding.</summary>
+    /// <param name="rootMotion">Whether the malformed slot belongs to RootMotion instead of PeriodicLoop.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UnrelocatedRootMotionPointerPreservesCompatibility(bool rootMotion)
+    {
+        var tree = AnimationTree(false, activeInitialPlacement: true, hasRootMotionMember: true,
+            malformedMotionPointer: rootMotion ? "RootMotion" : "PeriodicLoop");
+        var group = Assert.Single(Assert.Single(Gr2AnimationReader.Read(tree)).TrackGroups);
+
+        Assert.Null(group.RootMotion);
+        Assert.NotNull(group.RawInitialPlacement);
+        var orientation = new float[4];
+        Assert.True(Assert.Single(group.TransformTracks).OrientationCurve.TryEvaluate(1, orientation));
+        Assert.Equal(Orientation, orientation);
+    }
+
     [Fact]
     public void ReaderComposesActiveTrackGroupInitialPlacement()
     {
@@ -159,6 +219,21 @@ public sealed class Gr2AnimationReaderTests
         Assert.Contains("pointer slot", error.Message);
     }
 
+    /// <summary>Authors bounded reflected animation bytes with independent curve, placement and optional root-motion fields.</summary>
+    /// <param name="oversampling">Whether the recognized clip includes its oversampling member.</param>
+    /// <param name="duration">The exact source duration.</param>
+    /// <param name="transformTracksName">The authored group track-array member name.</param>
+    /// <param name="positionCurveName">The authored track position member name.</param>
+    /// <param name="activeInitialPlacement">Whether to include an active placement transform.</param>
+    /// <param name="nonFiniteInitialPlacement">Whether that active transform contains a malformed translation.</param>
+    /// <param name="relocateGroupArray">Whether the nonempty group pointer array has a valid relocation.</param>
+    /// <param name="relocateGroupEntry">Whether its group element has a valid relocation.</param>
+    /// <param name="accumulationFlags">The unchanged source accumulation bits.</param>
+    /// <param name="hasRootMotionMember">Whether the placement-bearing group includes the optional root-motion pointer.</param>
+    /// <param name="loopTranslation">The exact three stored loop scalars.</param>
+    /// <param name="rootMotionReferences">Whether optional pointers target valid addresses with insufficient record extent.</param>
+    /// <param name="malformedMotionPointer">An optional pointer field to leave nonzero without relocation.</param>
+    /// <returns>The ordinary parsed type tree over the authored source bytes.</returns>
     private static Gr2TypeTree AnimationTree(
         bool oversampling,
         float duration = 2f,
@@ -168,14 +243,18 @@ public sealed class Gr2AnimationReaderTests
         bool nonFiniteInitialPlacement = false,
         bool relocateGroupArray = true,
         bool relocateGroupEntry = true,
-        int accumulationFlags = 0)
+        int accumulationFlags = 0,
+        bool hasRootMotionMember = false,
+        Vector3 loopTranslation = default,
+        bool rootMotionReferences = false,
+        string? malformedMotionPointer = null)
     {
         const int rootType = 0;
         const int animationType = 64;
         const int groupType = 256;
-        const int trackType = 576;
-        const int curveType = 736;
-        const int realType = 864;
+        const int trackType = 608;
+        const int curveType = 768;
+        const int realType = 896;
         const int rootObject = 1024;
         const int animationPointers = 1040;
         const int animationObject = 1056;
@@ -242,22 +321,28 @@ public sealed class Gr2AnimationReaderTests
             Gr2MemberType.Reference,
             "PeriodicLoop",
             realType);
-        WriteTypeMember(groupTailType + 96, Gr2MemberType.VariantReference, "ExtendedData");
-        EndType(groupTailType + 128);
+        var extendedType = groupTailType + 96;
+        if (hasRootMotionMember)
+        {
+            WriteTypeMember(extendedType, Gr2MemberType.Reference, "RootMotion", realType);
+            extendedType += 32;
+        }
+        WriteTypeMember(extendedType, Gr2MemberType.VariantReference, "ExtendedData");
+        EndType(extendedType + 32);
 
-        WriteTypeMember(576, Gr2MemberType.String, "Name");
-        WriteTypeMember(608, Gr2MemberType.Inline, positionCurveName, curveType);
-        WriteTypeMember(640, Gr2MemberType.Inline, "OrientationCurve", curveType);
-        WriteTypeMember(672, Gr2MemberType.Inline, "ScaleShearCurve", curveType);
-        EndType(704);
+        WriteTypeMember(trackType, Gr2MemberType.String, "Name");
+        WriteTypeMember(trackType + 32, Gr2MemberType.Inline, positionCurveName, curveType);
+        WriteTypeMember(trackType + 64, Gr2MemberType.Inline, "OrientationCurve", curveType);
+        WriteTypeMember(trackType + 96, Gr2MemberType.Inline, "ScaleShearCurve", curveType);
+        EndType(trackType + 128);
 
-        WriteTypeMember(736, Gr2MemberType.Int32, "Degree");
-        WriteTypeMember(768, Gr2MemberType.ReferenceToArray, "Knots", realType);
-        WriteTypeMember(800, Gr2MemberType.ReferenceToArray, "Controls", realType);
-        EndType(832);
+        WriteTypeMember(curveType, Gr2MemberType.Int32, "Degree");
+        WriteTypeMember(curveType + 32, Gr2MemberType.ReferenceToArray, "Knots", realType);
+        WriteTypeMember(curveType + 64, Gr2MemberType.ReferenceToArray, "Controls", realType);
+        EndType(curveType + 96);
 
-        WriteTypeMember(864, Gr2MemberType.Real32, "Real32");
-        EndType(896);
+        WriteTypeMember(realType, Gr2MemberType.Real32, "Real32");
+        EndType(realType + 32);
 
         Write(data, rootObject, 1);
         Relocate(rootObject + 4, animationPointers);
@@ -295,7 +380,18 @@ public sealed class Gr2AnimationReaderTests
         {
             WriteTransform(groupObject + 28, nonFiniteInitialPlacement);
         }
-        Write(data, groupObject + (activeInitialPlacement ? 96 : 28), unchecked((uint)accumulationFlags));
+        var groupTail = groupObject + (activeInitialPlacement ? 96 : 28);
+        Write(data, groupTail, unchecked((uint)accumulationFlags));
+        WriteSingle(data, groupTail + 4, loopTranslation.X);
+        WriteSingle(data, groupTail + 8, loopTranslation.Y);
+        WriteSingle(data, groupTail + 12, loopTranslation.Z);
+        if (rootMotionReferences)
+        {
+            Relocate(groupTail + 16, data.Length - 1);
+            if (hasRootMotionMember) Relocate(groupTail + 20, data.Length - 2);
+        }
+        if (malformedMotionPointer is not null)
+            Write(data, groupTail + (malformedMotionPointer == "RootMotion" ? 20 : 16), 0xbaadf00d);
 
         Relocate(trackObject, WriteObjectString("Bone"));
         WriteCurve(trackObject + 4, 0, positionKnots, positionControls, Position);

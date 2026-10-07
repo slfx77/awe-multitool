@@ -1,0 +1,83 @@
+{
+  "date": "2026-10-07",
+  "commit": "0d1cfc7997107ee95f5cb92e42ec321bb838e1ac",
+  "sharedWorking": "9bfc195d38c50d34e7620caeabaa92b2c76be4f2",
+  "sharedAccepted": "703e34e6089a500eb846f3cd637383177f502b30",
+  "evidenceRoot": "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-recovery-shape-20261007",
+  "repair": "Directory CLI recovery now reserves all captured flat stems before suffixing case-insensitive collisions. Same-offset recovered assets from distinct containers cannot overwrite one another. GUI reuses the reservation routine and retains relative sanitized layout.",
+  "compatibility": "Unique flat paths, source/report order, kind/duplicate/silence filters, exit codes, item-failure recovery and one-container-at-a-time ownership remain. Empty/invalid source stems remain reserved. Existing matching output files retain overwrite semantics; this is an in-invocation collision repair, not a new no-overwrite policy.",
+  "tests": {
+    "passed": 37,
+    "failed": 0,
+    "skipped": 0,
+    "filters": [
+      "*CarveCommandStreamTests",
+      "*CarveExportDestinationsTests",
+      "*CarvedAssetExportOperationTests",
+      "*CarveScanOperationTests"
+    ],
+    "covered": [
+      "Duplicate and case-only source stems preserve distinct WAVE bytes at identical offsets.",
+      "Natural bank~2 remains reserved; duplicate bank receives bank~3.",
+      "List-only creates no output; existing pre-cancellation, failure counts/order, unique paths and GUI relative destinations pass."
+    ],
+    "payload": [
+      {
+        "file": "AweMultitool.Tests.dll",
+        "sha256": "0E3EE6BB5264B11D7AFD2C372E74AB2614FDF4BE1833AAA28A77D099A2F2271F"
+      },
+      {
+        "file": "AweMultitool.dll",
+        "sha256": "E00BE3C2695850C939B633A918925FE12BF38D4953AB5EFD823C768BA79F0DDF"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "sha256": "C6F2ECB10469AD0A8A0F7F75DE48081473A678BCBCA9AAD48D820A1018F1930A"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "sha256": "79DEDB2747E359FA81CB442DE81CB8C1D339C2867C5C8E12E909B79995251F84"
+      }
+    ]
+  },
+  "builds": [
+    {
+      "log": "carve-collision-portable-build1.log",
+      "errors": 0,
+      "warnings": 1,
+      "target": "Portable tests Full Release",
+      "seconds": 115.73
+    },
+    {
+      "log": "carve-collision-portable-build2.log",
+      "errors": 0,
+      "warnings": 0,
+      "target": "Portable tests Full Release final",
+      "seconds": 49.65
+    }
+  ],
+  "initialFinding": "CA1859 requested a concrete string array for the private reservation helper. Both callers already provide arrays; changed the parameter and Length access without suppression. Both test runs passed37/37.",
+  "boundary": "No GUI/API-specific code changed. No additional GUI launch or Windows rebuild for this CLI slice; the preceding portrait/status Windows build is recorded separately at eb56af4. No new platform/publish or full-program acceptance.",
+  "artifacts": [
+    {
+      "path": "carve-collision-portable-build1.log",
+      "sha256": "27CF63E03A1C2CFCB4E3EE9A4FC3D297E8B625B404FC9B366A185A55CACED2AD"
+    },
+    {
+      "path": "carve-collision-portable-build2.log",
+      "sha256": "580ACF70B0424F4A2ED7AFB49F80BC797E33E15B428011B6D22BA18199A0966A"
+    },
+    {
+      "path": "carve-collision-tests1/tests.xml",
+      "sha256": "CD7BFA69A86B60CC168F05AC4D06AA34DFE77D590E97FAD9807D70C3E2A74DC6"
+    },
+    {
+      "path": "carve-collision-tests2/tests.xml",
+      "sha256": "06854F248EAD2231EC7D382E2B36FBB3938EE58262EAD5F24450989EE169DB51"
+    },
+    {
+      "path": "carve-collision-tests2/run.json",
+      "sha256": "834C231D427376502644B936EDF549F90358D8B0683E34CF83AFA1FF26271A17"
+    }
+  ]
+}

@@ -1,0 +1,226 @@
+{
+  "schema": "consumer-comparison-v1",
+  "date": "2026-10-06",
+  "applicationHead": "b10d0612a95272dcda3556151c6f00d6525e536c",
+  "runtimeSource": "cf086303409333c2e9e05b0c525c5a51182a743f",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "workingSharedCandidate": "2e89456704b87fdd36b3283e54cfdf76f4410a61",
+  "build": {
+    "errors": 0,
+    "seconds": 204.64,
+    "log": "C:/dev/Multitool/AweMultitool/TestOutput/native-export-integration-20261005/build53.log",
+    "warnings": 563,
+    "profile": "Full Release"
+  },
+  "runtimeDlls": [
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+      "sha256": "5252e038b6cf71852553d63397bdb334aec7f9d8f0fa517d32289f8ab56203e4",
+      "bytes": 2235392
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+      "sha256": "3ac796980659e919d7df8f4af3708a043ae2ed524cd2388e5b98878bb9e584e8",
+      "bytes": 2431488
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+      "sha256": "dba54a7360a955ebcefd5d049d8ea09e0e526b4c56b3ac5039a71d2b468f7901",
+      "bytes": 1456640
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+      "sha256": "47ce648e87a43ee85b1056cd95eb251208132079970b4a17488ec72972e30dc0",
+      "bytes": 105984
+    }
+  ],
+  "sharedValidation": {
+    "failed": 0,
+    "passed": 576,
+    "skipped": 0,
+    "receipt": "Multitool.Shared/docs/validation/granny2-normalized-basis-20261006.json",
+    "newCases": 12
+  },
+  "baseline": {
+    "diagnostic": "Multitool.Shared/TestOutput/near-zero-position-20261006/paired-native-descent-750f/probe.json",
+    "seconds": 43.0700326,
+    "peakWorkingSetBytes": 108003328,
+    "shared": "750f5dfc9b4e4da465672b040b30b56d8aca568f"
+  },
+  "candidate": {
+    "repairTimesBitIdenticalToBaseline": true,
+    "diagnostic": "Multitool.Shared/TestOutput/near-zero-position-20261006/normalized-basis-descent-2e89/probe.json",
+    "seconds": 39.4280203,
+    "normalDegreesLimit": 0.1,
+    "focusMode": "complete-and-last",
+    "stopReason": "twelve-window diagnostic limit",
+    "peakWorkingSetBytes": 109047808,
+    "repairTimesCompared": 116,
+    "completedWindows": 0,
+    "positionLimit": 0.0005
+  },
+  "comparisons": [
+    {
+      "depth": 0,
+      "first": 0,
+      "last": 0.0004166667,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselinePosition": 0.0007827953493426389,
+      "candidatePosition": 0.0007184285734693157,
+      "baselineVertex": 0,
+      "candidateVertex": 0,
+      "candidateNode": 42,
+      "candidateNormalDegrees": 0.0006171050680221812
+    },
+    {
+      "depth": 1,
+      "first": 0,
+      "last": 0.00020833335,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselinePosition": 0.0005502928305686722,
+      "candidatePosition": 0.0005009693020815396,
+      "baselineVertex": 0,
+      "candidateVertex": 0,
+      "candidateNode": 42,
+      "candidateNormalDegrees": 0.0005631038284650005
+    },
+    {
+      "depth": 2,
+      "first": 0,
+      "last": 0.00010416668,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselinePosition": 0.0005020748896393522,
+      "candidatePosition": 0.0005203560348406267,
+      "baselineVertex": 2,
+      "candidateVertex": 37,
+      "candidateNode": 42,
+      "candidateNormalDegrees": 0.0006410907742624364
+    },
+    {
+      "depth": 3,
+      "first": 0,
+      "last": 5.208334E-05,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselinePosition": 0.0005437545920389978,
+      "candidatePosition": 0.0005010677244667645,
+      "baselineVertex": 37,
+      "candidateVertex": 62,
+      "candidateNode": 42,
+      "candidateNormalDegrees": 0.0006184002307574991
+    },
+    {
+      "depth": 4,
+      "first": 0,
+      "last": 2.604167E-05,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselinePosition": 0.0005361054673981384,
+      "candidatePosition": 0.0005712838062010061,
+      "baselineVertex": 37,
+      "candidateVertex": 88,
+      "candidateNode": 42,
+      "candidateNormalDegrees": 0.000616776844936568
+    },
+    {
+      "depth": 5,
+      "first": 0,
+      "last": 1.3020835E-05,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselinePosition": 0.0005296851775785178,
+      "candidatePosition": 0.0005712838062010061,
+      "baselineVertex": 37,
+      "candidateVertex": 88,
+      "candidateNode": 42,
+      "candidateNormalDegrees": 0.0006157859364855194
+    },
+    {
+      "depth": 6,
+      "first": 0,
+      "last": 6.5104173E-06,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselinePosition": 0.0005142783694070518,
+      "candidatePosition": 0.0005595850900383342,
+      "baselineVertex": 37,
+      "candidateVertex": 88,
+      "candidateNode": 42,
+      "candidateNormalDegrees": 0.0006109556929587192
+    },
+    {
+      "depth": 7,
+      "first": 0,
+      "last": 3.2552086E-06,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselinePosition": 0.0005132442964544633,
+      "candidatePosition": 0.0005595850900383342,
+      "baselineVertex": 37,
+      "candidateVertex": 88,
+      "candidateNode": 42,
+      "candidateNormalDegrees": 0.0006108688911803875
+    },
+    {
+      "depth": 8,
+      "first": 0,
+      "last": 1.6276043E-06,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselinePosition": 0.0005128117758071025,
+      "candidatePosition": 0.0005595850900383342,
+      "baselineVertex": 37,
+      "candidateVertex": 88,
+      "candidateNode": 42,
+      "candidateNormalDegrees": 0.0006108247985832132
+    },
+    {
+      "depth": 9,
+      "first": 0,
+      "last": 8.1380216E-07,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselinePosition": 0.0005126128839250889,
+      "candidatePosition": 0.0005595850900383342,
+      "baselineVertex": 37,
+      "candidateVertex": 88,
+      "candidateNode": 42,
+      "candidateNormalDegrees": 0.0006108031041742294
+    },
+    {
+      "depth": 10,
+      "first": 0,
+      "last": 4.0690108E-07,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselinePosition": 0.0005122264212065734,
+      "candidatePosition": 0.0005595850900383342,
+      "baselineVertex": 37,
+      "candidateVertex": 88,
+      "candidateNode": 42,
+      "candidateNormalDegrees": 0.000610576205001356
+    },
+    {
+      "depth": 11,
+      "first": 0,
+      "last": 2.0345054E-07,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselinePosition": 0.0005135089063253774,
+      "candidatePosition": 0.0005709839622651747,
+      "baselineVertex": 101,
+      "candidateVertex": 122,
+      "candidateNode": 42,
+      "candidateNormalDegrees": 0.0006487707942933123
+    }
+  ],
+  "evidence": [
+    "Multitool.Shared/TestOutput/near-zero-position-20261006/normalized-basis-descent-2e89/run.json",
+    "Multitool.Shared/TestOutput/near-zero-position-20261006/normalized-basis-2e89-payload.json"
+  ],
+  "assessment": "All twelve complete-window verdicts remain declines. Depth1 vertex0 improves .0005502928 to .0005009693. Deeper results are mixed: depths4-10 first fail at vertex88 earlier than the prior run, while final-depth first failure advances101 to122. Prefix bounds at different vertices are not whole-window maxima, so no uniform accuracy improvement is claimed. Source inputs and all116 repair times are identical; no work cap or tolerance changed. No speedup benchmark, unchanged full export retry, new native animated output, accepted pin adoption or release/GUI claim.",
+  "next": "Trace why narrower SSE source images select worse downstream position certificates in some windows before further runtime changes; preserve original admission and scalar limits."
+}

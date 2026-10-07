@@ -1,0 +1,97 @@
+{
+  "date": "2026-10-07",
+  "status": "implementation-and-focused-tests-passed",
+  "sourceCommit": "00e5b9ece83c42a794bd6cf80e2948ace3fedc5a",
+  "workingShared": "527e35331689dd86a28b6c4bdca481e01dc31449",
+  "acceptedSharedGitlink": "703e34e6089a500eb846f3cd637383177f502b30",
+  "scope": "Cache-eligible OMT leaf capture reuses Shared SeekableInputSnapshot; hash, metadata admission and streamed decoding share one immutable retained snapshot.",
+  "sources": [
+    {
+      "path": "src/AweMultitool/Core/Formats/Canvas/OmtThumbnailProducer.cs",
+      "sha256": "F52648A2891849822882D82584D8FF707C8A7EBA6DA6898A2412A5BE6A05BC84"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Canvas/OmtTextureSource.cs",
+      "sha256": "7A78FFD1A3D5BC91454D76224822BE3B709B2FD7812D8BD7119BB10604369D55"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Canvas/OmtThumbnailProducerTests.cs",
+      "sha256": "16A325B57BEEE49A94F65268B1486258CCD335DD88F828158B5BCA83247056AF"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Canvas/OmtThumbnailFixture.cs",
+      "sha256": "34B7F252D713BAEDA8DCC6D1ACAF409DAA2726365E9822791E12D023C1FDFE25"
+    }
+  ],
+  "testPayload": [
+    {
+      "file": "AweMultitool.dll",
+      "sha256": "F9A723EB24D7C1E8D6D5795BBEEAA91B9C6362531D453054B74B2A2F66FFA3FE"
+    },
+    {
+      "file": "AweMultitool.Tests.dll",
+      "sha256": "D47391CB30FED980C391F16D2329E0037C6AF31607C263E815557AF936597765"
+    },
+    {
+      "file": "Slfx77.Multitool.Core.dll",
+      "sha256": "BE2C7792DB39144910D1A4F4F4F67993FA7BA5ECD5DDB5DF050EFCE4F1794046"
+    },
+    {
+      "file": "Slfx77.Multitool.Media.dll",
+      "sha256": "D0A911B4B86B62336AA03FA56CD1226E7E53DFB92F68D4698C87AE7C01409C6A"
+    }
+  ],
+  "preserved": [
+    "Existing binary cache key and recipe, including same-read leaf fingerprint",
+    "Exact source occurrence and retained original handle; public ReadPayload unchanged",
+    "Eligibility limits, uncached fallback, fitting and alpha behavior",
+    "Cancellation, successful-output ownership and snapshot release on all exits"
+  ],
+  "builds": [
+    {
+      "warnings": 0,
+      "profile": "Full",
+      "path": "TestOutput/native-export-integration-20261005/omt-thumbnail-stream-build1.log",
+      "seconds": 119.53,
+      "sha256": "017D0CF375E862BA776C6BEED2F1BB4412E5F8FD4AF1AAF8F38B95983D50AD52",
+      "errors": 0
+    },
+    {
+      "path": "TestOutput/native-export-integration-20261005/details-audio-omt-windows-build1.log",
+      "profile": "Full",
+      "warnings": 759,
+      "errors": 0,
+      "seconds": 277.15,
+      "sharedCommit": "527e35331689dd86a28b6c4bdca481e01dc31449",
+      "sha256": "B4AE7600ECC5BA6CFFA4E71E571FF6B23D6AE92B8E6287AC1113CFE80214089D"
+    }
+  ],
+  "tests": {
+    "root": "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-seek-hint-20261007",
+    "directory": "omt-thumbnail-tests1",
+    "passed": 76,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 8.024,
+    "filters": [
+      "*OmtThumbnailProducerTests",
+      "*OmtTextureSourceLifetimeTests",
+      "*OmCvStreamTests",
+      "*CanvasThumbnailerTests"
+    ],
+    "manifestSha256": "2351290E0590A3C635ACC7F6063C88F15B891BBC0887AED0C26DDD81B48C74E0",
+    "junitSha256": "52F471FC9CB5BD544FD35326C0A43E4AFD67676616988EE9889D3DE59CA82E91"
+  },
+  "allocationObservation": {
+    "encodedBytes": 8388608,
+    "scope": "Synchronous caller after fixed decoder/cache warmup; no throughput or whole-process claim. Bounded temporary disk copy replaces encoded managed buffer.",
+    "missAllocatedCallerBytes": 107736,
+    "limitBytes": 2097152,
+    "hitAllocatedCallerBytes": 119968
+  },
+  "limits": [
+    "Synthetic ownership/cache/decoder checks, not a new private-corpus GUI or pixel review",
+    "No Linux published-binary or release acceptance",
+    "No accepted consumer pin adoption"
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "date": "2026-10-07",
+  "status": "implementation-portable-tests-and-windows-build-passed",
+  "sourceCommit": "c07393d178ae69b505a478781a9027d076caec2a",
+  "scope": "Explicit audio --include-encoded parity with the existing native Audio pane; original-byte export through AudioExportPlan, AudioExportReadSession and AudioExportOperation.",
+  "workingShared": "6bf1a99b758e61d82d0d166c0fbdbd4e344878a3",
+  "acceptedSharedGitlink": "703e34e6089a500eb846f3cd637383177f502b30",
+  "sources": [
+    {
+      "path": "src/AweMultitool/CLI/AudioCommand.cs",
+      "sha256": "ABF2A36A046C5F2144322D608E70995D831D720F5ECA2C72F900A8042138E176"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/CLI/AudioCommandEncodedTests.cs",
+      "sha256": "0FA4CD437D8E22AEC21B226C2D6511EAC863B7212F8BDFEDF6347F74980CCC80"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/CLI/AudioCommandTests.cs",
+      "sha256": "8A1B2D4FAAA7B1F15CDBEE147860D22DAA2449DB943C19F2EDD2F69CCFCF3EA3"
+    },
+    {
+      "path": "README.md",
+      "sha256": "102B71023014F3572B458BF44038669FC55C35C0C2165DFD88C78C7FEF73FA02"
+    }
+  ],
+  "payload": [
+    {
+      "file": "AweMultitool.dll",
+      "sha256": "CF979F5D6BD81E6712EBDA03242F428328746D5550723D941FBD0C6702B924F6"
+    },
+    {
+      "file": "AweMultitool.Tests.dll",
+      "sha256": "E363285059FD54689F504430452CD54DB9E8A3DAEBE31AB86EE9719D3670174F"
+    },
+    {
+      "file": "Slfx77.Multitool.Core.dll",
+      "sha256": "964CD083A7A739F673C343D1ADF2A0FA44D04E2532F8FB6C3F453B7D9AF36B3B"
+    },
+    {
+      "file": "Slfx77.Multitool.Media.dll",
+      "sha256": "8199CBA42CE3243CC1CBBB826CDDEC2D79EB6E3730A4B93CFB0C7C1C62355CDF"
+    }
+  ],
+  "preserved": [
+    "Existing command defaults and overload",
+    "WAVE/OMT magic precedence and validation",
+    "Original encoded suffix and payload; no decode/transcode claims",
+    "Relative output tree, staged publication, cancellation and retained-source release"
+  ],
+  "builds": [
+    {
+      "seconds": 128.31,
+      "errors": 0,
+      "warnings": 0,
+      "path": "TestOutput/native-export-integration-20261005/audio-encoded-cli-build1.log"
+    },
+    {
+      "seconds": 74.38,
+      "errors": 0,
+      "warnings": 0,
+      "path": "TestOutput/native-export-integration-20261005/audio-encoded-cli-build2.log"
+    },
+    {
+      "path": "TestOutput/native-export-integration-20261005/details-audio-omt-windows-build1.log",
+      "profile": "Full",
+      "warnings": 759,
+      "errors": 0,
+      "seconds": 277.15,
+      "sharedCommit": "527e35331689dd86a28b6c4bdca481e01dc31449",
+      "sha256": "B4AE7600ECC5BA6CFFA4E71E571FF6B23D6AE92B8E6287AC1113CFE80214089D"
+    }
+  ],
+  "tests": {
+    "root": "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-seek-hint-20261007",
+    "filters": [
+      "*AudioCommandEncodedTests",
+      "*AudioCommandTests",
+      "*AudioCommandContainerPlanTests",
+      "*AudioExportOperationTests",
+      "*AudioExportPlanTests",
+      "*AudioExportLayoutTests"
+    ],
+    "initial": {
+      "passed": 36,
+      "directory": "audio-cli-tests1",
+      "failed": 1,
+      "skipped": 0,
+      "reason": "Test fixture returned mixed slash path. Normalize its authored full path; exact sole-output equality assertion retained."
+    },
+    "final": {
+      "manifestSha256": "D44FEA8DDB5FC5E85E9973925268B133083FA46201917BD31A35CC0E003CB74A",
+      "directory": "audio-cli-tests2",
+      "junitSha256": "547BB0D323E0A499FC7CB07828157ADDCD1D4CD83799FA0673B6E33DBC031CEA",
+      "seconds": 3.258,
+      "failed": 0,
+      "passed": 37,
+      "skipped": 0
+    }
+  },
+  "limits": [
+    "No decoder support added; filenames admit unprobed candidates with explicit unknown metadata",
+    "Linux published-binary and broad release checks remain open"
+  ]
+}

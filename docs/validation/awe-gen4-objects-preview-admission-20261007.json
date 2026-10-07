@@ -1,0 +1,249 @@
+{
+  "components": [
+    "Gen4 original-object table using shared map inspection",
+    "Files preview admission before complete temporary copying"
+  ],
+  "implementationCommits": [
+    "dc41b91d8146131edee2d5c043844e99ca498dbf",
+    "02f360e4a11de5675ca6dc53333c1dd1635f3a27"
+  ],
+  "sourceCommit": "02f360e4a11de5675ca6dc53333c1dd1635f3a27",
+  "acceptedSharedGitlink": "703e34e6089a500eb846f3cd637383177f502b30",
+  "workingSharedCommit": "4cb4d234cd1293624829e1b61085a7edbdbaafb4",
+  "sources": [
+    {
+      "path": "src/AweMultitool/App/Tabs/Gen4Tab.Objects.cs",
+      "sha256": "7B914F17EA9C8F5516ADB25FBF1F3B5532D9286A60EACBBA799BF1F0682B0946"
+    },
+    {
+      "path": "src/AweMultitool/Core/Presentation/Maps/Gen4ObjectRow.cs",
+      "sha256": "B8927F30A321F30636CD3D5BB01D3392DF146E14D18609017CFFBC28E092CAAB"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/ArchivePreviewMaterializationTests.cs",
+      "sha256": "1A8996C336AD40FFDF266996982D64A35F6E42492ECF57F283765F3C8B4B5930"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ArchiveTab.cs",
+      "sha256": "2429C425A40D3009BFC14A04791D6F7F639FE09C87B60C01342D5128ED0DCAE9"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/Gen4Tab.xaml",
+      "sha256": "DCC8AA9CAB7E09CEB71FA54B405C3F7B2B7C1D2F4BCD161B831DD19F406657F0"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/Gen4Tab.xaml.cs",
+      "sha256": "34397B814BB57B4D539B1922540F00E41282599375A7431FEF5B63DA6FF06982"
+    },
+    {
+      "path": "src/AweMultitool/Core/Browsing/ArchiveEntryMaterialization.cs",
+      "sha256": "B40E04B965EE50CBD3500A5C347CEA6A5892BC7120A6662E23EDA84D06C35076"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/ArchivePreviewOperation.cs",
+      "sha256": "D7334D09C6B621BB02A23AFDEDC7D2412DEAF342D36C4A9258D916F34CF6B804"
+    },
+    {
+      "path": "src/AweMultitool/Core/Presentation/Maps/Gen4MapPresentation.cs",
+      "sha256": "2E8C115E8CE63A63B693E4394028D330DFC068995058450DBED629CFA17A0755"
+    },
+    {
+      "path": "src/AweMultitool/Resources/en-US.json",
+      "sha256": "CF82FAF48EC2B9A42C7B22490B25CB12B9E058F6C0835B1F32FCCEEA35976BC5"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/ArchivePreviewModelTests.cs",
+      "sha256": "9D6135B39E567843A82511E5AFE2B284BE51F20F28EEE5AF9B3B9862CCB803ED"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Presentation/Gen4MapPresentationTests.cs",
+      "sha256": "280A03EFB3BC56AF3E5CFC91A813D217DB39A1AB93F4317081B081FAC23F719A"
+    }
+  ],
+  "builds": [
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\TestOutput\\native-export-integration-20261005\\gen4-files-build1.log",
+      "sha256": "F889D4C5B609AD999EFF08194BA4F4261587A57D8E7B75370FCD6C96A276E57C",
+      "profile": "Full",
+      "warnings": 20,
+      "errors": 0,
+      "elapsed": "00:01:59.00"
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\TestOutput\\native-export-integration-20261005\\gen4-files-build2.log",
+      "sha256": "B257D4DB2EF219D841ACF9AF37A58257CB848C9B124FBC9A2725220CF259A75F",
+      "profile": "Full",
+      "warnings": 14,
+      "errors": 0,
+      "elapsed": "00:01:03.70"
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\TestOutput\\native-export-integration-20261005\\gen4-files-windows-build1.log",
+      "sha256": "456FC1A31490CAB4F9CF982B0CA0F2276BE19F37B287A1931FA2B120BCC69A61",
+      "profile": "Full",
+      "warnings": 0,
+      "errors": 0,
+      "elapsed": "00:02:00.56"
+    }
+  ],
+  "portable": {
+    "skipped": 0,
+    "passed": 108,
+    "previous": {
+      "failed": 1,
+      "cause": "Existing AssetReference fixture serialization relied on disabled reflection. Explicit fixture-only resolver fixes it without changing assertions or application policy.",
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-gen4-objects-20261007/tests1/run.json",
+      "passed": 107
+    },
+    "run": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-gen4-objects-20261007/tests2/run.json",
+    "failed": 0,
+    "payload": [
+      {
+        "file": "AweMultitool.dll",
+        "sha256": "B62B94E5A02B4E433C4D30D1613D6DC531396A5AF45C11A2B1FA44E713E088C6"
+      },
+      {
+        "file": "AweMultitool.Tests.dll",
+        "sha256": "28447720B8E375BEF5207E04A2C19720BF5C5CA4EAA72E3CC49970026A65B6BF"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "sha256": "3FE28B0E32B237356EC69ECDBE87ABD57E22AD47885A88191325E421D55D96B4"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "sha256": "84C5E1B697B2DA6B340C2C1AA424A1F030052AA63EBFCD8C109A24358451A3ED"
+      }
+    ]
+  },
+  "gui": {
+    "earlierFailures": "Harness first addressed a toolbar without a UIA peer. Subsequent keyboard delivery was blocked by Acrobat Distiller busy-instance dialogs. Only informational dialogs owned by the test window were dismissed; final unchanged application run passes.",
+    "run": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-gen4-objects-20261007/check3/result.json",
+    "screenshots": [
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-gen4-objects-20261007\\check3\\objects-pseudo-selected.png",
+        "sha256": "0A6D62E23896712447D4FACA2EDE10673794A5BD5A4CD6EDBC0BAD5E182364F1",
+        "reviewed": true
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-gen4-objects-20261007\\objects-english-selected.png",
+        "sha256": "0092F807FE5511FD29B828D4E294703F679CE72CABDF612BAA321C5232806E9A",
+        "reviewed": true
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-gen4-objects-20261007\\final-english.png",
+        "sha256": "DAB092900864E0E63E1A0A93E4FB8EE177C2A6253CF6D0CD71E1BF7505A1E6CC",
+        "reviewed": true
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-gen4-objects-20261007\\map-after-fit.png",
+        "sha256": "B7074BC3E70B10F47AEDD4998CDE0971ED1055377DD69C0D163AF382EC77A2DE",
+        "reviewed": true
+      }
+    ],
+    "coverage": [
+      "Complete original object list including nonspatial and duplicate names/properties.",
+      "Exact occurrence after search/class sorting; Enter and native Invoke activation; map history and clear.",
+      "Marker toggles, live pseudo-localization and Settings retain inspection/search; source replacement clears rows/selection."
+    ],
+    "recordedObservations": 20,
+    "rasterEvidence": "The 541x660 map region at screenshot origin (552,197) is pixel-identical in pseudo, final English and the later Fit capture. Green225/yellow240/red255/blue272 pixels. A visual concern about the tiny fixture patch was disproved; no lifecycle defect or fix is claimed.",
+    "earlierRuns": [
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-gen4-objects-20261007/check1/result.json",
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-gen4-objects-20261007/check2/result.json"
+    ],
+    "shutdown": {
+      "pid": 36904,
+      "startedUtc": "2026-10-07T07:36:11.8377454Z",
+      "normalClose": true,
+      "exitCode": null,
+      "closedUtc": "2026-10-07T07:46:49.9236752Z"
+    },
+    "runtime": {
+      "pid": 36904,
+      "startedUtc": "2026-10-07T07:36:11.8377454Z",
+      "sourceCommit": "db4ab8e4e3be4f7e1f0151585c8042473523fd30",
+      "sharedCommit": "4cb4d234cd1293624829e1b61085a7edbdbaafb4",
+      "sources": [
+        {
+          "path": "src/AweMultitool/App/Tabs/Gen4Tab.Objects.cs",
+          "sha256": "7B914F17EA9C8F5516ADB25FBF1F3B5532D9286A60EACBBA799BF1F0682B0946"
+        },
+        {
+          "path": "src/AweMultitool/Core/Presentation/Maps/Gen4ObjectRow.cs",
+          "sha256": "B8927F30A321F30636CD3D5BB01D3392DF146E14D18609017CFFBC28E092CAAB"
+        },
+        {
+          "path": "tests/AweMultitool.Tests/Core/Operations/ArchivePreviewMaterializationTests.cs",
+          "sha256": "1A8996C336AD40FFDF266996982D64A35F6E42492ECF57F283765F3C8B4B5930"
+        },
+        {
+          "path": "src/AweMultitool/App/Tabs/ArchiveTab.cs",
+          "sha256": "2429C425A40D3009BFC14A04791D6F7F639FE09C87B60C01342D5128ED0DCAE9"
+        },
+        {
+          "path": "src/AweMultitool/App/Tabs/Gen4Tab.xaml",
+          "sha256": "DCC8AA9CAB7E09CEB71FA54B405C3F7B2B7C1D2F4BCD161B831DD19F406657F0"
+        },
+        {
+          "path": "src/AweMultitool/App/Tabs/Gen4Tab.xaml.cs",
+          "sha256": "34397B814BB57B4D539B1922540F00E41282599375A7431FEF5B63DA6FF06982"
+        },
+        {
+          "path": "src/AweMultitool/Core/Browsing/ArchiveEntryMaterialization.cs",
+          "sha256": "B40E04B965EE50CBD3500A5C347CEA6A5892BC7120A6662E23EDA84D06C35076"
+        },
+        {
+          "path": "src/AweMultitool/Core/Operations/ArchivePreviewOperation.cs",
+          "sha256": "D7334D09C6B621BB02A23AFDEDC7D2412DEAF342D36C4A9258D916F34CF6B804"
+        },
+        {
+          "path": "src/AweMultitool/Core/Presentation/Maps/Gen4MapPresentation.cs",
+          "sha256": "2E8C115E8CE63A63B693E4394028D330DFC068995058450DBED629CFA17A0755"
+        },
+        {
+          "path": "src/AweMultitool/Resources/en-US.json",
+          "sha256": "CF82FAF48EC2B9A42C7B22490B25CB12B9E058F6C0835B1F32FCCEEA35976BC5"
+        },
+        {
+          "path": "tests/AweMultitool.Tests/Core/Operations/ArchivePreviewModelTests.cs",
+          "sha256": "9D6135B39E567843A82511E5AFE2B284BE51F20F28EEE5AF9B3B9862CCB803ED"
+        },
+        {
+          "path": "tests/AweMultitool.Tests/Core/Presentation/Gen4MapPresentationTests.cs",
+          "sha256": "280A03EFB3BC56AF3E5CFC91A813D217DB39A1AB93F4317081B081FAC23F719A"
+        }
+      ],
+      "assemblies": [
+        {
+          "file": "AweMultitool.dll",
+          "sha256": "71D29C537376BC95816656F1FF696C5E61A199D992C4E149438F6CA21B4AEF5A"
+        },
+        {
+          "file": "Slfx77.Multitool.Core.dll",
+          "sha256": "3FE28B0E32B237356EC69ECDBE87ABD57E22AD47885A88191325E421D55D96B4"
+        },
+        {
+          "file": "Slfx77.Multitool.Media.dll",
+          "sha256": "84C5E1B697B2DA6B340C2C1AA424A1F030052AA63EBFCD8C109A24358451A3ED"
+        },
+        {
+          "file": "Slfx77.Multitool.WinUI.dll",
+          "sha256": "A27043D66FB4629E0D3554DC13CC126208E70A9AC8B231E646458C5149591690"
+        }
+      ],
+      "exploreSource": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-gen4-objects-20261007\\fixture"
+    }
+  },
+  "behavior": [
+    "Objects are immutable original domain/ordinal rows. Display sorting/filtering does not create another navigation or source owner.",
+    "Files admits recognized image/Canvas/GLB limits from at most512 same-open source bytes before creating a temporary file, including forward-only archives.",
+    "Unknown/incomplete metadata retains mandatory full-file checks; native media fallback, exact-length copying and cleanup are preserved."
+  ],
+  "limitations": [
+    "Authored synthetic fixtures; no new private-corpus, DPI/high-contrast, release or cross-platform acceptance.",
+    "Final portable build retains14 existing test diagnostics; Windows build has0 warnings/errors.",
+    "Files actual GUI startup includes the new call site, but its format/cancellation/ownership acceptance is portable operation coverage, not a separate Files GUI matrix.",
+    "No Shared runtime change, accepted pin adoption, animation acceptance, backup, WSL or publication. Full program remains incomplete."
+  ]
+}

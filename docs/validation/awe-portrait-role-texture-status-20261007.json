@@ -1,0 +1,167 @@
+{
+  "date": "2026-10-07",
+  "application": "AWE Multitool",
+  "statusCommit": "80334f1ed871957e820c1a06b7ea633e79bbf9ea",
+  "portraitCommit": "eb56af4f10637999775680b7f3c33db1fa50207f",
+  "sharedWorking": "9bfc195d38c50d34e7620caeabaa92b2c76be4f2",
+  "sharedAccepted": "703e34e6089a500eb846f3cd637383177f502b30",
+  "evidenceRoot": "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-recovery-shape-20261007",
+  "changes": [
+    "Successful texture pixels publish localized ready status through the existing source/request owner; no global error clearing.",
+    "Explicit registered character role survives thumbnail preparation and refresh. Without anatomy it selects the Shared right-facing full-model frame; unknown entries keep the lower-left prop preset. Both cache recipes include role.",
+    "Four archive preview/thumbnail identity serializers now use one source-generated AssetReference context with default JSON semantics. Independent reflection-based test oracles use explicit test-only resolvers; production reflection remains disabled."
+  ],
+  "tests": {
+    "passed": 94,
+    "failed": 0,
+    "explicitNotRun": 3,
+    "filters": [
+      "*ModelPortraitRoleTests",
+      "*ArchiveModelThumbnailOperationTests",
+      "*ModelThumbnailPreparationTests",
+      "*ModelThumbnailAnimationTests",
+      "*CapturePortraitTests",
+      "*ArchiveModelPreviewOperationTests",
+      "*ArchiveModelIdleResolverTests",
+      "*ArchiveModelAnimationOptionsTests"
+    ],
+    "original52Passed": true,
+    "runtimeReflectionEnabled": false,
+    "previousAttempts": [
+      {
+        "failed": 13,
+        "run": "portrait-role-tests1",
+        "passed": 39,
+        "reason": "Thumbnail identity serialization required reflection."
+      },
+      {
+        "failed": 10,
+        "run": "portrait-role-tests2",
+        "passed": 42,
+        "reason": "The first repair exposed the same dependency in underlying preview identity serialization."
+      }
+    ],
+    "payload": [
+      {
+        "file": "AweMultitool.Tests.dll",
+        "sha256": "55AE44A9B779578C0BE0FDB1E3B499505708CCE912ED033A0E98193523CBF118"
+      },
+      {
+        "file": "AweMultitool.dll",
+        "sha256": "EC14A3134C53B4AA99D4C8A2D39D7806AE828F2C1A40A14D36C27172924354AE"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "sha256": "C6F2ECB10469AD0A8A0F7F75DE48081473A678BCBCA9AAD48D820A1018F1930A"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "sha256": "79DEDB2747E359FA81CB442DE81CB8C1D339C2867C5C8E12E909B79995251F84"
+      }
+    ]
+  },
+  "gui": {
+    "checks": 5,
+    "failure": null,
+    "sourceStatus": "TexturesTab.xaml.cs and en-US.json still byte-match the actual GUI manifest and status commit; the GUI predates the independent archive identity repair.",
+    "observed": [
+      "GIF frame 2 and DDS mip 1 retain expected pixels, dimensions and ready status.",
+      "Oversized image refusal clears displayed state; next valid selection replaces the error with Image ready.",
+      "Pseudo/English round trip retains frame 2, pixels and displayed export capture without reselection. Settings hides workflow status; it is checked on returning to Textures."
+    ],
+    "process": 5832,
+    "closedNormally": true,
+    "screenshotsReviewed": true
+  },
+  "builds": [
+    {
+      "target": "Windows GUI before identity repair",
+      "profile": "Full Release isolated",
+      "warnings": 0,
+      "errors": 0,
+      "seconds": 140.56,
+      "log": "status-portrait-windows-build1.log",
+      "sha256": "D2482A25EDFE928F581392E2EEDB1A446970035E03CE683563F10962D8AF7EE3"
+    },
+    {
+      "target": "Initial portable tests",
+      "profile": "Full Release isolated",
+      "warnings": 0,
+      "errors": 0,
+      "seconds": 106.47,
+      "log": "portrait-role-portable-build1.log",
+      "sha256": "CC2E0FEF3250A40025FA44A8EB201C023142FE7C6EF42D3FD6779E5779DDE1E3"
+    },
+    {
+      "target": "Portable after thumbnail identity repair",
+      "profile": "Full Release isolated",
+      "warnings": 0,
+      "errors": 0,
+      "seconds": 97.65,
+      "log": "portrait-role-portable-build2.log",
+      "sha256": "1BE0ADE953E1376F696A6D8715CC85DF9F0591DE4087BA6D39BDB315FD04AB7D"
+    },
+    {
+      "target": "Final portable after preview identity repair",
+      "profile": "Full Release isolated",
+      "warnings": 0,
+      "errors": 0,
+      "seconds": 101.94,
+      "log": "portrait-role-portable-build3.log",
+      "sha256": "11F854FC94CDF909123317497278FFBC1F834A771CABF2DD7FC377931F5E00CE"
+    },
+    {
+      "target": "Final Windows GUI",
+      "profile": "Full Release isolated",
+      "warnings": 0,
+      "errors": 0,
+      "seconds": 159.85,
+      "log": "status-portrait-windows-build2.log",
+      "sha256": "98D7C6F1D0AA1550B8D080978D5441E887406EB6F687302CB6EEED7758B9A8F7"
+    }
+  ],
+  "review": "Scoped WinUI review found no actionable regression. Measured anatomy remains authoritative; role does not infer skinning, filename, idle animation, gaze, head crop or game-specific axes. Existing source leases, cancellation and selected pose remain.",
+  "gaps": [
+    "No actual registered-character-without-anatomy gallery render was verified by this slice. Camera containment/direction, role propagation, source identity and cache invalidation are tested.",
+    "Three existing explicit archive-idle corpus cases were not run.",
+    "No Shared runtime or accepted pin change, animation conversion retry, full migration or release acceptance."
+  ],
+  "artifacts": [
+    {
+      "path": "portrait-role-tests1/tests.xml",
+      "sha256": "67135C66F47E9F4DFAC0867B9E88584DC5F86DCC362CD6D28ED4C4CD20D06F2B"
+    },
+    {
+      "path": "portrait-role-tests2/tests.xml",
+      "sha256": "9A804C12EA865632DD62333084D5B1AD01077D48314E032E075EBAD3A2AA141C"
+    },
+    {
+      "path": "portrait-role-tests3/tests.xml",
+      "sha256": "C462D319A44D071A95667B1059591FC1DB00D6A5CFC9E8B7A9A996672DBF3257"
+    },
+    {
+      "path": "portrait-role-tests3/run.json",
+      "sha256": "BEC7030E434832D378AEEE131ACA88D1E14B02DFB5F86F136CB03EEE81F0A91D"
+    },
+    {
+      "path": "texture-status-check1/result.json",
+      "sha256": "2AFE18C7732F9D8E31760B2B1E37B24D6CA41FB5BAA0A115732C9CA7EC771260"
+    },
+    {
+      "path": "runtime-texture-status1/process.json",
+      "sha256": "050AEC3B2FB411FE5092AC968ED45DD2D28FB2A4FFE142546423DA8152001356"
+    },
+    {
+      "path": "runtime-texture-status1/closed.json",
+      "sha256": "03F6C10D80950B03DA7D14953CE3C386DCC50C14E3C11928DB6E8D5121733744"
+    },
+    {
+      "path": "texture-status-check1/04-recovered.png",
+      "sha256": "7022B53DF45F61741BD7C61571A50CF5878A0B0440D020BEFC35E1A94098EE49"
+    },
+    {
+      "path": "texture-status-check1/05-pseudo-status.png",
+      "sha256": "722C4D8102ED8D9A1B451C3B3C76F38865FE279D14049B903665683EE3BD6114"
+    }
+  ]
+}

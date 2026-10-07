@@ -29,6 +29,7 @@ public sealed class OmCvStreamTests
         Assert.Equal(expected.Height, actual.Height);
         Assert.Equal(expected.Depth, actual.Depth);
         Assert.Equal(expected.Rgba, actual.Rgba);
+        Assert.Null(actual.SourcePalette);
         Assert.Equal(payload.Length, expectedConsumed);
         Assert.Equal(expectedConsumed, consumed);
         Assert.Equal(origin, stream.Position);
@@ -57,6 +58,10 @@ public sealed class OmCvStreamTests
         Assert.Equal(payload.Length, consumed);
         Assert.Equal(expectedConsumed, consumed);
         Assert.InRange(stream.TotalBytesRead, 1, 128);
+        Assert.NotNull(actual.SourcePalette);
+        Assert.Equal(12, actual.SourcePalette.OriginalByteLength);
+        Assert.Equal(2, actual.SourcePalette.Entries.Count);
+        Assert.Empty(actual.SourcePalette.AuxiliaryTables);
         Assert.Equal(0, stream.Position);
         Assert.True(OmCvDecoder.TryReadInfo(payload, out var info));
         Assert.Equal(2, info.Width);

@@ -775,6 +775,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         try
         {
             Preview.SetSource(new DecodedImage(image.Width, image.Height, image.Rgba), preserveViewport);
+            Preview.SetPalette(image.SourcePalette);
             Preview.SetMipLevels(result.Mips?.Levels.Select(level =>
                 new ImageMipOption(level.Level, level.Width, level.Height)) ?? [], result.Level);
             Preview.SetFrames(Enumerable.Range(0, result.Frames?.FrameCount ?? 0)

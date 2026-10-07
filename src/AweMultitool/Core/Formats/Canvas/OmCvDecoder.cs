@@ -1,6 +1,7 @@
 using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Omt;
 using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Core.Formats.Canvas;
 
@@ -110,7 +111,10 @@ public static class OmCvDecoder
 
         payload.CheckCancellation();
         consumed = p;
-        return new CanvasImage(header.Width, height, header.Depth, rgba);
+        return new CanvasImage(header.Width, height, header.Depth, rgba)
+        {
+            SourcePalette = CreateSourcePalette(header, magic, payload)
+        };
     }
 
     /// <summary>Reads declared dimensions and storage metadata without unpacking pixels or allocating a palette.</summary>
@@ -223,9 +227,11 @@ public static class OmCvDecoder
 
         if (doPalette)
         {
-            header.Palette = ReadPalette(payload, ref p, name, materializePalette, out var kind, out var entries);
+            header.Palette = ReadPalette(payload, ref p, name, materializePalette, out var kind, out var entries,
+                out var originalColors);
             header.PaletteKind = kind;
             header.PaletteEntries = entries;
+            header.OriginalColors = originalColors;
         }
 
         if (materializePalette && header.Version == 0 && header.DoTransparent)
@@ -335,10 +341,13 @@ public static class OmCvDecoder
     /// <param name="materialize">Whether to allocate and read colors for pixel decoding.</param>
     /// <param name="kind">The original OmPa or OPa2 signature.</param>
     /// <param name="entries">The declared number of colors before the legacy white/black override.</param>
+    /// <param name="originalColors">Owned original color-table bytes within the shared palette entry bound, excluding descriptions and inverse tables.</param>
     /// <returns>Colors when requested, or null for metadata-only callers.</returns>
     private static byte[][]? ReadPalette(
-        BorrowedBinaryReader payload, ref int position, string name, bool materialize, out string kind, out int entries)
+        BorrowedBinaryReader payload, ref int position, string name, bool materialize, out string kind, out int entries,
+        out byte[]? originalColors)
     {
+        originalColors = null;
         var magic = ReadTag(payload, position);
         position += 4;
 
@@ -374,16 +383,16 @@ public static class OmCvDecoder
             palette[i] = [0, 0, 0];
         }
 
+        if (entryCount <= ScenePalette.MaximumEntries)
+            originalColors = new byte[checked(entryCount * 6)];
+        Span<byte> color = stackalloc byte[6];
         for (var i = 0; i < entryCount; i++)
         {
             payload.CheckCancellation();
-            // Channels are 16-bit; the high byte is the 8-bit value.
-            palette[i] =
-            [
-                (byte)(ReadUInt16(payload, position) >> 8),
-                (byte)(ReadUInt16(payload, position + 2) >> 8),
-                (byte)(ReadUInt16(payload, position + 4) >> 8)
-            ];
+            payload.Read(position, color);
+            // Preserve the same original bytes used for high-byte expansion, before effective-color overrides.
+            palette[i] = [color[0], color[2], color[4]];
+            if (originalColors is not null) color.CopyTo(originalColors.AsSpan(i * 6, 6));
             position += 6;
         }
 
@@ -399,6 +408,58 @@ public static class OmCvDecoder
             palette[1] = [0x00, 0x00, 0x00];
         }
 
+        return palette;
+    }
+
+    /// <summary>Snapshots the bounded original table without confusing source colors with decoder-effective overrides.</summary>
+    /// <param name="header">The parsed header and resolved pixel transparency; source bytes exclude descriptions and inverse tables.</param>
+    /// <param name="canvasKind">The original OmCv or OmMC signature, independent of the diagnostic display name.</param>
+    /// <param name="payload">The borrowed reader used only to observe cancellation.</param>
+    /// <returns>The immutable source palette, or null when absent or above the shared entry bound.</returns>
+    /// <remarks>Color-table entries remain opaque. Separate indices describe only existing, addressable source entries.</remarks>
+    private static ScenePalette? CreateSourcePalette(Header header, string canvasKind, BorrowedBinaryReader payload)
+    {
+        if (header.OriginalColors is not { } original) return null;
+        payload.CheckCancellation();
+        var entries = new ScenePaletteEntry[header.PaletteEntries];
+        for (var i = 0; i < entries.Length; i++)
+        {
+            payload.CheckCancellation();
+            var offset = i * 6;
+            entries[i] = new ScenePaletteEntry(original[offset], original[offset + 2], original[offset + 4], 255);
+        }
+
+        const string expansionEvidence = "OmPa/OPa2 color entries contain big-endian 16-bit R, G and B. " +
+            "The decoder expands each component's high byte and retains source entries as opaque RGBA. " +
+            "Encoding is Unknown because the shared encoding enum has no RGB16 big-endian member. " +
+            "Original bytes contain only the six-byte color entries; the description and OPa2 inverse cube are excluded. " +
+            "Reference interpretation: docs/formats/omt-canvas.md and OmCvDecoder.ReadPalette.";
+        var evidence = header.PaletteEntries <= 2
+            ? expansionEvidence + " For pixel decoding only, tables with at most two entries are overridden to white at index 0 " +
+                "and black at index 1; the source entries retained here are not overridden."
+            : expansionEvidence;
+        ScenePaletteRule? transparencyRule = null;
+        int[] transparentIndices = [];
+        if (header.DoTransparent && header.Depth is 1 or 4 or 8)
+        {
+            var addressableEntries = Math.Min(entries.Length, 1 << header.Depth);
+            if (header.Transparent < addressableEntries) transparentIndices = [(int)header.Transparent];
+            transparencyRule = header.Version == 0
+                ? new ScenePaletteRule("omt.palette.legacy-rgb-first-effective-match", SceneValueProvenance.ReverseEngineered,
+                    "Version-zero RGB color keys use their component high bytes and select only the first matching " +
+                    "decoder-effective palette entry, after the at-most-two-entry white/black override and black padding. " +
+                    "Only a match within the original table and the pixel depth's addressable domain is retained as a source index. " +
+                    "Empty indices mean no such source entry; source RGBA alpha remains opaque.")
+                : new ScenePaletteRule("omt.palette.stored-pixel-index", SceneValueProvenance.ReverseEngineered,
+                    "The stored nonzero-version color key is compared with the source pixel index. " +
+                    "Only a key within the original table and the pixel depth's addressable domain is retained as a source index. " +
+                    "Empty indices mean no such source entry; source RGBA alpha remains opaque.");
+        }
+
+        var palette = new ScenePalette(header.PaletteKind, ScenePaletteEncoding.Unknown, canvasKind, original,
+            entries, new ScenePaletteRule("omt.palette.rgb16be.high-byte", SceneValueProvenance.ReverseEngineered, evidence),
+            transparentIndices: transparentIndices, transparencyRule: transparencyRule);
+        payload.CheckCancellation();
         return palette;
     }
 
@@ -546,6 +607,8 @@ public static class OmCvDecoder
         public int Length;
 
         public byte[][]? Palette;
+        /// <summary>Bounded original six-byte color entries before decoder-effective overrides.</summary>
+        public byte[]? OriginalColors;
         public int PaletteEntries;
         public string PaletteKind = "none";
         public int RowBytes;

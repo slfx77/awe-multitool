@@ -1,3 +1,4 @@
+using System.Globalization;
 using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.Core.Operations;
@@ -7,6 +8,7 @@ using Slfx77.Multitool.Core.Documents;
 using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Script;
 using AweMultitool.Core.Operations;
+using AweMultitool.Diagnostics;
 using AweMultitool.Core.Presentation.Scripts;
 using Slfx77.Multitool.WinUI.Operations;
 using Slfx77.Multitool.WinUI.Tables;
@@ -23,6 +25,7 @@ namespace AweMultitool;
 public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
 {
     private WindowWorkflowContext? _workflowContext;
+    private readonly DialoguePlaybackTrace? _dialogueTrace;
     private ExportJobPresenter<ScriptExportRequest, OperationAttempt<bool>>? _export;
 
     /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
@@ -72,6 +75,8 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         FileSearchToolbar.SearchChanged += FileSearch_Changed;
         FilterBox.SearchChanged += Filter_SearchChanged;
         InitializeItemTable();
+        _dialogueTrace = DialoguePlaybackTrace.Create(DialoguePreview, () => string.Create(CultureInfo.InvariantCulture,
+            $"version={_dialogueVersion} source={DialoguePlaybackTrace.Identity(_dialogueRowsSnapshot)} generation={_dialogueRowsSnapshot?.Generation} line={(_selectedItem as ScriptLineRow)?.Line.Index} detailsActive={_detailsPresentationActive}"));
 
         Loaded += OnLoaded;
         _constructed = true;

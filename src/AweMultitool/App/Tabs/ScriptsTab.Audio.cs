@@ -1,3 +1,4 @@
+using System.Globalization;
 using AweMultitool.Core.Formats.Script;
 using AweMultitool.Core.Formats.Audio;
 using AweMultitool.Core.Operations;
@@ -50,6 +51,7 @@ public sealed partial class ScriptsTab
     /// <summary>Cancels row resolution and detaches the player before publishing new details.</summary>
     private void ResetDialogueAudio()
     {
+        _dialogueTrace?.RetirePlayer();
         ResetDialogueExportSelection();
         _dialogueVersion++;
         _dialogueWork?.Cancel();
@@ -102,9 +104,11 @@ public sealed partial class ScriptsTab
             _dialogueExportCandidate = candidate;
             _dialogueExportSnapshot = snapshot;
             RefreshDialogueExportAvailability();
+            _dialogueTrace?.Record(string.Create(CultureInfo.InvariantCulture, $"evidence-before-replace(request={version})"));
             await DialoguePreview.ReplaceAsync(
                 preparationToken => PrepareDialogueAsync(candidate, snapshot, version, preparationToken),
                 cancellationToken: snapshot.CancellationToken);
+            _dialogueTrace?.AfterReplace(string.Create(CultureInfo.InvariantCulture, $"post-replace(request={version})"));
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested || _disposed || version != _dialogueVersion)
         {
@@ -216,6 +220,7 @@ public sealed partial class ScriptsTab
     /// <exception cref="AggregateException">One or more cleanup operations failed after the remaining owners were visited.</exception>
     private async Task DisposeDialogueAudioAsync()
     {
+        _dialogueTrace?.Dispose();
         _disposed = true;
         _dialogueVersion++;
         Loaded -= OnLoaded;

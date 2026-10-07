@@ -76,6 +76,7 @@ public sealed partial class ScriptsTab
         ResetDetails();
         if (_scriptPresentation is not { } presentation || _currentTable is not { } table) return;
         ShowDocument(presentation.Line(table.Table, row.Line));
+        _dialogueTrace?.Record("initial-document");
         TrackDialogue(ShowDialogueAudioAsync(row));
     }
 

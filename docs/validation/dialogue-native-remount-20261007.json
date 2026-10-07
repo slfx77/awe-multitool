@@ -1,0 +1,184 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-07T11:33:29.5923718Z",
+  "component": "Actual AWE dialogue native remount diagnosis and focused acceptance",
+  "applicationSourceBase": "7a8ad5d6415b6efe10a8edb46bed0b56e04cbb96",
+  "sharedRuntime": "8d174feb13a5f905a887f11b45cec4c6c464ac2e",
+  "acceptedGitlink": "703e34e6089a500eb846f3cd637383177f502b30",
+  "acceptedPinChanged": false,
+  "implementation": "AWE adds an opt-in read-only stderr trace (AWEMULTITOOL_DIALOGUE_TRACE=1), capped at 64 records and 256 visuals per snapshot. Shared 8d174feb reconciles delayed Unloaded notifications against the current loaded mount; actual detach and visibility departure retain stop/reset behavior.",
+  "sources": [
+    {
+      "path": "src/AweMultitool/App/Diagnostics/DialoguePlaybackTrace.cs",
+      "sha256": "03B3DE6123C0C71FDA417DA900C83FAB0F1C193B5139E44E11E36D9104A9A61F"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
+      "sha256": "EA9E018BEB765B27FE3813FEAA1F72D5F67C2DDBB64CD8B5370492AA64CCA7DA"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ScriptsTab.Audio.cs",
+      "sha256": "32279FC11BE549071FE4BDD26B8992738888EE51D59B6709E3886FA4DE99FD0C"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ScriptsTab.Details.cs",
+      "sha256": "A2E862D6800F7A4B47EBCB76E9D93501AA326B9F0E4C12BCA483C023B897988C"
+    }
+  ],
+  "sharedSources": [
+    {
+      "path": "src/Slfx77.Multitool.WinUI/Layout/PresentationActivity.cs",
+      "sha256": "2A23DA4568C3138360399A7FB23E846D1CA9BAF03FCD0E7AB85BFF247EEA00EA"
+    },
+    {
+      "path": "src/Slfx77.Multitool.WinUI/Playback/NativeMediaPreview.cs",
+      "sha256": "851E5AAFEE3531C2B802E27D1B719B653C839E181E77DD04E404BEE72D7C8924"
+    },
+    {
+      "path": "src/Slfx77.Multitool.WinUI/Playback/NativeVideoLayout.cs",
+      "sha256": "8E14835D81E4225292BBBE1D5CFF842B897C7D53D066B76BD4269D4840A171A1"
+    }
+  ],
+  "payload": [
+    {
+      "file": "AweMultitool.exe",
+      "sha256": "733F637956F866CFA6FBA3E2584E17DB20FF8646AAEC9E2D2332AB5CD0B3F7C3"
+    },
+    {
+      "file": "AweMultitool.dll",
+      "sha256": "2C877CA90C9536703EC692C2E407A1E6E33DDB4C2343FD9F6C0264BCCADEB669"
+    },
+    {
+      "file": "AweMultitool.runtimeconfig.json",
+      "sha256": "564EDFAD8990E994033CABA1FBFC6D7B10E935CDB4842F9C9A6225A4C09F70AA"
+    },
+    {
+      "file": "Slfx77.Multitool.Core.dll",
+      "sha256": "38E4A10BFFE131090073C81D414C59B3DF92FADE4C7EEFEA055118A3479001FB"
+    },
+    {
+      "file": "Slfx77.Multitool.Media.dll",
+      "sha256": "02C075B0BBCA6C9598304300B68272A20B716C5C715AD22D93AAF699813B235F"
+    },
+    {
+      "file": "Slfx77.Multitool.WinUI.dll",
+      "sha256": "FAD6EC45DF1F3E550EA1C5BC01555277A1517A2BDAED6FA2DB42DF7DF6A8E5AB"
+    }
+  ],
+  "build": {
+    "evidence": {
+      "path": "TestOutput/native-export-integration-20261005/dialogue-remount-build2.log",
+      "sha256": "EC5C16BFCB87BA9BE00755E71C7F20332D1593ADED46D47D8250EAAA2FC9F004"
+    },
+    "configuration": "Release",
+    "framework": "net10.0-windows10.0.26100.0",
+    "analyzerProfile": "Full",
+    "warnings": 759,
+    "errors": 0,
+    "elapsedSeconds": 268.03,
+    "changedTraceAndScriptsWarnings": 0,
+    "passed": true
+  },
+  "native": {
+    "runtime": {
+      "path": "../Multitool.Shared/TestOutput/awe-seek-hint-20261007/runtime7/process.json",
+      "sha256": "2B26C58C5EA380B40C2793A737D4FECCA0DEFBAA7C8B7FC84A830835AAB37A17"
+    },
+    "result": {
+      "path": "../Multitool.Shared/TestOutput/awe-seek-hint-20261007/retention3/result.json",
+      "sha256": "2C6BAC4D962F46F77277FEE0ABED37438D76A29AFDEAAE8C85D1067560694DAB"
+    },
+    "pid": 52700,
+    "startedUtc": "2026-10-07T11:30:11.0902902Z",
+    "finishedUtc": "2026-10-07T11:30:40.0108365Z",
+    "passed": true,
+    "checks": [
+      "initial-metadata-and-stock-transport",
+      "seek-retains-metadata",
+      "playing-retains-metadata",
+      "header-replaces-matched-row",
+      "line-replacement-restores-ready-player",
+      "playing-before-settings-departure",
+      "settings-return-paused-at-zero"
+    ],
+    "failure": null,
+    "cleanupFailures": [],
+    "runnerSha256": "D3EE474BA2FAAC8D0A12890E0989A4D1480C48B1B1B8D0243042E6581EAE2E2D",
+    "fixture": {
+      "selectedLine": 5,
+      "durationSeconds": 30,
+      "tableSha256": "F6B9755D8F0831378275DAC4E0FF405A3B7D51EEEDFC14AF9F817BAF19CE14B7",
+      "waveSha256": "7B27BFA75693F9506B7DED107BD91F02191A75A023653D6B01A75EEB0150D89A",
+      "details": "Synthetic six-row table; uniquely matched original loose PCM WAVE. Full fixture identity remains in the runtime manifest."
+    },
+    "screenshot": {
+      "path": "../Multitool.Shared/TestOutput/awe-seek-hint-20261007/retention3/player-metadata.png",
+      "sha256": "6769FE09FF3CC1A3B768C3E933B1CE5E1BB820EE6005825F6C235BA6E1F36B9B"
+    },
+    "screenshotReviewedByRoot": true,
+    "closure": {
+      "path": "../Multitool.Shared/TestOutput/awe-seek-hint-20261007/runtime7/closed.json",
+      "sha256": "EA8202A7F999E1784B8F40C02F4D8B2CDB892C4C32FD88AC1A66467E26BC6B59"
+    },
+    "normalCloseRequested": true,
+    "closed": true,
+    "exitCode": null
+  },
+  "retainedFailures": [
+    {
+      "evidence": {
+        "path": "TestOutput/native-export-integration-20261005/dialogue-remount-build1-aborted.json",
+        "sha256": "F8C502B8AB61762AB58821F520530AF5341D287B33650FE1459CB3075C49B946"
+      },
+      "status": "aborted-unverified",
+      "reason": "Short SHA local fetch failed; dependent build mistakenly started against old working pin and was stopped before validation.",
+      "validated": false
+    },
+    {
+      "evidence": {
+        "path": "../Multitool.Shared/TestOutput/awe-seek-hint-20261007/runtime5/stderr.txt",
+        "sha256": "8A78D460B5C5945494D5DB1A8D14352BD2A3C86BB38EC1F2F1FBDA5512CE934D"
+      },
+      "status": "initial-controls-failed",
+      "observation": "Records 9-11: delayed Unloaded with IsLoaded true disables presentation/transport before player creation. Later Paused still lacks stock template parts."
+    },
+    {
+      "evidence": {
+        "path": "../Multitool.Shared/TestOutput/awe-seek-hint-20261007/retention2/result.json",
+        "sha256": "FF8A905160804458892D9E3DCE3A8DB313313805B26BB7359AB44180761DD14B"
+      },
+      "runtime": {
+        "path": "../Multitool.Shared/TestOutput/awe-seek-hint-20261007/runtime6/process.json",
+        "sha256": "5D035E72991440E86A51E9EB7F226291B4AD9A881D5F9317A120D2ABE12B569F"
+      },
+      "pid": 24088,
+      "passedChecks": [
+        "initial-metadata-and-stock-transport",
+        "seek-retains-metadata",
+        "playing-retains-metadata"
+      ],
+      "failure": "Expected exactly one distinct UIA element for Scripts.Dialogue.Export; got 0 identities from 0 results.",
+      "classification": "Harness incorrectly required the export button on the header row; production intentionally collapses it. Corrected runner then passed retention3.",
+      "closure": {
+        "path": "../Multitool.Shared/TestOutput/awe-seek-hint-20261007/runtime6/closed.json",
+        "sha256": "7FDC953EFA8426BF7F4DC0B1D5A0A0779269956153F1EBF5951D01F65C23D90C"
+      },
+      "normalCloseRequested": true,
+      "closed": true,
+      "exitCode": null
+    },
+    {
+      "evidence": {
+        "path": "../Multitool.Shared/TestOutput/awe-seek-hint-20261007/workflow-probe7/native.jsonl",
+        "sha256": "ECE1499C46E785BF703A09E6DAF5C2CE6C3742EB6834A82F542EC23E2BC29384"
+      },
+      "passed": false,
+      "failure": "Loaded hidden remount pauses and resets before restoration timed out; broader gallery acceptance remains open."
+    }
+  ],
+  "limits": [
+    "Acceptance is limited to the seven actual AWE checks above; the broader hidden-remount gallery regression still fails.",
+    "The original waveform timestamp hover issue was not tested or repaired.",
+    "No accepted Shared pin change, general media lifecycle, other-consumer, animation, broad corpus or release acceptance. Earlier failed actual mount evidence remains in awe-dialogue-mount-candidate-20261007.json."
+  ]
+}

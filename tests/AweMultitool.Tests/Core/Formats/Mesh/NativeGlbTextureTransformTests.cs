@@ -133,8 +133,8 @@ public sealed class NativeGlbTextureTransformTests
         const string unsupported = "MULTITOOL_unknown_required";
         var bytes = RewriteJson(TextureTransformGlb(), json =>
         {
-            json["extensionsUsed"]!.AsArray().Add(unsupported);
-            json["extensionsRequired"]!.AsArray().Add(unsupported);
+            json["extensionsUsed"]!.AsArray().Add(JsonValue.Create(unsupported));
+            json["extensionsRequired"]!.AsArray().Add(JsonValue.Create(unsupported));
             json["extensions"] = new JsonObject { [unsupported] = new JsonObject() };
         });
         var token = TestContext.Current.CancellationToken;

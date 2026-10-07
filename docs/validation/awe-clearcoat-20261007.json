@@ -1,0 +1,922 @@
+{
+  "schema": "multitool.awe-clearcoat-adoption/1",
+  "recordedUtc": "2026-10-07T20:58:12.6377454Z",
+  "scope": "Direct GLB clearcoat: Shared contract/import/export, native rendering, Blender graph, and actual AWE consumer adoption.",
+  "sharedCommit": "d6afb7d92072e3e68cc58865e559a4dcb93c3d98",
+  "previousConsumerCommit": "d45d6c6",
+  "consumerCode": "Existing AWE adapters unchanged; new NativeGlbClearcoatTests and exact submodule adoption. Two existing texture-transform fixture lines now create explicit JsonValue strings under the already disabled reflection serializer; assertions unchanged.",
+  "sharedValidation": {
+    "schema": "multitool.clearcoat-validation-summary/1",
+    "recordedUtc": "2026-10-07T20:47:36.3976942Z",
+    "scope": "Canonical Shared clearcoat contract/import/export/native material and Blender graph checks. This scratch summary does not claim AWE adoption or visual acceptance.",
+    "committedSource": "d6afb7d92072e3e68cc58865e559a4dcb93c3d98",
+    "suites": {
+      "core": {
+        "notRun": 0,
+        "report": {
+          "path": "core-final-tests/tests.xml",
+          "bytes": 55942,
+          "sha256": "774251027B06C0AF426B8D07FBE8C1A84FBB7B8D987ABBA810EAF1F23BE7EB54"
+        },
+        "failed": 0,
+        "passed": 237,
+        "scope": "Final Clearcoat, SceneMaterial and ModelComposition filters; includes the earlier43, counted once."
+      },
+      "media": {
+        "notRun": 0,
+        "reports": [
+          {
+            "path": "media-guard-tests/tests.xml",
+            "bytes": 11943,
+            "sha256": "5089983A4434097785AE88D91CDF3E3123927BF5B611FF0F8600ECD6E2852A64"
+          },
+          {
+            "path": "media-final-tests/tests.xml",
+            "bytes": 23748,
+            "sha256": "0EA32C482AF3FB03FE15410156A9026789B2EF9BC2937D528E0B2C70B1096A3F"
+          }
+        ],
+        "failed": 0,
+        "currentGuardPassed": 46,
+        "uniquePassed": 93,
+        "earlierUnchangedPropertyCases": 47,
+        "scope": "Latest guard replaces overlapping import/roundtrip/coordinated-lowering/unread-tangent classes. Earlier47 property-animation cases retained without claiming a rerun on the guard payload. Two distinct malformed-input cases have identical truncated JUnit names; class case counts preserve both."
+      },
+      "native": {
+        "notRun": 0,
+        "report": {
+          "path": "native-tests1/tests.xml",
+          "bytes": 16137,
+          "sha256": "92AB4FF6B519A5F3144AF85A3ED07326EB436F2F043C758445CEEE75CF069C63"
+        },
+        "failed": 0,
+        "passed": 60,
+        "scope": "Clearcoat admission/rendering plus GPU vertex/constants/coordinates and blend fragment controls from native-tests-build2; not an actual AWE window run."
+      },
+      "blenderPortable": {
+        "reports": [
+          {
+            "path": "blender-tests1/tests.xml",
+            "bytes": 7856,
+            "sha256": "F207097BB706DC819D038DE43C902422203A9F7E99EC7B3990064BC3079ECA4F"
+          },
+          {
+            "path": "blender-tests1.log",
+            "bytes": 905,
+            "sha256": "F3C050A50C2DFF6545DA3EBF3F79B4AF50D10606D53549EFD522179CC8AE10AA"
+          },
+          {
+            "path": "media-blender-final-tests/tests.xml",
+            "bytes": 971,
+            "sha256": "0145723CFEE4F0BDB9765B47E5F86F5BEECBE96237B205332A51F2869C720585"
+          }
+        ],
+        "failed": 0,
+        "uniquePassed": 26,
+        "explicitNotRun": 1,
+        "scope": "Final3 clearcoat facts replace the same3 earlier passes. The transmission integration was explicitly not run; the text log records this although JUnit omits its skipped marker."
+      },
+      "blenderPython": {
+        "reports": [
+          {
+            "path": "python-tests1.log",
+            "bytes": 2032,
+            "sha256": "BD9B749173A8397D3C4602773216BCBD4863FFC5654B1B55F5EC07E1ED3791CA"
+          },
+          {
+            "path": "python-clearcoat2.log",
+            "bytes": 107,
+            "sha256": "F077E0F833568C31C6D39146AE5273CA91ACA7D0C618AB242F7982DB051A0546"
+          },
+          {
+            "path": "python-clearcoat3.log",
+            "bytes": 108,
+            "sha256": "B4C7B48383B7FDDE3E0A3D18A79B5D1846562E952FB8778FB85C848A6B49837F"
+          }
+        ],
+        "passed": 234,
+        "uniqueCases": 235,
+        "skipped": 1,
+        "scope": "Full234 initially232pass/1error/1skip. The repaired4 overlap that run; expanded5 adds only the readback binding inventory case. No second full-suite pass is claimed.",
+        "failedAfterRepairs": 0
+      },
+      "blenderActual": {
+        "elapsed": "14.898s test; 15.747s recorded run",
+        "run": {
+          "path": "blender2/run.json",
+          "bytes": 1898,
+          "sha256": "3E4B6B632372FE54927FE647AB3AC9C66DFC2D3A23DDCF6DD9C479B26BFA241F"
+        },
+        "constructionVersion": 2,
+        "failed": 0,
+        "notRun": 0,
+        "packageVersion": 18,
+        "blenderVersion": "5.1.1",
+        "report": {
+          "path": "blender2/tests.xml",
+          "bytes": 590,
+          "sha256": "8DCA55C1A1A64AE80C89379C1D30E19F9B2D16945FC47225B425D688E27CC282"
+        },
+        "scope": "Real writer saves two drawn triangles, scalar and mapped coat, and three authored1x1 data maps. Independent reopen checks actual Principled R/G multipliers, IOR1.5/white tint, packed linear maps and UV binding identity, distinct base/coat normal graphs, absent coat-normal independence, and original source snapshot. No pixel/render equivalence assertion.",
+        "passed": 1
+      }
+    },
+    "finalBuilds": [
+      {
+        "path": "core-final-build.log",
+        "bytes": 187567,
+        "sha256": "24810E42F3E5AEECCBADF8BD889F1E218A272634341979F7A833B58774CA08E5",
+        "warnings": 315,
+        "errors": 0,
+        "elapsed": "00:00:18.20"
+      },
+      {
+        "path": "media-guard-build.log",
+        "bytes": 291567,
+        "sha256": "CF4F8CFFA9D8F1A9B6A0C4073DC3FBA3A84A03705867D498AFFF91FC7E60A64E",
+        "warnings": 456,
+        "errors": 0,
+        "elapsed": "00:00:23.15"
+      },
+      {
+        "path": "media-blender-final-build.log",
+        "bytes": 139291,
+        "sha256": "1B6B57B27D419CC2DB793EBCCD4E76012DB9C8689156E64BA3C2FDC77DDA500F",
+        "warnings": 215,
+        "errors": 0,
+        "elapsed": "00:00:16.22"
+      },
+      {
+        "path": "native-tests-build2.log",
+        "bytes": 253764,
+        "sha256": "5445DEB7F5F517336DAE738E3FA8BE496615C945124EAB9DF2096FF9E58BEEA1",
+        "warnings": 430,
+        "errors": 0,
+        "elapsed": "00:00:23.07"
+      },
+      {
+        "path": "shared-windows-build1.log",
+        "bytes": 391333,
+        "sha256": "D5494ADACA054BB06A96CA2DE2512F400F40A52780F5EF300A89F23A667EB3E0",
+        "warnings": 664,
+        "errors": 0,
+        "elapsed": "00:02:05.23"
+      }
+    ],
+    "buildScopeNote": "Counts describe each recorded Full build scope; incremental compile scopes differ. Existing warning debt remains; these numbers are not a clean-build warning comparison.",
+    "artifacts": [
+      {
+        "path": "visual-fixture.glb",
+        "bytes": 35316,
+        "sha256": "67FBD164903A90E039537F910A09ED23A853A9A8B9912F5580794EDF24C1DC31"
+      },
+      {
+        "path": "make-visual-fixture.py",
+        "bytes": 4718,
+        "sha256": "2B225604CF52375072582C95EFB070FDCADD3A375D43BA93FFA353925B404866"
+      },
+      {
+        "path": "blender2/artifacts/clearcoat.blend",
+        "bytes": 120587,
+        "sha256": "1748AE6CF4894294E44C4E2CE5868F8B2F6DB051435C7870752203F6EB8EF2E4"
+      },
+      {
+        "path": "blender2/artifacts/readback.json",
+        "bytes": 52518,
+        "sha256": "45238BF45E5495C19CCF4FAB531B242E1646E594025C2EB84566B7C1B50ABF22"
+      }
+    ],
+    "blenderSourceBoundary": {
+      "note": "Run occurred on this base with the clearcoat changes present before commit. Exact test/importer/readback hashes and DLL hashes below are retained from that run, not inferred from current files.",
+      "payload": [
+        {
+          "sha256": "C8BAB97DB368E7D1A18CA8DE4B27EE3BA61800A424F14F8619726443D86060B2",
+          "name": "Slfx77.Multitool.Core.dll"
+        },
+        {
+          "sha256": "A732CA688164682FB2AEF1D514A1D7EDDA3508732D18BF51C8E55D12B9B08215",
+          "name": "Slfx77.Multitool.Media.Blender.dll"
+        },
+        {
+          "sha256": "965BCB0352C9FBBCF35A5EAAB065F7CBD20A04A60DB1FD1093EDA81C5542C172",
+          "name": "Slfx77.Multitool.Media.Blender.Tests.dll"
+        },
+        {
+          "sha256": "10BF01D28E82545394615784398BDA3245786EAAB4BDF03E4FEEEB2A9968A78E",
+          "name": "Slfx77.Multitool.Media.Processing.dll"
+        }
+      ],
+      "currentSourceMatches": [
+        {
+          "path": "tests/Slfx77.Multitool.Media.Blender.Tests/BlendClearcoatIntegrationTests.cs",
+          "matches": true
+        },
+        {
+          "path": "src/Slfx77.Multitool.Media.Blender/Python/import_model.py",
+          "matches": true
+        },
+        {
+          "path": "tools/blender/readback.py",
+          "matches": true
+        }
+      ],
+      "sources": [
+        {
+          "sha256": "1071D941480F5ABCE6862647D572ACD21BC8C1BE00DEA4A34119A11DA112FB74",
+          "path": "tests/Slfx77.Multitool.Media.Blender.Tests/BlendClearcoatIntegrationTests.cs"
+        },
+        {
+          "sha256": "F427E38B75BB4F3B5EA170B051756081D29D015952345A70042C4EC5355F897B",
+          "path": "src/Slfx77.Multitool.Media.Blender/Python/import_model.py"
+        },
+        {
+          "sha256": "02E279261C41E050276BB65B3D5A9024DDE0B5A2C8DD64668FA52D6910204C24",
+          "path": "tools/blender/readback.py"
+        }
+      ],
+      "recordedBaseCommit": "0ba6578cc5dea6362470dcea55149d8be7ea9cdb"
+    },
+    "preservedFailures": [
+      {
+        "kind": "test compile",
+        "evidence": {
+          "path": "native-tests-build1.log",
+          "bytes": 154411,
+          "sha256": "8875019A72BD10DC079A734C8E9FA5B7DF02251320A6B43B472AC36A9152FB1F"
+        },
+        "reason": "Ambiguous ShaderResourceViewDimension in new native test fixture; qualified before build2 and the60case pass."
+      },
+      {
+        "kind": "test loader",
+        "evidence": {
+          "path": "python-tests1.log",
+          "bytes": 2032,
+          "sha256": "BD9B749173A8397D3C4602773216BCBD4863FFC5654B1B55F5EC07E1ED3791CA"
+        },
+        "reason": "New coat test AST namespace omitted actual _optional_int. Production importer was not missing it. Added helper, unchanged assertions; focused4 then5 passed."
+      },
+      {
+        "kind": "integration harness",
+        "evidence": {
+          "path": "blender1/tests.log",
+          "bytes": 2649,
+          "sha256": "9DAB52B7FF9B3B55668A727A88C4D98B83BEB5E510833B0D7EB6191063847852"
+        },
+        "savedArtifact": {
+          "path": "blender1/artifacts/clearcoat.blend",
+          "bytes": 120656,
+          "sha256": "E1794A3C183AC3085CD2AEFC67C08EFE077876B02FB4A26765166DF38B0052AB"
+        },
+        "reason": "Writer saved the blend, then scratch readback script write failed because test-owned temp root had not been created. Added Directory.CreateDirectory for that root; fresh blender2 completed save/reopen. Original output and failure retained."
+      }
+    ],
+    "limits": [
+      "Principled coat is explicitly a conversion; complete rendered equivalence remains unverified. No corpus-wide, Blender-version-wide, cross-platform or arbitrary source-layer claim.",
+      "Only one proved independent source layer per coat role is admitted. Unsupported repeated/arbitrary coat algebra and combined framebuffer closures remain explicit refusals.",
+      "Version18 adds coat while retaining constructionVersion2..17 gates. Package versions and omitted fields remain unchanged for absent coats. Nondefault normal scale without a coat map is retained metadata with no invented normal effect.",
+      "Earlier suites without per-run DLL/source manifests are identified by their retained report/build hashes; they are not relabeled as reruns of every final committed file.",
+      "No tolerance, animation proof cap, caller pin or publication policy was changed by this Blender slice. AWE adoption and owner visual review are separate evidence."
+    ]
+  },
+  "consumerBuilds": [
+    {
+      "isolated": true,
+      "evidence": {
+        "sha256": "A574AB61AB02987F41370D641E8C604EBE9B051A6ED34FE478BCAAF64EC125DD",
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\clearcoat-20261007\\awe-portable-build1.log",
+        "bytes": 356422
+      },
+      "profile": "Full",
+      "errors": 0,
+      "configuration": "Release",
+      "warnings": 537
+    },
+    {
+      "isolated": true,
+      "evidence": {
+        "sha256": "C361EE5745196AF80DA8F80F2FC2EA772EE420427DD989CAA2407674BA7666C6",
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\clearcoat-20261007\\awe-portable-build2.log",
+        "bytes": 1478
+      },
+      "profile": "Full",
+      "errors": 0,
+      "configuration": "Release",
+      "warnings": 0
+    },
+    {
+      "isolated": true,
+      "evidence": {
+        "sha256": "357D2299968EC2D5E9198880BFFBD96F0CDC76E4CFDE6B1F1CA26A8DA9853175",
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\clearcoat-20261007\\awe-windows-build1.log",
+        "bytes": 503258
+      },
+      "profile": "Full",
+      "errors": 0,
+      "configuration": "Release",
+      "warnings": 747
+    }
+  ],
+  "consumerTests": {
+    "failed": 0,
+    "passed": 48,
+    "repair": "Initial47pass/1failure: unknown-extension fixture threw before application execution because JsonArray.Add<string> requested reflection metadata. Explicit JsonValue.Create replaces both generic calls; unsupported-extension assertions unchanged.",
+    "report": {
+      "sha256": "28C894039DA9654F7DF6C96DFCC721C8A61EABE15AA48C276911B9097C2DC0CC",
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\clearcoat-20261007\\awe-tests2\\tests.xml",
+      "bytes": 12634
+    },
+    "initialFailure": {
+      "sha256": "2A97C4B8661DBD0E23A1F2989B90B5139D069A3FC4C1513594BF57E321454ECF",
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\clearcoat-20261007\\awe-tests1.log",
+      "bytes": 2396
+    },
+    "log": {
+      "sha256": "F750086DF0DD3B533A84DCEAB5CA7471A106C012C75018DAB03312EFAE8AD61F",
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\clearcoat-20261007\\awe-tests2.log",
+      "bytes": 355
+    }
+  },
+  "actualConsumer": {
+    "source": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\clearcoat-20261007\\visual-fixture.glb",
+    "sourceSha256": "67FBD164903A90E039537F910A09ED23A853A9A8B9912F5580794EDF24C1DC31",
+    "checks": [
+      {
+        "frame": {
+          "sequence": 14,
+          "kind": "native-state",
+          "data": {
+            "state": "Presented",
+            "RequestIdentity": 1,
+            "SceneIndex": 0,
+            "SampleRevision": 1,
+            "PresentedRevision": 1,
+            "PresentationGeneration": 0,
+            "PresentedCamera": {
+              "Pose": {
+                "Position": {
+                  "X": 2.6658309,
+                  "Y": 1.6587392,
+                  "Z": -5.035458
+                },
+                "Forward": {
+                  "X": -0.44923696,
+                  "Y": -0.27952522,
+                  "Z": 0.84855866
+                },
+                "Right": {
+                  "X": -0.88378793,
+                  "Y": 0,
+                  "Z": -0.46788773
+                },
+                "Up": {
+                  "X": -0.13078642,
+                  "Y": 0.9601383,
+                  "Z": 0.24704102
+                }
+              },
+              "Lens": {
+                "IsAuthored": false,
+                "IsPerspective": true,
+                "VerticalExtent": 1.0471976,
+                "Near": 0.0026153394,
+                "Far": 123.91329,
+                "SourceNear": 0.002615339355543256,
+                "SourceFar": 123.91329193115234,
+                "AuthoredFieldOfViewRadians": null,
+                "AuthoredAspectRatio": null,
+                "AuthoredHorizontalHalfExtent": null,
+                "AuthoredVerticalHalfExtent": null
+              },
+              "AspectRatio": 0.9600694,
+              "View": {
+                "IsIdentity": false,
+                "Translation": {
+                  "X": 7.7935994E-08,
+                  "Y": 7.741632E-08,
+                  "Z": -5.9341307
+                },
+                "X": {
+                  "X": -0.88378793,
+                  "Y": -0.13078642,
+                  "Z": 0.44923696,
+                  "W": 0
+                },
+                "Y": {
+                  "X": 0,
+                  "Y": 0.9601383,
+                  "Z": 0.27952522,
+                  "W": 0
+                },
+                "Z": {
+                  "X": -0.46788773,
+                  "Y": 0.24704102,
+                  "Z": -0.84855866,
+                  "W": 0
+                },
+                "W": {
+                  "X": 7.7935994E-08,
+                  "Y": 7.741632E-08,
+                  "Z": -5.9341307,
+                  "W": 1
+                },
+                "M11": -0.88378793,
+                "M12": -0.13078642,
+                "M13": 0.44923696,
+                "M14": 0,
+                "M21": 0,
+                "M22": 0.9601383,
+                "M23": 0.27952522,
+                "M24": 0,
+                "M31": -0.46788773,
+                "M32": 0.24704102,
+                "M33": -0.84855866,
+                "M34": 0,
+                "M41": 7.7935994E-08,
+                "M42": 7.741632E-08,
+                "M43": -5.9341307,
+                "M44": 1
+              },
+              "Projection": {
+                "IsIdentity": false,
+                "Translation": {
+                  "X": 0,
+                  "Y": 0,
+                  "Z": -0.0026153945
+                },
+                "X": {
+                  "X": 1.8040892,
+                  "Y": 0,
+                  "Z": 0,
+                  "W": 0
+                },
+                "Y": {
+                  "X": 0,
+                  "Y": 1.7320509,
+                  "Z": 0,
+                  "W": 0
+                },
+                "Z": {
+                  "X": 0,
+                  "Y": 0,
+                  "Z": -1.0000211,
+                  "W": -1
+                },
+                "W": {
+                  "X": 0,
+                  "Y": 0,
+                  "Z": -0.0026153945,
+                  "W": 0
+                },
+                "M11": 1.8040892,
+                "M12": 0,
+                "M13": 0,
+                "M14": 0,
+                "M21": 0,
+                "M22": 1.7320509,
+                "M23": 0,
+                "M24": 0,
+                "M31": 0,
+                "M32": 0,
+                "M33": -1.0000211,
+                "M34": -1,
+                "M41": 0,
+                "M42": 0,
+                "M43": -0.0026153945,
+                "M44": 0
+              },
+              "ProjectionReversesOrientation": false,
+              "ViewProjection": {
+                "IsIdentity": false,
+                "Translation": {
+                  "X": 1.4060349E-07,
+                  "Y": 1.34089E-07,
+                  "Z": 5.9316406
+                },
+                "X": {
+                  "X": -1.5944322,
+                  "Y": -0.22652873,
+                  "Z": -0.44924644,
+                  "W": -0.44923696
+                },
+                "Y": {
+                  "X": 0,
+                  "Y": 1.6630085,
+                  "Z": -0.27953112,
+                  "W": -0.27952522
+                },
+                "Z": {
+                  "X": -0.8441112,
+                  "Y": 0.42788762,
+                  "Z": 0.84857655,
+                  "W": 0.84855866
+                },
+                "W": {
+                  "X": 1.4060349E-07,
+                  "Y": 1.34089E-07,
+                  "Z": 5.9316406,
+                  "W": 5.9341307
+                },
+                "M11": -1.5944322,
+                "M12": -0.22652873,
+                "M13": -0.44924644,
+                "M14": -0.44923696,
+                "M21": 0,
+                "M22": 1.6630085,
+                "M23": -0.27953112,
+                "M24": -0.27952522,
+                "M31": -0.8441112,
+                "M32": 0.42788762,
+                "M33": 0.84857655,
+                "M34": 0.84855866,
+                "M41": 1.4060349E-07,
+                "M42": 1.34089E-07,
+                "M43": 5.9316406,
+                "M44": 5.9341307
+              }
+            },
+            "IsSourceCurrent": true,
+            "IsPlaying": false,
+            "Wireframe": false,
+            "RetainedCleanupFailures": 0,
+            "ClipIndex": null,
+            "Position": 0,
+            "PresentationTimeSeconds": 0,
+            "PlaybackIntervalEndSeconds": null,
+            "PlaybackLoop": null,
+            "AuthoredCameraNodeIndex": null,
+            "exactNormalizedDocument": true,
+            "failure": null
+          }
+        },
+        "pass": true,
+        "name": "Native clearcoat source presented"
+      },
+      {
+        "frame": {
+          "sequence": 22,
+          "kind": "native-state",
+          "data": {
+            "state": "Presented",
+            "RequestIdentity": 1,
+            "SceneIndex": 0,
+            "SampleRevision": 1,
+            "PresentedRevision": 1,
+            "PresentationGeneration": 1,
+            "PresentedCamera": {
+              "Pose": {
+                "Position": {
+                  "X": 2.6658309,
+                  "Y": 1.6587392,
+                  "Z": -5.035458
+                },
+                "Forward": {
+                  "X": -0.44923696,
+                  "Y": -0.27952522,
+                  "Z": 0.84855866
+                },
+                "Right": {
+                  "X": -0.88378793,
+                  "Y": 5.574557E-09,
+                  "Z": -0.46788773
+                },
+                "Up": {
+                  "X": -0.13078642,
+                  "Y": 0.9601383,
+                  "Z": 0.24704102
+                }
+              },
+              "Lens": {
+                "IsAuthored": false,
+                "IsPerspective": true,
+                "VerticalExtent": 1.0471976,
+                "Near": 0.0026153394,
+                "Far": 123.91329,
+                "SourceNear": 0.002615339355543256,
+                "SourceFar": 123.91329193115234,
+                "AuthoredFieldOfViewRadians": null,
+                "AuthoredAspectRatio": null,
+                "AuthoredHorizontalHalfExtent": null,
+                "AuthoredVerticalHalfExtent": null
+              },
+              "AspectRatio": 0.9600694,
+              "View": {
+                "IsIdentity": false,
+                "Translation": {
+                  "X": 6.868926E-08,
+                  "Y": 7.741632E-08,
+                  "Z": -5.9341307
+                },
+                "X": {
+                  "X": -0.88378793,
+                  "Y": -0.13078642,
+                  "Z": 0.44923696,
+                  "W": 0
+                },
+                "Y": {
+                  "X": 5.574557E-09,
+                  "Y": 0.9601383,
+                  "Z": 0.27952522,
+                  "W": 0
+                },
+                "Z": {
+                  "X": -0.46788773,
+                  "Y": 0.24704102,
+                  "Z": -0.84855866,
+                  "W": 0
+                },
+                "W": {
+                  "X": 6.868926E-08,
+                  "Y": 7.741632E-08,
+                  "Z": -5.9341307,
+                  "W": 1
+                },
+                "M11": -0.88378793,
+                "M12": -0.13078642,
+                "M13": 0.44923696,
+                "M14": 0,
+                "M21": 5.574557E-09,
+                "M22": 0.9601383,
+                "M23": 0.27952522,
+                "M24": 0,
+                "M31": -0.46788773,
+                "M32": 0.24704102,
+                "M33": -0.84855866,
+                "M34": 0,
+                "M41": 6.868926E-08,
+                "M42": 7.741632E-08,
+                "M43": -5.9341307,
+                "M44": 1
+              },
+              "Projection": {
+                "IsIdentity": false,
+                "Translation": {
+                  "X": 0,
+                  "Y": 0,
+                  "Z": -0.0026153945
+                },
+                "X": {
+                  "X": 1.8040892,
+                  "Y": 0,
+                  "Z": 0,
+                  "W": 0
+                },
+                "Y": {
+                  "X": 0,
+                  "Y": 1.7320509,
+                  "Z": 0,
+                  "W": 0
+                },
+                "Z": {
+                  "X": 0,
+                  "Y": 0,
+                  "Z": -1.0000211,
+                  "W": -1
+                },
+                "W": {
+                  "X": 0,
+                  "Y": 0,
+                  "Z": -0.0026153945,
+                  "W": 0
+                },
+                "M11": 1.8040892,
+                "M12": 0,
+                "M13": 0,
+                "M14": 0,
+                "M21": 0,
+                "M22": 1.7320509,
+                "M23": 0,
+                "M24": 0,
+                "M31": 0,
+                "M32": 0,
+                "M33": -1.0000211,
+                "M34": -1,
+                "M41": 0,
+                "M42": 0,
+                "M43": -0.0026153945,
+                "M44": 0
+              },
+              "ProjectionReversesOrientation": false,
+              "ViewProjection": {
+                "IsIdentity": false,
+                "Translation": {
+                  "X": 1.2392155E-07,
+                  "Y": 1.34089E-07,
+                  "Z": 5.9316406
+                },
+                "X": {
+                  "X": -1.5944322,
+                  "Y": -0.22652873,
+                  "Z": -0.44924644,
+                  "W": -0.44923696
+                },
+                "Y": {
+                  "X": 1.0056998E-08,
+                  "Y": 1.6630085,
+                  "Z": -0.27953112,
+                  "W": -0.27952522
+                },
+                "Z": {
+                  "X": -0.8441112,
+                  "Y": 0.42788762,
+                  "Z": 0.84857655,
+                  "W": 0.84855866
+                },
+                "W": {
+                  "X": 1.2392155E-07,
+                  "Y": 1.34089E-07,
+                  "Z": 5.9316406,
+                  "W": 5.9341307
+                },
+                "M11": -1.5944322,
+                "M12": -0.22652873,
+                "M13": -0.44924644,
+                "M14": -0.44923696,
+                "M21": 1.0056998E-08,
+                "M22": 1.6630085,
+                "M23": -0.27953112,
+                "M24": -0.27952522,
+                "M31": -0.8441112,
+                "M32": 0.42788762,
+                "M33": 0.84857655,
+                "M34": 0.84855866,
+                "M41": 1.2392155E-07,
+                "M42": 1.34089E-07,
+                "M43": 5.9316406,
+                "M44": 5.9341307
+              }
+            },
+            "IsSourceCurrent": true,
+            "IsPlaying": false,
+            "Wireframe": false,
+            "RetainedCleanupFailures": 0,
+            "ClipIndex": null,
+            "Position": 0,
+            "PresentationTimeSeconds": 0,
+            "PlaybackIntervalEndSeconds": null,
+            "PlaybackLoop": null,
+            "AuthoredCameraNodeIndex": null,
+            "exactNormalizedDocument": true,
+            "failure": null
+          }
+        },
+        "pass": true,
+        "name": "Whole-scene frame retains source"
+      }
+    ],
+    "failure": null,
+    "visualReview": "Native offscreen PNGs reviewed: plain sphere left and clearcoat sphere right in native-front.png, with the independent coat highlight visible. Actual AWE UIA/presentation/framing and shutdown checks pass; the desktop screenshot remains black, so GUI visual acceptance is still open. No game-corpus or Blender rendered-equivalence claim.",
+    "cleanupFailures": [],
+    "payload": [
+      {
+        "sha256": "E2B6487F38C3005C5CB6238536BBF04CC4F46ED3A0CB8962E0D9BE2390161C1D",
+        "file": "AweMultitool.exe"
+      },
+      {
+        "sha256": "FCBE9F2B5E38A8CBB3063D3EB85F9E04563199F1F01584CA111F2091C7B09279",
+        "file": "AweMultitool.dll"
+      },
+      {
+        "sha256": "86753E43DEE59D123A9044D748CFB0339DF08114AB5901F4521597B28AFCC098",
+        "file": "Slfx77.Multitool.Core.dll"
+      },
+      {
+        "sha256": "F7BD84DDCC77F3791BB4572850049EF27D6083E5411B460BEB593829014B15EB",
+        "file": "Slfx77.Multitool.Media.dll"
+      },
+      {
+        "sha256": "5A0C81AB2E1318146CD92B4EB951A683C94B74A52A1702865A47856362447F42",
+        "file": "Slfx77.Multitool.WinUI.dll"
+      },
+      {
+        "sha256": "AE585C715EB19B2B01756C2EDDAF6DD3C0CA5F037E3CB64376AFD9AB9545334D",
+        "file": "Slfx77.Multitool.WinUI.Direct3D12.dll"
+      }
+    ],
+    "captureExitCode": 0,
+    "normalCloseRequested": true,
+    "exitCode": 0,
+    "disposal": [
+      {
+        "sequence": 29,
+        "kind": "native-disposed",
+        "data": {
+          "state": "Disposed",
+          "RequestIdentity": 0,
+          "SceneIndex": null,
+          "SampleRevision": 0,
+          "PresentedRevision": 0,
+          "PresentationGeneration": 0,
+          "PresentedCamera": null,
+          "IsSourceCurrent": false,
+          "IsPlaying": false,
+          "Wireframe": false,
+          "RetainedCleanupFailures": 0,
+          "ClipIndex": null,
+          "Position": 0,
+          "PresentationTimeSeconds": 0,
+          "PlaybackIntervalEndSeconds": null,
+          "PlaybackLoop": null,
+          "AuthoredCameraNodeIndex": null,
+          "exactNormalizedDocument": false,
+          "failure": null
+        }
+      }
+    ],
+    "traceClosed": {
+      "kind": "trace-closed",
+      "droppedEvents": 0,
+      "visualParity": "not-assessed",
+      "nativeReadback": "not-integrated"
+    },
+    "frontCapture": {
+      "arguments": [
+        "capture",
+        "visual-fixture.glb",
+        "--renderer",
+        "native",
+        "--width",
+        "960",
+        "--height",
+        "540",
+        "--camera-x",
+        "0",
+        "--camera-y",
+        "0",
+        "--camera-z",
+        "6",
+        "--yaw",
+        "0",
+        "--pitch",
+        "0"
+      ],
+      "bytes": 25356,
+      "review": "Both sphere silhouettes intact; coat response is visible on right; same production native capture backend.",
+      "path": "native-front.png",
+      "sha256": "B2C4BC1CD7CBCD390B549CDECD9E0962053D7E864997EDDC9EEC6B430F7444C6"
+    }
+  },
+  "actualConsumerEvidence": [
+    {
+      "sha256": "20FEF5037D56C6E3F99C865D528A8278C32CCB3E8A8ABE52FD4D536D5EA0178F",
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\clearcoat-20261007\\awe-visual1\\result.json",
+      "bytes": 15623
+    },
+    {
+      "sha256": "3F9B8F0D01C6449A6846818A4F65B455F9DCA7434140EF1976B9D1B9D878A3F5",
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\clearcoat-20261007\\awe-visual1\\native.jsonl",
+      "bytes": 27323
+    },
+    {
+      "sha256": "11F22FA6B9D8B19BF2C191E871A2086694875BFEBA4EE8ADE8403020F70BB55E",
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\clearcoat-20261007\\awe-visual1\\native.png",
+      "bytes": 29359
+    },
+    {
+      "sha256": "74B2E09A967C84CA5F0225E2A8810F7EA6F08678749155F5A93E06F5193C1209",
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\clearcoat-20261007\\awe-visual1\\awe.png",
+      "bytes": 14057
+    }
+  ],
+  "outputs": {
+    "blenderReadback": {
+      "sha256": "45238BF45E5495C19CCF4FAB531B242E1646E594025C2EB84566B7C1B50ABF22",
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\clearcoat-20261007\\blender2\\artifacts\\readback.json",
+      "bytes": 52518
+    },
+    "blend": {
+      "sha256": "1748AE6CF4894294E44C4E2CE5868F8B2F6DB051435C7870752203F6EB8EF2E4",
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\clearcoat-20261007\\blender2\\artifacts\\clearcoat.blend",
+      "bytes": 120587
+    },
+    "glb": {
+      "sha256": "67FBD164903A90E039537F910A09ED23A853A9A8B9912F5580794EDF24C1DC31",
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\clearcoat-20261007\\visual-fixture.glb",
+      "bytes": 35316
+    }
+  },
+  "continuity": {
+    "source": "AWE d45d6c6 / Shared 948bfcf5; before clearcoat adoption",
+    "reports": [
+      {
+        "sha256": "0364F1178D43208F9E9BD572E582C9FCB316E38B138BCBBA82E224C5B8098E3E",
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-selection-dialogue-20261007\\continuity-awake1\\result.json",
+        "bytes": 34507
+      },
+      {
+        "sha256": "D9FE365CB248EEEED4888DC5624B2FECB4136A1F3D5D5BF277977455D0349355",
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-selection-dialogue-20261007\\continuity-awake2\\result.json",
+        "bytes": 34507
+      }
+    ],
+    "outcome": "Seven functional assertions pass in each run: camera modes/projections, source/camera/selection retention, panel collapse, pseudo/localized return; normal shutdown. Black screenshots remain visually inconclusive."
+  },
+  "limits": [
+    "Synthetic clearcoat fixture; no new private-game material parity claim.",
+    "Blender saved graph readback passes; rendered equivalence remains unverified.",
+    "Scalar clearcoat animation remains explicitly unsupported.",
+    "Arbitrary layered clearcoat and incompatible framebuffer blend graphs remain explicitly refused.",
+    "Native vertex stride rises from 128 to 152 bytes; existing checked budgets remain enforced. Root constants rise from 52 to 56 DWORDs plus four tables, total 60 within 64. No performance parity claim.",
+    "Existing analyzer warnings and wider M1-M6/TB1-TB6, animation, platform, quality and release gates remain open."
+  ],
+  "storage": "Only compact fixtures, renders and receipts. No backup generations, repository/payload copies, WSL or publication."
+}

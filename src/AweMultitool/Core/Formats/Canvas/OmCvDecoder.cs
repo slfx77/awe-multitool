@@ -16,6 +16,8 @@ namespace AweMultitool.Core.Formats.Canvas;
 ///         control words are read <em>little-endian</em> and truncated to a signed 16-bit value regardless of
 ///         the unit size.
 ///     </para>
+///     <para>Decoding retains the final RGBA image and one unpacked scanline, not a second full source-pixel surface.
+///     The existing signed 16-bit stride bounds the reusable scanline to 32,767 bytes. Caller preview admission remains separate.</para>
 /// </remarks>
 public static class OmCvDecoder
 {
@@ -69,7 +71,7 @@ public static class OmCvDecoder
         }
     }
 
-    /// <summary>Decodes one canvas from borrowed bytes without copying unrelated source data.</summary>
+    /// <summary>Decodes one borrowed canvas into final RGBA through one reusable source scanline.</summary>
     /// <param name="payload">The bounded canvas candidate, optionally followed by unrelated data.</param>
     /// <param name="name">The chunk name used in malformed-input diagnostics.</param>
     /// <param name="consumed">The actual bytes consumed by the header and packed scanlines.</param>
@@ -86,7 +88,9 @@ public static class OmCvDecoder
         var rowBytes = header.RowBytes;
 
         payload.CheckCancellation();
-        var surface = new byte[checked(rowBytes * height)];
+        var row = new byte[rowBytes];
+        var rgba = new byte[checked(header.Width * height * 4)];
+        var rgbaRowBytes = checked(header.Width * 4);
         for (var y = 0; y < height; y++)
         {
             payload.CheckCancellation();
@@ -97,14 +101,15 @@ public static class OmCvDecoder
 
             int packedBytes = (short)ReadUInt16(payload, p);
             p += 2;
-            UnpackScanline(
-                payload, ref p, packedBytes, surface.AsSpan(y * rowBytes, rowBytes), header.UnitSize, name, y);
+            // Preserve each original surface row's zero-initialized tail when stride is not a whole packed unit.
+            row.AsSpan().Clear();
+            UnpackScanline(payload, ref p, packedBytes, row, header.UnitSize, name, y);
+            ConvertRowToRgba(row, rgba.AsSpan(y * rgbaRowBytes, rgbaRowBytes), header.Width, header.Depth,
+                header.Palette, header.DoTransparent, header.Transparent, name, payload);
         }
 
+        payload.CheckCancellation();
         consumed = p;
-        var rgba = ToRgba(
-            surface, header.Width, height, header.Depth, rowBytes, header.Palette,
-            header.DoTransparent, header.Transparent, name, payload);
         return new CanvasImage(header.Width, height, header.Depth, rgba);
     }
 
@@ -428,68 +433,69 @@ public static class OmCvDecoder
         }
     }
 
-    /// <summary>Converts decoded source pixels to RGBA while retaining the canvas color-key rule.</summary>
-    private static byte[] ToRgba(
-        ReadOnlySpan<byte> surface, int width, int height, int depth, int rowBytes,
+    /// <summary>Converts one unpacked scanline directly into its final RGBA row, retaining palette and color-key rules.</summary>
+    /// <param name="row">The complete unpacked source stride, including original zero padding.</param>
+    /// <param name="rgba">The exact width-times-four destination slice in the privately owned final image.</param>
+    /// <param name="width">The original declared pixel width.</param>
+    /// <param name="depth">The original source depth; unsupported depths retain their decoder failure.</param>
+    /// <param name="palette">The original resolved palette, or null for grayscale fallback.</param>
+    /// <param name="doTransparent">Whether the source enables its color key.</param>
+    /// <param name="transparent">The original or version-zero resolved source-pixel key.</param>
+    /// <param name="name">The original diagnostic name.</param>
+    /// <param name="payload">The borrowed reader supplying the unchanged cancellation lifetime.</param>
+    private static void ConvertRowToRgba(
+        ReadOnlySpan<byte> row, Span<byte> rgba, int width, int depth,
         byte[][]? palette, bool doTransparent, uint transparent, string name, BorrowedBinaryReader payload)
     {
         payload.CheckCancellation();
-        var rgba = new byte[checked(width * height * 4)];
         var output = 0;
 
-        for (var y = 0; y < height; y++)
+        for (var x = 0; x < width; x++, output += 4)
         {
-            payload.CheckCancellation();
-            var row = surface.Slice(y * rowBytes, rowBytes);
-            for (var x = 0; x < width; x++, output += 4)
+            uint value;
+            byte r, g, b;
+
+            switch (depth)
             {
-                uint value;
-                byte r, g, b;
+                case 32:
+                    // Stored big-endian as 00 RR GG BB.
+                    value = BigEndian.U32(row, x * 4);
+                    r = (byte)((value >> 16) & 0xFF);
+                    g = (byte)((value >> 8) & 0xFF);
+                    b = (byte)(value & 0xFF);
+                    break;
 
-                switch (depth)
-                {
-                    case 32:
-                        // Stored big-endian as 00 RR GG BB.
-                        value = BigEndian.U32(row, x * 4);
-                        r = (byte)((value >> 16) & 0xFF);
-                        g = (byte)((value >> 8) & 0xFF);
-                        b = (byte)(value & 0xFF);
-                        break;
+                case 16:
+                    value = BigEndian.U16(row, x * 2);
+                    r = (byte)(((value >> 10) & 0x1F) << 3);
+                    g = (byte)(((value >> 5) & 0x1F) << 3);
+                    b = (byte)((value & 0x1F) << 3);
+                    break;
 
-                    case 16:
-                        value = BigEndian.U16(row, x * 2);
-                        r = (byte)(((value >> 10) & 0x1F) << 3);
-                        g = (byte)(((value >> 5) & 0x1F) << 3);
-                        b = (byte)((value & 0x1F) << 3);
-                        break;
+                case 8:
+                    value = row[x];
+                    (r, g, b) = LookUp(palette, value);
+                    break;
 
-                    case 8:
-                        value = row[x];
-                        (r, g, b) = LookUp(palette, value);
-                        break;
+                case 4:
+                    value = (uint)((x & 1) != 0 ? row[x >> 1] >> 4 : row[x >> 1]) & 0xF;
+                    (r, g, b) = LookUp(palette, value);
+                    break;
 
-                    case 4:
-                        value = (uint)((x & 1) != 0 ? row[x >> 1] >> 4 : row[x >> 1]) & 0xF;
-                        (r, g, b) = LookUp(palette, value);
-                        break;
+                case 1:
+                    value = (uint)(row[x >> 3] >> (7 - (x & 7))) & 1;
+                    (r, g, b) = LookUp(palette, value);
+                    break;
 
-                    case 1:
-                        value = (uint)(row[x >> 3] >> (7 - (x & 7))) & 1;
-                        (r, g, b) = LookUp(palette, value);
-                        break;
-
-                    default:
-                        throw new InvalidDataException($"'{name}': unsupported canvas depth {depth}.");
-                }
-
-                rgba[output] = r;
-                rgba[output + 1] = g;
-                rgba[output + 2] = b;
-                rgba[output + 3] = (byte)(doTransparent && value == transparent ? 0x00 : 0xFF);
+                default:
+                    throw new InvalidDataException($"'{name}': unsupported canvas depth {depth}.");
             }
-        }
 
-        return rgba;
+            rgba[output] = r;
+            rgba[output + 1] = g;
+            rgba[output + 2] = b;
+            rgba[output + 3] = (byte)(doTransparent && value == transparent ? 0x00 : 0xFF);
+        }
     }
 
     /// <summary>Resolves a palette entry, retaining the grayscale fallback for missing entries.</summary>

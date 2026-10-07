@@ -2,9 +2,10 @@ namespace AweMultitool.Core.Formats.Canvas;
 
 /// <summary>Bounds decoded OMT allocations before archive previews or thumbnails unpack a canvas.</summary>
 /// <remarks>Admission is narrower than parser support: oversized declarations remain extractable.
-/// Header inspection does not allocate a palette or pixel surfaces. The raw scanline surface and
-/// RGBA output share the established OMT thumbnail decode budget; an indexed palette is bounded
-/// independently to the 256 colors addressable by the supported one-, four- and eight-bit pixels.</remarks>
+/// Header inspection does not allocate a palette or pixel surfaces. Admission conservatively retains the
+/// established full raw-surface-plus-RGBA budget even though decoding now reuses one raw scanline.
+/// An indexed palette is bounded independently to the 256 colors addressable by the supported one-,
+/// four- and eight-bit pixels.</remarks>
 internal static class ArchiveCanvasAdmission
 {
     /// <summary>Checks actual parsed dimensions, stride and palette metadata before complete decoding.</summary>

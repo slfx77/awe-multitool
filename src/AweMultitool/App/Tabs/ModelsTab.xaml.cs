@@ -91,6 +91,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private readonly ExclusiveWorkflowOperation _exportActions;
     private readonly ExclusiveWorkflowOperation _destinationActions;
     private readonly ExclusiveWorkflowOperation _sourceCheckActions;
+    private IAsyncDisposable? _failedModelInputOwner;
     private bool _preparedExportAvailable;
     private long _exportRequestRevision;
 
@@ -106,7 +107,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private object _catalogStatusRequest = new();
     private IWindowWorkflowServices? _catalogStatus;
     private List<ListRow> _all = [];
-    private AseCompanionIndex? _companions;
+    private AseDirectoryCatalog? _companions;
     private bool _constructed;
     private bool _disposed;
     private SharedFolderBinding? _folder;
@@ -381,9 +382,12 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Publishes shutdown before callbacks can reenter and drains conversion while the window remains mounted.</summary>
-    /// <returns>The same complete retirement for repeated or reentrant calls.</returns>
+    /// <returns>The shared shutdown task; after failure, an explicit later call retries only retained model inputs
+    /// while preserving the original shutdown diagnostic.</returns>
     public ValueTask DisposeAsync()
     {
+        if (_disposeTask is { IsFaulted: true } failed && _failedModelInputOwner is not null)
+            return new ValueTask(RetryModelInputRetirementAfterShutdownAsync(failed));
         if (_disposeTask is not null) return new ValueTask(_disposeTask);
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _disposeTask = completion.Task;
@@ -428,6 +432,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         await actions.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         if (actions.Exception is { } actionFailures) failures.AddRange(actionFailures.InnerExceptions);
         else if (actions.IsCanceled) failures.Add(new TaskCanceledException(actions));
+        try { await RetryFailedModelInputOwnerAsync(); }
+        catch (Exception failure) { failures.Add(failure); }
 
         ResetModelChecks();
         ++_thumbnailSerial;
@@ -788,43 +794,28 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         var root = GameTextureLibrary.FindInstalledRoot(openedRoot, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         var entries = new List<ListRow>();
-        AseCompanionIndex? companions = null;
         var table = AseClassTable.Default;
 
         // Characters, not files: bennystop, bennywalk and bennytalk are one character with three
-        // animations, and the engine's own class table is what says so.
-        string? aseDirectory = null;
-        foreach (var asePath in Directory.EnumerateFiles(root, "*.ase", SearchOption.AllDirectories))
+        // animations. Keep each sibling directory independent when several game folders are opened.
+        var companions = AseDirectoryCatalog.Read(root, cancellationToken);
+        foreach (var character in companions.Characters)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            aseDirectory = Path.GetDirectoryName(asePath);
-            if (aseDirectory is not null)
-            {
-                break;
-            }
-        }
+            var animations = new List<string> { character.BasePath };
+            animations.AddRange(character.AnimationPaths);
 
-        if (aseDirectory is not null)
-        {
-            companions = new AseCompanionIndex(aseDirectory, table);
-            foreach (var character in companions.GroupCharacters())
+            entries.Add(new ModelEntry
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                var animations = new List<string> { character.BasePath };
-                animations.AddRange(character.AnimationPaths);
-
-                entries.Add(new ModelEntry
-                {
-                    Path = character.BasePath,
-                    DisplayName = character.Name,
-                    Source = ModelSource.Ase,
-                    AnimationPaths = animations,
-                    EngineClass = table.ClassFor(character.BasePath),
-                    IsChild = false,
-                    // A model with a single file has nothing worth saying underneath its name.
-                    Summary = animations.Count > 1 ? $"{animations.Count} animations" : ""
-                });
-            }
+                Path = character.BasePath,
+                DisplayName = character.Name,
+                Source = ModelSource.Ase,
+                AnimationPaths = animations,
+                EngineClass = table.ClassFor(character.BasePath),
+                IsChild = false,
+                // A model with a single file has nothing worth saying underneath its name.
+                Summary = animations.Count > 1 ? $"{animations.Count} animations" : ""
+            });
         }
 
         // Granny animation files often sit beside their models and share the same extension. Inspect
@@ -1514,10 +1505,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
         var textures = _textures;
         var grannyTextures = _grannyTextures;
-        var companions = _companions;
         var includeCollision = CollisionCheckBox.IsChecked == true;
 
         var path = SelectedModelPath(entry);
+        var companions = entry.Source == ModelSource.Ase ? _companions?.FindCompanions(path) : null;
 
         var animationOption = (AnimationCombo.SelectedItem as ComboBoxItem)?.Tag as string;
         var animateOwnAnimation = entry.Source is ModelSource.Granny1 or ModelSource.Granny2 &&
@@ -1896,7 +1887,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             _lastPreparation?.SharedScene is { Images.Count: > 0 });
         ExportAllButton.IsEnabled = idle && _all.OfType<ModelEntry>().Any();
         ExportCheckedButton.IsEnabled = idle && HasCurrentModelChecks && _modelChecks!.SelectedCount > 0;
-        SourceConversionSection.Visibility = SupportsSourceConversion(SelectedRow as ModelEntry)
+        var hasChecked = HasCurrentModelChecks && _modelChecks!.SelectedCount > 0;
+        ConvertCheckedSourceButton.IsEnabled = idle && hasChecked;
+        SourceConversionSection.Visibility = hasChecked || SupportsSourceConversion(SelectedRow as ModelEntry)
             ? Visibility.Visible : Visibility.Collapsed;
         ConvertSourceButton.IsEnabled = idle && SupportsSourceConversion(SelectedRow as ModelEntry);
         DumpSourceButton.IsEnabled = idle && SupportsSourceConversion(SelectedRow as ModelEntry);
@@ -1947,6 +1940,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         var status = Workflow.CaptureStatus(() => !_disposed);
         _ = _exportActions.RunAsync(async () =>
         {
+            await RetryFailedModelInputOwnerAsync();
+            if (_disposed || Workflow.IsClosing) return;
             // Capture the source, options and lease before refreshing native controls can reenter.
             var execution = export(status);
             Exception? presentationFailure = null;
@@ -1990,6 +1985,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     {
         var revision = _exportRequestRevision;
         var dump = kind == SourceExportKind.Json;
+        BrowserLease? lease = null;
+        FolderAssetSource? independent = null;
+        ModelExportInputOwner? inputOwner = null;
         try
         {
             if (SelectedRow is not ModelEntry selected || !SupportsSourceConversion(selected)) return;
@@ -2014,13 +2012,19 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 return;
             }
             var root = Workflow.Workspace.Folder;
-            await using var lease = _modelRoot is not null ? _folder?.AcquireCurrent() : null;
+            lease = _modelRoot is not null ? _folder?.AcquireCurrent() : null;
             if (_modelRoot is not null && (lease is null || root is null ||
                 lease.Snapshot.CancellationToken != _modelSourceCancellation)) return;
-            await using var independent = lease is null ? new FolderAssetSource(Path.GetDirectoryName(selectedPath)!) : null;
+            independent = lease is null ? new FolderAssetSource(Path.GetDirectoryName(selectedPath)!) : null;
             var source = lease?.Snapshot.Source ?? independent!;
             var physicalRoot = lease is null ? Path.GetDirectoryName(selectedPath)! : root!;
             var input = ModelWorkflow.CreateFileInput(source, physicalRoot, selectedPath);
+            if (kind == SourceExportKind.Conversion)
+            {
+                inputOwner = new ModelExportInputOwner((IAsyncDisposable?)lease ?? independent!);
+                lease = null;
+                independent = null;
+            }
             IReadOnlyDictionary<string, string>? readerOptions = null;
             if (selected.Source is ModelSource.Granny1 or ModelSource.Granny2)
             {
@@ -2094,9 +2098,12 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 _ => DocumentText.Resource("Models.SourceConversion.Preparing"),
                 _ => DocumentText.Resource("Models.SourceConversion.Preparing"),
                 (job, _) => SourceConversionCaption(completed, job.CancellationRequested));
+            var exportRequest = new ModelExportJobRequest(request, result => completed = result, inputOwner);
+            var transferred = inputOwner;
+            inputOwner = null;
             try
             {
-                await RunModelExportAsync([new ModelExportJobRequest(request, result => completed = result)], captions);
+                await RunModelExportAsync([exportRequest], captions, transferred);
             }
             finally
             {
@@ -2112,6 +2119,15 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             }
         }
         catch (Exception error) when (!_disposed) { Report(error, status); }
+        finally
+        {
+            try { if (inputOwner is not null) await RetireModelInputOwnerAsync(inputOwner); }
+            finally
+            {
+                try { if (independent is not null) await independent.DisposeAsync(); }
+                finally { if (lease is not null) await lease.DisposeAsync(); }
+            }
+        }
     }
 
     /// <summary>Reports publication, skipped destinations and retirement failures as distinct package outcomes.</summary>
@@ -2312,15 +2328,35 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <summary>Admits captured model exports to the existing shared progress, cancellation and retirement owner.</summary>
     /// <param name="requests">The ordered input snapshot, whose caller retains any source lease through this await.</param>
     /// <param name="statusText">Optional workflow-specific status captions.</param>
+    /// <param name="inputOwner">Transferred original source ownership, including readers returned after failed release.</param>
     /// <returns>Completion after all admitted work retires and unexpected processing or presentation failures are observed.</returns>
     private async Task RunModelExportAsync(IEnumerable<ModelExportJobRequest> requests,
-        ExportStatusText<ModelExportJobRequest, bool>? statusText = null)
+        ExportStatusText<ModelExportJobRequest, bool>? statusText = null, ModelExportInputOwner? inputOwner = null)
     {
-        var export = _export ?? throw new InvalidOperationException("The model export presenter is not bound to a window.");
         var revision = _exportRequestRevision;
-        var captured = requests.ToArray();
-        var presentation = await export.RunAsync(new SequentialOperationRequest<ModelExportJobRequest, bool>(captured), statusText,
-            cancellationToken: CancellationToken.None);
+        ModelExportJobRequest[] captured;
+        Task<ExportPresentationResult<ModelExportJobRequest, bool>> execution;
+        try
+        {
+            var export = _export ?? throw new InvalidOperationException("The model export presenter is not bound to a window.");
+            captured = requests.ToArray();
+            execution = export.RunAsync(new SequentialOperationRequest<ModelExportJobRequest, bool>(captured), statusText,
+                inputOwner, cancellationToken: CancellationToken.None);
+        }
+        catch (Exception admissionFailure)
+        {
+            if (inputOwner is not null)
+            {
+                try { await RetireModelInputOwnerAsync(inputOwner); }
+                catch (Exception cleanupFailure)
+                {
+                    throw new AggregateException("Model export admission and input retirement failed.", admissionFailure, cleanupFailure);
+                }
+            }
+            throw;
+        }
+        var presentation = await execution;
+        if (presentation.Operation.FailedInputOwner is { } failedOwner) _failedModelInputOwner = failedOwner;
         try
         {
             var observerFailures = captured.Select(request => request.ExportObserverFailure).OfType<Exception>().ToList();
@@ -2333,6 +2369,40 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             presentation.ThrowIfUnreportedFailure();
         }
         finally { AnnounceExportTerminal(revision); }
+    }
+
+    /// <summary>Attempts one unadmitted source release while retaining its failed dependencies for the next explicit retry.</summary>
+    /// <param name="owner">Transferred source ownership after picker cancellation or failed job admission.</param>
+    private async Task RetireModelInputOwnerAsync(ModelExportInputOwner owner)
+    {
+        try { await owner.DisposeAsync(); }
+        catch
+        {
+            _failedModelInputOwner = owner;
+            throw;
+        }
+    }
+
+    /// <summary>Retries the single failed owner before another export or after existing actions have drained for shutdown.</summary>
+    /// <remarks>The serialized action owner prevents another source job until this attempt succeeds.</remarks>
+    private async Task RetryFailedModelInputOwnerAsync()
+    {
+        if (_failedModelInputOwner is not { } owner) return;
+        await owner.DisposeAsync();
+        _failedModelInputOwner = null;
+    }
+
+    /// <summary>Retries only the retained input after failed shutdown without repeating completed control retirement.</summary>
+    /// <param name="previous">The original failed shutdown whose diagnostic remains observable after the retry.</param>
+    private async Task RetryModelInputRetirementAfterShutdownAsync(Task previous)
+    {
+        var original = previous.Exception!;
+        try { await RetryFailedModelInputOwnerAsync(); }
+        catch (Exception failure)
+        {
+            throw new AggregateException("Model input retirement remains incomplete after shutdown.", original, failure);
+        }
+        System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(original).Throw();
     }
 
     /// <summary>Formats every certified-writer row while preserving the job's committed result separately from presentation.</summary>
@@ -2401,6 +2471,6 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private sealed record ModelScanResult(
         string Root,
         List<ListRow> Entries,
-        AseCompanionIndex? Companions);
+        AseDirectoryCatalog Companions);
 
 }

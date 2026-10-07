@@ -19,12 +19,15 @@ internal sealed class ModelExportJobRequest
     /// <summary>Captures a direct source conversion under the caller's retained source lease.</summary>
     /// <param name="conversion">The same immutable request accepted by the Shared-backed CLI workflow.</param>
     /// <param name="completed">Worker-thread result observer; it must not update native controls.</param>
-    internal ModelExportJobRequest(ModelConvertRequest conversion, Action<ModelConvertResult> completed)
+    /// <param name="inputOwner">Optional owner transferred to the shared presenter; receives returned handles before observers.</param>
+    internal ModelExportJobRequest(ModelConvertRequest conversion, Action<ModelConvertResult> completed,
+        ModelExportInputOwner? inputOwner = null)
     {
         ArgumentNullException.ThrowIfNull(conversion);
         ArgumentNullException.ThrowIfNull(completed);
         Conversion = conversion;
         ConversionCompleted = completed;
+        InputOwner = inputOwner;
     }
 
     /// <summary>Captures an inspection package under the caller's retained source lease without launching Blender.</summary>
@@ -65,6 +68,9 @@ internal sealed class ModelExportJobRequest
     internal ModelConvertRequest? Conversion { get; }
     /// <summary>The result observer for direct conversion, retaining failures and skips beyond the presenter's count.</summary>
     internal Action<ModelConvertResult>? ConversionCompleted { get; }
+
+    /// <summary>The transferred conversion owner; its presenter, not this item adapter, retires returned handles and sources.</summary>
+    internal ModelExportInputOwner? InputOwner { get; }
 
     /// <summary>The Blender inspection package request, or null for another export kind.</summary>
     internal ModelPackageRequest? Package { get; }

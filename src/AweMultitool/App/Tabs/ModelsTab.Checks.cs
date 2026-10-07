@@ -1,8 +1,15 @@
 using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using AweMultitool.Core.Formats.Mesh.Sources;
+using AweMultitool.Core.Operations;
+using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.Models.Export;
+using Slfx77.Multitool.WinUI.Operations;
 using Slfx77.Multitool.WinUI.Workflows;
 
 namespace AweMultitool;
@@ -132,6 +139,7 @@ public sealed partial class ModelsTab
         ClearChecksButton.IsEnabled = current && _modelCheckRequests.Count > 0;
         if (count == 0) UiText.Bind(CheckedSummary, TextBlock.TextProperty, "Models.Checks.None");
         else UiText.Bind(CheckedSummary, TextBlock.TextProperty, "Models.Checks.Count", count);
+        RefreshExportAvailability();
     }
 
     /// <summary>Contains native check mutations and invalidates callbacks when their original source has retired.</summary>
@@ -171,6 +179,95 @@ public sealed partial class ModelsTab
     /// <summary>Starts a source-retained checked export through the existing serialized model job.</summary>
     /// <param name="sender">The checked-export command.</param><param name="args">Its user activation.</param>
     private void ExportChecked_Click(object sender, RoutedEventArgs args) => BeginExport(ExportCheckedModelsAsync);
+
+    /// <summary>Converts the checked source occurrences with the same options and Shared operation as focused conversion.</summary>
+    /// <param name="sender">The native checked-conversion command.</param><param name="args">Its activation event.</param>
+    private void ConvertCheckedSource_Click(object sender, RoutedEventArgs args) => BeginExport(ConvertCheckedSourcesAsync);
+
+    /// <summary>Captures exact input identities, options and source ownership before destination selection.</summary>
+    /// <param name="status">The independent action authority retained by the pane's shutdown owner.</param>
+    /// <returns>Completion after Shared conversion and returned-resource retirement, including partial outcomes.</returns>
+    private async Task ConvertCheckedSourcesAsync(IWindowWorkflowServices status)
+    {
+        BrowserLease? lease = null;
+        FolderAssetSource? independent = null;
+        ModelExportInputOwner? inputOwner = null;
+        try
+        {
+            if (!HasCurrentModelChecks) return;
+            var selected = _modelChecks!.CaptureSelected();
+            if (selected.Count == 0) return;
+            var options = SourceConversionOptions.CaptureOptions();
+            var units = SourceMetersPerUnit.Value;
+            if (!double.IsFinite(units) || units <= 0)
+            {
+                status.SetStatusResource("Models.SourceConversion.InvalidUnits");
+                SourceMetersPerUnit.Focus(FocusState.Programmatic);
+                return;
+            }
+            var revision = _exportRequestRevision;
+            var snapshot = _modelCheckSnapshot;
+            var reportSource = Workflow.Workspace.Session.Current;
+            var sourceCancellation = _modelSourceCancellation;
+            var catalogCancellation = _modelCheckLifetime!.Token;
+            var physicalRoot = snapshot is null ? Path.GetDirectoryName(Path.GetFullPath(selected[0].Path))!
+                : Workflow.Workspace.Folder;
+            if (physicalRoot is null) return;
+            lease = snapshot?.AcquireLease();
+            independent = lease is null ? new FolderAssetSource(physicalRoot) : null;
+            var source = new CheckedModelConversionSource(lease?.Snapshot.Source ?? independent!);
+            inputOwner = new ModelExportInputOwner(source, (IAsyncDisposable?)lease ?? independent!);
+            lease = null;
+            independent = null;
+            var inputs = await Task.Run(() => CheckedModelConversion.Capture(source, physicalRoot, selected,
+                catalogCancellation), catalogCancellation);
+            if (catalogCancellation.IsCancellationRequested ||
+                !CanPublishModelExportReport(revision, reportSource, sourceCancellation)) return;
+            var folder = await PickFolderAsync();
+            if (folder is null || catalogCancellation.IsCancellationRequested ||
+                !CanPublishModelExportReport(revision, reportSource, sourceCancellation)) return;
+
+            var request = ModelWorkflow.CreateConversionRequest(inputs, folder, options, units,
+                cancellationToken: CancellationToken.None);
+            ModelConvertResult? completed = null;
+            var captions = new ExportStatusText<ModelExportJobRequest, bool>(
+                _ => DocumentText.Resource("Models.SourceConversion.Preparing"),
+                _ => DocumentText.Resource("Models.SourceConversion.Preparing"),
+                (job, _) => SourceConversionCaption(completed, job.CancellationRequested));
+            SourceConversionReport.Text = string.Empty;
+            var exportRequest = new ModelExportJobRequest(request, result => completed = result, inputOwner);
+            var transferred = inputOwner;
+            inputOwner = null;
+            try
+            {
+                await RunModelExportAsync([exportRequest], captions, transferred);
+            }
+            finally
+            {
+                if (completed is not null && !catalogCancellation.IsCancellationRequested &&
+                    CanPublishModelExportReport(revision, reportSource, sourceCancellation))
+                {
+                    using var report = new StringWriter(CultureInfo.InvariantCulture);
+                    ModelConvertTextFormatter.Write(report, completed, CancellationToken.None);
+                    SourceConversionReport.Text = report.ToString();
+                }
+            }
+        }
+        catch (OperationCanceledException) when (!HasCurrentModelChecks || _disposed || Workflow.IsClosing)
+        {
+            // Obsolete catalog preparation has no current pane or admitted job to update.
+        }
+        catch (Exception error) when (!_disposed) { Report(error, status); }
+        finally
+        {
+            try { if (inputOwner is not null) await RetireModelInputOwnerAsync(inputOwner); }
+            finally
+            {
+                try { if (independent is not null) await independent.DisposeAsync(); }
+                finally { if (lease is not null) await lease.DisposeAsync(); }
+            }
+        }
+    }
 
     /// <summary>Captures checked occurrences and source ownership before the destination picker can yield.</summary>
     /// <param name="status">The export authority, which remains independent of later preview changes.</param>

@@ -96,7 +96,8 @@ public static class ModelWorkflow
         var appOptions = Options(sourceMetersPerUnit, omtShapeOrdinal, readerOptions);
         var externalAnimation = appOptions.ContainsKey(GrannyModelSourceOptions.AnimationSourceOption);
         return new(new ModelOutputRequest(inputs, output, options, reportPath, cancellationToken),
-            _ => new AseModelReadCache(), item => EstimateMemory(item, externalAnimation), appOptions: appOptions,
+            _ => new AseModelReadCache(), item => EstimateMemory(item, externalAnimation ||
+                item.ReaderOptions.ContainsKey(GrannyModelSourceOptions.AnimationSourceOption)), appOptions: appOptions,
             reportStream: reportStream);
     }
 

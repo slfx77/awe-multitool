@@ -607,6 +607,8 @@
   "Models.SourceConversion.Units": "Meters per source unit",
   "Models.SourceConversion.UnitsHelp": "Enter an explicit physical-scale assumption. This game's physical units have not been established; output scale is an additional multiplier.",
   "Models.SourceConversion.Convert": "Convert source…",
+  "Models.SourceConversion.ConvertChecked": "Convert checked models…",
+  "Models.SourceConversion.CheckedHelp": "Use the format, scale and units above for all checked models, including hidden selections. Checked Granny models use their rest pose; preview animation choices apply only to Convert source.",
   "Models.SourceConversion.AnimationOutsideSource": "The selected animation \"{0}\" is outside the retained source folder \"{1}\". Open a common parent folder in Explore before converting this model and animation together.",
   "Models.SourceConversion.InvalidUnits": "Enter a finite positive meters-per-source-unit factor before converting.",
   "Models.SourceConversion.Preparing": "Converting the captured model source…",

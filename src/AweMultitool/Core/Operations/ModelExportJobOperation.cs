@@ -38,8 +38,13 @@ internal sealed class ModelExportJobOperation : IExecutableOperation<ModelExport
             if (request.Conversion is { } conversion)
             {
                 var converted = await ModelWorkflow.ConvertAsync(conversion, cancellationToken).ConfigureAwait(false);
+                request.InputOwner?.Capture(converted);
                 try { request.ConversionCompleted!(converted); }
-                finally { await ModelWorkflow.RetireReturnedResourcesAsync(converted).ConfigureAwait(false); }
+                finally
+                {
+                    if (request.InputOwner is null)
+                        await ModelWorkflow.RetireReturnedResourcesAsync(converted).ConfigureAwait(false);
+                }
                 return converted.Items.Any(item => item.Outcome == ModelItemOutcome.Converted);
             }
             if (request.Package is { } package)

@@ -1,5 +1,8 @@
+using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Reflection;
+using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Operations;
 
 namespace AweMultitool.Core.Install;
 
@@ -130,10 +133,32 @@ public static class LauncherAssets
     /// <exception cref="FileNotFoundException"><paramref name="source" /> does not exist.</exception>
     /// <exception cref="InvalidDataException">A zip was given that holds no <c>ddraw.dll</c>.</exception>
     public static InstallResult DeployWrapper(
-        string gameDirectory, string source, bool force = false, bool dryRun = false)
-    {
-        return DeployDll(gameDirectory, source, WrapperFileName, "a DDrawCompat release zip", force, dryRun);
-    }
+        string gameDirectory, string source, bool force = false, bool dryRun = false) =>
+        DeployWrapper(gameDirectory, source, force, dryRun, CancellationToken.None);
+
+    /// <summary>Validates and stages one supplied wrapper with cancellation before publication.</summary>
+    /// <param name="gameDirectory">The caller-selected installation directory.</param>
+    /// <param name="source">The loose DLL or release ZIP; no download is performed.</param>
+    /// <param name="force">Whether a completed output may replace an existing wrapper.</param>
+    /// <param name="dryRun">Validate the supplied bytes without changing installation files.</param>
+    /// <param name="cancellationToken">Cancels source capture, staged copying and prepublication work.</param>
+    /// <returns>The existing applied or skipped result and source description.</returns>
+    public static InstallResult DeployWrapper(string gameDirectory, string source, bool force, bool dryRun,
+        CancellationToken cancellationToken) =>
+        DeployDll(gameDirectory, source, WrapperFileName, "a DDrawCompat release zip", force, dryRun, null, cancellationToken);
+
+    /// <summary>Observes real staged-copy progress without changing source selection or publication policy.</summary>
+    /// <param name="gameDirectory">The independently owned destination directory.</param>
+    /// <param name="source">The original supplied DLL or ZIP.</param>
+    /// <param name="force">Whether complete output may replace the destination.</param>
+    /// <param name="dryRun">Whether only source validation is requested.</param>
+    /// <param name="progress">Shared's synchronous cumulative staged-byte observer; a failure prevents publication.</param>
+    /// <param name="cancellationToken">Cancels the same production capture and publication path.</param>
+    /// <returns>The unchanged deployment result after the staged writer completes.</returns>
+    /// <remarks>This internal seam makes mid-copy cancellation tests deterministic by forwarding Shared's existing observer unchanged.</remarks>
+    internal static InstallResult DeployWrapper(string gameDirectory, string source, bool force, bool dryRun,
+        Action<long> progress, CancellationToken cancellationToken) =>
+        DeployDll(gameDirectory, source, WrapperFileName, "a DDrawCompat release zip", force, dryRun, progress, cancellationToken);
 
     /// <summary>
     ///     Copies the JimmyHook proxy into the game directory. Built by
@@ -141,23 +166,35 @@ public static class LauncherAssets
     ///     cannot even load it.
     /// </summary>
     public static InstallResult DeployHook(
-        string gameDirectory, string source, bool force = false, bool dryRun = false)
-    {
-        return DeployDll(gameDirectory, source, HookFileName, "a JimmyHook build", force, dryRun);
-    }
+        string gameDirectory, string source, bool force = false, bool dryRun = false) =>
+        DeployHook(gameDirectory, source, force, dryRun, CancellationToken.None);
+
+    /// <summary>Validates and stages the supplied x86 hook with cancellation before publication.</summary>
+    /// <param name="gameDirectory">The caller-selected installation directory.</param>
+    /// <param name="source">The supplied loose hook or ZIP.</param>
+    /// <param name="force">Whether a completed output may replace the installed hook.</param>
+    /// <param name="dryRun">Validate without changing installation files.</param>
+    /// <param name="cancellationToken">Cancels source capture and staged publication.</param>
+    /// <returns>The existing applied or skipped result.</returns>
+    public static InstallResult DeployHook(string gameDirectory, string source, bool force, bool dryRun,
+        CancellationToken cancellationToken) =>
+        DeployDll(gameDirectory, source, HookFileName, "a JimmyHook build", force, dryRun, null, cancellationToken);
 
     /// <summary>
     ///     Installs one 32-bit DLL beside the game, from either a loose file or a release zip.
     /// </summary>
     /// <remarks>
-    ///     The bytes are read and checked before anything is written. Copying an x64 build of either
+    ///     The complete source is captured through Shared's bounded temporary snapshot before validation;
+    ///     only a completed staged copy changes the installation. Temporary disk I/O replaces whole-DLL
+    ///     managed buffers, including ZIP inflation and dry-run validation. Copying an x64 build of either
     ///     DLL is an easy mistake and a silent one — the game simply ignores a DLL it cannot load, so
     ///     the symptom is "the fix did nothing" rather than an error. Refusing it here turns that into
     ///     a sentence.
     /// </remarks>
     private static InstallResult DeployDll(string gameDirectory, string source, string fileName,
-        string expected, bool force, bool dryRun)
+        string expected, bool force, bool dryRun, Action<long>? progress, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!File.Exists(source))
         {
             throw new FileNotFoundException($"'{source}' does not exist.", source);
@@ -170,8 +207,30 @@ public static class LauncherAssets
                 InstallAction.Skipped, "already present, left as it is (--force to replace)");
         }
 
-        byte[] bytes;
-        string detail;
+        using var snapshot = CaptureDll(source, fileName, expected, out var detail, cancellationToken);
+        RequireX86(snapshot.Stream, source, fileName, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!dryRun)
+        {
+            if (!Directory.Exists(gameDirectory))
+                throw new DirectoryNotFoundException($"Directory not found: {gameDirectory}");
+            snapshot.Stream.Position = 0;
+            StagedStreamExport.WriteAsync(snapshot.Stream, destination, snapshot.Length, overwrite: force,
+                progress: progress, cancellationToken: cancellationToken).GetAwaiter().GetResult();
+        }
+        return new InstallResult(InstallAction.Applied, detail);
+    }
+
+    /// <summary>Captures the complete selected input and closes its original handle before destination replacement.</summary>
+    /// <param name="source">The supplied loose file or ZIP.</param>
+    /// <param name="fileName">The existing case-insensitive ZIP basename selector.</param>
+    /// <param name="expected">The existing missing-entry diagnostic description.</param>
+    /// <param name="detail">The unchanged source description for the completed result.</param>
+    /// <param name="cancellationToken">Cancels bounded source copying and hashing.</param>
+    /// <returns>The sole owner of the immutable input; the caller disposes it after validation and publication.</returns>
+    private static SeekableInputSnapshot CaptureDll(string source, string fileName, string expected,
+        out string detail, CancellationToken cancellationToken)
+    {
         if (source.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
         {
             using var archive = ZipFile.OpenRead(source);
@@ -181,51 +240,71 @@ public static class LauncherAssets
                             $"'{source}' contains no {fileName}. Expected {expected}.");
 
             using var stream = entry.Open();
-            using var buffer = new MemoryStream();
-            stream.CopyTo(buffer);
-            bytes = buffer.ToArray();
             detail = $"extracted {fileName} from {Path.GetFileName(source)}";
+            return CaptureExact(stream, entry.Length, cancellationToken);
         }
-        else
+        using var input = File.OpenRead(source);
+        detail = $"copied from {Path.GetFileName(source)}";
+        return CaptureExact(input, input.Length, cancellationToken);
+    }
+
+    /// <summary>Retains exact-length source admission without allocating the declared payload size.</summary>
+    /// <param name="input">The original borrowed loose-file or ZIP-entry cursor.</param>
+    /// <param name="length">The captured original or declared expanded length.</param>
+    /// <param name="cancellationToken">Cancels between Shared's bounded reads and writes.</param>
+    /// <returns>An owned snapshot of exactly the admitted extent.</returns>
+    private static SeekableInputSnapshot CaptureExact(Stream input, long length, CancellationToken cancellationToken)
+    {
+        SeekableInputSnapshot snapshot;
+        try { snapshot = SeekableInputSnapshot.Create(input, length, cancellationToken); }
+        catch (NotSupportedException error)
         {
-            bytes = File.ReadAllBytes(source);
-            detail = $"copied from {Path.GetFileName(source)}";
+            throw new IOException("The supplied DLL exceeded its captured length.", error);
         }
-
-        RequireX86(bytes, source, fileName);
-
-        if (!dryRun)
-        {
-            File.WriteAllBytes(destination, bytes);
-        }
-
-        return new InstallResult(InstallAction.Applied, detail);
+        if (snapshot.Length == length) return snapshot;
+        snapshot.Dispose();
+        throw new EndOfStreamException("The supplied DLL ended before its captured length.");
     }
 
     /// <summary>
-    ///     Throws unless <paramref name="bytes" /> is a 32-bit x86 PE image.
+    ///     Applies the existing x86 header checks using only bounded reads from the immutable snapshot.
     /// </summary>
+    /// <param name="input">The borrowed read-only snapshot, positioned at zero.</param>
+    /// <param name="source">The original path used by unchanged diagnostics.</param>
+    /// <param name="fileName">The installed DLL name used by the architecture diagnostic.</param>
+    /// <param name="cancellationToken">Cancels before and after bounded header reads.</param>
     /// <exception cref="InvalidDataException">Not a PE file, or built for the wrong architecture.</exception>
-    private static void RequireX86(byte[] bytes, string source, string fileName)
+    private static void RequireX86(Stream input, string source, string fileName, CancellationToken cancellationToken)
     {
         // MZ header -> e_lfanew at 0x3C -> "PE\0\0" -> COFF header, whose first field is the
         // machine type.
         const int PeOffsetLocation = 0x3C;
         var name = Path.GetFileName(source);
 
-        if (bytes.Length < PeOffsetLocation + 4 || bytes[0] != 'M' || bytes[1] != 'Z')
+        cancellationToken.ThrowIfCancellationRequested();
+        Span<byte> header = stackalloc byte[PeOffsetLocation + 4];
+        if (input.Length < header.Length)
+            throw new InvalidDataException($"'{name}' is not a Windows DLL.");
+        input.ReadExactly(header);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (header[0] != 'M' || header[1] != 'Z')
         {
             throw new InvalidDataException($"'{name}' is not a Windows DLL.");
         }
 
-        var peOffset = BitConverter.ToInt32(bytes, PeOffsetLocation);
-        if (peOffset < 0 || peOffset + 6 > bytes.Length ||
-            bytes[peOffset] != 'P' || bytes[peOffset + 1] != 'E')
+        var peOffset = BinaryPrimitives.ReadInt32LittleEndian(header[PeOffsetLocation..]);
+        if (peOffset < 0 || peOffset > input.Length - 6)
+            throw new InvalidDataException($"'{name}' is not a Windows DLL.");
+        input.Position = peOffset;
+        Span<byte> coff = stackalloc byte[6];
+        input.ReadExactly(coff);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (coff[0] != 'P' || coff[1] != 'E')
         {
             throw new InvalidDataException($"'{name}' is not a Windows DLL.");
         }
 
-        var machine = BitConverter.ToUInt16(bytes, peOffset + 4);
+        var machine = BinaryPrimitives.ReadUInt16LittleEndian(coff[4..]);
         if (machine != ImageFileMachineI386)
         {
             throw new InvalidDataException(

@@ -49,7 +49,7 @@ public sealed class LauncherAssetsTests : IDisposable
         var game = Directory.CreateDirectory(Path.Combine(_dir, "game")).FullName;
         var source = WriteFile("ddraw-src.dll", FakeDll(0x014C));
 
-        var result = LauncherAssets.DeployWrapper(game, source);
+        var result = LauncherAssets.DeployWrapper(game, source, false, false, TestContext.Current.CancellationToken);
 
         Assert.Equal(InstallAction.Applied, result.Action);
         Assert.True(File.Exists(Path.Combine(game, LauncherAssets.WrapperFileName)));
@@ -63,7 +63,7 @@ public sealed class LauncherAssetsTests : IDisposable
         var game = Directory.CreateDirectory(Path.Combine(_dir, "game")).FullName;
         var source = WriteFile("ddraw-src.dll", FakeDll(machine));
 
-        var ex = Assert.Throws<InvalidDataException>(() => LauncherAssets.DeployWrapper(game, source));
+        var ex = Assert.Throws<InvalidDataException>(() => LauncherAssets.DeployWrapper(game, source, false, false, TestContext.Current.CancellationToken));
 
         Assert.Contains("32-bit", ex.Message, StringComparison.Ordinal);
         // The point of checking before writing: nothing lands in the game directory.
@@ -76,7 +76,7 @@ public sealed class LauncherAssetsTests : IDisposable
         var game = Directory.CreateDirectory(Path.Combine(_dir, "game")).FullName;
         var source = WriteFile("readme.txt", Encoding.ASCII.GetBytes("not a dll"));
 
-        Assert.Throws<InvalidDataException>(() => LauncherAssets.DeployHook(game, source));
+        Assert.Throws<InvalidDataException>(() => LauncherAssets.DeployHook(game, source, false, false, TestContext.Current.CancellationToken));
         Assert.False(File.Exists(Path.Combine(game, LauncherAssets.HookFileName)));
     }
 
@@ -96,7 +96,7 @@ public sealed class LauncherAssetsTests : IDisposable
             readme.Write("# DDrawCompat");
         }
 
-        var result = LauncherAssets.DeployWrapper(game, zip);
+        var result = LauncherAssets.DeployWrapper(game, zip, false, false, TestContext.Current.CancellationToken);
 
         Assert.Equal(InstallAction.Applied, result.Action);
         Assert.Equal(
@@ -108,8 +108,8 @@ public sealed class LauncherAssetsTests : IDisposable
     public void RestoreRemovesBothDlls()
     {
         var game = Directory.CreateDirectory(Path.Combine(_dir, "game")).FullName;
-        LauncherAssets.DeployWrapper(game, WriteFile("a.dll", FakeDll(0x014C)));
-        LauncherAssets.DeployHook(game, WriteFile("b.dll", FakeDll(0x014C)));
+        LauncherAssets.DeployWrapper(game, WriteFile("a.dll", FakeDll(0x014C)), false, false, TestContext.Current.CancellationToken);
+        LauncherAssets.DeployHook(game, WriteFile("b.dll", FakeDll(0x014C)), false, false, TestContext.Current.CancellationToken);
         LauncherAssets.WriteAll(game);
 
         LauncherAssets.RemoveAll(game);

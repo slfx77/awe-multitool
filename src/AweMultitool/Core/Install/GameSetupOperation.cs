@@ -7,7 +7,7 @@ public sealed class GameSetupOperation : IExecutableOperation<GameSetupRequest, 
 {
     /// <summary>Runs captured setup steps on a worker and retains their ordered outcomes.</summary>
     /// <param name="request">The independent game directory, supplied components, options and optional observer.</param>
-    /// <param name="cancellationToken">Stops between complete file actions, without interrupting a patch or restore.</param>
+    /// <param name="cancellationToken">Stops between actions and during DLL staging, without interrupting a patch or restore.</param>
     /// <returns>A partial or complete result; expected file failures and cancellation are recorded in the result.</returns>
     /// <exception cref="ArgumentNullException">The request is null.</exception>
     /// <remarks>An already canceled request returns an empty canceled result. Unexpected failures and observer
@@ -50,7 +50,7 @@ public sealed class GameSetupOperation : IExecutableOperation<GameSetupRequest, 
 
     /// <summary>Applies the existing step-selection rules and yields only completed file decisions.</summary>
     /// <param name="request">The original directory and options; supplied DLLs do not narrow step selection.</param>
-    /// <param name="cancellationToken">Stops at safe boundaries before a new file operation begins.</param>
+    /// <param name="cancellationToken">Stops between actions and before a staged DLL replaces its destination.</param>
     /// <returns>Outcomes in executable, wrapper, hook and support-file order, or the corresponding restore order.</returns>
     /// <exception cref="DirectoryNotFoundException">The game directory does not exist.</exception>
     /// <exception cref="OperationCanceledException">Cancellation is requested between file actions.</exception>
@@ -90,7 +90,7 @@ public sealed class GameSetupOperation : IExecutableOperation<GameSetupRequest, 
         if (request.WrapperSource is not null)
         {
             var outcome = LauncherAssets.DeployWrapper(
-                request.GameDirectory, request.WrapperSource, request.Force, request.DryRun);
+                request.GameDirectory, request.WrapperSource, request.Force, request.DryRun, cancellationToken);
             yield return new GameSetupStep(GameSetupStepKind.File, LauncherAssets.WrapperFileName,
                 outcome, GameSetupAction.Install);
         }
@@ -103,7 +103,7 @@ public sealed class GameSetupOperation : IExecutableOperation<GameSetupRequest, 
         if (request.HookSource is not null)
         {
             var outcome = LauncherAssets.DeployHook(
-                request.GameDirectory, request.HookSource, request.Force, request.DryRun);
+                request.GameDirectory, request.HookSource, request.Force, request.DryRun, cancellationToken);
             yield return new GameSetupStep(GameSetupStepKind.File, LauncherAssets.HookFileName,
                 outcome, GameSetupAction.Install);
         }

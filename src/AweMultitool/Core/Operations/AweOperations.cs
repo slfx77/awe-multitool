@@ -24,6 +24,7 @@ internal static class AweOperations
     private const string CarvedAssetExportId = "archive.export-recovered";
     private const string CarvedCanvasPreviewId = "archive.prepare-recovered-canvas";
     private const string CarvedWavePreviewId = "archive.prepare-recovered-wave";
+    private const string CarvedShapePreviewId = "archive.prepare-recovered-shape";
     private const string CarveScanId = "archive.scan-recovered";
     private const string AudioExportId = "audio.export-wav";
     private const string TextureExportId = "image.export-png";
@@ -142,6 +143,15 @@ internal static class AweOperations
         CancellationToken cancellationToken = default) =>
         Registry.ExecuteAsync<CarvedWavePreviewRequest, AudioPreviewSelection>(
             CarvedWavePreviewId, request, cancellationToken);
+
+    /// <summary>Prepares an exact recovered shape as explicitly untextured native-preview geometry.</summary>
+    /// <param name="request">The original scan handle, range and identity, retained until preparation drains.</param>
+    /// <param name="cancellationToken">Cancels strict parsing, geometry conversion and validation.</param>
+    /// <returns>An independent static scene; no original material companions or render state are inferred.</returns>
+    internal static Task<Slfx77.Multitool.Core.Models.ModelDocument> PrepareCarvedShapeAsync(
+        CarvedShapePreviewRequest request, CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<CarvedShapePreviewRequest, Slfx77.Multitool.Core.Models.ModelDocument>(
+            CarvedShapePreviewId, request, cancellationToken);
 
     /// <summary>Scans an independent recovery input and transfers its exact source owners to the caller.</summary>
     /// <param name="request">The original file or folder and existing recovery filter policy.</param>
@@ -303,6 +313,9 @@ internal static class AweOperations
         registry.Register<CarvedWavePreviewRequest, AudioPreviewSelection>(
             new OperationCapability(CarvedWavePreviewId, "Archive.Loading", CarvedInputs, PortablePlatforms, []),
             new CarvedWavePreviewOperation());
+        registry.Register<CarvedShapePreviewRequest, Slfx77.Multitool.Core.Models.ModelDocument>(
+            new OperationCapability(CarvedShapePreviewId, "Archive.Loading", CarvedInputs, PortablePlatforms, []),
+            new CarvedShapePreviewOperation());
         registry.Register<CarveScanRequest, CarveScanResult>(
             new OperationCapability(CarveScanId, "Archive.Loading", CarvedInputs, PortablePlatforms, []),
             new CarveScanOperation());

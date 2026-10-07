@@ -8,6 +8,7 @@
     xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
     xmlns:images="using:Slfx77.Multitool.WinUI.Images"
     xmlns:playback="using:Slfx77.Multitool.WinUI.Playback"
+    xmlns:native="using:Slfx77.Multitool.WinUI.Direct3D12.Scenes"
     xmlns:tables="using:Slfx77.Multitool.WinUI.Tables"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout">
     <Grid Padding="16" RowSpacing="12">
@@ -219,6 +220,9 @@
                                                      IsAudioOnly="True" ShowAudioWaveform="True" Volume="0.8"
                                                      VerticalAlignment="Center"
                                                      AutomationProperties.AutomationId="Recovery.Audio" />
+                        <native:NativeScenePreview x:Name="ShapePreview" Visibility="Collapsed"
+                                                   AutomationPrefix="Recovery.Native"
+                                                   AutomationProperties.AutomationId="Recovery.Shape" />
                     </Grid>
                     <StackPanel Grid.Row="1" Spacing="8">
                         <TextBlock x:Name="PreviewStatus" TextWrapping="Wrap" Visibility="Collapsed"

@@ -7,7 +7,7 @@ using Slfx77.Multitool.WinUI.Layout;
 
 namespace AweMultitool;
 
-/// <summary>Previews a recovered canvas or WAVE while the independent scan retains its exact source handle.</summary>
+/// <summary>Previews recovered pixels, audio or geometry while the independent scan retains its exact source handle.</summary>
 public sealed partial class RecoveryTab
 {
     private PresentationActivity? _previewActivity;
@@ -16,7 +16,7 @@ public sealed partial class RecoveryTab
     private RecoveryAssetRow? _previewRow;
     private int _previewVersion;
 
-    /// <summary>Uses Shared's image controls and a stable visibility lifetime for either media presentation.</summary>
+    /// <summary>Uses Shared's retained controls and one stable visibility lifetime for each preview kind.</summary>
     private void InitializePreview()
     {
         ImagePreview.SetPlaceholderKey("Recovery.Preview.Empty");
@@ -31,7 +31,7 @@ public sealed partial class RecoveryTab
         _previewRow = null;
         ImagePreview.Clear();
         ImagePreview.Visibility = Visibility.Visible;
-        _previewRetirement = Task.WhenAll(_previewRetirement, RetireWavePreviewAsync());
+        _previewRetirement = Task.WhenAll(_previewRetirement, RetireWavePreviewAsync(), RetireShapePreviewAsync());
         PreviewStatus.Visibility = Visibility.Collapsed;
         try { _previewJob?.Cancel(); }
         catch (Exception error) { PresentFailure(error); }
@@ -40,6 +40,9 @@ public sealed partial class RecoveryTab
         else if (_selected is { Source: not null, Asset.Kind: CarvedKind.Wave } wave && CanPreview(wave, version))
             _ = PrepareWavePreviewAsync(wave,
                 new CarvedWavePreviewRequest(wave.Source.SourceHandle, wave.Asset), version);
+        else if (_selected is { Source: not null, Asset.Kind: CarvedKind.Shape } shape && CanPreview(shape, version))
+            _ = PrepareShapePreviewAsync(shape,
+                new CarvedShapePreviewRequest(shape.Source.SourceHandle, shape.Asset, shape.Source.SourcePath), version);
     }
 
     /// <summary>Checks original row/source ownership again after every asynchronous retirement boundary.</summary>
@@ -81,18 +84,23 @@ public sealed partial class RecoveryTab
         }
     }
 
-    /// <summary>Stops source preparation on departure; Shared stops and resets retained native playback.</summary>
-    private void OnPreviewDeactivated() => _ = ObservePreviewRetirementAsync(RetirePreviewAsync(clear: false));
+    /// <summary>Stops source preparation and native presentation on departure while retaining completed previews.</summary>
+    private void OnPreviewDeactivated()
+    {
+        _shapePresenter?.SetPresentationActive(false);
+        _ = ObservePreviewRetirementAsync(RetirePreviewAsync(clear: false));
+    }
 
-    /// <summary>Restarts only canceled preparation; completed image and paused audio presentations retain their state.</summary>
+    /// <summary>Restarts only canceled preparation; completed pixels, paused audio and native camera state remain.</summary>
     private void OnPreviewActivated()
     {
+        if (!_disposed && _shapeReady) _shapePresenter?.SetPresentationActive(true);
         if (!_disposed && !ReferenceEquals(_previewRow, _selected)) UpdateSelectedPreview();
     }
 
     /// <summary>Invalidates publication and retains the complete job drain before scan handles can be closed.</summary>
-    /// <param name="clear">True for replacement or shutdown; navigation retains completed pixels or paused playback.</param>
-    /// <returns>All retired source preparation, channel work and native sessions, including superseded requests.</returns>
+    /// <param name="clear">True for replacement or shutdown; navigation retains completed pixels, paused playback and geometry.</param>
+    /// <returns>All retired source preparation, channel work and native owners, including superseded requests.</returns>
     private Task RetirePreviewAsync(bool clear)
     {
         ++_previewVersion;
@@ -102,6 +110,8 @@ public sealed partial class RecoveryTab
         _previewRetirement = Task.WhenAll(_previewRetirement, retired);
         if (clear || !_waveReady)
             _previewRetirement = Task.WhenAll(_previewRetirement, RetireWavePreviewAsync());
+        if (clear || !_shapeReady)
+            _previewRetirement = Task.WhenAll(_previewRetirement, RetireShapePreviewAsync());
         try
         {
             if (clear)

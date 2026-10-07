@@ -206,6 +206,98 @@ public sealed class TextureExportOperationTests
         Assert.Equal(2, Directory.GetFiles(root, "*", SearchOption.AllDirectories).Length);
     }
 
+    /// <summary>An authored double-extension source cannot overwrite an earlier fallback, even when that earlier decode fails.</summary>
+    /// <param name="malformedFallback">Whether the second source reserves its fallback but cannot decode.</param>
+    /// <returns>Completion after every successful source's exact pixels and independent output folder are verified.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AuthoredLooseFallbackPreservesPixelsAndFailedReservations(bool malformedFallback)
+    {
+        using var fixture = new OmtThumbnailFixture();
+        using var cache = new TextureSourceCache();
+        var token = TestContext.Current.CancellationToken;
+        var red = new CanvasImage(1, 1, 32, [255, 0, 0, 255]);
+        var blue = new CanvasImage(1, 1, 32, [0, 0, 255, 128]);
+        var green = new CanvasImage(1, 1, 32, [0, 255, 0, 64]);
+        var first = Path.Combine(fixture.Root, "face.png");
+        var fallback = Path.Combine(fixture.Root, "face.tga");
+        var authored = Path.Combine(fixture.Root, "face.tga.png");
+        await WritePngAsync(first, red, token);
+        if (malformedFallback)
+        {
+            byte[] malformed = [1, 2, 3];
+            await File.WriteAllBytesAsync(fallback, malformed, token);
+        }
+        else await WritePngAsync(fallback, blue, token);
+        await WritePngAsync(authored, green, token);
+        var root = Path.Combine(fixture.Root, "output");
+        var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var requests = new SequentialOperationRequest<TextureExportRequest, bool>(
+        [
+            new(Loose(first, "portraits"), root, cache, taken),
+            new(Loose(fallback, "portraits"), root, cache, taken),
+            new(Loose(authored, "portraits"), root, cache, taken),
+            new(Loose(authored, "other"), root, cache, taken)
+        ]);
+        await using var job = new OwnedSequentialJob<TextureExportRequest, bool>(new TextureExportOperation());
+
+        var result = await job.RunAsync(requests, cancellationToken: token);
+
+        Assert.Equal(OperationJobOutcome.Completed, result.Outcome);
+        Assert.Equal(4, result.Results.Count);
+        Assert.True(result.Results[0].Result);
+        Assert.Equal(!malformedFallback, result.Results[1].Result);
+        Assert.True(result.Results[2].Result);
+        Assert.True(result.Results[3].Result);
+        var portraits = Path.Combine(root, "loose", "portraits");
+        AssertPixels(Path.Combine(portraits, "face.png"), red);
+        if (malformedFallback) Assert.False(File.Exists(Path.Combine(portraits, "face.tga.png")));
+        else AssertPixels(Path.Combine(portraits, "face.tga.png"), blue);
+        AssertPixels(Path.Combine(portraits, "face.tga.png.png"), green);
+        AssertPixels(Path.Combine(root, "loose", "other", "face.tga.png"), green);
+        Assert.Equal(malformedFallback ? 3 : 4, Directory.GetFiles(root, "*", SearchOption.AllDirectories).Length);
+    }
+
+    /// <summary>Further fallback collisions skip already published authored suffixes with the batch's case-insensitive comparison.</summary>
+    /// <returns>Completion after four independently colored original images survive the ordered export.</returns>
+    [Fact]
+    public async Task LooseFallbackSkipsAuthoredOrdinalWithoutReplacingPixels()
+    {
+        using var fixture = new OmtThumbnailFixture();
+        using var cache = new TextureSourceCache();
+        var token = TestContext.Current.CancellationToken;
+        string[] names = ["face.tga-2.png", "face.tga.png", "face.png", "Face.TGA"];
+        CanvasImage[] images =
+        [
+            new(1, 1, 32, [17, 34, 51, 255]), new(1, 1, 32, [68, 85, 102, 128]),
+            new(1, 1, 32, [119, 136, 153, 64]), new(1, 1, 32, [170, 187, 204, 0])
+        ];
+        var root = Path.Combine(fixture.Root, "output");
+        var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var requests = new List<TextureExportRequest>();
+        for (var index = 0; index < names.Length; index++)
+        {
+            var source = Path.Combine(fixture.Root, names[index]);
+            await WritePngAsync(source, images[index], token);
+            requests.Add(new TextureExportRequest(Loose(source), root, cache, taken));
+        }
+        await using var job = new OwnedSequentialJob<TextureExportRequest, bool>(new TextureExportOperation());
+
+        var result = await job.RunAsync(new SequentialOperationRequest<TextureExportRequest, bool>(requests),
+            cancellationToken: token);
+
+        Assert.Equal(OperationJobOutcome.Completed, result.Outcome);
+        Assert.Equal(4, result.Results.Count);
+        Assert.All(result.Results, item => Assert.True(item.Result));
+        var directory = Path.Combine(root, "loose");
+        AssertPixels(Path.Combine(directory, "face.tga-2.png"), images[0]);
+        AssertPixels(Path.Combine(directory, "face.tga.png"), images[1]);
+        AssertPixels(Path.Combine(directory, "face.png"), images[2]);
+        AssertPixels(Path.Combine(directory, "Face.TGA-3.png"), images[3]);
+        Assert.Equal(4, Directory.GetFiles(root, "*", SearchOption.AllDirectories).Length);
+    }
+
     /// <summary>A malformed loose image stays a false result and cannot suppress the following successful original pixels.</summary>
     [Fact]
     public async Task MalformedImageDoesNotDiscardFollowingSuccess()
@@ -413,6 +505,17 @@ public sealed class TextureExportOperationTests
         Origin = CanvasOrigin.LooseFile, SourcePath = path,
         Name = Path.GetFileNameWithoutExtension(path), RelativeDirectory = relativeDirectory
     };
+
+    /// <summary>Authors exact RGBA source pixels; the production decoder sniffs PNG independently of the fixture's filename.</summary>
+    /// <param name="path">The fixture-owned original source path.</param>
+    /// <param name="image">Independent expected pixels, including hidden RGB and partial alpha.</param>
+    /// <param name="token">The current test lifetime.</param>
+    /// <returns>Completion after the original encoded source is closed.</returns>
+    private static async Task WritePngAsync(string path, CanvasImage image, CancellationToken token)
+    {
+        using var encoded = Image.LoadPixelData<Rgba32>(image.Rgba, image.Width, image.Height);
+        await encoded.SaveAsPngAsync(path, token);
+    }
 
     /// <summary>Authors a red two-by-two DDS base and an independently colored one-pixel mip with partial alpha.</summary>
     /// <returns>Two physically stored uncompressed levels; the lower pixels cannot come from scaling the base.</returns>

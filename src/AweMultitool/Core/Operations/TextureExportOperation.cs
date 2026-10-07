@@ -187,14 +187,24 @@ internal sealed class TextureExportOperation : IExecutableOperation<TextureExpor
     /// <param name="directory">The planned destination; equal names in other folders remain independent.</param>
     /// <param name="taken">The endpoint's ordered batch-local name set.</param>
     /// <param name="appendExtensionOnCollision">Whether this occurrence uses the loose-file suffix policy.</param>
-    /// <returns>The unchanged first name, or its original extension on a later loose collision.</returns>
-    /// <remarks>Prepared GUI captures bypass this reservation, and container duplicates retain their overwrite behavior.</remarks>
+    /// <returns>The unchanged first name, its original extension on a later loose collision, or an ordinal suffix when that fallback is already reserved.</returns>
+    /// <remarks>Every returned loose name is reserved before decoding, including failed decodes. Reservations
+    /// use the caller's comparer and remain independent across destination directories. Prepared GUI captures
+    /// bypass this reservation, and container duplicates retain their overwrite behavior.</remarks>
     public static string PlanName(string name, string sourcePath, string directory,
         HashSet<string> taken, bool appendExtensionOnCollision)
     {
-        return !taken.Add(Path.Combine(directory, name)) && appendExtensionOnCollision
-            ? name + Path.GetExtension(sourcePath)
-            : name;
+        if (taken.Add(Path.Combine(directory, name)) || !appendExtensionOnCollision) return name;
+
+        var fallback = name + Path.GetExtension(sourcePath);
+        var candidate = fallback;
+        long ordinal = 2;
+        while (!taken.Add(Path.Combine(directory, candidate)))
+        {
+            candidate = string.Create(CultureInfo.InvariantCulture, $"{fallback}-{ordinal}");
+            ordinal++;
+        }
+        return candidate;
     }
 
     /// <summary>Completes synchronous endpoint calls through the same staged PNG publisher used by GUI exports.</summary>

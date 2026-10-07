@@ -300,6 +300,45 @@ public sealed class CanvasCommandExportTests
         Assert.Equal(2, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
     }
 
+    /// <summary>Authored filenames that match earlier extension fallbacks cannot overwrite successful PNGs or reuse failed reservations.</summary>
+    /// <param name="malformedFallback">Whether the first colliding image fails decoding after its output name is reserved.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AuthoredFallbackNamesRetainEverySuccessfulImage(bool malformedFallback)
+    {
+        using var fixture = new OmtThumbnailFixture();
+        var input = Path.Combine(fixture.Root, "input");
+        Directory.CreateDirectory(input);
+        var first = new CanvasImage(1, 1, 32, [255, 0, 0, 128]);
+        var fallback = new CanvasImage(1, 1, 32, [0, 0, 255, 64]);
+        var authored = new CanvasImage(1, 1, 32, [0, 255, 0, 192]);
+        var chained = new CanvasImage(1, 1, 32, [17, 34, 51, 255]);
+        WriteImage(Path.Combine(input, "face.png"), first);
+        var fallbackSource = Path.Combine(input, "face.tga");
+        if (malformedFallback) File.WriteAllBytes(fallbackSource, [1, 2, 3]);
+        else WriteImage(fallbackSource, fallback);
+        WriteImage(Path.Combine(input, "face.tga.png"), authored);
+        WriteImage(Path.Combine(input, "face.tga.png.png"), chained);
+        var output = Path.Combine(fixture.Root, "output");
+
+        var result = Invoke([input, "-o", output, "-v"]);
+
+        Assert.Equal(malformedFallback ? 1 : 0, result.ExitCode);
+        var count = malformedFallback ? 3 : 4;
+        Assert.Contains($"Decoded {count} image(s)", result.Output, StringComparison.Ordinal);
+        if (malformedFallback) Assert.Contains(", 1 failed", result.Output, StringComparison.Ordinal);
+        var destination = Path.Combine(output, "loose");
+        AssertPixels(Path.Combine(destination, "face.png"), first);
+        if (malformedFallback) Assert.False(File.Exists(Path.Combine(destination, "face.tga.png")));
+        else AssertPixels(Path.Combine(destination, "face.tga.png"), fallback);
+        AssertPixels(Path.Combine(destination, "face.tga.png.png"), authored);
+        AssertPixels(Path.Combine(destination, "face.tga.png.png.png"), chained);
+        Assert.Equal(count, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
+        Assert.Contains("face.tga.png 1x1 32bpp", result.Output, StringComparison.Ordinal);
+        Assert.Contains("face.tga.png.png 1x1 32bpp", result.Output, StringComparison.Ordinal);
+    }
+
     /// <summary>A failed loose occurrence still reserves its name, with earlier and later committed pixels reported in discovery order.</summary>
     [Fact]
     public void FailedLooseCollisionKeepsReservedNameAndOrderedPartialSuccess()

@@ -169,7 +169,7 @@ public static class CanvasCatalog
     {
         var found = new List<CanvasRef>();
 
-        foreach (var file in LooseImageIndex.Enumerate(root, cancellationToken))
+        foreach (var file in LooseImageIndex.EnumerateSupportedImages(root, cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
             found.Add(DescribeLoose(root, file));

@@ -154,7 +154,7 @@ public static class CanvasCommand
         var failed = 0;
         var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var file in LooseImageIndex.Enumerate(root, cancellationToken))
+        foreach (var file in LooseImageIndex.EnumerateSupportedImages(root, cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
 

@@ -1,0 +1,177 @@
+{
+  "date": "2026-10-06",
+  "scope": "AWE loose GIF/APNG discovery in Textures and canvas CLI conversion",
+  "sourceBase": "5456457",
+  "sourceHashes": [
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\Core\\Formats\\Images\\LooseImageIndex.cs",
+      "bytes": 9721,
+      "sha256": "10f42fabb79409a7403f78a842d053950b9294f94b0973a869aa6584ca1ef9d1"
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\Core\\Formats\\Canvas\\CanvasCatalog.cs",
+      "bytes": 9862,
+      "sha256": "aee76d6b7b471d724f4e547c03ef9b02e6116fb772058e0bf1848a2925a18a1d"
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\CLI\\CanvasCommand.cs",
+      "bytes": 10282,
+      "sha256": "210d8d6ef2f02dd4ca9387a5ff9ded78cc0e10dcc3069e78214332a44a3ddf1d"
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\Core\\Formats\\Canvas\\CanvasCatalogLooseImageTests.cs",
+      "bytes": 8565,
+      "sha256": "eba5b1cba0b8ee462edcf8f4be50c74b7d33bede631e9c395bbe7d56563fc676"
+    }
+  ],
+  "sharedCandidate": "311a82f745f13d969700a0d6196ead032fae7192",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "implementation": "Catalog and canvas CLI use one extended image-discovery policy. Existing material enumeration, by-stem candidate coverage and priority are unchanged. Existing Shared image decode, frame selection and export operations are reused.",
+  "builds": [
+    {
+      "errors": 0,
+      "profile": "Full",
+      "framework": "net10.0",
+      "configuration": "Release",
+      "log": "TestOutput/native-export-integration-20261005/build56.log",
+      "warnings": 563,
+      "seconds": 158.72
+    },
+    {
+      "errors": 0,
+      "profile": "Full",
+      "framework": "net10.0-windows10.0.26100.0",
+      "configuration": "Release",
+      "log": "TestOutput/native-export-integration-20261005/gif-apng-windows-build1.log",
+      "warnings": 212,
+      "seconds": 224.63
+    }
+  ],
+  "tests": {
+    "seconds": 4.351,
+    "newCases": 7,
+    "total": 80,
+    "skipped": 8,
+    "coverage": [
+      "Case-insensitive GIF/APNG discovery, nested directories and installer exclusion.",
+      "Actual first/second frame pixels and released input streams.",
+      "Unchanged material coverage, candidate precedence and actual Granny texture lookup.",
+      "Normal canvas CLI first-frame PNG outputs, collision naming, original input preservation.",
+      "Cancellation plus adjacent catalog, frame decode/preview/export and material cases."
+    ],
+    "skips": "Eight pre-existing explicit private-corpus cases were excluded.",
+    "failed": 0,
+    "passed": 72,
+    "receipt": "C:/dev/Multitool/Multitool.Shared/TestOutput/archive-waveform-20260914/gif-apng-discovery-20261006/attempt03/run.json",
+    "harnessCorrections": [
+      "attempt01 used Shared-style report flags; AWE requires --report-xunit-junit.",
+      "attempt02 used an unsupported middle wildcard; attempt03 uses the supported CanvasCatalog prefix filter. No test assertions or runtime code changed."
+    ]
+  },
+  "portablePayload": [
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+      "bytes": 2236416,
+      "sha256": "d7dbb78ff3b8b2b44918cb53438b134548d4208cb037dd22a6c356e1f53ac5e8",
+      "productVersion": "0.1.0+5456457a79b491d5fd8d995770abd643d770de99"
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+      "bytes": 2444800,
+      "sha256": "4384ccf7d18fb782ef37df06e87f9a5fb45f95c3355f92ea8cfb5f6fd380c714",
+      "productVersion": "0.1.0-preview.20260910.1+311a82f745f13d969700a0d6196ead032fae7192"
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+      "bytes": 1458176,
+      "sha256": "f7ccc831549629c38cfedb0f85c65298b655e79c76db4637619cc1c9b07bc467",
+      "productVersion": "0.1.0-preview.20260910.1+311a82f745f13d969700a0d6196ead032fae7192"
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.Tests.dll",
+      "bytes": 4174848,
+      "sha256": "35e0d5951cc8d15b1682fa14198261f18b57b68adc33740cc91a02f3781dd5b7",
+      "productVersion": "1.0.0+5456457a79b491d5fd8d995770abd643d770de99"
+    }
+  ],
+  "windowsAssemblySha256": "47086C4B7116EE6AF06F3F7719D81B5179B083CD3E7A5FB15A235A6480D0D587",
+  "gui": {
+    "ownedGuiExitedNormally": true,
+    "images": [
+      {
+        "file": "two-frames-red-blue.gif",
+        "first": {
+          "selectedName": "two-frames-red-blue.gif",
+          "frameIndex": 0,
+          "frameName": "Frame 1",
+          "frameOptions": [
+            "Frame 1",
+            "Frame 2"
+          ],
+          "channel": "RGBA",
+          "zoom": "Zoom to fit"
+        },
+        "second": {
+          "selectedName": "two-frames-red-blue.gif",
+          "frameIndex": 1,
+          "frameName": "Frame 2",
+          "frameOptions": [
+            "Frame 1",
+            "Frame 2"
+          ],
+          "channel": "RGBA",
+          "zoom": "Zoom to fit"
+        },
+        "screenshot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\archive-waveform-20260914\\gif-apng-discovery-20261006\\check1\\gif-second-frame.png"
+      },
+      {
+        "file": "two-frames-red-blue.apng",
+        "first": {
+          "selectedName": "two-frames-red-blue.apng",
+          "frameIndex": 0,
+          "frameName": "Frame 1",
+          "frameOptions": [
+            "Frame 1",
+            "Frame 2"
+          ],
+          "channel": "RGBA",
+          "zoom": "Zoom to fit"
+        },
+        "second": {
+          "selectedName": "two-frames-red-blue.apng",
+          "frameIndex": 1,
+          "frameName": "Frame 2",
+          "frameOptions": [
+            "Frame 1",
+            "Frame 2"
+          ],
+          "channel": "RGBA",
+          "zoom": "Zoom to fit"
+        },
+        "screenshot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\archive-waveform-20260914\\gif-apng-discovery-20261006\\check1\\apng-second-frame.png"
+      }
+    ],
+    "visualReview": "Both viewed screenshots show Frame 2, the correct selected filename and blue32x32 image through the shared RGBA/fit preview. APNG capture includes the native frame tooltip as a separately labeled window.",
+    "receipt": "C:/dev/Multitool/Multitool.Shared/TestOutput/archive-waveform-20260914/gif-apng-discovery-20261006/check1/result.json",
+    "source": {
+      "name": "Loose files",
+      "help": "7 image(s)",
+      "visibleCount": 7,
+      "names": [
+        "bc7-authored-orange-blue.dds",
+        "malformed-second-frame-deflate.png",
+        "malformed-second-frame-red.png",
+        "png-fallback-green.png",
+        "texture-animation.png",
+        "two-frames-red-blue.apng",
+        "two-frames-red-blue.gif"
+      ]
+    }
+  },
+  "review": "Shared traversal reused; no decoder/exporter duplication, settings or new threading. Changed files have no build diagnostics. GUI source checks remain independent of preview focus.",
+  "limitations": [
+    "No complete AWE GUI/media parity or release claim.",
+    "Static PNG CLI output retains the existing first-frame convention; this change does not add animated output formats.",
+    "No native model animation acceptance or shared-pin adoption."
+  ]
+}

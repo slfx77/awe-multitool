@@ -7,22 +7,21 @@ namespace AweMultitool.Core.Formats.Images;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         One implementation, two shapes: <see cref="Enumerate" /> for a browser that wants every file, and
-///         <see cref="ByStem" /> for the mesh pipeline, which looks a texture up by the bare name a material
-///         or the class table gives it. Two copies of this used to exist — one in the canvas catalog and one
-///         in the texture library — hardcoding the same two directories and the same <c>*.png</c> glob.
+///         <see cref="EnumerateSupportedImages" /> includes supported loose formats for image browsing
+///         and export. <see cref="Enumerate" />, <see cref="ByStem" /> and <see cref="CandidatesByStem" />
+///         retain the material-companion formats in <see cref="Extensions" />. Material lookup uses
+///         bare texture names, so its candidate coverage and first-wins precedence remain separate.
 ///     </para>
 ///     <para>
-///         Generations 1 and 2 keep a handful of loose PNGs beside their containers; generations 3 and 4
-///         ship nothing else — 2,113 JPEGs and 1,117 Targas in the SpongeBob Movie alone, in a tree many
-///         directories deep — so the search recurses. <c>&lt;root&gt;/png</c> is still walked first and the
-///         install root second, which is what keeps a stem in <c>png/</c> winning over one at the root.
+///         Both policies share the same recursive walk: <c>&lt;root&gt;/png</c> first, the install root
+///         second, then descendant directories. A material stem in <c>png/</c> therefore takes
+///         precedence over the same stem at the root.
 ///     </para>
 /// </remarks>
 public static class LooseImageIndex
 {
     /// <summary>
-    ///     Extensions worth opening, lower-cased with the leading dot.
+    ///     Existing material-companion extensions, lower-cased with the leading dot.
     /// </summary>
     /// <remarks>
     ///     <c>.sbg</c> and <c>.sba</c> are generation 3's own names for ordinary JPEG and Targa. The
@@ -31,6 +30,9 @@ public static class LooseImageIndex
     /// </remarks>
     public static readonly ImmutableArray<string> Extensions =
         [".png", ".tga", ".jpg", ".jpeg", ".bmp", ".dds", ".sbg", ".sba"];
+
+    /// <summary>Image browsing and export also admit supported GIF and APNG files without changing material discovery.</summary>
+    private static readonly ImmutableArray<string> SupportedImageExtensions = [.. Extensions, ".gif", ".apng"];
 
     /// <summary>
     ///     Directories that hold the installer rather than the game.
@@ -43,25 +45,44 @@ public static class LooseImageIndex
     private static readonly string[] SkipDirectories =
         ["AUTORUN", "DIRECTX", "_SETUP", "REDIST", "BIN", "OBJ"];
 
-    /// <summary>Every admitted image under <paramref name="root" />, in priority order.</summary>
+    /// <summary>Every existing material-companion image under <paramref name="root" />, in priority order.</summary>
     public static IEnumerable<string> Enumerate(
         string root, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(root);
-        return Walk(root, cancellationToken);
+        return Walk(root, Extensions, cancellationToken);
     }
 
-    private static IEnumerable<string> Walk(string root, CancellationToken cancellationToken)
+    /// <summary>Enumerates supported loose images for the catalog and canvas export, including GIF and APNG.</summary>
+    /// <param name="root">The original installed-root boundary, searched with the existing directory precedence.</param>
+    /// <param name="cancellationToken">Cancels the shared directory walk and admitted file visits.</param>
+    /// <returns>Distinct source paths in the same deterministic order as material discovery.</returns>
+    /// <exception cref="ArgumentNullException">The root is null.</exception>
+    /// <exception cref="OperationCanceledException">The caller cancels enumeration.</exception>
+    /// <remarks>Only discovery coverage differs. Decoding still sniffs contents, and this method makes no
+    /// assumption that a GIF or APNG contains multiple frames. Material candidate APIs retain Extensions.</remarks>
+    public static IEnumerable<string> EnumerateSupportedImages(
+        string root, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        return Walk(root, SupportedImageExtensions, cancellationToken);
+    }
+
+    /// <summary>Shares directory order, exclusion and duplicate handling between both discovery policies.</summary>
+    /// <param name="root">The installed root.</param><param name="extensions">The exact admitted extension set.</param>
+    /// <param name="cancellationToken">Cancels directory and admitted file visits.</param>
+    /// <returns>Ordered unique source paths without opening image contents.</returns>
+    private static IEnumerable<string> Walk(string root, ImmutableArray<string> extensions, CancellationToken cancellationToken)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var pngDirectory = Path.Combine(root, "png");
 
-        foreach (var file in InDirectory(pngDirectory, cancellationToken).Where(seen.Add))
+        foreach (var file in InDirectory(pngDirectory, extensions, cancellationToken).Where(seen.Add))
         {
             yield return file;
         }
 
-        foreach (var file in InDirectory(root, cancellationToken).Where(seen.Add))
+        foreach (var file in InDirectory(root, extensions, cancellationToken).Where(seen.Add))
         {
             yield return file;
         }
@@ -77,7 +98,7 @@ public static class LooseImageIndex
 
         foreach (var directory in below)
         {
-            foreach (var file in InDirectory(directory, cancellationToken).Where(seen.Add))
+            foreach (var file in InDirectory(directory, extensions, cancellationToken).Where(seen.Add))
             {
                 yield return file;
             }
@@ -138,7 +159,12 @@ public static class LooseImageIndex
     ///     Sorted rather than left in filesystem order, because "first wins" would otherwise depend on
     ///     how the directory happens to be laid out on disk.
     /// </remarks>
-    private static IEnumerable<string> InDirectory(string directory, CancellationToken cancellationToken)
+    /// <param name="directory">One directory inside the existing traversal.</param>
+    /// <param name="extensions">The chosen discovery policy's admitted extensions.</param>
+    /// <param name="cancellationToken">Cancels each admitted file visit.</param>
+    /// <returns>Sorted admitted files, or no files when the directory is unavailable.</returns>
+    private static IEnumerable<string> InDirectory(string directory, ImmutableArray<string> extensions,
+        CancellationToken cancellationToken)
     {
         if (!Directory.Exists(directory))
         {
@@ -158,7 +184,7 @@ public static class LooseImageIndex
         Array.Sort(files, StringComparer.OrdinalIgnoreCase);
 
         foreach (var file in files.Where(candidate =>
-                     Extensions.Contains(Path.GetExtension(candidate).ToLowerInvariant())))
+                     extensions.Contains(Path.GetExtension(candidate).ToLowerInvariant())))
         {
             cancellationToken.ThrowIfCancellationRequested();
             yield return file;

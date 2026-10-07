@@ -1,0 +1,163 @@
+{
+  "schema": "awe-loose-texture-collisions-v1",
+  "recordedUtc": "2026-10-07T19:16:09.8025881Z",
+  "commit": "67795b9649ca13df1d1e1260f0f331250ada8029",
+  "sharedPin": "6771da4c12c83ec1a0b5375d4d264961b39cb8ea",
+  "problem": "The extension fallback was returned without reservation. Four distinct loose images could report four successes but publish only three PNGs, silently overwriting earlier pixels.",
+  "change": "Reserve every selected loose output stem. Retain first original stem and first source-extension fallback; occupied fallbacks advance through invariant -2, -3, etc. Existing failed-decode reservations, directory scoping, source order, container collision policy and cancellation/publication boundaries remain unchanged.",
+  "compatibility": "Only otherwise-colliding loose destinations change. Existing CLI command, options, counts and exit codes are unchanged; GUI and CLI use the same TextureExportOperation.PlanName.",
+  "sources": [
+    {
+      "path": "src/AweMultitool/Core/Operations/TextureExportOperation.cs",
+      "sha256": "CA4DE679FBC396F8CAAC4827E11DFEEBA11C28106F1FDC8699220C54F25D2520"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/CLI/CanvasCommandExportTests.cs",
+      "sha256": "F3DB8931605A5F207F527AF1FF4E41E8E0E57A3120DCA1B29E9F352A971DBC0C"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/TextureExportOperationTests.cs",
+      "sha256": "F3F10F710292B003253E61B7B94B47FD26ECC5B2AE6D6C80D07B54FC2326F6CA"
+    }
+  ],
+  "tests": {
+    "passed": 46,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 4.068,
+    "filters": [
+      "*TextureExportOperationTests",
+      "*CanvasCommandExportTests"
+    ],
+    "result": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-texture-collisions-20261007\\tests1\\tests.xml",
+    "sha256": "FA0E8C5D41466E61B206DCAF35778340B011FAB107DCAF508953D3CF246AC4EA",
+    "payload": [
+      {
+        "file": "AweMultitool.Tests.dll",
+        "sha256": "AE047847B8BD8B0349097EDC1071ED057724130232FC55B08F233C5EEE68293F"
+      },
+      {
+        "file": "AweMultitool.dll",
+        "sha256": "85C0917EA3D5255CA7BCC40CED9B2BCDF327BA2B515B84D421C78AFD2384A272"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "sha256": "D7F899D1429164BA6B2FF17E00E65894D863F1F0FEBA5CBCA93C1DC0C9B644C2"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "sha256": "C12D10D90008090F7C5FFB2012DFBCD1F480CEC993EECA461C3707C03F4FE255"
+      }
+    ],
+    "coverage": "Actual PNG pixel comparisons for authored fallback chains, failed decoding, case-insensitive ordinal collisions, independent folders and existing cancellation/container/subresource/error compatibility."
+  },
+  "builds": {
+    "portable": {
+      "framework": "net10.0",
+      "analyzerProfile": "Full",
+      "configuration": "Release",
+      "warnings": 0,
+      "errors": 0,
+      "seconds": 113.39,
+      "terminalSession": 65525
+    },
+    "windows": {
+      "framework": "net10.0-windows10.0.26100.0",
+      "platform": "x64",
+      "analyzerProfile": "Full",
+      "configuration": "Release",
+      "warnings": 0,
+      "errors": 0,
+      "seconds": 140.34,
+      "terminalSession": 66500
+    },
+    "captureNote": "Both wrapper invocations returned successful terminal output and exit 0. Tee log files were not finalized by the in-process script exit. Build summaries are direct tool observations, not reconstructed full logs; no rebuild was run just for logging. Future wrappers should execute through child pwsh when piping."
+  },
+  "actualCliBefore": {
+    "exitCode": 0,
+    "payloadSha256": "673ADD12C1A553FA39BF5A38230DA746C3C4B8D10B544097DB9A7B745DC55FF6",
+    "inputFiles": 4,
+    "outputs": [
+      {
+        "Name": "face.png",
+        "Length": 91
+      },
+      {
+        "Name": "face.tga.png",
+        "Length": 91
+      },
+      {
+        "Name": "face.tga.png.png",
+        "Length": 91
+      }
+    ]
+  },
+  "actualCliAfter": {
+    "exitCode": 0,
+    "payloadSha256": "85C0917EA3D5255CA7BCC40CED9B2BCDF327BA2B515B84D421C78AFD2384A272",
+    "outputs": [
+      {
+        "name": "face.png",
+        "argb": -65536,
+        "bytes": 91,
+        "sha256": "AEF68645BF32626A51B9420B91A3AD2F1AF01CFA8AEBB929D2144C1F3944B624"
+      },
+      {
+        "name": "face.tga.png",
+        "argb": -16776961,
+        "bytes": 91,
+        "sha256": "726F4FA9FC016380B07E1752FDB621FC529070722F377B26A9EC69642FED19F7"
+      },
+      {
+        "name": "face.tga.png.png",
+        "argb": -16744448,
+        "bytes": 91,
+        "sha256": "236F596E7708D7ABD9D97742BB06C17B9B8A40734EBED8C0C8464B1C3B5E3F33"
+      },
+      {
+        "name": "face.tga.png.png.png",
+        "argb": -65281,
+        "bytes": 91,
+        "sha256": "E8257CA08182C2B07F12D260A1EC3C123D1D5C5D2DF3038EA3114FF43AAA7E69"
+      }
+    ],
+    "allFourOriginalPixelsPreserved": true
+  },
+  "windowsPayload": [
+    {
+      "file": "AweMultitool.dll",
+      "sha256": "3959753682ABA47F4383947DC9315F17D96037DBE8B8BC48F70D0EFA125402EA"
+    },
+    {
+      "file": "Slfx77.Multitool.Core.dll",
+      "sha256": "36EE9B16DD72D8D0EF978DFD7F74D701338FC538C7E325C818A477EBDEA6FDE0"
+    },
+    {
+      "file": "Slfx77.Multitool.Media.dll",
+      "sha256": "48D4A8433C60E5D292918B06EBBBC9646BE914B7933CBF3CF166D427198335B6"
+    },
+    {
+      "file": "Slfx77.Multitool.WinUI.dll",
+      "sha256": "87BBE07D919B9096EC4BD9FEA7917EA01B1F764519AEB7E7E68A13C20C423160"
+    },
+    {
+      "file": "Slfx77.Multitool.WinUI.Direct3D12.dll",
+      "sha256": "02190F06E881B4D3E8BBFAA5FCB77013915490C6C388E0DDA1D4DF66FB11577B"
+    }
+  ],
+  "guiDiagnosis": {
+    "scope": "Same pre-repair payload as camera-continuity attempt, ordinary startup without a source",
+    "observation": "Ordinary startup also captures a black WinUI client. Window is not minimized/cloaked/capture-protected. UIA remains populated. Native scene loading is not required to reproduce the symptom.",
+    "captureLead": "Separate Desktop Duplication attempt failed before any frame. System events repeatedly report AppCaptureShell activation waiting for BcastDVRUserService_1304ca to stop; service read showed StopPending. Causality remains unproven; no service/system setting was changed.",
+    "normalExit": 0,
+    "diagnosticRoot": "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-camera-continuity-20261007",
+    "acceptance": "No fresh visual or camera-continuity acceptance."
+  },
+  "validationGaps": [
+    "No fresh GUI interaction for the collision repair; the GUI uses the tested operation.",
+    "No new Linux/macOS, publish, renderer or animation acceptance.",
+    "General program and black-client cause remain open."
+  ],
+  "scratchBytes": 17862.0,
+  "storage": "Existing build directories reused; tiny fixtures, original/output PNGs and compact receipts only. No payload copies, backups, new checkouts or publication."
+}

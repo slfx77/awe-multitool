@@ -1,0 +1,322 @@
+{
+  "component": "AWE explicit displayed texture frame/mip PNG export",
+  "status": "Focused consumer checks passed; broader migration remains incomplete",
+  "source": {
+    "implementationCommit": "0320185693230c40cd2a3eda77b219ff5c145af0",
+    "authoredFiles": [
+      {
+        "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml",
+        "sha256": "63BCE0322379AA351485DAA264CAB8C3B6021F176E923C6A865B2B47BAD098BC"
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+        "sha256": "6466D411CBEE4BF486D8CF0EB88834E9885C67E5F4B61A72AE99C2B566F37B56"
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/TexturesTab.Export.cs",
+        "sha256": "896E14297780B90EED0430BE683A114FA9B11D5482ED05E6409D9E1EB85E69D3"
+      },
+      {
+        "path": "src/AweMultitool/Core/Operations/TextureExportRequest.cs",
+        "sha256": "455D1005837B2992B00982FDDC6A12D21101EAB2EA7FFC6E311F2C018864BBBC"
+      },
+      {
+        "path": "src/AweMultitool/Core/Operations/TextureExportOperation.cs",
+        "sha256": "AA9B1AD28666538015E57031E4D41284175E7C4C2982CBA3245F26827CD62480"
+      },
+      {
+        "path": "src/AweMultitool/Resources/en-US.json",
+        "sha256": "6A44C491B56B4B1B60F13FF5157E41D2B9DB99341D6FAF2FFCE70B84FD16D7BF"
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Operations/TextureExportOperationTests.cs",
+        "sha256": "193D4B1845946AD7BA4C0D969208BE739CAB8524176413DBCAC3801FB8BBECC2"
+      }
+    ],
+    "acceptedSharedGitlink": "703e34e6",
+    "runtimeBaseCommit": "084ee54a8e8254442be08d385df1f5849c6ecccf",
+    "assemblies": [
+      {
+        "file": "AweMultitool.dll",
+        "sha256": "D06201D04ED75CEC7EF975FB9183FA43B046D2CBAD3929B68DA22E30AC24DE74"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "sha256": "3FE28B0E32B237356EC69ECDBE87ABD57E22AD47885A88191325E421D55D96B4"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "sha256": "84C5E1B697B2DA6B340C2C1AA424A1F030052AA63EBFCD8C109A24358451A3ED"
+      },
+      {
+        "file": "Slfx77.Multitool.WinUI.dll",
+        "sha256": "A27043D66FB4629E0D3554DC13CC126208E70A9AC8B231E646458C5149591690"
+      }
+    ],
+    "runtimeManifest": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\runtime1\\process.json",
+    "workingSharedCommit": "4cb4d234cd1293624829e1b61085a7edbdbaafb4"
+  },
+  "behavior": "Explicit current frame/mip action exports captured authored RGBA through the existing PNG operation with frame/mip suffixes. Legacy selected/checked base-image defaults remain unchanged; failed later-frame decoding retains the last successful capture.",
+  "portable": {
+    "payload": [
+      {
+        "file": "AweMultitool.dll",
+        "sha256": "CBF9E3BCC6E359A5F28E245320E76C7FA74650A676B901818706D370FAF16C55"
+      },
+      {
+        "file": "AweMultitool.Tests.dll",
+        "sha256": "B34069F9A8568D751F5D99EF8DFA49CD36F2F95A0B5E59BAE22F8CFA41CC30CC"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "sha256": "3FE28B0E32B237356EC69ECDBE87ABD57E22AD47885A88191325E421D55D96B4"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "sha256": "84C5E1B697B2DA6B340C2C1AA424A1F030052AA63EBFCD8C109A24358451A3ED"
+      }
+    ],
+    "passed": 35,
+    "seconds": 2.06,
+    "skipped": 0,
+    "report": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\portable-tests2\\tests.xml",
+    "build": {
+      "profile": "Full",
+      "log": "C:\\dev\\Multitool\\AweMultitool\\TestOutput\\native-export-integration-20261005\\displayed-texture-portable-build2.log",
+      "sha256": "1DD50E3AADB5BA71550A03681F1C4B5F16533559F1079848D3793E537F8C6579",
+      "warnings": 0,
+      "errors": 0,
+      "seconds": 97.89
+    },
+    "failed": 0,
+    "run": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\portable-tests2\\run.json",
+    "filters": [
+      "*TextureExportOperationTests",
+      "*LooseImageFrameExportTests",
+      "*TextureFramePreviewTests",
+      "*TextureStreamExportTests"
+    ]
+  },
+  "windows": {
+    "shutdown": {
+      "pid": 42856,
+      "startedUtc": "2026-10-07T06:50:28.5174642Z",
+      "normalClose": true,
+      "closedUtc": "2026-10-07T07:00:21.0758654Z",
+      "exitCode": null
+    },
+    "pid": 42856,
+    "build": {
+      "profile": "Full",
+      "log": "C:\\dev\\Multitool\\AweMultitool\\TestOutput\\native-export-integration-20261005\\displayed-texture-windows-build1.log",
+      "sha256": "FDFAED8C7CD6C125CD4E29687F6F4AA8AB8D0C1A2E3E8AF32B775BB12662B219",
+      "warnings": 0,
+      "errors": 0,
+      "seconds": 287.92
+    }
+  },
+  "gui": {
+    "fixtureHashes": [
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\archive-waveform-20260914\\GuiDdsFramesFixtures\\two-frames-red-blue.gif",
+        "sha256": "B22FCD9C2F5ABF78AC41868F60F425FBFC84BDA352AF6A85E86369BE6D33B962"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\archive-waveform-20260914\\GuiDdsFramesFixtures\\two-frames-red-blue.apng",
+        "sha256": "7FD5269F032D743978954B4BB17AC0D93E177CDAE040560D367D870052F96D4F"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\archive-waveform-20260914\\GuiDdsFramesFixtures\\bc7-authored-orange-blue.dds",
+        "sha256": "377026B92F5A5189EDF557E8E87900332BF17DDEC955B18A1CBBA3D8A2BF5367"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\archive-waveform-20260914\\GuiDdsFramesFixtures\\malformed-second-frame-deflate.png",
+        "sha256": "4B55C72D750491D8CA57F926D418D12DBFB03592F58D702E275F0D6260D82DF0"
+      }
+    ],
+    "results": [
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\check2\\result.json",
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\check3\\result.json"
+    ],
+    "cases": [
+      {
+        "check": "current-and-legacy-export",
+        "source": "two-frames-red-blue.gif",
+        "frame": 1,
+        "mip": 0,
+        "attemptedChoice": "Frame 2",
+        "retainedChoice": "Frame 2",
+        "failedFrameRetainedValidCapture": false,
+        "displayed": {
+          "rgb": "0,0,255",
+          "screenshot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\check2\\gif-current-preview.png",
+          "capture": "Image.Viewport element; direct bitmap center"
+        },
+        "current": {
+          "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\check2\\export\\gif\\loose\\two-frames-red-blue.frame-1.mip-0.png",
+          "width": 32,
+          "height": 32,
+          "centerRgb": "0,0,255",
+          "centerAlpha": 255,
+          "sha256": "BBE37F60F715FB04E5186F71F119BC7850AC7B5D8FDC98C6451F69E5FA4E5089",
+          "wholeImageExpected": "0,0,255,255"
+        },
+        "base": {
+          "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\check2\\export\\gif\\loose\\two-frames-red-blue.png",
+          "width": 32,
+          "height": 32,
+          "centerRgb": "255,0,0",
+          "centerAlpha": 255,
+          "sha256": "3E9B5A2F1EB0F72D73957973185C35C68F076BD6626E89572057889F63A3D9A9",
+          "wholeImageExpected": "255,0,0,255"
+        },
+        "pixelEvidence": "All authored GIF/APNG pixels: later blue versus base red."
+      },
+      {
+        "check": "current-and-legacy-export",
+        "source": "two-frames-red-blue.apng",
+        "frame": 1,
+        "mip": 0,
+        "attemptedChoice": "Frame 2",
+        "retainedChoice": "Frame 2",
+        "failedFrameRetainedValidCapture": false,
+        "displayed": {
+          "rgb": "0,0,255",
+          "screenshot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\check2\\apng-current-preview.png",
+          "capture": "Image.Viewport element; direct bitmap center"
+        },
+        "current": {
+          "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\check2\\export\\apng\\loose\\two-frames-red-blue.frame-1.mip-0.png",
+          "width": 32,
+          "height": 32,
+          "centerRgb": "0,0,255",
+          "centerAlpha": 255,
+          "sha256": "BBE37F60F715FB04E5186F71F119BC7850AC7B5D8FDC98C6451F69E5FA4E5089",
+          "wholeImageExpected": "0,0,255,255"
+        },
+        "base": {
+          "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\check2\\export\\apng\\loose\\two-frames-red-blue.png",
+          "width": 32,
+          "height": 32,
+          "centerRgb": "255,0,0",
+          "centerAlpha": 255,
+          "sha256": "3E9B5A2F1EB0F72D73957973185C35C68F076BD6626E89572057889F63A3D9A9",
+          "wholeImageExpected": "255,0,0,255"
+        },
+        "pixelEvidence": "All authored GIF/APNG pixels: later blue versus base red."
+      },
+      {
+        "check": "current-and-legacy-export",
+        "source": "bc7-authored-orange-blue.dds",
+        "frame": 0,
+        "mip": 1,
+        "attemptedChoice": "Mip 1 · 32 × 32",
+        "retainedChoice": "Mip 1 · 32 × 32",
+        "failedFrameRetainedValidCapture": false,
+        "displayed": {
+          "rgb": "11,31,211",
+          "screenshot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\check2\\dds-current-preview.png",
+          "capture": "Image.Viewport element; direct bitmap center"
+        },
+        "current": {
+          "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\check2\\export\\dds\\loose\\bc7-authored-orange-blue.frame-0.mip-1.png",
+          "width": 32,
+          "height": 32,
+          "centerRgb": "11,31,211",
+          "centerAlpha": 255,
+          "sha256": "4520599087E3227CC418D5E079BD05F319B5D60592D34A2A8011CD89568A3B3E",
+          "wholeImageExpected": ""
+        },
+        "base": {
+          "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\check2\\export\\dds\\loose\\bc7-authored-orange-blue.png",
+          "width": 64,
+          "height": 64,
+          "centerRgb": "201,41,81",
+          "centerAlpha": 255,
+          "sha256": "8F41213F958972F98B179B14E0BC4CEDCD54D3CB5FFB0C2653CE2583FDC68368",
+          "wholeImageExpected": ""
+        },
+        "pixelEvidence": "GUI/export RGB-center agreement plus authored 32/64 dimensions; not an independent DDS decoder oracle."
+      },
+      {
+        "check": "current-and-legacy-export",
+        "source": "malformed-second-frame-deflate.png",
+        "frame": 0,
+        "mip": 0,
+        "attemptedChoice": "Frame 2",
+        "retainedChoice": "Frame 1",
+        "failedFrameRetainedValidCapture": true,
+        "displayed": {
+          "rgb": "255,0,0",
+          "screenshot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\check3\\failed-frame-current-preview.png",
+          "capture": "Image.Viewport element; direct bitmap center"
+        },
+        "current": {
+          "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\check3\\export\\failed-frame\\loose\\malformed-second-frame-deflate.frame-0.mip-0.png",
+          "width": 32,
+          "height": 32,
+          "centerRgb": "255,0,0",
+          "centerAlpha": 255,
+          "sha256": "3E9B5A2F1EB0F72D73957973185C35C68F076BD6626E89572057889F63A3D9A9",
+          "wholeImageExpected": "255,0,0,255"
+        },
+        "base": {
+          "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\check3\\export\\failed-frame\\loose\\malformed-second-frame-deflate.png",
+          "width": 32,
+          "height": 32,
+          "centerRgb": "255,0,0",
+          "centerAlpha": 255,
+          "sha256": "3E9B5A2F1EB0F72D73957973185C35C68F076BD6626E89572057889F63A3D9A9",
+          "wholeImageExpected": "255,0,0,255"
+        },
+        "pixelEvidence": "Malformed second frame restores first-frame choice and exports only authored red frame0 pixels and suffix."
+      }
+    ],
+    "priorFailures": [
+      {
+        "result": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\check1\\result.json",
+        "failure": "Displayed preview gif-current-preview did not reach expected pixels; observed 30,30,30."
+      }
+    ],
+    "screenshots": [
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\check2\\apng-current-preview.png",
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\check2\\dds-base-preview.png",
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\check2\\dds-current-preview.png",
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\check2\\failed-frame-state.png",
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\check2\\gif-current-preview.png",
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\check2\\observed-state.png",
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\check3\\failed-frame-current-preview.png"
+    ],
+    "screenshotsReviewed": true,
+    "partialRun": {
+      "result": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-displayed-texture-export-20261007\\check2\\result.json",
+      "failure": "Failed frame did not restore the valid frame1 export capture.",
+      "fixtureHashes": [
+        {
+          "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\archive-waveform-20260914\\GuiDdsFramesFixtures\\two-frames-red-blue.gif",
+          "sha256": "B22FCD9C2F5ABF78AC41868F60F425FBFC84BDA352AF6A85E86369BE6D33B962"
+        },
+        {
+          "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\archive-waveform-20260914\\GuiDdsFramesFixtures\\two-frames-red-blue.apng",
+          "sha256": "7FD5269F032D743978954B4BB17AC0D93E177CDAE040560D367D870052F96D4F"
+        },
+        {
+          "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\archive-waveform-20260914\\GuiDdsFramesFixtures\\bc7-authored-orange-blue.dds",
+          "sha256": "377026B92F5A5189EDF557E8E87900332BF17DDEC955B18A1CBBA3D8A2BF5367"
+        },
+        {
+          "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\archive-waveform-20260914\\GuiDdsFramesFixtures\\malformed-second-frame-red.png",
+          "sha256": "298C6D251DC29EB6A83921C01486AFEB430094BCED75701B4E2DD95722C6A604"
+        }
+      ],
+      "interpretation": "The red malformed-second-frame fixture was decoder-tolerated red repetition, so its assumed decode failure was not exercised. The first three completed cases are retained; the separate reserved-DEFLATE fixture checks actual failure without rerunning them."
+    }
+  },
+  "limitations": [
+    "Four retained synthetic cases only; no corpus/release/platform acceptance.",
+    "GIF/APNG and failed-frame output compare all authored pixels. DDS checks dimensions and preview/export center agreement, not an independent decoder oracle.",
+    "Authored RGBA export is not a screenshot or channel-filtered export. No picker, locale retest, cancellation/race or broad checked/batch regression claim.",
+    "With a continuation, four case outcomes are combined across two checks of the same owned runtime; the original failed check and incorrect red-fixture assumption remain recorded.",
+    "No Shared runtime edit, accepted pin adoption or animation-conversion acceptance."
+  ]
+}

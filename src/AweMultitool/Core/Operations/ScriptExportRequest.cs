@@ -66,6 +66,31 @@ internal sealed class ScriptExportRequest
         SourcePath = sourcePath;
     }
 
+    /// <summary>Copies a captured request without changing its payload or source identity, replacing only its planned destination.</summary>
+    /// <param name="source">The original request whose source remains borrowed.</param>
+    /// <param name="destination">The complete batch-reserved output path.</param>
+    private ScriptExportRequest(ScriptExportRequest source, string destination)
+    {
+        Level = source.Level;
+        Table = source.Table;
+        Gen4Text = source.Gen4Text;
+        Text = source.Text;
+        OutputPath = source.OutputPath;
+        AsJson = source.AsJson;
+        Root = source.Root;
+        SourcePath = source.SourcePath;
+        PlannedDestination = destination;
+    }
+
+    /// <summary>Retains the exact captured input and report labels while assigning a collision-free batch destination.</summary>
+    /// <param name="destination">The completed output plan; no file is opened or reserved on disk.</param>
+    /// <returns>An independent immutable request borrowing the same parsed source.</returns>
+    internal ScriptExportRequest WithDestination(string destination)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        return new ScriptExportRequest(this, destination);
+    }
+
     public GamLevel? Level { get; }
     public ScriptTable? Table { get; }
     /// <summary>The captured generation-4 occurrence, or null for the existing GAM, table and merged-text requests.</summary>
@@ -75,4 +100,6 @@ internal sealed class ScriptExportRequest
     public bool AsJson { get; }
     public string? Root { get; }
     public string? SourcePath { get; }
+    /// <summary>The optional exact destination assigned before batch execution, independent of source labels.</summary>
+    internal string? PlannedDestination { get; }
 }

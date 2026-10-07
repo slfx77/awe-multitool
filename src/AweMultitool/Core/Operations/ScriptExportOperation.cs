@@ -29,14 +29,7 @@ internal sealed class ScriptExportOperation : IExecutableOperation<ScriptExportR
     {
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
-        var extension = request.Gen4Text switch
-        {
-            { Definition: not null } => ".def.txt",
-            { Script: not null } => ".script.txt",
-            _ => request.Level is not null || request.AsJson ? ".json" : ".txt"
-        };
-        var destination = request.SourcePath is null ? request.OutputPath :
-            GuiDestination(request.Root, request.SourcePath, request.OutputPath, extension);
+        var destination = Destination(request);
         if (request.Gen4Text is { } source)
         {
             var entityRequest = source.Definition is { } definition
@@ -48,6 +41,23 @@ internal sealed class ScriptExportOperation : IExecutableOperation<ScriptExportR
             (output, token) => SerializeAsync(request, output, token), overwrite: true,
             cancellationToken: cancellationToken).ConfigureAwait(false);
         return true;
+    }
+
+    /// <summary>Resolves the existing format-specific path or its captured batch reservation without reading source bytes.</summary>
+    /// <param name="request">The unchanged captured input and output convention.</param>
+    /// <returns>The exact path used by the staged writer.</returns>
+    internal static string Destination(ScriptExportRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.PlannedDestination is { } planned) return planned;
+        if (request.SourcePath is null) return request.OutputPath;
+        var extension = request.Gen4Text switch
+        {
+            { Definition: not null } => ".def.txt",
+            { Script: not null } => ".script.txt",
+            _ => request.Level is not null || request.AsJson ? ".json" : ".txt"
+        };
+        return GuiDestination(request.Root, request.SourcePath, request.OutputPath, extension);
     }
 
     /// <summary>Writes one captured representation to a borrowed stream, retaining its original encoding and field order.</summary>

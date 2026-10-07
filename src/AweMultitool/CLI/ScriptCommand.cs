@@ -109,6 +109,20 @@ public static class ScriptCommand
         var skipped = 0;
         var failed = 0;
         var verbs = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var outputsPerFile = (output is null ? 0 : 1) + (json is null ? 0 : 1);
+        IReadOnlyList<string> destinations = [];
+        if (outputsPerFile != 0)
+        {
+            var original = new List<string>();
+            foreach (var file in files)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (output is not null) original.Add(Destination(input, file, output, ".txt"));
+                if (json is not null) original.Add(Destination(input, file, json, ".json"));
+            }
+            // One complete tree catches equal files and file/directory aliases across all requested roots.
+            destinations = ScriptExportDestinations.PlanPaths(original, tsv, cancellationToken);
+        }
 
         if (tsv is not null)
         {
@@ -131,9 +145,10 @@ public static class ScriptCommand
         // Read and independently export each accepted table before lending it to the merged writer.
         IEnumerable<(ScriptTable Table, string RelativePath)> ReadTables()
         {
-            foreach (var file in files)
+            for (var sourceIndex = 0; sourceIndex < files.Length; sourceIndex++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                var file = files[sourceIndex];
 
                 ScriptTable table;
                 try
@@ -199,13 +214,13 @@ public static class ScriptCommand
                 if (output is not null)
                 {
                     ScriptExportOperation.Execute(new ScriptExportRequest(
-                        table, Destination(input, file, output, ".txt")), cancellationToken);
+                        table, destinations[sourceIndex * outputsPerFile]), cancellationToken);
                 }
 
                 if (json is not null)
                 {
                     ScriptExportOperation.Execute(new ScriptExportRequest(
-                        table, Destination(input, file, json, ".json"), asJson: true), cancellationToken);
+                        table, destinations[sourceIndex * outputsPerFile + (output is null ? 0 : 1)], asJson: true), cancellationToken);
                 }
 
                 yield return (table, Relative(input, file));

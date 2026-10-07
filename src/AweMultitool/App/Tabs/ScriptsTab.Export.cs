@@ -113,9 +113,11 @@ public sealed partial class ScriptsTab
                 .Concat(tables.Select(table => new ScriptExportRequest(table.Table, folder, asJson,
                     root: root, sourcePath: table.Path)))
                 .Concat(texts.Select(text => new ScriptExportRequest(text.Source, folder,
-                    root: root, sourcePath: text.Source.Path)));
+                    root: root, sourcePath: text.Source.Path))).ToArray();
+            var planned = await Task.Run(() => ScriptExportDestinations.Plan(requests, work.Token), work.Token);
+            if (!CanExportScriptSource(snapshot, revision)) return;
             var presentation = await export.RunAsync(
-                new SequentialOperationRequest<ScriptExportRequest, OperationAttempt<bool>>(requests),
+                new SequentialOperationRequest<ScriptExportRequest, OperationAttempt<bool>>(planned),
                 RecoverableExportStatus.Create<ScriptExportRequest, bool>(static written => written, ExportInputName),
                 cancellationToken: work.Token);
             presentation.ThrowIfUnreportedFailure();

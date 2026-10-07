@@ -1,0 +1,298 @@
+{
+  "date": "2026-10-07",
+  "applicationCommits": [
+    "72796c5",
+    "d67b212"
+  ],
+  "workingShared": "9bfc195d38c50d34e7620caeabaa92b2c76be4f2",
+  "acceptedShared": "703e34e6089a500eb846f3cd637383177f502b30",
+  "changes": [
+    "Files classifies APNG as Image and shares its existing thumbnail suffix hints without expanding admission.",
+    "GR2 retains original root-motion scalars and pointer identities, preserving unknown metadata and legacy compatibility.",
+    "Native preparation admits only mode-one flags 1 or 3 with a positive finite duration, three positive-zero loop components and known-null periodic/root references under the existing explicit SDK policy."
+  ],
+  "tests": {
+    "passed": 122,
+    "failed": 0,
+    "skipped": 0,
+    "filters": [
+      "*Gr2ZeroRootMotionTests",
+      "*Gr2AnimationReaderTests",
+      "*Gr2RetainedRigTests",
+      "*Gr2NativeSrtRigTests",
+      "*Gr2RootPlacementTests",
+      "*Gr2ModelPreparationFallbackTests",
+      "*CabinetAssetTypeFilterTests",
+      "*ArchiveImageThumbnailAdmissionTests",
+      "*ArchiveImageThumbnailProducerTests"
+    ],
+    "payload": [
+      {
+        "file": "AweMultitool.Tests.dll",
+        "sha256": "31BBC9F2C1FAC514E36E26E4206B42D9C3480F2DF57C16DB6F33B01FFBBD17D5"
+      },
+      {
+        "file": "AweMultitool.dll",
+        "sha256": "F0F0EFDFBCEBF98DFA9249F5B4E6918D61C3D2FB41B791B7AE1087E97009867C"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "sha256": "C6F2ECB10469AD0A8A0F7F75DE48081473A678BCBCA9AAD48D820A1018F1930A"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "sha256": "79DEDB2747E359FA81CB442DE81CB8C1D339C2867C5C8E12E909B79995251F84"
+      }
+    ],
+    "sources": [
+      {
+        "path": "src/AweMultitool/Core/Browsing/ArchiveAssetTypeHints.cs",
+        "sha256": "DFEBE783274F46CEBF6BA757F5732939BB7CEE62E350E103525FBAD7A1FF2EB6"
+      },
+      {
+        "path": "src/AweMultitool/Core/Browsing/ArchiveImageThumbnailProducer.cs",
+        "sha256": "0FE7F8B0B4BF052F5E53679E355BCB418EE04116B832E63C851B9DFFC6B1F2DA"
+      },
+      {
+        "path": "src/AweMultitool/Core/Formats/Granny/Gr2AnimationReader.cs",
+        "sha256": "99B9D72E618E0BD3EC020412C0E84CBC949C09786F04DF2BA4F7D7FDA7B06A80"
+      },
+      {
+        "path": "src/AweMultitool/Core/Formats/Granny/Gr2AnimationTrackGroup.cs",
+        "sha256": "A64E8159560B90A864113C4C6B25944E0E125F79649476519A7ADA1CF02A6044"
+      },
+      {
+        "path": "src/AweMultitool/Core/Formats/Granny/Gr2ModelBuilder.cs",
+        "sha256": "0D33A0D6BA3D3F09CDE96DE2F17638D6C115DE24591C1E6C0D0A800138331699"
+      },
+      {
+        "path": "src/AweMultitool/Core/Formats/Granny/Gr2NativeSrtRig.cs",
+        "sha256": "914B24A545DE82D01CFDF06D2103FE5AF63023F07F2BBEB6B3CDA18C9F6E2156"
+      },
+      {
+        "path": "src/AweMultitool/Core/Formats/Granny/Gr2RetainedGroup.cs",
+        "sha256": "41504282347E92409D45779EA6EC5B6DA8DE286BC1AC022F1102B75EE62FEBF4"
+      },
+      {
+        "path": "src/AweMultitool/Core/Formats/Granny/Gr2RootMotionMetadata.cs",
+        "sha256": "68A4806412B702BD1F05A2D05702A665CCB7E1E30A5407D98C78F6F1E50B2DB8"
+      },
+      {
+        "path": "src/AweMultitool/Core/Formats/Mesh/Sources/Gr2ModelAppearanceBuilder.cs",
+        "sha256": "15AED99E1E220E06C1890F0E31E8EBB6A90656CB99BDD16ABDBC344221615459"
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Browsing/ArchiveImageThumbnailAdmissionTests.cs",
+        "sha256": "4E3CFD52ADD637AFED88FC80516E73013F7726E0CFA63DC78C9F88AA92049913"
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Browsing/CabinetAssetTypeFilterTests.cs",
+        "sha256": "C5659F24D3B52A15C40D238DB483817A140A374CB79AA5B1BC9A99DAC9AE2D62"
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2AnimationReaderTests.cs",
+        "sha256": "848E20798DC5D3AF9D57F68B760950B29C877CA47B2A91AD1B099E1F276AA293"
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2RetainedRigFixture.cs",
+        "sha256": "61EF32CCEB2D125071356A1DF4819851E848B98428602E8FCC6AA27EEADBA29F"
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2RetainedRigTests.cs",
+        "sha256": "1B8BAA91B3D97DCCC3F322F3E045935BC5DD0509D4A03AE6B6703341417BA4A5"
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2ZeroRootMotionTests.cs",
+        "sha256": "25130369C8989E7549C8B793BDEC1766303D6F6F26E80291312BD47F88AA8D90"
+      }
+    ],
+    "allSourceHashesStillMatch": true,
+    "result": "../../../Multitool.Shared/TestOutput/gr2-root-motion-20261007/tests1/tests.xml"
+  },
+  "builds": [
+    {
+      "target": "Portable tests, Full Release",
+      "exitCode": 0,
+      "warnings": 0,
+      "errors": 0,
+      "seconds": 98.52
+    },
+    {
+      "target": "Windows application, Full Release",
+      "exitCode": 0,
+      "warnings": 3,
+      "errors": 0,
+      "seconds": 94.26,
+      "warning": "WIN2D0001: pinned Shared WinUI and Direct3D12 projects evaluated as AnyCPU; three occurrences, no suppression or runtime source change."
+    }
+  ],
+  "buildOutputCapture": "Coordinator logs are partial: child MSBuild output went to the tool console rather than PowerShell redirection. Counts and durations above were recorded from that console; no repeated build solely for logging.",
+  "realSource": {
+    "animationPath": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\The SpongeBob SquarePants Movie (2004-9-3, PC - Final)\\DATA1\\Models\\gary\\gary_idle1.GR2",
+    "bytes": 10332,
+    "sha256": "04882E6FDCE40594A12424F78238B61FA6A856D069DB6C016D45ED6FF030F26C",
+    "groupFlags": 3,
+    "loopTranslationBits": [
+      "00000000",
+      "00000000",
+      "00000000"
+    ],
+    "periodicLoop": "known null",
+    "rootMotion": "known null",
+    "durationSeconds": 2
+  },
+  "nativeCapture": {
+    "startedUtc": "2026-10-07T16:09:52.8568841Z",
+    "kind": "native-source-animation",
+    "renderer": "Direct3D12",
+    "applicationCommit": "d67b2123a75fee261022ae2348d56546de4a4f66",
+    "sharedCommit": "9bfc195d38c50d34e7620caeabaa92b2c76be4f2",
+    "source": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\The SpongeBob SquarePants Movie (2004-9-3, PC - Final)\\DATA1\\Models\\gary\\gary_model.GR2",
+    "sourceSha256": "A60238DEBBDACB57BB216A6C8D72399A56E7E3A1884BAF7ADD2CE862F76E7897",
+    "animation": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\The SpongeBob SquarePants Movie (2004-9-3, PC - Final)\\DATA1\\Models\\gary\\gary_idle1.GR2",
+    "animationSha256": "04882E6FDCE40594A12424F78238B61FA6A856D069DB6C016D45ED6FF030F26C",
+    "payload": [
+      {
+        "file": "AweMultitool.dll",
+        "sha256": "F6B97B14A26DE2C1D9DF0910F1C3CA80919087391BF738EEF94D6CB092A5D220"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "sha256": "C6F2ECB10469AD0A8A0F7F75DE48081473A678BCBCA9AAD48D820A1018F1930A"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "sha256": "79DEDB2747E359FA81CB442DE81CB8C1D339C2867C5C8E12E909B79995251F84"
+      },
+      {
+        "file": "Slfx77.Multitool.WinUI.Direct3D12.dll",
+        "sha256": "4BAE7DD8B08F597D52DA49FF822EEA281DBF15DCBA5E09231C6BCEB31A4E48AF"
+      }
+    ],
+    "results": [
+      {
+        "time": "0",
+        "arguments": [
+          "capture",
+          "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\The SpongeBob SquarePants Movie (2004-9-3, PC - Final)\\DATA1\\Models\\gary\\gary_model.GR2",
+          "--renderer",
+          "native",
+          "--animation",
+          "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\The SpongeBob SquarePants Movie (2004-9-3, PC - Final)\\DATA1\\Models\\gary\\gary_idle1.GR2",
+          "--animation-time",
+          "0",
+          "--width",
+          "800",
+          "--height",
+          "600",
+          "--camera-x",
+          "57.45822121972532",
+          "--camera-y",
+          "61.884111296508166",
+          "--camera-z",
+          "131.55147599297817",
+          "--yaw",
+          "23.962488974578186",
+          "--pitch",
+          "-11.478922718978374",
+          "--fov",
+          "50",
+          "-o",
+          "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\gr2-root-motion-20261007\\gary-idle-0.png"
+        ],
+        "exitCode": 0,
+        "error": null,
+        "output": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\gr2-root-motion-20261007\\gary-idle-0.png",
+        "bytes": 66608,
+        "sha256": "43575A47CCCD673ACF5FF4058D39D2C19B7D6D6F04E0C24A7135567651E7BD17"
+      },
+      {
+        "time": "0.5",
+        "arguments": [
+          "capture",
+          "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\The SpongeBob SquarePants Movie (2004-9-3, PC - Final)\\DATA1\\Models\\gary\\gary_model.GR2",
+          "--renderer",
+          "native",
+          "--animation",
+          "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\The SpongeBob SquarePants Movie (2004-9-3, PC - Final)\\DATA1\\Models\\gary\\gary_idle1.GR2",
+          "--animation-time",
+          "0.5",
+          "--width",
+          "800",
+          "--height",
+          "600",
+          "--camera-x",
+          "57.45822121972532",
+          "--camera-y",
+          "61.884111296508166",
+          "--camera-z",
+          "131.55147599297817",
+          "--yaw",
+          "23.962488974578186",
+          "--pitch",
+          "-11.478922718978374",
+          "--fov",
+          "50",
+          "-o",
+          "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\gr2-root-motion-20261007\\gary-idle-0.5.png"
+        ],
+        "exitCode": 0,
+        "error": null,
+        "output": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\gr2-root-motion-20261007\\gary-idle-0.5.png",
+        "bytes": 66091,
+        "sha256": "767AF2306DF4CB9AFBE41CDD6C000FD13701DC3E875E02302119A96008D990F4"
+      },
+      {
+        "time": "1",
+        "arguments": [
+          "capture",
+          "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\The SpongeBob SquarePants Movie (2004-9-3, PC - Final)\\DATA1\\Models\\gary\\gary_model.GR2",
+          "--renderer",
+          "native",
+          "--animation",
+          "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\The SpongeBob SquarePants Movie (2004-9-3, PC - Final)\\DATA1\\Models\\gary\\gary_idle1.GR2",
+          "--animation-time",
+          "1",
+          "--width",
+          "800",
+          "--height",
+          "600",
+          "--camera-x",
+          "57.45822121972532",
+          "--camera-y",
+          "61.884111296508166",
+          "--camera-z",
+          "131.55147599297817",
+          "--yaw",
+          "23.962488974578186",
+          "--pitch",
+          "-11.478922718978374",
+          "--fov",
+          "50",
+          "-o",
+          "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\gr2-root-motion-20261007\\gary-idle-1.png"
+        ],
+        "exitCode": 0,
+        "error": null,
+        "output": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\gr2-root-motion-20261007\\gary-idle-1.png",
+        "bytes": 66414,
+        "sha256": "02A16123EFEE4F3C7E8067DCD40F22365405B1B93BB7D5D91FB75639A05A944A"
+      }
+    ],
+    "failure": null,
+    "finishedUtc": "2026-10-07T16:10:05.7669167Z"
+  },
+  "visualReview": "../../../Multitool.Shared/docs/awe-visual-review-20260930.html#gary-idle",
+  "boundaries": [
+    "Original source native playback only; no new animated GLB/Blender export acceptance.",
+    "No game controller/actor placement, root extraction, blending, cycling or UpdateModelMatrix bitwise equivalence claimed.",
+    "APNG filter behavior and real decoded pixels covered by focused tests; no new Files GUI interaction run.",
+    "Windows platform warnings remain outstanding; no clean publish, cross-platform or full migration acceptance."
+  ],
+  "storage": {
+    "artifactBytesBeforeReceipt": 725008,
+    "noPayloadCopies": true,
+    "noNewWorktrees": true
+  },
+  "processes": "All three owned capture processes exited 0 and were disposed; no AWE process remained."
+}

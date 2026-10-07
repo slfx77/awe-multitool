@@ -22,6 +22,7 @@ internal static class AweOperations
     private const string ArchiveExtractionId = "archive.extract";
     private const string CarvedAssetExportId = "archive.export-recovered";
     private const string CarvedCanvasPreviewId = "archive.prepare-recovered-canvas";
+    private const string CarvedWavePreviewId = "archive.prepare-recovered-wave";
     private const string CarveScanId = "archive.scan-recovered";
     private const string AudioExportId = "audio.export-wav";
     private const string TextureExportId = "image.export-png";
@@ -131,6 +132,15 @@ internal static class AweOperations
         CarvedCanvasPreviewRequest request, CancellationToken cancellationToken = default) =>
         Registry.ExecuteAsync<CarvedCanvasPreviewRequest, Slfx77.Multitool.Core.Media.DecodedImage>(
             CarvedCanvasPreviewId, request, cancellationToken);
+
+    /// <summary>Prepares a recovered WAVE from its retained scan range for independently owned native playback.</summary>
+    /// <param name="request">The original handle and occurrence, borrowed through complete preparation.</param>
+    /// <param name="cancellationToken">Cancels streaming copy, metadata inspection and ownership transfer.</param>
+    /// <returns>The owned immutable input; playback and waveform readers must retire before its final release.</returns>
+    internal static Task<AudioPreviewSelection> PrepareCarvedWaveAsync(CarvedWavePreviewRequest request,
+        CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<CarvedWavePreviewRequest, AudioPreviewSelection>(
+            CarvedWavePreviewId, request, cancellationToken);
 
     /// <summary>Scans an independent recovery input and transfers its exact source owners to the caller.</summary>
     /// <param name="request">The original file or folder and existing recovery filter policy.</param>
@@ -289,6 +299,9 @@ internal static class AweOperations
         registry.Register<CarvedCanvasPreviewRequest, Slfx77.Multitool.Core.Media.DecodedImage>(
             new OperationCapability(CarvedCanvasPreviewId, "Archive.Loading", CarvedInputs, PortablePlatforms, []),
             new CarvedCanvasPreviewOperation());
+        registry.Register<CarvedWavePreviewRequest, AudioPreviewSelection>(
+            new OperationCapability(CarvedWavePreviewId, "Archive.Loading", CarvedInputs, PortablePlatforms, []),
+            new CarvedWavePreviewOperation());
         registry.Register<CarveScanRequest, CarveScanResult>(
             new OperationCapability(CarveScanId, "Archive.Loading", CarvedInputs, PortablePlatforms, []),
             new CarveScanOperation());

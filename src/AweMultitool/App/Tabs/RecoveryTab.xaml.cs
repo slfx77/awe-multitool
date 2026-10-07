@@ -10,7 +10,7 @@ using Slfx77.Multitool.WinUI.Tables;
 
 namespace AweMultitool;
 
-/// <summary>Scans independent OMT inputs and exports captured recovered occurrences without changing Explore.</summary>
+/// <summary>Scans, previews and exports independent recovered OMT occurrences without changing Explore.</summary>
 /// <remarks>One explicit scan owns its open files until replacement or shutdown. Navigation and display-language
 /// changes retain the current findings and job; scanning never creates output or starts playback.</remarks>
 public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
@@ -341,6 +341,7 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
         try { await SearchToolbar.DisposeAsync(); }
         catch (Exception error) { failures.Add(error); }
         Release(RetireResultTable, failures);
+        Release(AudioPreview.Dispose, failures);
         Release(DetailsPane.Dispose, failures);
         Release(Workspace.Dispose, failures);
         _rows = [];

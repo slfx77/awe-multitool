@@ -30,12 +30,26 @@ internal sealed class AudioPreviewOperation : IExecutableOperation<AudioRef, Aud
         using var reader = new AudioExportReadSession();
         using var input = reader.OpenRead(reference);
         var extension = AudioExportLayout.FileExtension(reference);
-        var prepared = await PreparedMediaFile.CreateAsync(input, extension, reference.Length,
+        return await PrepareStreamAsync(input, extension, reference.Length,
+            reference.PayloadKind == AudioPayloadKind.EncodedCandidate, token).ConfigureAwait(false);
+    }
+
+    /// <summary>Prepares one borrowed exact stream through the existing bounded copy and WAVE metadata path.</summary>
+    /// <param name="input">A readable range owned and disposed by the caller after this method completes.</param>
+    /// <param name="extension">The original encoded suffix, or .wav for a validated WAVE occurrence.</param>
+    /// <param name="length">The exact captured byte count, checked during streaming preparation.</param>
+    /// <param name="encodedCandidate">True only for existing loose encoded candidates that await native admission.</param>
+    /// <param name="token">Cancels copying, metadata reads and ownership transfer.</param>
+    /// <returns>The independently owned immutable file and any matching WAVE metadata.</returns>
+    internal static async Task<AudioPreviewSelection> PrepareStreamAsync(Stream input, string extension, long length,
+        bool encodedCandidate, CancellationToken token)
+    {
+        var prepared = await PreparedMediaFile.CreateAsync(input, extension, length,
             cancellationToken: token).ConfigureAwait(false);
         try
         {
             token.ThrowIfCancellationRequested();
-            if (reference.PayloadKind == AudioPayloadKind.EncodedCandidate)
+            if (encodedCandidate)
                 return new AudioPreviewSelection(prepared);
             using var metadata = System.IO.File.OpenRead(prepared.FilePath);
             var wave = WaveFile.Read(metadata, token);

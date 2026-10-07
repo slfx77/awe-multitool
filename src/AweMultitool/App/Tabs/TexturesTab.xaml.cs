@@ -356,6 +356,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         _items.Clear();
         _filter.ReplaceItems(_items);
         DetailsPane.Clear();
+        Preview.Clear();
         RefreshExportAvailability();
         Preview.SetPlaceholderKey("Viewer.IdleImage");
         status.SetStatusResource("Status.TexturesTabxaml.1");

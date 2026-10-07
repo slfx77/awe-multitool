@@ -1,0 +1,52 @@
+{
+  "date": "2026-10-06",
+  "scope": "AWE Textures preview retirement when a replacement source contains no images",
+  "sourceParent": "2867ff76f6344d50f7d8855ec90bef268db8ac16",
+  "sourceFile": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+  "sourceSha256": "A44A320915A7FB8FF54D26772909E10E72780DDCD70A0B23FAF8C4528FECFFE7",
+  "sharedCandidate": "916ea8593bab138ae141aeddd102c83de670f6a9",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "assemblySha256": "6268DDD401D3F33F85CDCB9D279A334CDD5218FB10FA17DC0B2060D75B0415E0",
+  "change": "Call the existing shared ImagePreviewControl.Clear during source retirement to clear pixels and selectors and cancel stale channel conversion.",
+  "builds": [
+    {
+      "errors": 0,
+      "profile": "Full",
+      "configuration": "Release",
+      "log": "TestOutput/native-export-integration-20261005/image-browser-windows-build1.log",
+      "seconds": 346.23,
+      "framework": "net10.0-windows10.0.26100.0",
+      "warnings": 212
+    },
+    {
+      "warnings": 0,
+      "log": "TestOutput/native-export-integration-20261005/image-browser-windows-build2.log",
+      "errors": 0,
+      "configuration": "Release",
+      "seconds": 216.74,
+      "framework": "net10.0-windows10.0.26100.0",
+      "incremental": true,
+      "profile": "Full"
+    }
+  ],
+  "before": "Reproduced stale 64x64 green preview and RGBA control after replacement with an empty folder reporting zero images.",
+  "guiChecks": [
+    "Source image loaded; Alpha and 100% selected through native controls.",
+    "Empty replacement removes channel/frame/mip controls; screenshot captured for pixel review.",
+    "Channel and zoom preferences survive source retirement and reopening.",
+    "Inspector collapse and Settings navigation preserve image channel and zoom."
+  ],
+  "visualReview": "Inspected before-empty, after-empty and after-restored PNGs: old pixels removed; idle placeholder shown; reopening retains Alpha and 100% with the correct 64x64 preview. No new clipping or overlapping controls observed.",
+  "evidenceDirectory": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\archive-waveform-20260914\\texture-retirement-20261006",
+  "automationCorrections": [
+    "First harness attempt encountered a transient UIA stale element; one bounded stale-element retry added.",
+    "Second harness attempt used forward slashes in the Windows folder picker; normalized to backslashes. Application required no further change."
+  ],
+  "codeReview": "UI-thread lifetime call; existing source-generation guards and shared cancellation retained; no new owner, layout, strings or settings writes.",
+  "ownedGuiExitedNormally": true,
+  "limitations": [
+    "No complete AWE GUI parity or release claim.",
+    "No native animated export acceptance or consumer pin adoption.",
+    "Existing compiler warnings from the initial dependency rebuild remain."
+  ]
+}

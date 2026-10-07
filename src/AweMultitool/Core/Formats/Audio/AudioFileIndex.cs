@@ -1,3 +1,5 @@
+using AweMultitool.Core.Media;
+
 namespace AweMultitool.Core.Formats.Audio;
 
 /// <summary>Finds container and standalone-audio candidates without trusting extension as format.</summary>
@@ -13,10 +15,20 @@ internal static class AudioFileIndex
         string root, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(root);
-        return Directory.Exists(root) ? Walk(root, cancellationToken) : [];
+        return Directory.Exists(root) ? Walk(root, includeLooseMediaCandidates: false, cancellationToken) : [];
     }
 
-    private static IEnumerable<string> Walk(string root, CancellationToken cancellationToken)
+    /// <summary>Includes the existing Files audio hints while retaining original directory order and cancellation.</summary>
+    /// <param name="root">The source directory whose readable descendants are enumerated.</param>
+    /// <param name="cancellationToken">Cancellation checked between directory reads and source occurrences.</param>
+    /// <returns>Original WAVE/OMT candidates and additional loose audio hints, without probing codecs.</returns>
+    public static IEnumerable<string> EnumerateSupportedAudio(string root, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        return Directory.Exists(root) ? Walk(root, includeLooseMediaCandidates: true, cancellationToken) : [];
+    }
+
+    private static IEnumerable<string> Walk(string root, bool includeLooseMediaCandidates, CancellationToken cancellationToken)
     {
         var pending = new Stack<string>();
         pending.Push(root);
@@ -40,7 +52,8 @@ internal static class AudioFileIndex
             foreach (var file in files)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (Extensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase))
+                if (Extensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase) ||
+                    includeLooseMediaCandidates && AudioCandidateFormats.IsAudioPath(file))
                 {
                     yield return file;
                 }

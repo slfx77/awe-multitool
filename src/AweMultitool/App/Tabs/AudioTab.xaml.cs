@@ -19,7 +19,7 @@ using Slfx77.Multitool.Core.Workflows;
 namespace AweMultitool;
 
 /// <summary>
-///     Browses and plays the game's sounds: container <c>Wave</c> chunks, standalone RIFF files and what
+///     Browses and plays the game's sounds: container <c>Wave</c> chunks, standalone audio files and what
 ///     is still readable in container free space.
 /// </summary>
 public sealed partial class AudioTab : UserControl, IAsyncDisposable
@@ -69,6 +69,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     private AudioRef? _selected;
     private AudioPreviewSelection? _selectedAudio;
     private WaveFile? _selectedWave;
+    private MediaFileMetadata? _selectedMediaMetadata;
     private BrowserSnapshot? _selectedSnapshot;
     private int _playbackVersion;
     private Task? _disposeTask;
@@ -133,6 +134,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         DetailsPane.Clear();
         RetireSelectedAudio();
         _selectedWave = null;
+        _selectedMediaMetadata = null;
         _playbackVersion++;
         Track(RetirePlaybackAsync());
     }
@@ -377,7 +379,8 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         _catalogueCancellation = cancellationToken;
         status.SetStatusResource("Status.AudioTabxaml.1");
         // Retain unscanned recovery candidates once; the checkbox only changes their visibility.
-        var scan = _scanJob.RunAsync(token => AudioCatalog.Scan(root, includeRecoveryCandidates: true, token),
+        var scan = _scanJob.RunAsync(token => AudioCatalog.Scan(root, includeRecoveryCandidates: true,
+                includeLooseMediaCandidates: true, token),
             catalogue => ShowCatalogue(catalogue, status), cancellationToken);
         Track(scan);
         return scan;
@@ -455,6 +458,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         _playbackVersion++;
         Track(RetirePlaybackAsync());
         _selectedWave = null;
+        _selectedMediaMetadata = null;
         RetireSelectedAudio();
         _selectedSnapshot = null;
 
@@ -704,7 +708,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         if (_disposed) return;
         foreach (var group in _all) group.RefreshMetadata(Workflow.Window.Localization.Language.Catalog);
         _previewItem?.SetDisplayCatalog(Workflow.Window.Localization.Language.Catalog);
-        if (_selectedWave is { } wave) UpdatePlayingFormat(wave);
+        if (_selectedAudio is not null) UpdatePlayingFormat(_selectedWave, _selectedMediaMetadata);
     }
 
     /// <summary>Reports a failed workflow-preference write without resetting the chosen browser mode.</summary>
@@ -712,7 +716,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     /// <param name="error">The original settings failure.</param>
     private void OnViewSettingsFailed(object? sender, Exception error) => Workflow.Window.ReportFailure(nameof(AudioTab), error);
 
-    /// <summary>Reads the selected WAVE while retaining its source snapshot and the original autoplay eligibility.</summary>
+    /// <summary>Prepares the selected original audio while retaining its source snapshot and original autoplay eligibility.</summary>
     /// <param name="reference">The selected row's source identity and payload extent.</param>
     /// <returns>Completion after the existing selection job publishes or retires its read.</returns>
     private async Task SelectAsync(AudioRef reference)
@@ -763,11 +767,12 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     {
         var wave = prepared.Wave;
 
-        UiText.SetValue(NowPlayingName, TextBlock.TextProperty, reference.Name);
+        UiText.SetValue(NowPlayingName, TextBlock.TextProperty, reference.Origin == AudioOrigin.LooseFile
+            ? Path.GetFileName(reference.RelativePath) : reference.Name);
         UpdatePlayingFormat(wave);
         PlayerNote.Visibility = Visibility.Collapsed;
 
-        var canLoop = WaveLoopRenderer.CanRender(wave);
+        var canLoop = wave is not null && WaveLoopRenderer.CanRender(wave);
         LoopButton.IsEnabled = canLoop;
         if (!canLoop)
         {
@@ -780,11 +785,11 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         Track(PreparePlaybackAsync(autoPlay));
     }
 
-    /// <summary>Prepares the current WAVE or authored finite loop through Windows codecs, with optional shared decoded fallback.</summary>
+    /// <summary>Prepares original audio or an authored finite WAVE loop through Windows, then optional shared codec fallback.</summary>
     /// <param name="autoPlay">Whether the unchanged active presentation may start after preparation.</param>
     private async Task PreparePlaybackAsync(bool autoPlay)
     {
-        if (_disposed || _selectedWave is not { } wave || _selectedAudio is not { } selectedAudio ||
+        if (_disposed || _selectedAudio is not { } selectedAudio ||
             _selectedSnapshot is not { } snapshot || _selected is not { } reference)
         {
             return;
@@ -792,7 +797,9 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
 
         var mediaDecoders = Workflow.MediaDecoders;
         var version = ++_playbackVersion;
-        var looping = LoopButton.IsChecked == true && WaveLoopRenderer.CanRender(wave);
+        var wave = selectedAudio.Wave;
+        var looping = wave is not null && LoopButton.IsChecked == true && WaveLoopRenderer.CanRender(wave);
+        MediaFileMetadata? admittedMetadata = null;
         IAsyncDisposable? originalLease = selectedAudio.File.AcquireLease();
         try
         {
@@ -806,7 +813,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
                     if (lease is null || !ReferenceEquals(lease.Snapshot, snapshot) || _folder?.IsCurrent(snapshot) != true)
                         throw new OperationCanceledException(token);
                     var path = selectedAudio.File.FilePath;
-                    if (looping)
+                    if (looping && wave is not null)
                     {
                         var repeats = WaveLoopRenderer.RepeatsFor(wave, LoopPreviewLength);
                         rendered = await PreparedMediaFile.CreateAsync(async (output, cancellation) =>
@@ -829,7 +836,21 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
                     rendered = null;
                     originalLease = null;
                     lease = null;
-                    return await WindowsFirstMediaInput.CreateAsync(mediaInput, inputOwner, mediaDecoders, _waveformCacheOptions, token);
+                    var prepared = await WindowsFirstMediaInput.CreateAsync(mediaInput, inputOwner, mediaDecoders,
+                        _waveformCacheOptions, token);
+                    if (prepared.MediaMetadata is not { AudioTrackCount: > 0 } metadata)
+                    {
+                        var failure = new InvalidDataException("The selected file has no supported audio track.");
+                        try { await prepared.DisposeAsync(); }
+                        catch (Exception cleanupFailure)
+                        {
+                            failure.Data[WindowsFirstMediaInput.CleanupFailureDataKey] = cleanupFailure;
+                            failure.Data[WindowsFirstMediaInput.RetirementDataKey] = prepared;
+                        }
+                        throw failure;
+                    }
+                    admittedMetadata = metadata;
+                    return prepared;
                 }
                 finally
                 {
@@ -837,6 +858,16 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
                     finally { if (lease is not null) await lease.DisposeAsync(); }
                 }
             }, autoPlay, snapshot.CancellationToken);
+            if (!_disposed && version == _playbackVersion && ReferenceEquals(_selected, reference) &&
+                ReferenceEquals(_selectedAudio, selectedAudio) && _folder?.IsCurrent(snapshot) == true &&
+                admittedMetadata is not null)
+            {
+                _selectedMediaMetadata = admittedMetadata;
+                if (_previewItem is { } item && ReferenceEquals(item.Reference, reference))
+                    item.SetPreviewMetadata(admittedMetadata);
+                UpdatePlayingFormat(wave, admittedMetadata);
+                UpdateDetails(reference, wave, admittedMetadata);
+            }
         }
         catch (OperationCanceledException) { /* A replaced source or preview has no current error to display. */ }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or

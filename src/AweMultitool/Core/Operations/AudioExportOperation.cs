@@ -1,4 +1,5 @@
 using AweMultitool.Core.Formats.Archives;
+using AweMultitool.Core.Formats.Audio;
 using AweMultitool.Core.Formats.Omt;
 using Slfx77.Multitool.Core.Operations;
 
@@ -52,7 +53,8 @@ internal sealed class AudioExportOperation : IExecutableOperation<AudioExportReq
         if (request.Reader is not { } reader || request.Reference is not { } reference)
             throw new InvalidOperationException("An audio export requires prepared bytes or a source occurrence.");
         using var input = reader.OpenRead(reference);
-        var destination = ArchiveExtractionPath.Resolve(request.OutputDirectory, request.OutputName + ".wav");
+        var destination = ArchiveExtractionPath.Resolve(request.OutputDirectory,
+            request.OutputName + AudioExportLayout.FileExtension(reference));
         await StagedStreamExport.WriteAsync(input, destination, reference.Length, overwrite: true,
             cancellationToken: cancellationToken).ConfigureAwait(false);
     }

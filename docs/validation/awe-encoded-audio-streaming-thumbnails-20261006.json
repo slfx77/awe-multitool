@@ -1,0 +1,231 @@
+{
+  "component": "AWE encoded-audio discovery and streamed archive thumbnails",
+  "date": "2026-10-06",
+  "status": "focused-consumer-checks-passed",
+  "result": "Portable Full build, 122 focused tests and actual Windows GUI acceptance passed; wider migration and release acceptance remain open.",
+  "behavior": [
+    "The Audio GUI opts into existing audio suffix hints without codec or process probing during catalog scan. Legacy Scan overloads, CLI defaults and serialized catalog fields remain unchanged.",
+    "Encoded candidates retain original bytes and extension through bounded preparation and export. RIFF/WAVE parsing remains authoritative; loop and cue controls remain WAVE-only.",
+    "Playback and optional artwork use Shared Windows-first media admission and its existing ordered fallback providers. Admitted metadata is published only for the current selection and source; candidate metadata remains unknown before probing.",
+    "Archive image thumbnails identify, hash and decode one immutable prepared stream. Existing source/occurrence cache keys, content hashing, image limits and 16 MiB payload admission remain unchanged."
+  ],
+  "runtime": {
+    "sourceBase": "d2676271d5b9850171932929729fc37e93c965ea",
+    "sourceState": "Working changes over sourceBase; current hashes identify all tested runtime and test files. Runtime hashes match the actual GUI launch manifest; gitlink excluded.",
+    "sourceSnapshotUtc": "2026-10-07T04:24:14.1403071Z",
+    "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+    "testedSharedCandidate": "311a82f745f13d969700a0d6196ead032fae7192",
+    "candidateState": "AWE working Shared submodule is clean at the tested candidate; accepted gitlink is unchanged.",
+    "assemblySha256": "6858D6E0C428F34EF7E76D1831A2E08D3A5556B57D9F54F5EAE3BEDE26730C1B",
+    "assemblyHashStatus": "Actual launched Release Windows payload.",
+    "sourceHashes": [
+      {
+        "path": "src/AweMultitool/App/Tabs/ArchiveThumbnailProducer.cs",
+        "sha256": "3C7D23E8115D74AD54F4B049BAB953319BC16DD0CF5B21CB914E7054BFF65076"
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/AudioArtworkProducer.cs",
+        "sha256": "2CF16100F3494CD19930D7E8C855E75BE0026EAA712F756EF8CA193B2B62E4CD"
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/AudioEntryRow.cs",
+        "sha256": "4BA7ECD5ADD2C972E7C93F07995BE01F474E8C7BD9BB5AAC9608A9EC4E623E51"
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/AudioTab.Details.cs",
+        "sha256": "85046D46174A7CCA83759695E93F0FF8D6A70EC381CE82951D211E31AAC36793"
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/AudioTab.Thumbnails.cs",
+        "sha256": "266DA8EA03D437ECE78673DF5F22393E9BE60A709B6C7CD5AEDF0CB9D3C4D6FF"
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+        "sha256": "C696E431BAA58DFCF2B749E0CB739E9C3C7440F0311D64029FF2E1DEC7242E76"
+      },
+      {
+        "path": "src/AweMultitool/Core/Browsing/ArchiveAssetTypeHints.cs",
+        "sha256": "6AA4570359269C31459BFB297DC076F408F643CB937FA1F205C1BA50DBA7FF29"
+      },
+      {
+        "path": "src/AweMultitool/Core/Browsing/ArchiveImageThumbnailProducer.cs",
+        "sha256": "C14DE4F482A0E78B8575BBD96383B7E8CFD765B698019A05F3397D9D44640FDE"
+      },
+      {
+        "path": "src/AweMultitool/Core/Formats/Audio/AudioCatalog.cs",
+        "sha256": "F1C2F0659773A302672DB25D0A9A10AEAFA7F70AECBF9B493C3E2ECEB32918C8"
+      },
+      {
+        "path": "src/AweMultitool/Core/Formats/Audio/AudioExportLayout.cs",
+        "sha256": "3CBC0DE536D6CB3BB99D0196F6A786518E7E190E281D9ADFE95A6DC8488827C6"
+      },
+      {
+        "path": "src/AweMultitool/Core/Formats/Audio/AudioFileIndex.cs",
+        "sha256": "773744725235F45908195098FF1BBC6B781E4E3F82C30508FC86548B1B7E4871"
+      },
+      {
+        "path": "src/AweMultitool/Core/Formats/Audio/AudioPayloadKind.cs",
+        "sha256": "F41483AEC517425A8A5C08CA542465BC28E8372817D414A2315EE61CBCA79E1A"
+      },
+      {
+        "path": "src/AweMultitool/Core/Formats/Audio/AudioRef.cs",
+        "sha256": "843A7423AC34288807FBF0E99AA96880272AADEB41DC51C56F99F48AE442B8AF"
+      },
+      {
+        "path": "src/AweMultitool/Core/Media/AudioCandidateFormats.cs",
+        "sha256": "F4173CF75E370304760542E56423BCFB5D1E8770AB9E043C769056D6F7D39EA6"
+      },
+      {
+        "path": "src/AweMultitool/Core/Operations/AudioExportOperation.cs",
+        "sha256": "E6435DAE81857628D02663A0E7BBFD6094752FC25B2A75A8C82BBE709FABB030"
+      },
+      {
+        "path": "src/AweMultitool/Core/Operations/AudioExportRequest.cs",
+        "sha256": "D8DBC1F6C7017F09395F8C69D12319516C2D2DFAFE6C182F3858A472D7C1BCE5"
+      },
+      {
+        "path": "src/AweMultitool/Core/Operations/AudioPreviewOperation.cs",
+        "sha256": "FC2F169E9F07C9DCAE952D9231B91F06DFD18B0E357D6C5166CB8C830D713239"
+      },
+      {
+        "path": "src/AweMultitool/Core/Operations/AudioPreviewSelection.cs",
+        "sha256": "0E5BD209BD7D240BC299C1518AD9DFE98F03B9156705754AC717B56CAF752DA4"
+      },
+      {
+        "path": "src/AweMultitool/Core/Presentation/Audio/AudioDetailsPresentation.cs",
+        "sha256": "7B951AFEE297AD2F9F27D6350F34CDAAB47F83E38429430FC8905BCC60530963"
+      },
+      {
+        "path": "src/AweMultitool/Resources/en-US.json",
+        "sha256": "33F9BD512CC8FD91070AF3EC1D2BFD446215C866E4E363D32B2A2CFC917F0834"
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Browsing/ArchiveCanvasPreviewTests.cs",
+        "sha256": "B4906CD89D773C88FFE881C7914A4BB905B6FB46A781A85FFD3694EFF96EA520"
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Browsing/ArchiveImageThumbnailProducerTests.cs",
+        "sha256": "D5B345CB14A52D48283D0AB8F62493F247CCAA9985FFD1DD22B21A2E47D9D4F4"
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Operations/AudioCandidateJsonContext.cs",
+        "sha256": "AD9896F9392621E624DFFF855E8CB3DC643CD14E3DF7387A247EAEB40F5BFCBB"
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Operations/AudioEncodedCandidateTests.cs",
+        "sha256": "9572DEB72B26C2198717BE12FC895F465284EF3DA7E35E567B5D9B73A4633B58"
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Operations/AudioPreviewOperationTests.cs",
+        "sha256": "7F1DBF9E7FADAC080EACD851D0B0CE9179E40280D1F196A70A5AF5F35422E678"
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Presentation/Audio/AudioDetailsPresentationTests.cs",
+        "sha256": "7D35C4D2C30002E49417CD21C6BE05531094A349BA29EE981532478DCB65A1E6"
+      }
+    ],
+    "manifest": "../Multitool.Shared/TestOutput/awe-audio-encoded-20261006/process.json",
+    "processRetiredNormally": true
+  },
+  "builds": {
+    "portable": {
+      "profile": "Full",
+      "log": "TestOutput/native-export-integration-20261005/audio-encoded-streamed-thumbnails-portable-build4.log",
+      "warnings": 16,
+      "errors": 0,
+      "elapsedSeconds": 63.65,
+      "warningScope": "Unchanged test-file warnings; no changed-file diagnostics."
+    },
+    "windows": {
+      "status": "passed",
+      "log": "TestOutput/native-export-integration-20261005/audio-encoded-streamed-thumbnails-windows-build2.log",
+      "profile": "Full",
+      "warnings": 0,
+      "errors": 0,
+      "elapsedSeconds": 153.29
+    }
+  },
+  "focusedTests": {
+    "runner": "../Multitool.Shared/TestOutput/awe-audio-encoded-20261006/test-portable.ps1",
+    "report": "../Multitool.Shared/TestOutput/awe-audio-encoded-20261006/portable-check2/tests.xml",
+    "scope": "Audio candidate, preparation, export/layout/plan, catalog/recovery, CLI and details tests; archive image/canvas thumbnail regressions. Serial MTP, explicit off, 120-second timeout.",
+    "exitCode": 0,
+    "total": 124,
+    "passed": 122,
+    "failed": 0,
+    "explicitNotRun": 2,
+    "skipReason": "Two explicit private-corpus AudioCatalog cases were not requested.",
+    "runnerElapsedSeconds": 6.257,
+    "junitTestSeconds": 4.77,
+    "coverage": [
+      "Eight encoded suffix hints, opt-in discovery and legacy JSON/default behavior; exact bytes/extensions, prepared-file leases, WAVE authority, output collisions, cancellation and truncated sources.",
+      "Streamed thumbnail capture through at most 64 KiB reads, exact historical cache identity, cache hit/miss parity, prepared-file retirement after success/failure/cancellation, and retained image bounds."
+    ]
+  },
+  "boundedThumbnailTradeoff": {
+    "maximumTemporaryPayloadBytes": 16777216,
+    "copyAndHashBufferBytes": 65536,
+    "scope": "Per admitted archive image thumbnail request; temporary input is retired before independent pixels are returned. Existing bounded worker concurrency still applies.",
+    "unchanged": "16 MiB stored/expanded payload limits, image dimension/pixel admission, recipe and cache-key schema.",
+    "memoryBoundary": "Removes the producer-owned whole encoded-payload array; decoded pixels and source/decoder internal storage are outside this copying-buffer claim."
+  },
+  "gui": {
+    "status": "passed",
+    "harness": "../Multitool.Shared/TestOutput/awe-audio-encoded-20261006/check-ui.ps1",
+    "evidence": "../Multitool.Shared/TestOutput/awe-audio-encoded-20261006/check2/result.json",
+    "screenshots": [
+      "../Multitool.Shared/TestOutput/awe-audio-encoded-20261006/check2/selected-native-waveform.png",
+      "../Multitool.Shared/TestOutput/awe-audio-encoded-20261006/check2/selected-thumbnail-gallery.png"
+    ],
+    "visualReview": "Actual thumbnail screenshot reviewed: green embedded artwork on MP3 and WAVE fixtures, music-note fallback on absent/malformed artwork, filenames/durations, native player, flat waveform for intentionally silent fixture, and encoded details visible.",
+    "checks": [
+      "Six exact files discovered (three MP3 and three WAVE).",
+      "Selected MP3 has one native audio track, seekable waveform and disabled WAVE loop command.",
+      "List-to-thumbnail switch and independent group/leaf export checks preserve selected preview and native player identity.",
+      "Selected original MP3 exports with unchanged suffix, exactly 8642 bytes and SHA256 matching source.",
+      "Fixture hashes unchanged and modified GUI preferences restored."
+    ],
+    "export": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-audio-encoded-20261006\\check2\\ExportSelected\\loose\\artwork.mp3",
+      "bytes": 8642,
+      "sha256": "708EF4786CA190A8706350356B6BE656B0F58C6BEF03B89106A04ACF3C679102",
+      "expectedSha256": "708EF4786CA190A8706350356B6BE656B0F58C6BEF03B89106A04ACF3C679102",
+      "fileCount": 1
+    }
+  },
+  "retainedAttempts": [
+    {
+      "artifact": "TestOutput/native-export-integration-20261005/audio-encoded-streamed-thumbnails-portable-build1.log",
+      "result": "Failed: missing Formats.Audio using in AudioExportOperation; corrected."
+    },
+    {
+      "artifact": "TestOutput/native-export-integration-20261005/audio-encoded-streamed-thumbnails-portable-build2.log",
+      "result": "Failed: existing ArchiveCanvasPreviewTests callback needed the stream seam and a nested test conditional triggered S3358; corrected."
+    },
+    {
+      "artifact": "TestOutput/native-export-integration-20261005/audio-encoded-streamed-thumbnails-portable-build3.log",
+      "result": "Passed before the focused test harness corrections."
+    },
+    {
+      "artifact": "../Multitool.Shared/TestOutput/awe-audio-encoded-20261006/portable-check1/tests.xml",
+      "result": "Nine test-harness failures: eight reflection-disabled JSON assertions and one exact OperationCanceledException subtype assertion. Corrected with generated AudioCandidateJsonContext and cancellation-base-type plus exact-token assertion; check2 passed."
+    },
+    {
+      "artifact": "TestOutput/native-export-integration-20261005/audio-encoded-streamed-thumbnails-windows-build1.log",
+      "result": "Failed: missing Slfx77.Multitool.Media.Playback using caused two CS0246 diagnostics and a dependent XAML cascade; corrected and build2 passed.",
+      "warnings": 1,
+      "errors": 276,
+      "elapsedSeconds": 57.51
+    },
+    {
+      "result": "Harness compared unsorted OrderedDictionary names; actual six filenames were correct. Explicit name sorting fixed the harness; same-payload check2 passed.",
+      "artifact": "../Multitool.Shared/TestOutput/awe-audio-encoded-20261006/check1/result.json"
+    }
+  ],
+  "limits": [
+    "Actual GUI check uses the existing small owned MP3/WAVE fixtures; no physical audibility, full codec matrix, live-language playback or in-flight replacement race claim.",
+    "Extension hints admit candidates, not universal codec support. No all-codec, Linux or macOS validation claim.",
+    "No private-corpus completeness, performance benchmark, broad theme/DPI or lifecycle-race coverage is claimed.",
+    "The accepted Shared pin is not changed by this receipt; overall migration and release readiness remain separate."
+  ]
+}

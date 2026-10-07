@@ -24,7 +24,7 @@ internal sealed class AudioExportRequest
     /// <param name="reader">The independently owned batch reader, borrowed until the job drains.</param>
     /// <param name="reference">The source file, offset and length admitted for this item.</param>
     /// <param name="outputDirectory">The caller's planned destination directory.</param>
-    /// <param name="outputName">The planned relative name without the appended .wav extension.</param>
+    /// <param name="outputName">The planned relative name before the writer appends the occurrence's WAVE or original candidate extension.</param>
     /// <exception cref="ArgumentNullException">A reader, reference or destination argument is null.</exception>
     public AudioExportRequest(AudioExportReadSession reader, AudioRef reference, string outputDirectory, string outputName)
     {
@@ -50,6 +50,6 @@ internal sealed class AudioExportRequest
     /// <summary>Gets the caller's planned destination directory.</summary>
     public string OutputDirectory { get; }
 
-    /// <summary>Gets the planned relative name before the writer appends .wav.</summary>
+    /// <summary>Gets the planned relative name before the writer appends .wav or an encoded candidate's original extension.</summary>
     public string OutputName { get; }
 }

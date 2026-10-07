@@ -1,6 +1,7 @@
 using AweMultitool.Core.Formats.Audio;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Inspection;
+using Slfx77.Multitool.Core.Media;
 
 namespace AweMultitool.Core.Presentation.Audio;
 
@@ -56,6 +57,43 @@ internal static class AudioDetailsPresentation
         => DocumentText.Resource("Audio.Details.Format", format.SampleRate, format.Channels,
             format.BitsPerSample > 0 ? DocumentText.Resource("Audio.Details.BitDepth", format.BitsPerSample) : DocumentText.Raw(""),
             format.Tag == WaveFormatTag.Unknown ? DocumentText.Resource("Audio.Details.CodecUnknown") : DocumentText.Raw(format.Tag.ToString()));
+
+    /// <summary>Presents an encoded loose source without inventing WAVE format, loops, cues or sample counts.</summary>
+    /// <param name="reference">The explicit encoded candidate from the retained catalog.</param>
+    /// <param name="metadata">Admitted track and timing facts, or null before the common decoder probe completes.</param>
+    /// <param name="sourceIdentity">The exact retained source marker.</param>
+    /// <param name="generation">The source generation used to reject stale inspection results.</param>
+    /// <returns>A source-bound document with explicit unknown timing until it has been measured.</returns>
+    /// <exception cref="ArgumentException">The reference is not an encoded loose candidate.</exception>
+    internal static StructuredDocument CreateEncoded(AudioRef reference, MediaFileMetadata? metadata,
+        object sourceIdentity, long generation)
+    {
+        ArgumentNullException.ThrowIfNull(reference);
+        if (reference.Origin != AudioOrigin.LooseFile || reference.PayloadKind != AudioPayloadKind.EncodedCandidate)
+            throw new ArgumentException("Encoded details require a loose encoded candidate.", nameof(reference));
+        var domain = new InspectionDomain(sourceIdentity, generation, reference,
+            typeof(AudioDetailsPresentation), typeof(AudioRef), 1);
+        List<DocumentProperty> facts =
+        [
+            Fact("Fact.Source", DocumentText.Resource("Audio.Details.OriginLoose")),
+            Fact("Fact.File", DocumentText.Raw(reference.RelativePath)),
+            Fact("Fact.Duration", metadata?.Duration is { } duration
+                ? DocumentText.Resource("Audio.Details.Seconds", duration.TotalSeconds)
+                : DocumentText.Resource("Audio.Details.DurationUnknown")),
+            Fact("Fact.Storedbytes", DocumentText.Resource("Audio.Details.Count", reference.Length))
+        ];
+        if (metadata is not null)
+            facts.Add(Fact("AudioBrowser.AudioTracks", DocumentText.Resource("Audio.Details.Count", metadata.AudioTrackCount)));
+        return new StructuredDocument(domain, DocumentText.Raw(Path.GetFileName(reference.RelativePath)),
+            new InspectionTarget(domain, 0), facts: facts);
+    }
+
+    /// <summary>Formats only verified track facts, without treating a filename suffix as a decoded codec.</summary>
+    /// <param name="metadata">Current admitted facts, or null while format admission is pending.</param>
+    /// <returns>A live-localizable caption for the existing player.</returns>
+    internal static DocumentText EncodedFormat(MediaFileMetadata? metadata) => metadata is null
+        ? DocumentText.Resource("AudioBrowser.EncodedPending")
+        : DocumentText.Resource("AudioBrowser.EncodedFormat", metadata.AudioTrackCount);
 
     /// <summary>Yields nonempty sections in the existing loop, marker and credit order without flattening their headings.</summary>
     /// <param name="wave">The parsed metadata whose rows are copied by the document constructors.</param>

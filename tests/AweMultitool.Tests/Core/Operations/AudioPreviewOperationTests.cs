@@ -27,6 +27,7 @@ public sealed class AudioPreviewOperationTests : IDisposable
         var reference = await WriteSourceAsync(payload, origin);
         await using var selected = await AweOperations.PrepareAudioPreviewAsync(reference, token);
         var path = selected.File.FilePath;
+        Assert.NotNull(selected.Wave);
         Assert.Equal(payload, await File.ReadAllBytesAsync(path, token));
         Assert.Equal(3, selected.Wave.DataLength);
         Assert.Equal(WaveFile.Read(payload).ChunkOrder, selected.Wave.ChunkOrder);
@@ -103,6 +104,7 @@ public sealed class AudioPreviewOperationTests : IDisposable
         var payload = WavePcmFixture.Create([1, 2, 3, 4], WaveFormatTag.MsAdpcm, 4);
         var reference = await WriteSourceAsync(payload, AudioOrigin.LiveChunk);
         await using var selected = await AweOperations.PrepareAudioPreviewAsync(reference, token);
+        Assert.NotNull(selected.Wave);
         Assert.Equal(WaveFormatTag.MsAdpcm, selected.Wave.Format.Tag);
         Assert.Equal(payload, await File.ReadAllBytesAsync(selected.File.FilePath, token));
     }

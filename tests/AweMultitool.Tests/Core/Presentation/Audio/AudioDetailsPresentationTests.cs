@@ -7,6 +7,7 @@ using AweMultitool.Core.Presentation.Audio;
 using AweMultitool.Tests.Core.Formats.Audio;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Localization;
+using Slfx77.Multitool.Core.Media;
 
 namespace AweMultitool.Tests.Core.Presentation.Audio;
 
@@ -200,6 +201,118 @@ public sealed class AudioDetailsPresentationTests
         Assert.Same(first.Domain, first.Target!.Domain);
         Assert.Equal(0, first.Target.OccurrenceIndex);
     }
+
+    /// <summary>Encoded candidates retain unknown timing and known zero without inventing WAVE metadata.</summary>
+    /// <param name="probed">Whether admitted track metadata is available.</param>
+    /// <param name="seconds">The admitted duration, or null when it is unknown.</param>
+    /// <param name="expectedDuration">The English duration caption.</param>
+    [Theory]
+    [InlineData(false, null, "Unknown")]
+    [InlineData(true, null, "Unknown")]
+    [InlineData(true, 0d, "0.00s")]
+    [InlineData(true, 2.5d, "2.50s")]
+    public void EncodedFactsUseOnlyAdmittedMetadata(bool probed, double? seconds, string expectedDuration)
+    {
+        var reference = EncodedReference();
+        TimeSpan? duration = seconds is { } value ? TimeSpan.FromSeconds(value) : null;
+        var metadata = probed
+            ? new MediaFileMetadata(duration, 2, 0)
+            : null;
+        var document = AudioDetailsPresentation.CreateEncoded(reference, metadata, new object(), 3);
+        var facts = Values(document.Facts);
+        string[] expectedNames = probed
+            ? ["Source", "File", "Duration", "Stored bytes", "Audio tracks"]
+            : ["Source", "File", "Duration", "Stored bytes"];
+
+        Assert.Equal(expectedNames, document.Facts.Select(property => property.Name.Resolve(Strings())));
+        Assert.Equal("loose file", facts["Source"]);
+        Assert.Equal(reference.RelativePath, facts["File"]);
+        Assert.Equal(expectedDuration, facts["Duration"]);
+        Assert.Equal("8,192", facts["Stored bytes"]);
+        if (probed) Assert.Equal("2", facts["Audio tracks"]);
+        Assert.Equal(probed ? "2 audio track(s)" : "Audio metadata not yet available.",
+            AudioDetailsPresentation.EncodedFormat(metadata).Resolve(Strings()));
+        Assert.Empty(document.Sections);
+        Assert.Null(document.Note);
+    }
+
+    /// <summary>Encoded titles preserve the original extension while occurrence, source and generation remain exact identities.</summary>
+    [Fact]
+    public void EncodedOccurrenceRetainsFilenameAndInspectionIdentity()
+    {
+        var reference = EncodedReference();
+        var duplicate = reference with { };
+        var source = new object();
+        var first = AudioDetailsPresentation.CreateEncoded(reference, null, source, 5);
+        var second = AudioDetailsPresentation.CreateEncoded(duplicate, null, source, 5);
+        var replacement = AudioDetailsPresentation.CreateEncoded(reference, null, source, 6);
+        var otherSource = AudioDetailsPresentation.CreateEncoded(reference, null, new object(), 5);
+
+        Assert.Equal("voice {1}.Mp3", first.Title.Resolve(Strings()));
+        Assert.Equal(reference, duplicate);
+        Assert.NotSame(reference, duplicate);
+        Assert.Same(reference, first.Domain.CatalogIdentity);
+        Assert.Same(duplicate, second.Domain.CatalogIdentity);
+        Assert.Same(source, first.Domain.SourceIdentity);
+        Assert.Equal(5, first.Domain.SourceGeneration);
+        Assert.Equal(6, replacement.Domain.SourceGeneration);
+        Assert.NotEqual(first.Target, second.Target);
+        Assert.NotEqual(first.Target, replacement.Target);
+        Assert.NotEqual(first.Target, otherSource.Target);
+        Assert.Same(first.Domain, first.Target!.Domain);
+        Assert.Equal(0, first.Target.OccurrenceIndex);
+    }
+
+    /// <summary>The same encoded document and player captions resolve new resources and cultures without changing authored paths.</summary>
+    [Fact]
+    public void EncodedDetailsAndCaptionsRemainLiveLocalized()
+    {
+        var reference = EncodedReference();
+        var metadata = new MediaFileMetadata(TimeSpan.FromSeconds(2.5), 1000, 0);
+        var document = AudioDetailsPresentation.CreateEncoded(reference, metadata, new object(), 0);
+        var pending = AudioDetailsPresentation.EncodedFormat(null);
+        var format = AudioDetailsPresentation.EncodedFormat(metadata);
+        var english = Strings();
+        var pseudo = Strings(pseudo: true);
+        var frenchCulture = CultureInfo.GetCultureInfo("fr-FR");
+        var french = AppStrings.Create(frenchCulture);
+        var duration = document.Facts.Single(property => property.Name.Resolve(english) == "Duration");
+        var file = document.Facts.Single(property => property.Name.Resolve(english) == "File");
+        var tracks = document.Facts.Single(property => property.Name.Resolve(english) == "Audio tracks");
+
+        Assert.Equal("2,50s", duration.Value.Resolve(french));
+        Assert.Equal("1,000 audio track(s)", format.Resolve(english));
+        Assert.Contains(1000.ToString("N0", frenchCulture), format.Resolve(french), StringComparison.Ordinal);
+        Assert.NotEqual(format.Resolve(english), format.Resolve(pseudo));
+        Assert.NotEqual(pending.Resolve(english), pending.Resolve(pseudo));
+        Assert.NotEqual(tracks.Name.Resolve(english), tracks.Name.Resolve(pseudo));
+        Assert.NotEqual(document.Facts[0].Value.Resolve(english), document.Facts[0].Value.Resolve(pseudo));
+        Assert.Equal(reference.RelativePath, file.Value.Resolve(pseudo));
+        Assert.Equal("voice {1}.Mp3", document.Title.Resolve(pseudo));
+    }
+
+    /// <summary>A filename hint cannot route WAVE or container occurrences through encoded details.</summary>
+    /// <param name="origin">The occurrence's source kind.</param>
+    /// <param name="kind">Its explicit payload admission kind.</param>
+    [Theory]
+    [InlineData(AudioOrigin.LooseFile, AudioPayloadKind.Wave)]
+    [InlineData(AudioOrigin.LiveChunk, AudioPayloadKind.EncodedCandidate)]
+    [InlineData(AudioOrigin.Recovered, AudioPayloadKind.EncodedCandidate)]
+    public void EncodedDetailsRejectOtherOccurrenceKinds(AudioOrigin origin, AudioPayloadKind kind)
+    {
+        var reference = EncodedReference() with { Origin = origin, PayloadKind = kind };
+
+        Assert.Throws<ArgumentException>(() => AudioDetailsPresentation.CreateEncoded(reference,
+            new MediaFileMetadata(TimeSpan.Zero, 1, 0), new object(), 0));
+    }
+
+    /// <summary>Creates an explicit encoded candidate with raw punctuation and an original mixed-case filename.</summary>
+    private static AudioRef EncodedReference() => Reference([], AudioOrigin.LooseFile) with
+    {
+        PayloadKind = AudioPayloadKind.EncodedCandidate,
+        SourcePath = Path.Combine("absent", "scene", "voice {1}.Mp3"),
+        RelativePath = "scene/voice {1}.Mp3", Length = 8192, ChunkId = -1
+    };
 
     /// <summary>Creates a catalog occurrence whose paths need not exist because presentation performs no I/O.</summary>
     private static AudioRef Reference(byte[] payload, AudioOrigin origin = AudioOrigin.LiveChunk) => new()

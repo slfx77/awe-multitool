@@ -5,12 +5,13 @@ using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Playback;
 using Slfx77.Multitool.WinUI.Images;
 using Slfx77.Multitool.WinUI.Playback;
 
 namespace AweMultitool;
 
-/// <summary>Prepares original WAVE occurrences for optional shared native artwork extraction.</summary>
+/// <summary>Prepares original audio occurrences for optional shared Windows-first artwork extraction.</summary>
 /// <remarks>The caller's bounded thumbnail worker retains its browser lease through completion.
 /// Original RIFF metadata is copied unchanged; no loop rendering, playback or companion search occurs.
 /// Managed copying uses the existing 64 KiB buffer; each prepared input needs source-sized temporary disk.</remarks>
@@ -18,23 +19,27 @@ internal sealed class AudioArtworkProducer
 {
     private readonly string _sourceId;
     private readonly ApplicationThumbnailCache? _cache;
+    private readonly DecodedMediaProviderChain _mediaDecoders;
     private readonly AudioPreviewOperation _prepare = new();
 
     /// <summary>Borrows existing source identity and cache ownership without reading files.</summary>
     /// <param name="sourceId">The source identity from the retained browser snapshot.</param>
     /// <param name="cache">The window's common optional artwork cache.</param>
-    internal AudioArtworkProducer(string sourceId, ApplicationThumbnailCache? cache)
+    /// <param name="mediaDecoders">The existing fallback chain for formats unavailable in the installed Windows codecs.</param>
+    internal AudioArtworkProducer(string sourceId, ApplicationThumbnailCache? cache, DecodedMediaProviderChain mediaDecoders)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceId);
         _sourceId = sourceId;
         _cache = cache;
+        _mediaDecoders = mediaDecoders ?? throw new ArgumentNullException(nameof(mediaDecoders));
     }
 
     /// <summary>Applies the existing media-thumbnail input limit independently of interactive playback admission.</summary>
     /// <param name="reference">The indexed loose, live or recovered WAVE occurrence.</param>
     /// <returns>Whether artwork preparation fits the existing bounded thumbnail source policy.</returns>
     internal static bool CanRequestThumbnail(AudioRef reference) =>
-        reference.Info is not null && reference.Length > 0 && reference.Length <= ArchiveThumbnailProducer.MaximumMediaBytes;
+        (reference.Info is not null || reference.PayloadKind == AudioPayloadKind.EncodedCandidate) &&
+        reference.Length > 0 && reference.Length <= ArchiveThumbnailProducer.MaximumMediaBytes;
 
     /// <summary>Runs asynchronous preparation on the existing shared worker without waiting for UI dispatch.</summary>
     /// <param name="reference">The exact occurrence captured in the retained catalog.</param>
@@ -52,7 +57,8 @@ internal sealed class AudioArtworkProducer
     private async Task<ThumbnailContent> ProduceAsync(AudioRef reference, int cellPixels, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var metadata = new MediaFileMetadata(reference.Info?.DisplayDuration, 1, 0);
+        var metadata = reference.PayloadKind == AudioPayloadKind.EncodedCandidate
+            ? null : new MediaFileMetadata(reference.Info?.DisplayDuration, 1, 0);
         if (!CanRequestThumbnail(reference)) return new ThumbnailContent(null, mediaMetadata: metadata);
         AudioPreviewSelection? prepared = null;
         try
@@ -64,8 +70,27 @@ internal sealed class AudioArtworkProducer
             var identity = new AssetReference(_sourceId, path, occurrence);
             var name = reference.Origin == AudioOrigin.LooseFile ? Path.GetFileName(reference.SourcePath) : reference.Name;
             var input = new MediaDecoderInput(prepared.File.FilePath, Path.GetFileName(name), identity);
-            return await ReadPreparedAsync(input, new MediaFileMetadata(prepared.Wave.DisplayDuration, 1, 0),
+            if (prepared.Wave is { } wave)
+                return await ReadPreparedAsync(input, new MediaFileMetadata(wave.DisplayDuration, 1, 0),
+                    cellPixels, _cache, token).ConfigureAwait(false);
+            var owner = prepared;
+            prepared = null;
+            var result = await WindowsFirstMediaThumbnail.ReadAsync(input, owner, _mediaDecoders,
                 cellPixels, _cache, token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            var diagnostics = ArchiveThumbnailProducer.CreateDiagnostics(result.PosterFailure, result.DecodedDescription);
+            if (result.Metadata.AudioTrackCount == 0)
+                diagnostics.Add(DocumentText.Resource("AudioBrowser.NoAudioTrack"));
+            return new ThumbnailContent(result.Metadata.AudioTrackCount > 0 ? result.Poster : null,
+                diagnostics, result.Metadata);
+        }
+        catch (Exception error) when (error.Data.Contains(WindowsFirstMediaInput.RetirementDataKey) ||
+                                      error.Data.Contains(WindowsFirstMediaInput.CleanupFailureDataKey) ||
+                                      error.Data.Contains(DecodedMediaProviderChain.RetirementDataKey) ||
+                                      error.Data.Contains(DecodedMediaProviderChain.CleanupFailureDataKey))
+        {
+            // Keep retryable retirement owners observable instead of publishing an ordinary negative tile.
+            throw new InvalidOperationException("Audio thumbnail retirement is incomplete.", error);
         }
         catch (Exception error) when (IsArtworkFailure(error))
         {
@@ -105,7 +130,7 @@ internal sealed class AudioArtworkProducer
     /// <param name="metadata">Audio facts established before optional artwork extraction.</param>
     /// <param name="error">The failed optional preparation or artwork request.</param>
     /// <returns>A metadata-bearing fallback that preserves the tile's music-note glyph.</returns>
-    private static ThumbnailContent Unavailable(MediaFileMetadata metadata, Exception error) =>
+    private static ThumbnailContent Unavailable(MediaFileMetadata? metadata, Exception error) =>
         new(null, [DocumentText.Raw(error.Message[..Math.Min(error.Message.Length, 2048)])], metadata);
 
     /// <summary>Classifies optional file and native-artwork failures without swallowing cancellation or programming errors.</summary>

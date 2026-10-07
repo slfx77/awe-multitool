@@ -1,6 +1,7 @@
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Omt;
+using AweMultitool.Core.Media;
 using Slfx77.Multitool.Core.IO;
 
 namespace AweMultitool.Core.Formats.Audio;
@@ -25,14 +26,30 @@ public static class AudioCatalog
     /// <remarks>Discovery never carves free space. The original overload retains the indexed-sound-only catalog.</remarks>
     /// <exception cref="OperationCanceledException">The discovery request was canceled.</exception>
     public static IReadOnlyList<AudioSource> Scan(
-        string openedRoot, bool includeRecoveryCandidates, CancellationToken cancellationToken)
+        string openedRoot, bool includeRecoveryCandidates, CancellationToken cancellationToken) =>
+        Scan(openedRoot, includeRecoveryCandidates, includeLooseMediaCandidates: false, cancellationToken);
+
+    /// <summary>Optionally includes loose audio filename hints without running codecs or changing existing scan defaults.</summary>
+    /// <param name="openedRoot">The opened directory used to resolve the installed-game root.</param>
+    /// <param name="includeRecoveryCandidates">Whether valid OMT banks without indexed audio remain available for explicit recovery.</param>
+    /// <param name="includeLooseMediaCandidates">Whether additional audio filename hints await native or fallback decoder admission.</param>
+    /// <param name="cancellationToken">Cancels directory traversal and bounded metadata reads.</param>
+    /// <returns>The original name-ordered banks and final loose group, optionally including unprobed encoded candidates.</returns>
+    /// <remarks>WAVE and OMT magic retain precedence. Other loose candidates retain unknown metadata; discovery reads
+    /// only the existing twelve-byte prefix and file length, never sample data, native codecs or external processes.</remarks>
+    /// <exception cref="OperationCanceledException">The source scan was canceled.</exception>
+    public static IReadOnlyList<AudioSource> Scan(string openedRoot, bool includeRecoveryCandidates,
+        bool includeLooseMediaCandidates, CancellationToken cancellationToken)
     {
         var root = GameTextureLibrary.FindInstalledRoot(openedRoot, cancellationToken);
         var sources = new List<AudioSource>();
         var loose = new List<AudioRef>();
 
         Span<byte> header = stackalloc byte[12];
-        foreach (var file in AudioFileIndex.Enumerate(root, cancellationToken))
+        var files = includeLooseMediaCandidates
+            ? AudioFileIndex.EnumerateSupportedAudio(root, cancellationToken)
+            : AudioFileIndex.Enumerate(root, cancellationToken);
+        foreach (var file in files)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -44,7 +61,19 @@ public static class AudioCatalog
                 source.Position = 0;
                 var isWave = probed >= 12 && WaveFile.IsWave(header);
                 var isOmt = !isWave && probed >= 8 && OmtFile.IsOmt(header[..8]);
-                if (!isWave && !isOmt) continue;
+                if (!isWave && !isOmt)
+                {
+                    if (includeLooseMediaCandidates && AudioCandidateFormats.IsEncodedCandidatePath(file))
+                    {
+                        if (source.Length > int.MaxValue)
+                            throw new IOException("The audio payload exceeds the supported signed 32-bit length.");
+                        loose.Add(LooseReference(root, file, (int)source.Length, null) with
+                        {
+                            PayloadKind = AudioPayloadKind.EncodedCandidate
+                        });
+                    }
+                    continue;
+                }
                 if (isWave)
                 {
                     loose.Add(DescribeLoose(root, file, source, cancellationToken));

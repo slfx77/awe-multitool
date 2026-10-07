@@ -56,7 +56,7 @@ public sealed partial class AudioTab
         try
         {
             var scale = XamlRoot is { RasterizationScale: > 0 } root ? root.RasterizationScale : 1.0;
-            var producer = new AudioArtworkProducer(snapshot.Source.Id, _thumbnailCache);
+            var producer = new AudioArtworkProducer(snapshot.Source.Id, _thumbnailCache, Workflow.MediaDecoders);
             loader = new ThumbnailLoader<AudioRef>(DispatcherQueue,
                 Math.Max(1, (int)Math.Round(ThumbnailGallery.ThumbnailCellDips * scale)), scale,
                 inputOwner: lease);

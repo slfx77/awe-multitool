@@ -1,4 +1,5 @@
 using AweMultitool.Core.Formats.Omt;
+using AweMultitool.Core.Media;
 using Slfx77.Multitool.Core.Browsing;
 
 namespace AweMultitool.Core.Browsing;
@@ -53,10 +54,9 @@ public static class ArchiveAssetTypeHints
     public static string GetKindId(string originalPath)
     {
         ArgumentNullException.ThrowIfNull(originalPath);
+        if (AudioCandidateFormats.IsAudioPath(originalPath)) return "Audio";
         return Path.GetExtension(originalPath).ToUpperInvariant() switch
         {
-            ".WAV" or ".WAVE" or ".OGG" or ".MP3" or ".FLAC" or ".AIF" or ".AIFF" or ".WMA" or
-                ".AAC" or ".M4A" => "Audio",
             ".VID" or ".MP4" or ".AVI" or ".MPG" or ".MPEG" or ".WMV" or ".BIK" or ".MOV" or ".WEBM" or
                 ".M4V" or ".MKV" or ".ASF" or ".3GP" or ".3G2" => "Video",
             ".DDS" => "Texture",

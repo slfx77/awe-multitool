@@ -153,7 +153,7 @@ internal sealed class ArchiveThumbnailProducer : IAsyncDisposable
     /// <param name="posterFailure">A capture failure after successful media admission.</param>
     /// <param name="description">The selected decoder's complete track catalog, including unsupported occurrences.</param>
     /// <returns>At most nineteen localized/raw messages, below the shared thumbnail text budget.</returns>
-    private static List<DocumentText> CreateDiagnostics(Exception? posterFailure, DecodedMediaDescription? description)
+    internal static List<DocumentText> CreateDiagnostics(Exception? posterFailure, DecodedMediaDescription? description)
     {
         List<DocumentText> messages = [];
         if (posterFailure is not null)

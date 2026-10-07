@@ -1,10 +1,26 @@
 using AweMultitool.Core.Formats.Archives;
+using AweMultitool.Core.Media;
 
 namespace AweMultitool.Core.Formats.Audio;
 
-/// <summary>Shared CLI/GUI naming for standalone sounds converted to <c>.wav</c>.</summary>
+/// <summary>Shared CLI/GUI naming for original WAVE sounds and explicitly admitted loose media candidates.</summary>
 internal static class AudioExportLayout
 {
+    /// <summary>Preserves WAVE output naming and the original extension of an explicit loose media candidate.</summary>
+    /// <param name="item">The captured source occurrence; encoded candidates must be loose audio filename hints.</param>
+    /// <returns>The unchanged WAVE suffix, or the original candidate suffix including its case.</returns>
+    /// <exception cref="ArgumentNullException">The occurrence is null.</exception>
+    /// <exception cref="ArgumentException">Its payload kind or candidate provenance is unsupported.</exception>
+    public static string FileExtension(AudioRef item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (item.PayloadKind == AudioPayloadKind.Wave) return ".wav";
+        if (item.PayloadKind != AudioPayloadKind.EncodedCandidate || item.Origin != AudioOrigin.LooseFile ||
+            !AudioCandidateFormats.IsEncodedCandidatePath(item.SourcePath))
+            throw new ArgumentException("An encoded audio candidate requires an eligible loose source extension.", nameof(item));
+        return Path.GetExtension(item.SourcePath);
+    }
+
     /// <summary>
     ///     Reserves a flat output directory for one OMT source. The <c>loose</c> pseudo-source is
     ///     always reserved, and repeated container stems receive deterministic suffixes rather than

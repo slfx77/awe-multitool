@@ -1,9 +1,17 @@
+using System.Text.Json.Serialization;
+
 namespace AweMultitool.Core.Formats.Audio;
 
 /// <summary>One addressable sound. Carries no audio — reading is the caller's choice.</summary>
 public sealed record AudioRef
 {
     public required AudioOrigin Origin { get; init; }
+
+    /// <summary>Identifies loose media candidates without changing the existing serialized audio catalog.</summary>
+    /// <remarks>The default preserves WAVE metadata admission for existing loose, live and recovered references.
+    /// An encoded candidate is a filename hint, not a claim that a decoder accepts its bytes.</remarks>
+    [JsonIgnore]
+    public AudioPayloadKind PayloadKind { get; init; }
 
     public required string SourcePath { get; init; }
 
@@ -32,7 +40,7 @@ public sealed record AudioRef
     /// <summary>Recovered only: the payload decodes but holds nothing but silence.</summary>
     public bool IsSilent { get; init; }
 
-    /// <summary>Format and metadata, read at scan time. Null when the payload will not parse.</summary>
+    /// <summary>WAVE metadata read at scan time; null for unreadable WAVE metadata or an unprobed encoded candidate.</summary>
     public AudioInfo? Info { get; init; }
 
     /// <summary>Stable identity for caching a rendered preview.</summary>

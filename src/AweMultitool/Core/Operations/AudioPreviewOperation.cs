@@ -7,12 +7,13 @@ namespace AweMultitool.Core.Operations;
 /// <summary>Prepares an exact loose, live-container or recovered sound using bounded shared file copying.</summary>
 internal sealed class AudioPreviewOperation : IExecutableOperation<AudioRef, AudioPreviewSelection>
 {
-    /// <summary>Copies the captured source range, then parses metadata from the immutable result without loading samples.</summary>
+    /// <summary>Copies the captured source range, then parses WAVE metadata or retains an encoded candidate for decoder admission.</summary>
     /// <param name="request">The exact source occurrence; its caller retains the browser source lease.</param>
     /// <param name="cancellationToken">Cancels source reads, preparation and metadata traversal.</param>
     /// <returns>A caller-owned selection with independent temporary-file ownership.</returns>
     /// <exception cref="IOException">The occurrence is truncated, unreadable or cannot be prepared.</exception>
-    /// <exception cref="InvalidDataException">The prepared occurrence is not a supported WAVE container.</exception>
+    /// <exception cref="InvalidDataException">A WAVE occurrence does not pass its existing metadata reader.</exception>
+    /// <exception cref="ArgumentException">An encoded candidate lacks an eligible loose source extension.</exception>
     /// <exception cref="OperationCanceledException">The selected source was replaced or canceled.</exception>
     public Task<AudioPreviewSelection> ExecuteAsync(AudioRef request, CancellationToken cancellationToken = default)
     {
@@ -28,10 +29,14 @@ internal sealed class AudioPreviewOperation : IExecutableOperation<AudioRef, Aud
     {
         using var reader = new AudioExportReadSession();
         using var input = reader.OpenRead(reference);
-        var prepared = await PreparedMediaFile.CreateAsync(input, ".wav", reference.Length,
+        var extension = AudioExportLayout.FileExtension(reference);
+        var prepared = await PreparedMediaFile.CreateAsync(input, extension, reference.Length,
             cancellationToken: token).ConfigureAwait(false);
         try
         {
+            token.ThrowIfCancellationRequested();
+            if (reference.PayloadKind == AudioPayloadKind.EncodedCandidate)
+                return new AudioPreviewSelection(prepared);
             using var metadata = System.IO.File.OpenRead(prepared.FilePath);
             var wave = WaveFile.Read(metadata, token);
             token.ThrowIfCancellationRequested();

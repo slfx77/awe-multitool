@@ -2,6 +2,7 @@ using System.Globalization;
 using AweMultitool.Core.Formats.Audio;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Localization;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.WinUI.Images;
 
 namespace AweMultitool;
@@ -10,6 +11,14 @@ namespace AweMultitool;
 internal sealed class AudioEntryRow : ThumbnailItem<AudioRef>
 {
     private IStringCatalog _catalog;
+    private MediaFileMetadata? _previewMetadata;
+
+    /// <summary>Prefers facts verified by interactive preparation over optional background artwork metadata.</summary>
+    private MediaFileMetadata? KnownMedia => _previewMetadata ?? MediaMetadata;
+
+    /// <summary>Preserves authored RIFF timing and uses admitted decoder timing for encoded candidates.</summary>
+    private TimeSpan? KnownDuration => Reference.PayloadKind == AudioPayloadKind.EncodedCandidate
+        ? KnownMedia?.Duration : Reference.Info?.DisplayDuration;
 
     /// <summary>Creates a retained tile without opening a file, decoder or persistent artwork cache.</summary>
     /// <param name="reference">The exact live, loose or recovered occurrence.</param>
@@ -33,19 +42,26 @@ internal sealed class AudioEntryRow : ThumbnailItem<AudioRef>
     /// <summary>The borrowed catalog identity used to reject stale artwork requests without owning another lease.</summary>
     internal BrowserSnapshot? ArtworkSnapshot { get; set; }
 
-    /// <summary>Requests optional artwork only for an admitted, bounded WAVE occurrence.</summary>
+    /// <summary>Requests optional artwork only for a bounded WAVE occurrence or explicit encoded candidate.</summary>
     public override bool CanRequestThumbnail => AudioArtworkProducer.CanRequestThumbnail(Reference);
     /// <summary>A music note denotes absent artwork without marking the sound as a failed image.</summary>
     public override string NoArtworkGlyph => "\uE8D6";
     /// <summary>The declared duration, including explicit unknown timing and a valid zero-length sound.</summary>
-    public override string Caption => Reference.Info?.DisplayDuration is { } duration
+    public override string Caption => KnownDuration is { } duration
         ? FormatDuration(duration) : _catalog.GetString("AudioBrowser.DurationUnknown");
     /// <summary>Retains the original list's format and loop information in the wider native row.</summary>
     public override string ListCaption
     {
         get
         {
-            if (Reference.Info is not { } info) return _catalog.GetString("AudioBrowser.HeaderUnreadable");
+            if (Reference.Info is not { } info)
+            {
+                if (Reference.PayloadKind != AudioPayloadKind.EncodedCandidate)
+                    return _catalog.GetString("AudioBrowser.HeaderUnreadable");
+                return KnownMedia is { } media
+                    ? _catalog.Format("AudioBrowser.EncodedCaption", DurationDetails, media.AudioTrackCount)
+                    : _catalog.GetString("AudioBrowser.EncodedPending");
+            }
             return _catalog.Format("AudioBrowser.ListCaption", FormatDescription(info.Format), DurationDetails,
                 info.LoopCount > 0 ? _catalog.GetString("AudioBrowser.HasLoops") : string.Empty);
         }
@@ -100,6 +116,8 @@ internal sealed class AudioEntryRow : ThumbnailItem<AudioRef>
                 facts.Add(Fact("AudioBrowser.Loops", info.LoopCount.ToString("N0", _catalog.Culture)));
                 facts.Add(Fact("AudioBrowser.Cues", info.CueCount.ToString("N0", _catalog.Culture)));
             }
+            else if (KnownMedia is { } media)
+                facts.Add(Fact("AudioBrowser.AudioTracks", media.AudioTrackCount.ToString("N0", _catalog.Culture)));
             return string.Join(Environment.NewLine, facts);
         }
     }
@@ -113,8 +131,17 @@ internal sealed class AudioEntryRow : ThumbnailItem<AudioRef>
         RefreshMetadata();
     }
 
+    /// <summary>Updates retained list and gallery facts after successful native playback preparation.</summary>
+    /// <param name="metadata">The admitted source's track counts and optional duration.</param>
+    internal void SetPreviewMetadata(MediaFileMetadata metadata)
+    {
+        ArgumentNullException.ThrowIfNull(metadata);
+        _previewMetadata = metadata;
+        RefreshMetadata();
+    }
+
     /// <summary>Retains the list's hundredth-second timing precision while making unavailable timing explicit.</summary>
-    private string DurationDetails => Reference.Info?.DisplayDuration is { } duration
+    private string DurationDetails => KnownDuration is { } duration
         ? _catalog.Format("AudioBrowser.DurationSeconds", duration.TotalSeconds)
         : _catalog.GetString("AudioBrowser.DurationUnknown");
 

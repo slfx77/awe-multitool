@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-07T09:39:05.6617470+00:00",
+  "component": "AWE carve CLI shared sequential export recovery",
+  "sourceCommit": "17a82b8e2c1e14854d9709214a225593b5d2ede6",
+  "sourceCommitAtTests": "15f5e9ccd143b524c173ea7881a5da8c13549f3f",
+  "sourceCorrespondence": "Tests ran before commit with the pending four-file component. All four source hashes in carve-tests1/run.json match the live committed files; their diff against 17a82b8 is empty. Unrelated pending Scripts UI changes are outside this component.",
+  "shared": {
+    "testedRuntimeCommit": "4cb4d234cd1293624829e1b61085a7edbdbaafb4",
+    "currentWorkingCommit": "4cb4d234cd1293624829e1b61085a7edbdbaafb4",
+    "acceptedGitlink": "703e34e6089a500eb846f3cd637383177f502b30",
+    "acceptedGitlinkChanged": false
+  },
+  "behavior": "The carve CLI composes Shared SequentialOperation and RecoverableOperation around the existing recovered-asset exporter. Original-order reports, counts, filenames, overwrite policy, filters, list-only behavior, retained source handle/cursor, and completed outputs remain. InvalidDataException, IOException, ArgumentException and UnauthorizedAccessException remain recoverable item failures; unsupported formats and cancellation remain terminal. The Recovery GUI failure policy is unchanged.",
+  "cancellationRepair": "Shared checks cancellation after the handler and completion observer, including the final item. Cancellation after publication now propagates instead of potentially printing a success summary; the already published complete file remains intact. One-item and two-item cases verify the exact token, retained output/source, and that a later occurrence never starts.",
+  "sources": [
+    {
+      "path": "src/AweMultitool/CLI/CarveCommand.cs",
+      "sha256": "056B533FDC3557CE604ED98C3F25F29BBBAF402BC68E9E771C6CB87E4117606B"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/CarvedAssetExportOperation.cs",
+      "sha256": "08422F77087329122E6B5FE0D9548E18C54CCA9C2444B403F7224756DA6F5B33"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/CLI/CarveCommandStreamTests.cs",
+      "sha256": "87AA3574D885839FD68E88B91388D73A8D40203F2FEDCA2BAE3FB3EAC6738316"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/CarvedAssetExportOperationTests.cs",
+      "sha256": "02C56C18FB1142793FFCBEB1DB918952A03FBF5B4CC611568C2DF7438D8F0D14"
+    }
+  ],
+  "sourceHashesVerified": true,
+  "build": {
+    "log": "TestOutput/native-export-integration-20261005/carve-shared-recovery-build1.log",
+    "sha256": "3648ADF29997CFF788831284FE5E07736064073EA5B6CE86579916FA329D4FF1",
+    "analyzerProfile": "Full",
+    "configuration": "Release",
+    "framework": "net10.0",
+    "succeeded": true,
+    "warnings": 0,
+    "errors": 0,
+    "elapsedSeconds": 109.22
+  },
+  "tests": {
+    "receipt": "../Multitool.Shared/TestOutput/awe-seek-hint-20261007/carve-tests1/run.json",
+    "receiptSha256": "A5F1EAE1A8DAB947590634EFFDFF68C9E6AB102D25E2557C24B7D4BED9D892C7",
+    "testLog": "../Multitool.Shared/TestOutput/awe-seek-hint-20261007/carve-tests1/tests.log",
+    "testLogSha256": "F8038C9689CC5A6BE37C6F2DEE3DED5599F36CD094373C75E36273EBFEB9ED7C",
+    "testXml": "../Multitool.Shared/TestOutput/awe-seek-hint-20261007/carve-tests1/tests.xml",
+    "testXmlSha256": "DEC53C3EDA1F6A52267C5E0A3ED0B440F11298A46870221E7E42D12471B9B6DE",
+    "filters": [
+      "*CarveCommandStreamTests",
+      "*CarvedAssetExportOperationTests"
+    ],
+    "exitCode": 0,
+    "total": 15,
+    "passed": 15,
+    "failed": 0,
+    "skipped": 0,
+    "runnerSeconds": 6.777,
+    "junitSeconds": 2.916
+  },
+  "testPayload": [
+    {
+      "file": "AweMultitool.dll",
+      "sha256": "6AAF921E53F69711CC0B7780A103E12E4B958E19A26112A03C709CF0090E5D29"
+    },
+    {
+      "file": "AweMultitool.Tests.dll",
+      "sha256": "4541BAEF62A192E560E728F57D61B8A70EECA716C11491F89F70E6BA3909E77F"
+    },
+    {
+      "file": "Slfx77.Multitool.Core.dll",
+      "sha256": "AFA99FE0D2778DB4A0E9C98004134650BBC04E7FCACAE4707AD28E157CC349D2"
+    },
+    {
+      "file": "Slfx77.Multitool.Media.dll",
+      "sha256": "DAF0E51F8BD5B3ACC8E898431C5AB4EBE8B2C8E95E8D4F4D67736ABEA7105304"
+    }
+  ],
+  "coverage": [
+    "Malformed middle canvas preserves its original recoverable failure between two exact raw outputs, input occurrence identity, callback order and borrowed source cursor.",
+    "CLI success/failure/success preserves scan-order reporting, counters, retained blocked destination and both successful files.",
+    "Existing cases cover listing/filter/all behavior, bounded listing allocation, exact mixed PNG/raw outputs, overwrite default, malformed/unrecognized input, unsupported shape revisions and pre-cancellation."
+  ],
+  "limits": [
+    "No GUI source or presenter changed in this component; no GUI run or new native interaction claim.",
+    "Focused portable component evidence only; not broad corpus, other-consumer or release acceptance.",
+    "This receipt records existing build/test evidence; it performs no build, test, commit or pin change."
+  ]
+}

@@ -1,0 +1,328 @@
+{
+  "schema": "awe-omcv-level-layers-v1",
+  "recordedUtc": "2026-10-07T16:46:04.6128822Z",
+  "commits": {
+    "decoder": "ff0efd53a6e4f89c7cb855dd0bf2c57cc8f43fd9",
+    "levels": "7a9ae81de3d804f7bf38f9bd86ef8320af3ead78"
+  },
+  "sourceAtBuild": "4fc4b8bfdad4ca085a8d70d39ece7c9620fd466e",
+  "workingShared": "9bfc195d38c50d34e7620caeabaa92b2c76be4f2",
+  "recordedShared": "703e34e6089a500eb846f3cd637383177f502b30",
+  "sourceCorrespondence": "All eight current source files match the hashes recorded for the tested candidate; commits capture those bytes.",
+  "sources": [
+    {
+      "path": "src/AweMultitool/App/Tabs/LevelsTab.Export.cs",
+      "sha256": "C5B54FACDB22728B4C376B84D14FB0C08F6AD733839D439BEA5649FD09589132"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/LevelsTab.xaml",
+      "sha256": "88E190995812D125D7F3E63EEDC41DC7A84CA24B585AB3FB58C5F7D8DBD776A6"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/LevelsTab.xaml.cs",
+      "sha256": "6FEE9F354FB4A129A723F4080CEC1CDAFA38D7CB20B605EF6CB226FFC448DCF6"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Canvas/ArchiveCanvasAdmission.cs",
+      "sha256": "3818F1EF6ABAC40242F33D394C01FF8B56F5B6E69884BD5F7A32CD71B03F204D"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Canvas/OmCvDecoder.cs",
+      "sha256": "7093457942C1610AE954027466FF91C12DACF144CD64906EACF06AA9680C1D19"
+    },
+    {
+      "path": "src/AweMultitool/Core/Presentation/Levels/LevelLayerSelection.cs",
+      "sha256": "D595A8DA71E2E619F1D60512C8F3A225285BF89A9B49896D8F5AB957CE9FE337"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Canvas/OmCvRowDecodeTests.cs",
+      "sha256": "F4C99C5F27AC616CE1FAD038D4BD464FF013241A798083DA113879207E325D0F"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Presentation/Levels/LevelLayerSelectionTests.cs",
+      "sha256": "8160B59313EB4A691ECE31FFA160691A992C9CB25FACD2C41797C5AABF3E6768"
+    }
+  ],
+  "portableBuild": {
+    "analyzerProfile": "Full",
+    "seconds": 95.38,
+    "warnings": 0,
+    "errors": 0,
+    "note": "Build summary retained in tool result; minimal file log retains outputs/diagnostics, not summary.",
+    "configuration": "Release"
+  },
+  "windowsBuild": {
+    "analyzerExceptions": 0,
+    "analyzerProfile": "Full",
+    "changedFileDiagnostics": 0,
+    "platform": "x64 (global property)",
+    "win2dWarnings": 0,
+    "seconds": 169.98,
+    "configuration": "Release",
+    "warnings": 759,
+    "note": "Global x64 resolves the Win2D AnyCPU warning without changing references or suppressing warnings. Broad Shared analyzer findings remain open.",
+    "errors": 0
+  },
+  "tests": {
+    "payload": [
+      {
+        "file": "AweMultitool.Tests.dll",
+        "sha256": "4594CCE4E7FCEFC1527C978855BE782044547F6DFCDBAE6F47D9EF799B7222EE"
+      },
+      {
+        "file": "AweMultitool.dll",
+        "sha256": "0824F4F20EB05D8AD544DECDCFB7AB6B8C9B1CFA444CD7FB27E25D2E6F4A826F"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "sha256": "C6F2ECB10469AD0A8A0F7F75DE48081473A678BCBCA9AAD48D820A1018F1930A"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "sha256": "79DEDB2747E359FA81CB442DE81CB8C1D339C2867C5C8E12E909B79995251F84"
+      }
+    ],
+    "passed": 153,
+    "filters": [
+      "*OmCvStreamTests",
+      "*OmCvRowDecodeTests",
+      "*OmtThumbnailProducerTests",
+      "*OmtTextureEncodingTests",
+      "*ArchiveCanvasPreviewTests",
+      "*CarvedCanvasPreviewOperationTests",
+      "*CanvasCommandExportTests",
+      "*OmtModelCanvasTests",
+      "*LevelLayerSelectionTests",
+      "*LevelPreviewPreparationTests",
+      "*LevelComposedExportTests"
+    ],
+    "skipped": 1,
+    "failed": 0,
+    "explicitNotRun": "LevelComposedExportTests.Level3cExportsEveryPlacedGrannyClipAndJointBinding"
+  },
+  "allocation": {
+    "reductionBytes": 8380416,
+    "before": {
+      "label": "before",
+      "runtimeDirectory": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0",
+      "probeSha256": "A919318C94877CD44013E17C89FF5AC967E351FA0B41B0FB3034F88938E3E7EB",
+      "inputSha256": "7AD60FEB290007557D2164FA4ED236D4ACBD0C38192EE61E8151CBF00C0CE51B",
+      "inputBytes": 133154,
+      "width": 2048,
+      "height": 1024,
+      "rgbaBytes": 8388608,
+      "rgbaSha256": "D2C6E534F7CFE2992DC106DE0657D36C493027D289340E791A13019DDEA1145B",
+      "payloadSha256": {
+        "AweMultitool.dll": "F0F0EFDFBCEBF98DFA9249F5B4E6918D61C3D2FB41B791B7AE1087E97009867C",
+        "Slfx77.Multitool.Core.dll": "C6F2ECB10469AD0A8A0F7F75DE48081473A678BCBCA9AAD48D820A1018F1930A",
+        "Slfx77.Multitool.Media.dll": "79DEDB2747E359FA81CB442DE81CB8C1D339C2867C5C8E12E909B79995251F84"
+      },
+      "iterations": [
+        {
+          "index": 0,
+          "allocatedBytesCurrentThread": 16777440,
+          "elapsedMilliseconds": 31.5562
+        },
+        {
+          "index": 1,
+          "allocatedBytesCurrentThread": 16777440,
+          "elapsedMilliseconds": 26.4462
+        },
+        {
+          "index": 2,
+          "allocatedBytesCurrentThread": 16777440,
+          "elapsedMilliseconds": 24.5708
+        }
+      ]
+    },
+    "after": {
+      "label": "after",
+      "runtimeDirectory": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0",
+      "probeSha256": "A919318C94877CD44013E17C89FF5AC967E351FA0B41B0FB3034F88938E3E7EB",
+      "inputSha256": "7AD60FEB290007557D2164FA4ED236D4ACBD0C38192EE61E8151CBF00C0CE51B",
+      "inputBytes": 133154,
+      "width": 2048,
+      "height": 1024,
+      "rgbaBytes": 8388608,
+      "rgbaSha256": "D2C6E534F7CFE2992DC106DE0657D36C493027D289340E791A13019DDEA1145B",
+      "payloadSha256": {
+        "AweMultitool.dll": "0824F4F20EB05D8AD544DECDCFB7AB6B8C9B1CFA444CD7FB27E25D2E6F4A826F",
+        "Slfx77.Multitool.Core.dll": "C6F2ECB10469AD0A8A0F7F75DE48081473A678BCBCA9AAD48D820A1018F1930A",
+        "Slfx77.Multitool.Media.dll": "79DEDB2747E359FA81CB442DE81CB8C1D339C2867C5C8E12E909B79995251F84"
+      },
+      "iterations": [
+        {
+          "index": 0,
+          "allocatedBytesCurrentThread": 8397024,
+          "elapsedMilliseconds": 39.4393
+        },
+        {
+          "index": 1,
+          "allocatedBytesCurrentThread": 8397024,
+          "elapsedMilliseconds": 41.0033
+        },
+        {
+          "index": 2,
+          "allocatedBytesCurrentThread": 8397024,
+          "elapsedMilliseconds": 43.1893
+        }
+      ]
+    },
+    "note": "One final 8 MiB RGBA buffer plus scanline replaces two full surfaces. Identical probe/input/pixel hashes. Three after timings were slower; this is an allocation improvement, not a speedup claim. Existing conservative admission remains unchanged."
+  },
+  "gui": {
+    "source": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\Jimmy Neutron Boy Genius (2001-10-2, PC - Final)\\DATA1\\omt\\level1.omt",
+    "sourceSha256": "A1B525C433C613FC7E63B8FA69ABB51A7A91565DCE78970745AFE158A05E7F6B",
+    "checks": [
+      {
+        "pass": true,
+        "name": "Real Jimmy level presented with story 108",
+        "request": 1
+      },
+      {
+        "pass": true,
+        "summary": "0 of 4 layers selected",
+        "name": "None updates four categories once and retains camera/story/source",
+        "request": 2
+      },
+      {
+        "pass": true,
+        "summary": "4 of 4 layers selected",
+        "name": "All updates four categories once and retains camera/story/source",
+        "request": 3
+      }
+    ],
+    "failure": null,
+    "exitCode": 0,
+    "appPid": 46044,
+    "payload": [
+      {
+        "sha256": "76CF068F65B14277A7A3A4CFE0680090F868CBB20368CA8F85EEAA816079E7F1",
+        "file": "AweMultitool.dll"
+      },
+      {
+        "sha256": "31D269017B4DAF608197ACB1677FBF9C3A6A9E491C255B32835A3EACCE09EF33",
+        "file": "Slfx77.Multitool.Core.dll"
+      },
+      {
+        "sha256": "4937DB470B033DE41A1463642C34D39B4B3AA138957681E5317228B2904117E7",
+        "file": "Slfx77.Multitool.Media.dll"
+      },
+      {
+        "sha256": "18C75CDF760E4E280CB61C1AC3C6ECB770A533C3432B134BF60792D9FE3AE799",
+        "file": "Slfx77.Multitool.WinUI.dll"
+      },
+      {
+        "sha256": "691F4932ED602AD771FE64CFFF8A98042E95822485289C5AFDF07287D15BEB2D",
+        "file": "Slfx77.Multitool.WinUI.Direct3D12.dll"
+      }
+    ]
+  },
+  "visualReview": {
+    "images": [
+      "gui3/layers-all.png",
+      "gui3/level-top.png",
+      "gui3/layers-none.png"
+    ],
+    "result": "No clipped layer text or controls. Collision intentionally encloses the level and obscures the exterior view when all is selected. Bare-world screenshot retains one pre-existing incomplete-preview warning; all layers retains 26. No full rendering parity claim.",
+    "reviewed": true
+  },
+  "harnessCorrections": [
+    "gui1 assumed every flyout used a separate PopupHost; Layers is in the main window.",
+    "gui2 incorrectly included asynchronously resized viewport aspect in navigation continuity; retained pose and FOV were identical. gui3 preserves those assertions while allowing bounds-derived clip planes and layout-derived aspect."
+  ],
+  "lifetime": "All three GUI processes closed normally with exit zero. Trace closed with no dropped events and window owners released; no owned GUI/build/test remains running.",
+  "boundaries": [
+    "No Shared runtime or consumer-pin change.",
+    "Prop/sky context retention and preview/export snapshots verified by portable tests; this fresh GUI run covers one real Level only.",
+    "No new animated GLB/Blender acceptance, broad rendering parity, localization/DPI matrix, private export corpus, Linux/macOS or release claim.",
+    "No routine backup, clone, worktree or copied application payload."
+  ],
+  "evidence": [
+    {
+      "path": "Multitool.Shared/TestOutput/omcv-row-layers-20261007/before.json",
+      "bytes": 1189,
+      "sha256": "7A5847930532294EAFA993E4133AAF9121D9B247131767C6CBF3D5B7F213609A"
+    },
+    {
+      "path": "Multitool.Shared/TestOutput/omcv-row-layers-20261007/after.json",
+      "bytes": 1185,
+      "sha256": "C94453BCCCBBDA2081099DE3B92157100153E9538AC01B164E241B06F220D5F6"
+    },
+    {
+      "path": "Multitool.Shared/TestOutput/omcv-row-layers-20261007/portable-build1.log",
+      "bytes": 1046,
+      "sha256": "159C348BBD28D0FBDBC0A9B5717C0439463E2A82500BE2967EF07C8615B574CD"
+    },
+    {
+      "path": "Multitool.Shared/TestOutput/omcv-row-layers-20261007/windows-build1.log",
+      "bytes": 256624,
+      "sha256": "22017957C2ECB04069B226C139499C963F9BAE731E5C0027212BF7E390CE8A1B"
+    },
+    {
+      "path": "Multitool.Shared/TestOutput/omcv-row-layers-20261007/tests1/run.json",
+      "bytes": 2533,
+      "sha256": "5008F01D0393D0160CD91D9E15DEA5D946BF1CC378F9D6A05EFA27323D1768F0"
+    },
+    {
+      "path": "Multitool.Shared/TestOutput/omcv-row-layers-20261007/tests1/tests.xml",
+      "bytes": 35892,
+      "sha256": "4356DB3ED9129218B1B2E7464E54D11CFC802238BE1081203680AA2117D84423"
+    },
+    {
+      "path": "Multitool.Shared/TestOutput/omcv-row-layers-20261007/tests1/tests.log",
+      "bytes": 530,
+      "sha256": "87C407176AD0D19F0C038976FA0840011CD40C9E9406DF1B5A920FDDFD5D1477"
+    },
+    {
+      "path": "Multitool.Shared/TestOutput/omcv-row-layers-20261007/gui1/result.json",
+      "bytes": 1209,
+      "sha256": "FE91F63FB31E4DB421162341425059D30C9B874F9B2627D96EF25F362B0F1E26"
+    },
+    {
+      "path": "Multitool.Shared/TestOutput/omcv-row-layers-20261007/gui2/result.json",
+      "bytes": 1369,
+      "sha256": "0B08CB774E8C8E60AA465C9A817D78CD93B0E97F480B6E709229423F96CBC47A"
+    },
+    {
+      "path": "Multitool.Shared/TestOutput/omcv-row-layers-20261007/gui3/result.json",
+      "bytes": 1533,
+      "sha256": "9EA4A5733104729019EC92B281A96A374FF0E6CE46E8BC9880726C7275D4D946"
+    },
+    {
+      "path": "Multitool.Shared/TestOutput/omcv-row-layers-20261007/gui3/levels.jsonl",
+      "bytes": 92158,
+      "sha256": "4A5B7683E4C2499A630C5B95E1A70127FEBC59AB63206FEB5504F52198C1446C"
+    },
+    {
+      "path": "Multitool.Shared/TestOutput/omcv-row-layers-20261007/gui3/ui-records.json",
+      "bytes": 10006,
+      "sha256": "E6A2B8FB2274DCEFCD6030C38D82E5DBF6426A07F0F802B25E216029CEE1C372"
+    },
+    {
+      "path": "Multitool.Shared/TestOutput/omcv-row-layers-20261007/gui3/layers-all.png",
+      "bytes": 376425,
+      "sha256": "0F5F86BB5F26064D77CC0E75E245B0DF03FD243FDEAA2B5575F5E9A580899B5A"
+    },
+    {
+      "path": "Multitool.Shared/TestOutput/omcv-row-layers-20261007/gui3/level-top.png",
+      "bytes": 205525,
+      "sha256": "014475219CC57855217A58AE5674F34DA674F0A33A8E1182DACBE748F4CA42F1"
+    },
+    {
+      "path": "Multitool.Shared/TestOutput/omcv-row-layers-20261007/gui3/layers-none.png",
+      "bytes": 298541,
+      "sha256": "DD251FA834951F690EFCEFFD76B0875764BB1D6D13EBDC8F806C9983E5329A94"
+    },
+    {
+      "path": "Multitool.Shared/TestOutput/omcv-row-layers-20261007/check-levels.ps1",
+      "bytes": 8782,
+      "sha256": "45452E61EDC1E3A945F86AC31E3F37E8549FADE0B08ABB9A3083701822809FE7"
+    },
+    {
+      "path": "Multitool.Shared/TestOutput/omcv-row-layers-20261007/Program.cs",
+      "bytes": 6580,
+      "sha256": "5ACE3AFC902FFCE234E49359F0242372108DAEA8A31AA81CB80AD528A57134BB"
+    }
+  ]
+}

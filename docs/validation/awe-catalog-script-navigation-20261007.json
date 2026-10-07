@@ -1,0 +1,224 @@
+{
+  "schema": "awe-catalog-script-navigation-v1",
+  "recordedUtc": "2026-10-07T17:16:18.7880029Z",
+  "commits": {
+    "catalog": "5577bb731014346b0de3df3b3ce5fbf12c4c5ce0",
+    "scripts": "deced4288ac4605eea1b3f917e34ae5af4deac87"
+  },
+  "sourceAtBuild": "38e47f2e2758fc0cca22c1a69172540ee1de0ecd",
+  "workingShared": "9bfc195d38c50d34e7620caeabaa92b2c76be4f2",
+  "recordedShared": "703e34e6089a500eb846f3cd637383177f502b30",
+  "sources": [
+    {
+      "path": "src/AweMultitool/App/Tabs/ScriptsTab.Details.cs",
+      "sha256": "DB926FA0B97FB1215C0ADDEFA75B0B6D70AAD0243F7B7C6F39596B68FEDFFBE6"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ScriptsTab.xaml",
+      "sha256": "DB1BB482EFF7D8C9313F6C729D3FA391DB6418A3DAD0138627E9B622D5D065D8"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ScriptsTab.xaml.cs",
+      "sha256": "F133D53C99918E9D8A6A3883444F372782DB3D7EC67CEDFA509FDEC1F30D86A4"
+    },
+    {
+      "path": "src/AweMultitool/Core/Browsing/ArchiveAssetSources.cs",
+      "sha256": "3F4F18C1B6C9352133C5DB5F8CD9F8A97C5DD6AC2BCA0965E62EA816D2453A24"
+    },
+    {
+      "path": "src/AweMultitool/Core/Browsing/InstallShieldAssetSource.cs",
+      "sha256": "2C1DB61D58FD3E3A1F839B278A6E5973E1FA05BC4F5DC732C4D0302CF0DD2798"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Archives/InstallShield/InstallShieldCabinet.cs",
+      "sha256": "34BBF26DDE594286AB8FD2815281C1760DFA574060514DFFFE7219AC40DBDFBA"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Archives/InstallShield/Is5CabArchive.cs",
+      "sha256": "F7157A21F799A1E02C9AF4D5ED40DEE01EBE04EA3E62896A034EFA23C88A3B79"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Archives/InstallShield/Is7CabArchive.cs",
+      "sha256": "868C1AA3CED33BDC29C4349A0DE7057D3BE2E174660306199E7B380BC2D371CE"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/ArchiveExtractionOperation.cs",
+      "sha256": "ED90D697B9BFD9B107A0488DE8EBD2DB00EDAC18E331E10DDC1F16186DA0A139"
+    },
+    {
+      "path": "src/AweMultitool/Core/Presentation/Scripts/ScriptReferenceNavigation.cs",
+      "sha256": "8158924D230E6486A31FA1D467B1A317452027494BFCD61FEF6CC682B8AE749B"
+    },
+    {
+      "path": "src/AweMultitool/Core/Presentation/Scripts/ScriptsPresentation.cs",
+      "sha256": "CBBD6BA52ECAACB1003919381AD9D062B7D746CA0EB3375E88CD1411C5ECE137"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Archives/InstallShieldCatalogStreamTests.cs",
+      "sha256": "6CB8F2ED2D591D89F1EBC8B74B838756FB347F7917796E092ED26361CFAF0BB6"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Archives/InstallShieldEntryStreamTests.cs",
+      "sha256": "D43F83D1BE601991101BA298F0E655F82BD406CA88F1BFC8A2CF7A576716F314"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Presentation/ScriptReferenceNavigationTests.cs",
+      "sha256": "E764BB563AB06C81F880A942FB8C7C44EB97519CF3FC12AB5D38334C477EC8B6"
+    }
+  ],
+  "sourceCorrespondence": "Committed files match the final portable test source hashes; Windows and GUI followed without source changes.",
+  "implementation": {
+    "ownership": "FileShare.Read and extent/stamp checks protect ordinary local replacement. This is not an immutable filesystem snapshot against noncooperating writers on platforms without enforced sharing modes.",
+    "scripts": "Shared InspectionSelection owns a bounded 256-return history. Manual selection does not add history; repeated explicit jumps from the same manually reselected origin retain separate returns. Self links add none. Source retirement/rebinding rejects stale targets. Existing source and visible selection owners remain.",
+    "catalog": "Shared BorrowedBinaryReader for v5/v6/v7 descriptors; no complete HDR byte array or IS5 slot array. One held header handle provides bounded exact hashing and parsing for browsing. Original APIs, ordering, payload behavior and 16 MiB browser cap remain. Cancellation reaches factory, parser, planning and publication."
+  },
+  "portableBuild": {
+    "warnings": 0,
+    "analyzerProfile": "Full",
+    "errors": 0,
+    "seconds": 63.63,
+    "log": "portable-build2.log",
+    "configuration": "Release"
+  },
+  "windowsBuild": {
+    "warnings": 0,
+    "analyzerProfile": "Full",
+    "errors": 0,
+    "platform": "x64",
+    "log": "windows-build1.log",
+    "seconds": 107.22,
+    "configuration": "Release"
+  },
+  "tests": {
+    "explicitTest": "InstallShieldCabinetTests.EveryCabinetFileDecodesToItsDeclaredSize",
+    "passed": 93,
+    "measurements": [
+      "<<< Test output >>>\n\nBrowser padded header: length=8388608, allocatedBytes=79952.",
+      "<<< Test output >>>\n\nIS6 sparse header: length=134217745, allocatedBytes=1296, bytesRead=3433.",
+      "<<< Test output >>>\n\nIS7 sparse header: length=134217745, allocatedBytes=1296, bytesRead=3433.",
+      "<<< Test output >>>\n\nIS5 sparse header: length=134217745, allocatedBytes=1336, bytesRead=3306."
+    ],
+    "failed": 0,
+    "explicitNotRun": 1,
+    "payload": [
+      {
+        "file": "AweMultitool.Tests.dll",
+        "sha256": "967FD4D859B0DEED1FF3FDAC80827A60698C3D94994F8406F30F596FFAAB0A1F"
+      },
+      {
+        "file": "AweMultitool.dll",
+        "sha256": "BB335D97CD8306800B369A5966E8E0F8C1FC6C9E9C365FB5EAF9DB0A42610176"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "sha256": "C6F2ECB10469AD0A8A0F7F75DE48081473A678BCBCA9AAD48D820A1018F1930A"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "sha256": "79DEDB2747E359FA81CB442DE81CB8C1D339C2867C5C8E12E909B79995251F84"
+      }
+    ],
+    "filters": [
+      "*InstallShieldCatalogStreamTests",
+      "*InstallShieldCabinetTests",
+      "*InstallShieldEntryStreamTests",
+      "*CabinetBrowsingTests",
+      "*CabinetOriginalExportRegressionTests",
+      "*CabinetExportBatchTests",
+      "*ArchiveExtractionPathTests",
+      "*ArchiveCommandExtractionTests",
+      "*ScriptsPresentationTests",
+      "*ScriptReferenceNavigationTests"
+    ]
+  },
+  "gui": {
+    "checks": [
+      {
+        "after": {
+          "level": "level1",
+          "object": "self",
+          "backEnabled": false,
+          "title": "self"
+        },
+        "check": "self-reference-adds-no-back",
+        "before": {
+          "level": "level1",
+          "object": "self",
+          "backEnabled": false,
+          "title": "self"
+        }
+      },
+      {
+        "destination": {
+          "level": "level2",
+          "object": "landing",
+          "backEnabled": true,
+          "title": "landing"
+        },
+        "check": "cross-file-reference-and-back",
+        "returned": {
+          "level": "level1",
+          "object": "door",
+          "backEnabled": false,
+          "title": "door"
+        }
+      },
+      {
+        "destination": {
+          "level": "level1",
+          "object": "self",
+          "backEnabled": true,
+          "title": "self"
+        },
+        "check": "manual-branch-return-self-does-not-repush",
+        "returned": {
+          "level": "level1",
+          "object": "branch",
+          "backEnabled": false,
+          "title": "branch"
+        }
+      }
+    ],
+    "fixture": {
+      "files": [
+        {
+          "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\catalog-script-navigation-20261007\\fixture\\level1.gam",
+          "bytes": 207,
+          "sha256": "8a9a433ea963889fe35a5f41984ff2dd42a42431745ff8bdee037d522354c139"
+        },
+        {
+          "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\catalog-script-navigation-20261007\\fixture\\level2.gam",
+          "bytes": 64,
+          "sha256": "147004ef48c531808aa4452d01b8bc5acf9b6d388d0fd8cd10f6554f8366b03a"
+        }
+      ]
+    },
+    "normalClose": true,
+    "payload": [
+      {
+        "sha256": "79AB076228166E78E0D8F5E5C0BC05FA4A2D0E98C07740B01485F5042D5AA65E",
+        "file": "AweMultitool.dll"
+      },
+      {
+        "sha256": "31D269017B4DAF608197ACB1677FBF9C3A6A9E491C255B32835A3EACCE09EF33",
+        "file": "Slfx77.Multitool.Core.dll"
+      },
+      {
+        "sha256": "18C75CDF760E4E280CB61C1AC3C6ECB770A533C3432B134BF60792D9FE3AE799",
+        "file": "Slfx77.Multitool.WinUI.dll"
+      }
+    ],
+    "exitCode": 0,
+    "run": "check1",
+    "visual": "Both actual screenshots reviewed: black client areas. Automated interaction passes; visual appearance is unverified. No repeat or speculative renderer change."
+  },
+  "review": "Focused WinUI review: navigation-only event wiring, localized accessible Back name, source-current checks and bounded portable state. No separate localization, source owner or history collection introduced.",
+  "initialEvidence": "First portable build passed with five newly exposed warnings; fixed XML overload reference, test cancellation usage and async cancellation. First93-pass run predates repeated-origin preservation; final93-pass run retains original checks and adds that scenario. Both logs remain.",
+  "limits": [
+    "Synthetic catalog/GAM fixtures and existing targeted regressions; explicit all-cabinet corpus case not run.",
+    "GUI scope is Scripts self/cross-file/manual reference navigation, not all workflows or renderer fidelity. Black captured client areas prevent visual confirmation.",
+    "No new animated GLB/Blender acceptance, release readiness or consumer pin adoption."
+  ],
+  "artifacts": "Multitool.Shared/TestOutput/catalog-script-navigation-20261007",
+  "visualReview": "Multitool.Shared/docs/awe-visual-review-20260930.html#script-navigation"
+}

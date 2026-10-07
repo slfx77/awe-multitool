@@ -16,6 +16,7 @@ using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Settings;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
+using Slfx77.Multitool.Media.Images;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -29,6 +30,9 @@ namespace AweMultitool;
 /// </summary>
 public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDisposable
 {
+    private const long MaximumPreviewImageBytes = 64L * 1024 * 1024;
+    private static readonly ImageFramePolicy PreviewImagePolicy =
+        new(16 * 1024 * 1024, int.MaxValue, 256, 256L * 1024 * 1024);
     private WindowWorkflowContext? _workflowContext;
 
     /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
@@ -726,7 +730,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         catch (Exception ex)
         {
             if (_disposed || !ReferenceEquals(_previewItem, focused)) return;
-            Preview.SetLoading(false);
+            Preview.Clear();
             status.ReportFailure(nameof(TexturesTab), ex);
         }
     }
@@ -748,7 +752,8 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         await using var lease = _folder?.AcquireCurrent();
         if (lease is null || lease.Snapshot.CancellationToken != sourceCancellation)
             throw new OperationCanceledException(cancellationToken);
-        var result = await Task.Run(() => TexturePreviewPreparation.Read(source, reference, level, frameIndex, cancellationToken),
+        var result = await Task.Run(() => TexturePreviewPreparation.ReadBounded(source, reference, level, frameIndex,
+                PreviewImagePolicy, MaximumPreviewImageBytes, cancellationToken),
             cancellationToken);
         return (result, lease.Snapshot);
     }

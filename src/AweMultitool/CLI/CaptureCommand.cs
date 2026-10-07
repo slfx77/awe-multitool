@@ -719,7 +719,7 @@ public static class CaptureCommand
     /// <param name="input">The original source path, read without modifying its contents.</param>
     /// <param name="layers">Validated level or exact OMT shape selection.</param>
     /// <param name="animation">Validated source-animation choices.</param>
-    /// <param name="prepareNativeGlb">Whether a direct GLB also needs native import.</param>
+    /// <param name="prepareNativeGlb">Whether to prepare native GLB import and the native Levels composition for fresh captures.</param>
     /// <param name="viewState">Copied native state; layered level captures reconstruct the same complete composition as the GUI.</param>
     /// <param name="cancellationToken">Cancels source reads and prepared scene construction.</param>
     /// <returns>Owned capture content, or the existing command error representation.</returns>
@@ -847,35 +847,19 @@ public static class CaptureCommand
         }
 
         var levelOptions = layers.ToLevelAssemblyOptions();
-        if (viewState?.AnimationLayers is not null)
-        {
-            var composed = LevelPreviewBuilder.PrepareComposed(input, scenario, null, levelOptions,
-                cancellationToken: cancellationToken);
-            var prepared = composed.Preparation;
-            if (prepared.Triangles == 0) return Failure("The container has no drawable geometry.", true);
-            var composedSky = composed.SkyContainer is { } includedSky ? $", sky {includedSky}" : "";
-            return new CaptureSource(null, null, true,
-                $"{Path.GetFileName(input)}" +
-                (composed.Scenario is { } selectedScenario ? $" [{selectedScenario.EntityStem}]" : "") +
-                $": {prepared.Triangles:N0} triangles, " +
-                $"{composed.SpriteCount} sprite(s), {composed.MeshCount} entity mesh(es){composedSky}",
-                SharedScene: prepared.SharedScene, Prepared: prepared);
-        }
-        var assembly = scenario is null
-            ? LevelAssembler.Build(input, levelOptions, cancellationToken)
-            : LevelAssembler.Build(scenario, levelOptions, cancellationToken);
-        var levelTriangles = TriangleCount(assembly.Document);
-        if (levelTriangles == 0)
-        {
-            return Failure("The container has no drawable geometry.", true);
-        }
-
-        var sky = assembly.SkyContainer is { } skyName ? $", sky {skyName}" : "";
-        return new CaptureSource(assembly.Document, null, true,
+        var level = LevelPreviewBuilder.PrepareCapture(input, scenario, levelOptions, prepareNativeGlb, viewState,
+            cancellationToken);
+        var levelPreparation = level.Preparation;
+        var levelTriangles = levelPreparation.Document is { } legacyLevel
+            ? TriangleCount(legacyLevel) : levelPreparation.Triangles;
+        if (levelTriangles == 0) return Failure("The container has no drawable geometry.", true);
+        var sky = level.SkyContainer is { } skyName ? $", sky {skyName}" : "";
+        return new CaptureSource(levelPreparation.Document, null, true,
             $"{Path.GetFileName(input)}" +
-            (assembly.Scenario is { } selected ? $" [{selected.EntityStem}]" : "") +
+            (level.Scenario is { } selected ? $" [{selected.EntityStem}]" : "") +
             $": {levelTriangles:N0} triangles, " +
-            $"{assembly.SpriteCount} sprite(s), {assembly.MeshCount} entity mesh(es){sky}");
+            $"{level.SpriteCount} sprite(s), {level.MeshCount} entity mesh(es){sky}",
+            SharedScene: levelPreparation.SharedScene, Prepared: levelPreparation);
     }
 
     private static int TriangleCount(LegacyModelDocument document) =>

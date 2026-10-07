@@ -4,12 +4,29 @@ using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Omt;
 using AweMultitool.Core.Formats.Mesh.Sources;
 using AweMultitool.Core.Formats.Omt;
+using Slfx77.Multitool.Core.Presentation;
 
 namespace AweMultitool.Core.Formats.Level;
 
 /// <summary>Prepares an explicit level scenario or individual OMT prop without creating viewer/export bytes.</summary>
 internal static class LevelPreviewBuilder
 {
+    /// <summary>Prepares fresh native captures like native Levels while retaining existing web and copied-state identities.</summary>
+    /// <param name="path">The original whole-level container.</param>
+    /// <param name="scenario">The explicit entity population, or null for existing automatic discovery.</param>
+    /// <param name="options">The captured collision, layer and story choices.</param>
+    /// <param name="nativePreparation">Whether native admission will be attempted; false retains explicit web capture.</param>
+    /// <param name="viewState">A copied state whose layer declaration identifies the composed source layout.</param>
+    /// <param name="cancellationToken">Cancels source resolution and preparation before publication.</param>
+    /// <returns>Owned source data with all composed clips, or the original legacy assembly for compatible replay.</returns>
+    /// <remarks>Older copied states without layers address legacy node indices. Fresh native requests have no such
+    /// index contract and use the same independently looping verified idles as native Levels.</remarks>
+    internal static LevelPreviewResult PrepareCapture(string path, LevelScenario? scenario, LevelAssemblyOptions options,
+        bool nativePreparation, SceneCaptureState? viewState, CancellationToken cancellationToken) =>
+        viewState?.AnimationLayers is not null || nativePreparation && viewState is null
+            ? PrepareComposed(path, scenario, null, options, cancellationToken: cancellationToken)
+            : Prepare(path, scenario, null, options, cancellationToken);
+
     /// <summary>Prepares Shared level composition while reusing existing exact-prop selection and preparation.</summary>
     /// <param name="path">The selected retained-source container.</param>
     /// <param name="scenario">The explicit entity population, forbidden for individual props.</param>
@@ -47,7 +64,8 @@ internal static class LevelPreviewBuilder
             var assembled = Build(path, scenario, null, options, cancellationToken);
             return new LevelPreviewResult(new ModelPreviewPreparation(assembled.Document, frames: 1),
                 assembled.EntityCount, assembled.SpriteCount, assembled.MeshCount,
-                assembled.Document.Textures.Count, assembled.Warnings);
+                assembled.Document.Textures.Count, assembled.Warnings,
+                scenario: assembled.Scenario, skyContainer: assembled.SkyContainer);
         }
         if (scenario is not null) throw new ArgumentException("A prop cannot also select a level scenario.", nameof(scenario));
         using var source = OmSceneSource.Open(path, cancellationToken: cancellationToken);

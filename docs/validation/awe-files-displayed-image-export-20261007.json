@@ -1,0 +1,368 @@
+{
+  "date": "2026-10-07",
+  "status": "Focused portable tests and actual native Files PNG checks passed.",
+  "sourceCommit": "0461ac0a20ce21b69e174c29ccd74c9f3ff68df9",
+  "workingShared": "9bfc195d38c50d34e7620caeabaa92b2c76be4f2",
+  "acceptedSharedGitlink": "703e34e6089a500eb846f3cd637383177f502b30",
+  "evidenceRoot": "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-recovery-shape-20261007",
+  "scope": [
+    "Files exports the last successfully displayed authored RGBA frame/mip through the existing TextureExportOperation, shared PNG publisher and serialized export job.",
+    "Names retain the complete catalog safe relative occurrence path and append .frame-{zeroBasedFrame}.mip-{zeroBasedMip}.png.",
+    "Capture precedes the picker; source replacement clears future admission while an admitted request retains its pixels and source lease. Failed frame decode retains the previous successful capture.",
+    "Existing original-entry extraction and default Textures/CLI exports remain separate and unchanged."
+  ],
+  "sources": [
+    {
+      "path": "src/AweMultitool/App/Tabs/ArchiveTab.ImageExport.cs",
+      "sha256": "3E918CC258C3E978355920EF19FDF46121A58D1CB21960618658BE5EF8867863",
+      "committedBlob": "7c218223cfc918f3e83dd18eb1975b8ec06b8bd3"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/PreparedImageExportRequest.cs",
+      "sha256": "8035B5613655D0D05C5E19FBF277872AD3486F9029C718FAD824408AF3D11635",
+      "committedBlob": "0345ebed9b74536c2982464717ebb5daef54dc09"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/ArchiveDisplayedImageExportTests.cs",
+      "sha256": "2D55A30634C1A3FCADECC88AF68A682BB72AE6EA353946E679958BAA25C69971",
+      "committedBlob": "4bcdb35d4356579508e59a1a1c82a7705f85d3e8"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ArchiveTab.cs",
+      "sha256": "BF10B240B409F2F23D566F39B99D8194F42B4A73786208DCD80695FE3C47E388",
+      "committedBlob": "4d79a1bd4b9e20fcb3936204e2c779bb18b55851"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/TextureExportOperation.cs",
+      "sha256": "DF0154A89F03682E58298A707B65D73ABB44BE312F7A22FF68CCB967A7C93B1F",
+      "committedBlob": "1102392c3c6c618a42cee80eecf5f7c385bd8164"
+    },
+    {
+      "path": "src/AweMultitool/Resources/en-US.json",
+      "sha256": "A3C42C6C9BAFFB196017286FAD10D62CDABD16056BD69D40710EFD44AC4D3816",
+      "committedBlob": "0a8f368c627a405d4b698212bff1f099bac03b33"
+    }
+  ],
+  "sourceCorrespondence": {
+    "verified": "All six runtime4 manifest source SHA-256 values equal live files, whose Git blobs equal committed 0461ac0.",
+    "recordedPreCommitHead": "93019df6fc664961f9f9e0a219386ca0627d76d4",
+    "portableSourceDifferences": [
+      {
+        "path": "src/AweMultitool/App/Tabs/ArchiveTab.ImageExport.cs",
+        "portableRunSha256": "A9E4CFFD7C4AF04EFEAE934CC1E000EA086D977782F2B3755E23D15D133ACF7D",
+        "finalSha256": "3E918CC258C3E978355920EF19FDF46121A58D1CB21960618658BE5EF8867863"
+      }
+    ],
+    "explanation": "Portable tests ran before commit against the exact final Core operation, request, test and resource files. Only ArchiveTab.ImageExport.cs changed afterward to preserve primary/cleanup failures without throwing explicitly inside finally. Final Windows build and runtime4 native checks cover that committed GUI correction; portable tests do not compile this GUI partial."
+  },
+  "builds": [
+    {
+      "target": "portable tests",
+      "profile": "Full",
+      "warnings": 547,
+      "errors": 0,
+      "seconds": 169.51,
+      "log": {
+        "path": "files-portable-build1.log",
+        "sha256": "4BF35E53587A7C5A7E89C62CC4477D74F7FDB31711CB0E39B217C1DCE49CB952"
+      },
+      "componentDiagnostics": []
+    },
+    {
+      "target": "Windows application before GUI cleanup correction",
+      "profile": "Full",
+      "warnings": 214,
+      "errors": 0,
+      "seconds": 209.24,
+      "log": {
+        "path": "files-windows-build1.log",
+        "sha256": "BF33F080083E51BA27EEAF891188E38B1A63DA1E68D46D8EB24D27C677E868DC"
+      },
+      "componentDiagnostics": [
+        "ArchiveTab.ImageExport.cs:134 S1163",
+        "ArchiveTab.ImageExport.cs:134 CA2219"
+      ]
+    },
+    {
+      "target": "Windows application after GUI cleanup correction",
+      "profile": "Full",
+      "warnings": 0,
+      "errors": 0,
+      "seconds": 130.06,
+      "log": {
+        "path": "files-windows-build2.log",
+        "sha256": "949E31EE6FC4A119CF1AE9FF15D1368A0DEF66017E91F8BAF9ED0BD5D1C5FBFB"
+      },
+      "componentDiagnostics": []
+    }
+  ],
+  "portable": {
+    "run": {
+      "path": "files-tests1/run.json",
+      "sha256": "1E3D42A6CBD2BDDFA7EFC68017556EE3AAADB34A80DE2D84A32EF821FF6EC406"
+    },
+    "log": {
+      "path": "files-tests1/tests.log",
+      "sha256": "9B850C7D5E2DCDFE4B673C4A06BBE67A477E7582290697DBFE161E2521046FDE"
+    },
+    "results": {
+      "path": "files-tests1/tests.xml",
+      "sha256": "82E51B3852622067F60221BA3B13EA346C327E7F296D10E6E94CF7FAD84D03BA"
+    },
+    "runner": {
+      "path": "run-files-tests.ps1",
+      "sha256": "8088D896F3E3408CED85253DC157399FE04C62125581A8C2644632425F381847"
+    },
+    "exitCode": 0,
+    "total": 66,
+    "passed": 66,
+    "failed": 0,
+    "skipped": 0,
+    "runnerSeconds": 5.473,
+    "junitAggregateSeconds": 2.407,
+    "filters": [
+      "*ArchiveDisplayedImageExportTests",
+      "*TextureExportOperationTests",
+      "*ArchivePreviewOperationTests",
+      "*ArchivePreviewFrameTests",
+      "*ArchivePreviewMipTests",
+      "*ArchivePreviewMaterializationTests",
+      "*CabinetOriginalExportRegressionTests"
+    ],
+    "classCounts": [
+      {
+        "class": "AweMultitool.Tests.Core.Browsing.CabinetOriginalExportRegressionTests",
+        "passed": 3
+      },
+      {
+        "class": "AweMultitool.Tests.Core.Operations.ArchiveDisplayedImageExportTests",
+        "passed": 5
+      },
+      {
+        "class": "AweMultitool.Tests.Core.Operations.ArchivePreviewFrameTests",
+        "passed": 6
+      },
+      {
+        "class": "AweMultitool.Tests.Core.Operations.ArchivePreviewMaterializationTests",
+        "passed": 13
+      },
+      {
+        "class": "AweMultitool.Tests.Core.Operations.ArchivePreviewMipTests",
+        "passed": 6
+      },
+      {
+        "class": "AweMultitool.Tests.Core.Operations.ArchivePreviewOperationTests",
+        "passed": 16
+      },
+      {
+        "class": "AweMultitool.Tests.Core.Operations.TextureExportOperationTests",
+        "passed": 17
+      }
+    ],
+    "payloadRoot": "C:/dev/Multitool/AweMultitool/tests/AweMultitool.Tests/bin/Release/net10.0",
+    "payload": [
+      {
+        "file": "AweMultitool.Tests.dll",
+        "sha256": "B5CBE381DD440D7BE36B92974B01292665183DA709F0738FDB92E1447417DF4E"
+      },
+      {
+        "file": "AweMultitool.dll",
+        "sha256": "7C60591ABDBF4C9FBEBC81B5EC7E363D2663A392DEA384020989D6626E496DE8"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "sha256": "C6F2ECB10469AD0A8A0F7F75DE48081473A678BCBCA9AAD48D820A1018F1930A"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "sha256": "79DEDB2747E359FA81CB442DE81CB8C1D339C2867C5C8E12E909B79995251F84"
+      }
+    ],
+    "newCoverage": [
+      "Authored later GIF and DDS mip pixels survive prepared-input/source retirement.",
+      "Duplicate archive paths preserve separate PNGs and unchanged original raw bytes while the source is exclusively locked.",
+      "Pre-cancellation preserves the prior PNG and original cancellation token; invalid pixels preserve completed bytes without staging debris."
+    ]
+  },
+  "native": {
+    "runtime": {
+      "path": "runtime4/process.json",
+      "sha256": "4C3F14D3541939748D633FF5A46BF4B512FF607FCCD61F15C6024DB744398CB7"
+    },
+    "result": {
+      "path": "files-check2/result.json",
+      "sha256": "8F7871A786623DD15081E147EB9BE62577E59DF27EDFEB97A8466C35ED5ECF7C"
+    },
+    "script": {
+      "path": "check-files.ps1",
+      "sha256": "ECB512F89F627526A6078C37255A09CADBF8F0FC6EEA8DCCBAC847A1C8E1F7F2"
+    },
+    "launcher": {
+      "path": "launch-files.ps1",
+      "sha256": "669335E84C404BD1E60F1C05F1F81BBF1ECE60B7D18B16A8FE1C54DFE545657A"
+    },
+    "pid": 12364,
+    "startedUtc": "2026-10-07T14:04:41.7149872Z",
+    "finishedUtc": "2026-10-07T14:08:02.1833826Z",
+    "passedChecks": 4,
+    "failure": null,
+    "cleanupFailures": [],
+    "payloadRoot": "C:/dev/Multitool/AweMultitool/src/AweMultitool/bin/Release/net10.0-windows10.0.26100.0/win-x64",
+    "payload": [
+      {
+        "file": "AweMultitool.dll",
+        "sha256": "CA25688622BDEBB349AA0470277407E7C2E0DB5F7C0C6763674AF96A967E23E9"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "sha256": "C6F2ECB10469AD0A8A0F7F75DE48081473A678BCBCA9AAD48D820A1018F1930A"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "sha256": "79DEDB2747E359FA81CB442DE81CB8C1D339C2867C5C8E12E909B79995251F84"
+      },
+      {
+        "file": "Slfx77.Multitool.WinUI.dll",
+        "sha256": "0945E483A46BF5DBDB7881E33DBC50479B32901701804B3B08D366258828DEF8"
+      },
+      {
+        "file": "Slfx77.Multitool.WinUI.Direct3D12.dll",
+        "sha256": "4BAE7DD8B08F597D52DA49FF822EEA281DBF15DCBA5E09231C6BCEB31A4E48AF"
+      }
+    ],
+    "fixtures": [
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\archive-waveform-20260914\\GuiDdsFramesFixtures\\two-frames-red-blue.gif",
+        "sha256": "B22FCD9C2F5ABF78AC41868F60F425FBFC84BDA352AF6A85E86369BE6D33B962"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\archive-waveform-20260914\\GuiDdsFramesFixtures\\bc7-authored-orange-blue.dds",
+        "sha256": "377026B92F5A5189EDF557E8E87900332BF17DDEC955B18A1CBBA3D8A2BF5367"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\archive-waveform-20260914\\GuiDdsFramesFixtures\\malformed-second-frame-deflate.png",
+        "sha256": "4B55C72D750491D8CA57F926D418D12DBFB03592F58D702E275F0D6260D82DF0"
+      }
+    ],
+    "cases": [
+      {
+        "source": "two-frames-red-blue.gif",
+        "frame": 1,
+        "mip": 0,
+        "attemptedChoice": "Frame 2",
+        "retainedChoice": "Frame 2",
+        "failedFrameRetainedValidCapture": false,
+        "displayedRgb": "0,0,255",
+        "output": {
+          "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-shape-20261007\\files-check2\\export\\gif\\two-frames-red-blue.gif.frame-1.mip-0.png",
+          "width": 32,
+          "height": 32,
+          "centerRgb": "0,0,255",
+          "centerAlpha": 255,
+          "sha256": "BBE37F60F715FB04E5186F71F119BC7850AC7B5D8FDC98C6451F69E5FA4E5089",
+          "wholeImageExpected": "0,0,255,255"
+        },
+        "exactRetainedTexturesPngBytes": true,
+        "screenshot": {
+          "path": "files-check2/gif-exported.png",
+          "sha256": "0E3D0CC2E05FAC01484BB78F406257C4E1F2710ADBA2CA0C87290B2D153679AC"
+        }
+      },
+      {
+        "source": "bc7-authored-orange-blue.dds",
+        "frame": 0,
+        "mip": 1,
+        "attemptedChoice": "Mip 1 · 32 × 32",
+        "retainedChoice": "Mip 1 · 32 × 32",
+        "failedFrameRetainedValidCapture": false,
+        "displayedRgb": "11,31,211",
+        "output": {
+          "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-shape-20261007\\files-check2\\export\\dds\\bc7-authored-orange-blue.dds.frame-0.mip-1.png",
+          "width": 32,
+          "height": 32,
+          "centerRgb": "11,31,211",
+          "centerAlpha": 255,
+          "sha256": "4520599087E3227CC418D5E079BD05F319B5D60592D34A2A8011CD89568A3B3E",
+          "wholeImageExpected": ""
+        },
+        "exactRetainedTexturesPngBytes": true,
+        "screenshot": {
+          "path": "files-check2/dds-exported.png",
+          "sha256": "EEAFBD83CBC2FE105EC4BB417CEC2F16654AB82E1975B14DCF42CB1B801D5A25"
+        }
+      },
+      {
+        "source": "malformed-second-frame-deflate.png",
+        "frame": 0,
+        "mip": 0,
+        "attemptedChoice": "Frame 2",
+        "retainedChoice": "Frame 1",
+        "failedFrameRetainedValidCapture": true,
+        "displayedRgb": "255,0,0",
+        "output": {
+          "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-shape-20261007\\files-check2\\export\\failed-frame\\malformed-second-frame-deflate.png.frame-0.mip-0.png",
+          "width": 32,
+          "height": 32,
+          "centerRgb": "255,0,0",
+          "centerAlpha": 255,
+          "sha256": "3E9B5A2F1EB0F72D73957973185C35C68F076BD6626E89572057889F63A3D9A9",
+          "wholeImageExpected": "255,0,0,255"
+        },
+        "exactRetainedTexturesPngBytes": true,
+        "screenshot": {
+          "path": "files-check2/failed-frame-exported.png",
+          "sha256": "5AAFCA4810B6CD6FB11E2F87BC240C258B73B0F5D285EE78B0536F1BDD300665"
+        }
+      }
+    ],
+    "localization": {
+      "check": "completed-export-status-localization",
+      "english": "Exported displayed image: malformed-second-frame-deflate.png.frame-0.mip-0.png",
+      "pseudo": "[Exported displayed image: malformed-second-frame-deflate.png.frame-0.mip-0.png~~~~~~~~~~~~~~~~~~~~~~~~~~]",
+      "restored": "Exported displayed image: malformed-second-frame-deflate.png.frame-0.mip-0.png",
+      "outputSha256": "3E9B5A2F1EB0F72D73957973185C35C68F076BD6626E89572057889F63A3D9A9"
+    },
+    "referenceReceipts": [
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-shape-20261007\\..\\awe-displayed-texture-export-20261007\\check2\\result.json",
+        "sha256": "79C014CC5328B88BF2700F38318DB9E48B1394110FEC20EB3619EAC939E4B000",
+        "retainedFailure": "Failed frame did not restore the valid frame1 export capture."
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-shape-20261007\\..\\awe-displayed-texture-export-20261007\\check3\\result.json",
+        "sha256": "2C0BFD2D498832930A7BC8A8C1F21D1278ED6B1BA13B7716CF99E39EEB053973",
+        "retainedFailure": null
+      }
+    ],
+    "visualEvidence": "Automated Image.Viewport bitmap color checks and exact published PNG comparisons; root reviews the retained native screenshots separately."
+  },
+  "retainedFailure": {
+    "result": {
+      "path": "files-check1/result.json",
+      "sha256": "B5AEDA8B8555E29D10F438D5A7CBE24218209E59F7C5AE90045DDCA6542D85CC"
+    },
+    "screenshot": {
+      "path": "files-check1/gif-current-preview.png",
+      "sha256": "9C6027DE6B6632D5E52BEF2C966300B1247CF5243D886F1150207B3021F3FA40"
+    },
+    "pid": 12364,
+    "failure": "Displayed preview gif-current-preview did not reach expected pixels; observed 0,0,0.",
+    "completedChecks": 0,
+    "interpretation": "The first attempt captured black pixels before any case completed. files-check2 passed on the same runtime4 payload after activation; this receipt does not infer or repair a compositor root cause."
+  },
+  "limitations": [
+    "Three synthetic image exports plus completed-status pseudo-language/restore only; no corpus, platform-wide or release acceptance.",
+    "Native checks used the destination field. No native picker, source-replacement race, in-flight cancellation, or original-entry export rerun is claimed; portable tests cover scoped lifetime/cancellation/raw-byte behavior.",
+    "DDS native evidence compares authored dimensions, preview/export color and bytes against retained Textures output, not an independent DDS decoder oracle.",
+    "Authored RGBA export is independent of display-channel visualization; it is not a screenshot exporter.",
+    "The accepted Shared gitlink remains 703e34e6. Working/tested 9bfc195d is recorded without claiming pin adoption or animation acceptance."
+  ],
+  "rootVisualReview": "Reviewed actual GIF, DDS and failed-frame screenshots from files-check2. The original pixels, successful export status and failed-frame diagnostic are visible; no clipping or overlap was observed in these tested controls.",
+  "shutdown": {
+    "pid": 12364,
+    "startedUtc": "2026-10-07T14:04:41.7149872Z",
+    "closeRequested": true,
+    "closedNormally": true,
+    "finishedUtc": "2026-10-07T14:13:43.8366648Z"
+  }
+}

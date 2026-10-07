@@ -1,7 +1,7 @@
 {
   "component": "Native AWE recovered OMT Shape preview",
   "date": "2026-10-07",
-  "status": "Implementation and focused portable/nonvisual GUI checks pass; rendered appearance and picking acceptance remain open",
+  "status": "Implementation, focused portable/nonvisual GUI checks and corrected synthetic native inspection/visual checks pass; original game-material fidelity and broader acceptance remain open",
   "implementationCommit": "9ffb0dfda4b2f29d19106e884ca68d0e9dca58b2",
   "workingSharedCommit": "527e35331689dd86a28b6c4bdca481e01dc31449",
   "acceptedSharedGitlink": "703e34e6089a500eb846f3cd637383177f502b30",
@@ -150,11 +150,38 @@
       "finishedUtc": "2026-10-07T13:33:57.1242745Z"
     },
     "firstHarnessFailure": "check1 required a Recovery.Shape layout-panel automation peer that does not exist. Actual NativeSceneView and ready status were present. check2 targets the unique visible native viewport; all readiness/class/dimension assertions remain.",
-    "visualReview": "Ordinary capture, screen capture and one maximized capture show the whole client black. Cause unestablished; no visual pass. No inspection hit was observed. Ten nonvisual state/command/lifecycle checks pass; the eleventh row is only a failed-to-observe-pick diagnostic."
+    "visualReview": "Ordinary capture, screen capture and one maximized capture show the whole client black. Cause unestablished; no visual pass. No inspection hit was observed. Ten nonvisual state/command/lifecycle checks pass; the eleventh row is only a failed-to-observe-pick diagnostic.",
+    "visualReviewCorrection": "The preceding all-black assessment was too broad: check2 image01 is black; images02/03 show the UI/cube and04 shows Canvas. No geometric pick was observed in that initial run. The new independent exact-triangle check and corrected fixture are recorded separately below; initial artifacts remain unchanged."
   },
   "limitations": [
     "The tiny synthetic cube establishes recovered geometry presentation and lifecycle, not original material/texture/visibility fidelity or a retail corpus gate.",
     "No new animated export, in-flight race, cross-platform publish, accepted-pin adoption or general release-readiness claim.",
     "Full six-milestone and TB1-TB6 scope remains active."
-  ]
+  ],
+  "visualFollowup": {
+    "receipt": "../Multitool.Shared/docs/validation/native-preview-lighting-20261007.json",
+    "aweCommit": "0461ac0a20ce21b69e174c29ccd74c9f3ff68df9",
+    "workingShared": "9bfc195d38c50d34e7620caeabaa92b2c76be4f2",
+    "result": {
+      "path": "TestOutput/awe-recovery-shape-20261007/check-picking3/result.json",
+      "sha256": "D730CBC5C21DADF959EB62752D052357963CC62FA84B6EC6FD78DE30F4193339"
+    },
+    "inspection": {
+      "summary": "shape_00000200",
+      "identity": "Request 1 · generation 1 · scene 0 · node 0 · occurrence 0",
+      "source": "shape_00000200 · source: C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-shape-20261007\\fixture-v2\\mixed.omt",
+      "evidence": "Rasterized triangle hit · primitive 0 · triangle 2 · distance 2.181 document units",
+      "error": "",
+      "selected": true
+    },
+    "rootVisualReview": "Reviewed the actual unselected, selected and wireframe screenshots. The corrected fixture shows distinct shaded faces, highlighting and triangle edges. The inspector identifies the selected source occurrence; exact hit evidence is recorded at the original click, and cleared when the presentation changes.",
+    "fixtureCorrection": "The original synthetic fixture used counter-clockwise source faces although OMT expects clockwise. Reflecting Z while retaining that incorrect order produced back faces whose normals were flipped for double-sided shading. All visible faces then received only ambient light. V2 reverses each source quad, preserves outward normals and validates all12 emitted triangles before/after the coordinate reflection. No runtime renderer or parser change was made for the fixture.",
+    "shutdown": {
+      "pid": 39924,
+      "startedUtc": "2026-10-07T14:20:29.0345700Z",
+      "closeRequested": true,
+      "closedNormally": true,
+      "finishedUtc": "2026-10-07T14:22:22.3814135Z"
+    }
+  }
 }

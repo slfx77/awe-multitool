@@ -1,0 +1,375 @@
+{
+  "component": "AWE Recovery canvas preview",
+  "status": "Recovery canvas component implemented and checked in the actual Windows consumer; full program remains incomplete",
+  "sourceBaseCommit": "2f328eb06caa2a9a302990288083e30ee5fef69c",
+  "sharedCommit": "4cb4d234cd1293624829e1b61085a7edbdbaafb4",
+  "capturedSources": {
+    "files": [
+      {
+        "path": "src/AweMultitool/App/Tabs/RecoveryTab.Preview.cs",
+        "sha256": "BC963D0016A52C87D53A235E636CEC366D8952EF44454BC7A719006F3C2F240A"
+      },
+      {
+        "path": "src/AweMultitool/Core/Operations/CarvedCanvasPreviewOperation.cs",
+        "sha256": "E81A668BD9BFBCBFB2AC552EA36756389E4ACE5314F9BE2D3A2C5257F32D82D5"
+      },
+      {
+        "path": "src/AweMultitool/Core/Operations/CarvedCanvasPreviewRequest.cs",
+        "sha256": "852EAAA940FCDB4D04CE8BA4E4758881C6B451774D701280CB7A388526936101"
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Operations/CarvedCanvasPreviewOperationTests.cs",
+        "sha256": "A26E88A6D0334F31DEE01410DE5D9427EAC63E9297EB1001A95AA1102959E53E"
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml",
+        "sha256": "AAAAC02E6AEFF8994141209A8EAA44EB541A4645636BAE8A013D966450650035"
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs",
+        "sha256": "8BD2435FF5A1E2068CBEF1FB3D760C1993E6C9BCFEFED8B49A70187D04A2C69A"
+      },
+      {
+        "path": "src/AweMultitool/Core/Operations/AweOperations.cs",
+        "sha256": "0E1033AB349CC04E8C749477F5B19431E72322CC17DE57244EE6640430FD2928"
+      },
+      {
+        "path": "src/AweMultitool/Resources/en-US.json",
+        "sha256": "CFBE8A4622C5C99331C3047CA5E33F65426D7A57133A23125DCA9B1F3FC0D2EC"
+      }
+    ],
+    "runtime": "runtime2/process.json",
+    "note": "Final GUI source hashes. Portable operation/tests unchanged from portable-tests2; final changes are Windows-only dropdown localization and automation IDs."
+  },
+  "portable": {
+    "run": "portable-tests2/run.json",
+    "log": "portable-tests2/tests.log",
+    "junit": "portable-tests2/tests.xml",
+    "exitCode": 0,
+    "passed": 66,
+    "failed": 0,
+    "existingExplicitNotRun": 1,
+    "total": 67,
+    "durationSeconds": 4.477,
+    "junitTestSeconds": 3.202,
+    "explicitTest": "StreamingOmtCarverTests.CorpusStreamAndSpanRecoveryAgree",
+    "filters": [
+      "*CarvedCanvasPreviewOperationTests",
+      "*CarveScanOperationTests",
+      "*CarvedAssetExportOperationTests",
+      "*CarveExportDestinationsTests",
+      "*ArchiveCanvasPreviewTests",
+      "*StreamingOmtCarverTests",
+      "*CarveCommandStreamTests"
+    ],
+    "assemblies": [
+      {
+        "file": "AweMultitool.dll",
+        "sha256": "214152DBC24C4C2B127C879A893345C325A0C952698141BCD34C22058972F37C"
+      },
+      {
+        "file": "AweMultitool.Tests.dll",
+        "sha256": "0D6141600636E6602E3D55CEBD01A7BB44B5D4CEA178190F4AE405BE344525D0"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "sha256": "3FE28B0E32B237356EC69ECDBE87ABD57E22AD47885A88191325E421D55D96B4"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "sha256": "84C5E1B697B2DA6B340C2C1AA424A1F030052AA63EBFCD8C109A24358451A3ED"
+      }
+    ],
+    "build": {
+      "warnings": 16,
+      "log": "AweMultitool/TestOutput/native-export-integration-20261005/recovery-canvas-portable-build1.log",
+      "errors": 0,
+      "seconds": 113.31,
+      "profile": "Full"
+    }
+  },
+  "earlierPortableAttempt": {
+    "run": "portable-tests1/run.json",
+    "log": "portable-tests1/tests.log",
+    "exitCode": 5,
+    "executedTests": 0,
+    "reason": "Runner rejected --report-junit and --report-junit-filename before executing tests."
+  },
+  "windows": {
+    "profile": "Full",
+    "warnings": 0,
+    "errors": 0,
+    "seconds": 166.82,
+    "source": "Root completed build report",
+    "runtime": "runtime2/process.json",
+    "pid": 35072,
+    "assemblySha256": "EFB9BDB270571B107710F7255A5356BBB13873042CD774767DA3D81DF6BC40E5",
+    "initialBuild": {
+      "profile": "Full",
+      "warnings": 212,
+      "errors": 0,
+      "seconds": 232.52,
+      "source": "Root completed build report",
+      "runtime": "runtime1/process.json",
+      "pid": 36348,
+      "assemblySha256": "36D3363D39AA196365AFD80F42962CD1C06F4E2EA3CDBE00A5A4957595DE70B2",
+      "followup": "Incremental rebuild required after fixing detached Recovery kind option localization."
+    },
+    "log": "AweMultitool/TestOutput/native-export-integration-20261005/recovery-canvas-windows-build2.log",
+    "shutdown": {
+      "pid": 35072,
+      "closedUtc": "2026-10-07T05:30:49.7815191Z",
+      "exitCode": null,
+      "normalClose": true
+    }
+  },
+  "fixture": {
+    "manifest": "fixture/manifest.json",
+    "source": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-canvas-20261006\\fixture\\mixed.omt",
+    "bytes": 328,
+    "sha256": "7B2DDEA6BAE6C73099AEF189B7E74DEBB77F60B0F69ADC155571A452F57E8195",
+    "authoredOffsets": [
+      128,
+      256
+    ],
+    "pixels": "2x2 red, green, blue, transparent magenta",
+    "wave": "PCM8 mono 8000Hz, four samples",
+    "parserObservedOffsets": [
+      128,
+      256
+    ]
+  },
+  "gui": {
+    "status": "Passed, screenshots visually reviewed by root",
+    "harness": "check-ui.ps1",
+    "initialAttempt": "check1/result.json",
+    "initialFailure": "Expected one option for Recovery.Kind (All ).",
+    "initialFinding": "Actual popup exposes four blank labels; detached kind items lack explicit localization context. Real preexisting UI defect, found before scan; root is fixing it in this component.",
+    "acceptance": {
+      "screenshotsReviewed": true,
+      "checks": [
+        {
+          "check": "localized-kind-options",
+          "pseudo": false,
+          "selection": {
+            "name": "All",
+            "id": "Recovery.Kind.All",
+            "index": null
+          },
+          "options": [
+            {
+              "automationId": "Recovery.Kind.All",
+              "name": "All"
+            },
+            {
+              "automationId": "Recovery.Kind.Wave",
+              "name": "Wave"
+            },
+            {
+              "automationId": "Recovery.Kind.Canvas",
+              "name": "Canvas"
+            },
+            {
+              "automationId": "Recovery.Kind.Shape",
+              "name": "Shape"
+            }
+          ]
+        },
+        {
+          "check": "actual-scan-offsets",
+          "rows": [
+            {
+              "id": "Recovery.Result.0",
+              "name": "canvas_00000080.png\r\nC:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-canvas-20261006\\fixture\\mixed.omt\r\nCanvas · 0x00000080 · 56 bytes · Unreferenced gap\r\nUnique",
+              "kind": "canvas",
+              "offset": 128
+            },
+            {
+              "id": "Recovery.Result.1",
+              "name": "wave_00000100.wav\r\nC:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-canvas-20261006\\fixture\\mixed.omt\r\nWave · 0x00000100 · 48 bytes · Unreferenced gap\r\nUnique",
+              "kind": "wave",
+              "offset": 256
+            }
+          ]
+        },
+        {
+          "check": "01-canvas-rgba",
+          "rgb": [
+            "255,0,0",
+            "0,255,0",
+            "0,0,255",
+            "148,148,148"
+          ],
+          "screenshot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-canvas-20261006\\check4\\01-canvas-rgba.png"
+        },
+        {
+          "check": "02-canvas-alpha",
+          "rgb": [
+            "255,255,255",
+            "255,255,255",
+            "255,255,255",
+            "0,0,0"
+          ],
+          "screenshot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-canvas-20261006\\check4\\02-canvas-alpha.png"
+        },
+        {
+          "check": "actual-size-zoom",
+          "selection": {
+            "name": "100%",
+            "id": "",
+            "index": null
+          }
+        },
+        {
+          "check": "localized-kind-options",
+          "pseudo": true,
+          "selection": {
+            "name": "[All~~~~]",
+            "id": "Recovery.Kind.All",
+            "index": null
+          },
+          "options": [
+            {
+              "automationId": "Recovery.Kind.All",
+              "name": "[All~~~~]"
+            },
+            {
+              "automationId": "Recovery.Kind.Wave",
+              "name": "[Wave~~~~]"
+            },
+            {
+              "automationId": "Recovery.Kind.Canvas",
+              "name": "[Canvas~~~~]"
+            },
+            {
+              "automationId": "Recovery.Kind.Shape",
+              "name": "[Shape~~~~]"
+            }
+          ]
+        },
+        {
+          "check": "pseudo-navigation-retains-canvas",
+          "before": {
+            "row": "Recovery.Result.0",
+            "channel": {
+              "name": "Alpha",
+              "id": "",
+              "index": 5
+            },
+            "zoom": {
+              "name": "100%",
+              "id": "",
+              "index": 1
+            }
+          },
+          "after": {
+            "row": "Recovery.Result.0",
+            "channel": {
+              "name": "[Alpha~~~~]",
+              "id": "",
+              "index": 5
+            },
+            "zoom": {
+              "name": "100%",
+              "id": "",
+              "index": 1
+            }
+          }
+        },
+        {
+          "check": "localized-kind-options",
+          "pseudo": false,
+          "selection": {
+            "name": "All",
+            "id": "Recovery.Kind.All",
+            "index": null
+          },
+          "options": [
+            {
+              "automationId": "Recovery.Kind.All",
+              "name": "All"
+            },
+            {
+              "automationId": "Recovery.Kind.Wave",
+              "name": "Wave"
+            },
+            {
+              "automationId": "Recovery.Kind.Canvas",
+              "name": "Canvas"
+            },
+            {
+              "automationId": "Recovery.Kind.Shape",
+              "name": "Shape"
+            }
+          ]
+        },
+        {
+          "check": "english-navigation-retains-canvas",
+          "state": {
+            "row": "Recovery.Result.0",
+            "channel": {
+              "name": "Alpha",
+              "id": "",
+              "index": 5
+            },
+            "zoom": {
+              "name": "100%",
+              "id": "",
+              "index": 1
+            }
+          }
+        },
+        {
+          "check": "04-wave-retires-canvas",
+          "imageChannelVisible": false,
+          "screenshot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-canvas-20261006\\check4\\04-wave-retires-canvas.png"
+        },
+        {
+          "check": "05-canvas-restored",
+          "rgb": [
+            "255,0,0",
+            "0,255,0",
+            "0,0,255",
+            "148,148,148"
+          ],
+          "screenshot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-canvas-20261006\\check4\\05-canvas-restored.png"
+        },
+        {
+          "check": "06-replacement-retires-canvas",
+          "imageChannelVisible": false,
+          "screenshot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-canvas-20261006\\check4\\06-replacement-retires-canvas.png"
+        },
+        {
+          "check": "old-scan-handle-retired",
+          "exclusiveReopen": true,
+          "bytes": 328
+        }
+      ],
+      "result": "check4\\result.json"
+    },
+    "harnessFailures": [
+      {
+        "result": "check2/result.json",
+        "reason": "Transient empty viewport UIA bounds produced NaN in pixel coordinate conversion; added finite layout wait without changing pixel expectations."
+      },
+      {
+        "result": "check3/result.json",
+        "reason": "Retained invisible PopupHost was counted as an active dropdown; resolved popup using the requested expanded control identity."
+      }
+    ]
+  },
+  "scope": "Tiny generated fixture only; no corpus scan, source mutation, native picker automation, or claims of full-window shutdown/race coverage.",
+  "artifactRoot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-canvas-20261006",
+  "review": [
+    "Reuses Shared native image, localization and lifecycle controls; format interpretation stays in AWE.",
+    "No new whole-source buffering or duplicate image exporter.",
+    "Bounded background decoding drains before closing retained handles; latest selected source owns publication.",
+    "Stable dropdown IDs and live labels; shared theme resources and existing virtualized results remain."
+  ],
+  "limitations": [
+    "Synthetic 2x2 canvas and WAVE fixture; private-corpus case explicitly not run.",
+    "No instrumented GUI pause to force source replacement midway through decoding.",
+    "High Contrast, additional DPI/window sizes and full release readiness remain open.",
+    "Accepted Shared gitlink remains 703e34e6; validation used clean working candidate 4cb4d234. No animation conversion acceptance."
+  ]
+}

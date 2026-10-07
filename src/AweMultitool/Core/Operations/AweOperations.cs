@@ -21,6 +21,7 @@ internal static class AweOperations
     private const string ArchiveModelThumbnailId = "archive.prepare-model-thumbnail";
     private const string ArchiveExtractionId = "archive.extract";
     private const string CarvedAssetExportId = "archive.export-recovered";
+    private const string CarvedCanvasPreviewId = "archive.prepare-recovered-canvas";
     private const string CarveScanId = "archive.scan-recovered";
     private const string AudioExportId = "audio.export-wav";
     private const string TextureExportId = "image.export-png";
@@ -121,6 +122,15 @@ internal static class AweOperations
     internal static Task<bool> ExportCarvedAsync(CarvedAssetExportRequest request,
         CancellationToken cancellationToken = default) =>
         Registry.ExecuteAsync<CarvedAssetExportRequest, bool>(CarvedAssetExportId, request, cancellationToken);
+
+    /// <summary>Prepares a recovered canvas from its retained scan handle without copying or reopening its source.</summary>
+    /// <param name="request">The exact borrowed range, kept readable until preparation drains.</param>
+    /// <param name="cancellationToken">Cancels bounded metadata inspection, decoding and result transfer.</param>
+    /// <returns>Independent RGBA pixels suitable for the existing shared image presentation.</returns>
+    internal static Task<Slfx77.Multitool.Core.Media.DecodedImage> PrepareCarvedCanvasAsync(
+        CarvedCanvasPreviewRequest request, CancellationToken cancellationToken = default) =>
+        Registry.ExecuteAsync<CarvedCanvasPreviewRequest, Slfx77.Multitool.Core.Media.DecodedImage>(
+            CarvedCanvasPreviewId, request, cancellationToken);
 
     /// <summary>Scans an independent recovery input and transfers its exact source owners to the caller.</summary>
     /// <param name="request">The original file or folder and existing recovery filter policy.</param>
@@ -276,6 +286,9 @@ internal static class AweOperations
         registry.Register<CarvedAssetExportRequest, bool>(
             new OperationCapability(CarvedAssetExportId, "Archive.Export", CarvedInputs, PortablePlatforms, []),
             new CarvedAssetExportOperation());
+        registry.Register<CarvedCanvasPreviewRequest, Slfx77.Multitool.Core.Media.DecodedImage>(
+            new OperationCapability(CarvedCanvasPreviewId, "Archive.Loading", CarvedInputs, PortablePlatforms, []),
+            new CarvedCanvasPreviewOperation());
         registry.Register<CarveScanRequest, CarveScanResult>(
             new OperationCapability(CarveScanId, "Archive.Loading", CarvedInputs, PortablePlatforms, []),
             new CarveScanOperation());

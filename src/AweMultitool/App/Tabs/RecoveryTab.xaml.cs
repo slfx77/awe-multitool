@@ -32,6 +32,7 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
     {
         _actions = new ExclusiveWorkflowOperation(RefreshAvailability, RefreshAvailability, PresentFailure);
         InitializeComponent();
+        InitializePreview();
         InitializeResultTable();
         SearchToolbar.SearchChanged += OnSearchChanged;
     }
@@ -50,8 +51,10 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
         _context = context;
         var localization = context.Window.Localization;
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, localization);
+        foreach (var item in KindBox.Items.OfType<ComboBoxItem>())
+            localization.BindChoice(item, "Recovery.Kind." + (string)item.Tag);
         SearchToolbar.InitializeSearch(localization);
-        Workspace.Initialize(localization, "Recovery.Results", null, "Recovery");
+        Workspace.Initialize(localization, "Recovery.Results", "Recovery.DetailsTitle", "Recovery");
         localization.Language.Changed += OnLanguageChanged;
         _export = new ExportJobPresenter<RecoveryExportItem, OperationAttempt<bool>>(
             new RecoverableOperation<RecoveryExportItem, bool>(new RecoveryExportOperation(), IsExpectedFailure),
@@ -123,11 +126,12 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
         try
         {
             var previous = _scanResult;
+            ReplaceResultRows([]);
+            DetailsPane.Clear();
+            await RetirePreviewAsync(clear: true);
             _scanResult = null;
             if (previous is not null) await previous.DisposeAsync();
             if (_disposed || _context!.IsClosing) return;
-            ReplaceResultRows([]);
-            DetailsPane.Clear();
             _export?.ClearPresentation();
             CancelScanButton.Visibility = Visibility.Visible;
             var accepted = await _scanPreparation.RunAsync(
@@ -272,6 +276,7 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
         _selected = selectedRow;
         if (_selected is { } selected) DetailsPane.SetDocument(selected.CreateDetails());
         else DetailsPane.Clear();
+        UpdateSelectedPreview();
         RefreshAvailability();
     }
 
@@ -313,10 +318,14 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
         Release(() => scanRetirement = _scanPreparation.DisposeAsync().AsTask(), failures);
         Task exportRetirement = Task.CompletedTask;
         Release(() => exportRetirement = _export?.DisposeAsync().AsTask() ?? Task.CompletedTask, failures);
+        Release(() => _previewActivity?.Dispose(), failures);
+        Release(() => ImagePreview.ChannelConversionFailed -= OnPreviewChannelFailed, failures);
+        Task previewRetirement = Task.CompletedTask;
+        Release(() => previewRetirement = RetirePreviewAsync(clear: true), failures);
         Release(() => SearchToolbar.SearchChanged -= OnSearchChanged, failures);
         if (_context is { } context)
             Release(() => context.Window.Localization.Language.Changed -= OnLanguageChanged, failures);
-        var drain = Task.WhenAll(actionRetirement, scanRetirement, exportRetirement);
+        var drain = Task.WhenAll(actionRetirement, scanRetirement, exportRetirement, previewRetirement);
         try { await drain; }
         catch (Exception error)
         {

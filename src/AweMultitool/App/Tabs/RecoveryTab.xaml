@@ -6,6 +6,7 @@
     xmlns:local="using:AweMultitool"
     xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
     xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
+    xmlns:images="using:Slfx77.Multitool.WinUI.Images"
     xmlns:tables="using:Slfx77.Multitool.WinUI.Tables"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout">
     <Grid Padding="16" RowSpacing="12">
@@ -51,10 +52,10 @@
                         <ComboBox x:Name="KindBox" MinWidth="130" SelectedIndex="0"
                                   AutomationProperties.AutomationId="Recovery.Kind"
                                   local:UiText.Resources="Header=Recovery.Kind">
-                            <ComboBoxItem Tag="All" local:UiText.Resources="Content=Recovery.Kind.All" />
-                            <ComboBoxItem Tag="Wave" local:UiText.Resources="Content=Recovery.Kind.Wave" />
-                            <ComboBoxItem Tag="Canvas" local:UiText.Resources="Content=Recovery.Kind.Canvas" />
-                            <ComboBoxItem Tag="Shape" local:UiText.Resources="Content=Recovery.Kind.Shape" />
+                            <ComboBoxItem Tag="All" AutomationProperties.AutomationId="Recovery.Kind.All" />
+                            <ComboBoxItem Tag="Wave" AutomationProperties.AutomationId="Recovery.Kind.Wave" />
+                            <ComboBoxItem Tag="Canvas" AutomationProperties.AutomationId="Recovery.Kind.Canvas" />
+                            <ComboBoxItem Tag="Shape" AutomationProperties.AutomationId="Recovery.Kind.Shape" />
                         </ComboBox>
                         <CheckBox x:Name="IncludeAllBox" VerticalAlignment="Bottom"
                                   AutomationProperties.AutomationId="Recovery.IncludeAll"
@@ -75,8 +76,9 @@
                            local:UiText.Resources="Text=Recovery.Ready" />
             </StackPanel>
         </Border>
-        <layout:BrowserWorkspace x:Name="Workspace" Grid.Row="1" HasInspector="False"
-                                 InitialBrowserWidth="480" BrowserMinimumWidth="280" PreviewMinimumWidth="280">
+        <layout:BrowserWorkspace x:Name="Workspace" Grid.Row="1"
+                                 InitialBrowserWidth="400" BrowserMinimumWidth="280" PreviewMinimumWidth="280"
+                                 InitialInspectorWidth="300" InspectorMinimumWidth="240">
             <layout:BrowserWorkspace.BrowserContent>
                 <Grid RowSpacing="8">
                     <Grid.RowDefinitions>
@@ -209,9 +211,11 @@
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <documents:StructuredDetailsView x:Name="DetailsPane"
-                                                     AutomationProperties.AutomationId="Recovery.Details" />
+                    <images:ImagePreviewControl x:Name="ImagePreview"
+                                                AutomationProperties.AutomationId="Recovery.Image" />
                     <StackPanel Grid.Row="1" Spacing="8">
+                        <TextBlock x:Name="PreviewStatus" TextWrapping="Wrap" Visibility="Collapsed"
+                                   AutomationProperties.AutomationId="Recovery.PreviewStatus" />
                         <TextBlock TextWrapping="Wrap" local:UiText.Resources="Text=Recovery.ExportHelp" />
                         <Grid ColumnSpacing="8">
                             <Grid.ColumnDefinitions>
@@ -237,6 +241,10 @@
                     </StackPanel>
                 </Grid>
             </layout:BrowserWorkspace.PreviewContent>
+            <layout:BrowserWorkspace.InspectorContent>
+                <documents:StructuredDetailsView x:Name="DetailsPane" Margin="12"
+                                                 AutomationProperties.AutomationId="Recovery.Details" />
+            </layout:BrowserWorkspace.InspectorContent>
         </layout:BrowserWorkspace>
     </Grid>
 </UserControl>

@@ -89,18 +89,20 @@ public static class CarveCommand
 
         var stopwatch = Stopwatch.StartNew();
         var run = new CarveRun();
+        var destinations = list ? null : CarveExportDestinations.PlanFiles(files, output, cancellationToken);
 
         Span<byte> header = stackalloc byte[8];
-        foreach (var file in files)
+        for (var index = 0; index < files.Length; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            var file = files[index];
             using var source = File.OpenRead(file);
             var read = source.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
             source.Position = 0;
             cancellationToken.ThrowIfCancellationRequested();
             if (OmtFile.IsOmt(header[..read]))
             {
-                CarveFile(file, source, output, list, kind, includeAll, run, cancellationToken);
+                CarveFile(file, source, destinations?[index], list, kind, includeAll, run, cancellationToken);
             }
         }
 
@@ -112,14 +114,14 @@ public static class CarveCommand
     /// <summary>Applies the existing candidate filters and failure counts to one borrowed container.</summary>
     /// <param name="file">The source filename used for reporting and its output subdirectory.</param>
     /// <param name="source">The open container, retained until every item finishes.</param>
-    /// <param name="output">The selected destination root.</param>
+    /// <param name="destination">The captured collision-safe flat destination, or null for list-only reporting.</param>
     /// <param name="list">Whether output is disabled.</param>
     /// <param name="kind">Optional kind filter applied before duplicate and silence counts.</param>
     /// <param name="includeAll">Whether all candidates are reported.</param>
     /// <param name="run">The invocation's existing cumulative results.</param>
     /// <param name="cancellationToken">Cancels recovery and export without converting cancellation into item failure.</param>
     private static void CarveFile(
-        string file, FileStream source, string output, bool list, CarvedKind? kind, bool includeAll,
+        string file, FileStream source, string? destination, bool list, CarvedKind? kind, bool includeAll,
         CarveRun run, CancellationToken cancellationToken)
     {
         CarveContainerResult scanned;
@@ -158,8 +160,7 @@ public static class CarveCommand
             return;
         }
 
-        var destination = Path.Combine(output, Path.GetFileNameWithoutExtension(file));
-        Write(source, assets, destination, run, cancellationToken);
+        Write(source, assets, destination!, run, cancellationToken);
     }
 
     /// <summary>Counts and reports one original finding before its optional publication, retaining the command's ordering.</summary>

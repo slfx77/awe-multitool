@@ -34,6 +34,16 @@ the common GUI/CLI per-container measurement/filter path. CLI `carve` retains it
 names, options, filtering order, counts, flat output convention and failure
 boundaries; the registry adds portable `archive.scan-recovered`.
 
+Directory CLI recovery reserves the flat folder names for its complete captured
+input list before opening containers. The first occurrence keeps its original
+stem; later case-insensitive collisions use `~2`, `~3`, and so on, skipping stems
+owned by other inputs. For example, two nested `bank.omt` files and `bank~2.omt`
+produce `bank`, `bank~3`, and `bank~2`. This repairs silent cross-container
+overwrites while preserving ordinary unique-stem paths and input/report order.
+The CLI and native GUI reuse the same suffix reservation; their flat and relative
+layouts remain distinct. Names belonging to skipped or empty inputs stay reserved.
+Planning creates no output and does not open containers; list-only skips it.
+
 ## Validation
 
 Receipts are in canonical Shared's existing

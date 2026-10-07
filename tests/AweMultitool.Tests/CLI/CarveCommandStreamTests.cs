@@ -130,6 +130,99 @@ public sealed class CarveCommandStreamTests
         Assert.Single(Directory.GetFiles(destination));
     }
 
+    /// <summary>Nested containers cannot overwrite each other's same-offset findings, including portable case-only stem collisions.</summary>
+    /// <param name="caseOnly">Whether the second source stem differs only by letter case.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DirectoryRecoverySeparatesCollidingSourceStems(bool caseOnly)
+    {
+        using var directory = new ModelExportTestDirectory();
+        var input = Path.Combine(directory.Root, "input");
+        var output = Path.Combine(directory.Root, "output");
+        var firstWave = StreamingOmtCarverFixture.Wave([1, 2, 3, 4]);
+        var secondWave = StreamingOmtCarverFixture.Wave([9, 10, 11, 12, 13, 14]);
+        var firstPath = WriteWaveContainer(input, Path.Combine("a", "bank.omt"), firstWave);
+        var secondPath = WriteWaveContainer(input, Path.Combine("b", caseOnly ? "Bank.omt" : "bank.omt"), secondWave);
+        var payloads = new Dictionary<string, byte[]>(StringComparer.Ordinal)
+        {
+            [firstPath] = firstWave,
+            [secondPath] = secondWave
+        };
+        var files = Directory.GetFiles(input, "*.omt", SearchOption.AllDirectories);
+        Assert.Equal(2, files.Length);
+
+        var result = Capture(() => CarveCommand.Execute(input, output, false, CarvedKind.Wave, false,
+            TestContext.Current.CancellationToken));
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Contains("Recovered 2 unique asset(s) — 2 wave", result.Output);
+        var firstDestination = Path.Combine(output, Path.GetFileNameWithoutExtension(files[0]), "wave_00000080.wav");
+        var secondDestination = Path.Combine(output, Path.GetFileNameWithoutExtension(files[1]) + "~2", "wave_00000080.wav");
+        Assert.Equal(payloads[files[0]], File.ReadAllBytes(firstDestination));
+        Assert.Equal(payloads[files[1]], File.ReadAllBytes(secondDestination));
+        Assert.Equal(2, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
+        var firstReport = result.Output.IndexOf($"{payloads[files[0]].Length} bytes, gap", StringComparison.Ordinal);
+        var secondReport = result.Output.IndexOf($"{payloads[files[1]].Length} bytes, gap", StringComparison.Ordinal);
+        Assert.True(firstReport >= 0 && secondReport > firstReport, result.Output);
+        Assert.False(Directory.Exists(Path.Combine(output, "a")));
+        Assert.False(Directory.Exists(Path.Combine(output, "b")));
+    }
+
+    /// <summary>Generated duplicate suffixes reserve every original source stem so an authored bank~2 folder retains its own bytes.</summary>
+    [Fact]
+    public void DirectoryRecoveryReservesOriginalSuffixedStems()
+    {
+        using var directory = new ModelExportTestDirectory();
+        var input = Path.Combine(directory.Root, "input");
+        var output = Path.Combine(directory.Root, "output");
+        var firstWave = StreamingOmtCarverFixture.Wave([1, 2, 3, 4]);
+        var secondWave = StreamingOmtCarverFixture.Wave([5, 6, 7, 8]);
+        var reservedWave = StreamingOmtCarverFixture.Wave([9, 10, 11, 12]);
+        var firstPath = WriteWaveContainer(input, Path.Combine("a", "bank.omt"), firstWave);
+        var secondPath = WriteWaveContainer(input, Path.Combine("b", "bank.omt"), secondWave);
+        var reservedPath = WriteWaveContainer(input, Path.Combine("c", "bank~2.omt"), reservedWave);
+        var payloads = new Dictionary<string, byte[]>(StringComparer.Ordinal)
+        {
+            [firstPath] = firstWave,
+            [secondPath] = secondWave,
+            [reservedPath] = reservedWave
+        };
+        var files = Directory.GetFiles(input, "*.omt", SearchOption.AllDirectories);
+        var colliding = files.Where(path => Path.GetFileNameWithoutExtension(path) == "bank").ToArray();
+        Assert.Equal(2, colliding.Length);
+
+        var result = Capture(() => CarveCommand.Execute(input, output, false, CarvedKind.Wave, false,
+            TestContext.Current.CancellationToken));
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Contains("Recovered 3 unique asset(s) — 3 wave", result.Output);
+        Assert.Equal(payloads[colliding[0]], File.ReadAllBytes(Path.Combine(output, "bank", "wave_00000080.wav")));
+        Assert.Equal(payloads[colliding[1]], File.ReadAllBytes(Path.Combine(output, "bank~3", "wave_00000080.wav")));
+        Assert.Equal(reservedWave, File.ReadAllBytes(Path.Combine(output, "bank~2", "wave_00000080.wav")));
+        Assert.Equal(3, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
+    }
+
+    /// <summary>Listing both colliding original inputs still reports both findings without creating planned output folders.</summary>
+    [Fact]
+    public void DuplicateSourceListingDoesNotCreateOutput()
+    {
+        using var directory = new ModelExportTestDirectory();
+        var input = Path.Combine(directory.Root, "input");
+        var output = Path.Combine(directory.Root, "uncreated-output");
+        WriteWaveContainer(input, Path.Combine("a", "bank.omt"), StreamingOmtCarverFixture.Wave([1, 2, 3, 4]));
+        WriteWaveContainer(input, Path.Combine("b", "bank.omt"), StreamingOmtCarverFixture.Wave([5, 6, 7, 8]));
+
+        var result = Capture(() => CarveCommand.Execute(input, output, true, CarvedKind.Wave, false,
+            TestContext.Current.CancellationToken));
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Contains("Recovered 2 unique asset(s) — 2 wave", result.Output);
+        Assert.False(Directory.Exists(output));
+        Assert.DoesNotContain("Written to", result.Output);
+        Assert.Equal(2, Directory.GetFiles(input, "*.omt", SearchOption.AllDirectories).Length);
+    }
+
     /// <summary>A middle blocked destination is reported in scan order while earlier and later successful payloads remain.</summary>
     [Fact]
     public void IndividualOutputFailureDoesNotDiscardLaterSuccess()
@@ -249,6 +342,19 @@ public sealed class CarveCommandStreamTests
         Directory.CreateDirectory(root);
         var path = Path.Combine(root, "fixture.omt");
         File.WriteAllBytes(path, StreamingOmtCarverFixture.Container(chunks));
+        return path;
+    }
+
+    /// <summary>Writes one distinct same-offset recovered sound under an independently authored relative container name.</summary>
+    /// <param name="root">The fixture-owned recursive input root.</param>
+    /// <param name="relativePath">The nested original filename whose stem participates in output planning.</param>
+    /// <param name="wave">The complete WAVE bytes expected unchanged in the destination.</param>
+    /// <returns>The exact input path, suitable for matching the command's directory enumeration.</returns>
+    private static string WriteWaveContainer(string root, string relativePath, byte[] wave)
+    {
+        var path = Path.Combine(root, relativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, StreamingOmtCarverFixture.Container([(128, wave, false)]));
         return path;
     }
 

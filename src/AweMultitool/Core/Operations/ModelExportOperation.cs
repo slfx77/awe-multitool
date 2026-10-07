@@ -33,8 +33,8 @@ internal sealed class ModelExportOperation : IExecutableOperation<ModelExportReq
             ? request.SourceContext!.Prepare(source, cancellationToken) : request.Prepared;
         if (preparation is { } prepared)
         {
-            // Original imported bytes stay authoritative. Ordinary ASE and composed timelines retain
-            // their existing metadata-aware path until certified-writer presentation parity is established.
+            // Original imported bytes stay authoritative. Ordinary ASE and nonnative timelines retain
+            // their existing metadata-aware path; typed native arithmetic uses the certified writer.
             if (prepared.SourceGlbSha256.IsEmpty && prepared.SharedScene is { } native &&
                 RequiresCertifiedExport(native, cancellationToken))
                 return await ExportNativeAsync(request, prepared, native, cancellationToken).ConfigureAwait(false);
@@ -86,25 +86,24 @@ internal sealed class ModelExportOperation : IExecutableOperation<ModelExportReq
     /// <param name="scene">The exact retained scene; no parser, compatibility projection or source file is reopened.</param>
     /// <param name="cancellationToken">Cancels planning, bounded lowering and staging before publication.</param>
     /// <returns>Committed path/count or a skip, together with the writer's resolved or skipped admission report.</returns>
-    /// <exception cref="NotSupportedException">An independent playback timeline cannot be preserved by the certified writer.</exception>
-    /// <remarks>Lowering runs only inside WriteAsync; no preliminary fidelity resolution duplicates it. Ordinary
-    /// AWE timeline exports keep their existing metadata-aware route. A native timeline is refused explicitly
-    /// instead of dropping simultaneous clip selection, intervals, loops or weights.</remarks>
+    /// <exception cref="NotSupportedException">The certified writer cannot qualify the retained timeline or native arithmetic.</exception>
+    /// <remarks>Lowering runs only inside WriteAsync; no preliminary fidelity resolution duplicates it. The
+    /// exact document-bound timeline is passed to Shared for combined playback qualification and final output
+    /// animation mapping. Unsupported selections remain explicit refusals without dropping timeline policy.</remarks>
     private static async Task<ModelExportResult> ExportNativeAsync(ModelExportRequest request,
         ModelPreviewPreparation prepared, ModelDocument scene, CancellationToken cancellationToken)
     {
         var triangles = SceneValidation.CountSceneTriangles(scene, cancellationToken);
         if (triangles == 0) return new ModelExportResult(null, 0);
-        if (prepared.AnimationTimeline is not null)
-            throw new NotSupportedException("Certified native GLB export cannot yet preserve AWE's simultaneous animation timeline. " +
-                "Its clip selection, intervals, loops and weights were not removed; no output was written.");
-
         var target = GltfExporter.PlanOutputPath(request.OutputDirectory, request.Stem);
         var writer = new ModelGlbWriter();
         var options = new ModelConvertOptions(overwrite: request.Overwrite);
         var environment = await writer.PreflightAsync(options.WriterOptions, cancellationToken).ConfigureAwait(false);
         var plan = writer.Plan(scene, environment, options, cancellationToken);
-        var written = await writer.WriteAsync(new ModelWriteRequest(plan, target), cancellationToken).ConfigureAwait(false);
+        var writeRequest = new ModelWriteRequest(plan, target);
+        var written = prepared.AnimationTimeline is { } timeline
+            ? await writer.WriteAsync(writeRequest, timeline, cancellationToken).ConfigureAwait(false)
+            : await writer.WriteAsync(writeRequest, cancellationToken).ConfigureAwait(false);
         return new ModelExportResult(written.Outcome == ModelItemOutcome.Converted ? written.OutputPath : null, triangles)
         {
             WriteResult = written

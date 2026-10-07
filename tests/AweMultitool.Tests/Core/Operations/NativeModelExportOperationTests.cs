@@ -91,8 +91,8 @@ public sealed class NativeModelExportOperationTests
         Assert.Equal(original, await File.ReadAllBytesAsync(copied.OutputPath!, token));
     }
 
-    /// <summary>A native simultaneous timeline is explicitly refused before changing an existing output.</summary>
-    /// <returns>Completion after the refusal, original output and retained timeline identity are checked.</returns>
+    /// <summary>An explicit empty native timeline survives certified publication and reimport without inventing clips.</summary>
+    /// <returns>Completion after the committed policy, retained source identity and imported rest selection are checked.</returns>
     [Fact]
     public async Task NativeTimelineIsNotSilentlyRemoved()
     {
@@ -105,12 +105,21 @@ public sealed class NativeModelExportOperationTests
         var timeline = new SceneAnimationTimeline(NativeScene(true), [], token);
         var prepared = ModelPreviewPreparation.FromTimeline(timeline, 1, token);
 
-        var error = await Assert.ThrowsAsync<NotSupportedException>(() => AweOperations.ExportModelAsync(
-            new ModelExportRequest(prepared, directory.Root, "native"), token));
+        var result = await AweOperations.ExportModelAsync(
+            new ModelExportRequest(prepared, directory.Root, "native"), token);
 
-        Assert.Contains("timeline", error.Message, StringComparison.Ordinal);
+        Assert.Equal(path, result.OutputPath);
+        Assert.Equal(ModelItemOutcome.Converted, Assert.IsType<ModelWriteResult>(result.WriteResult).Outcome);
         Assert.Same(timeline, prepared.AnimationTimeline);
-        Assert.Equal(original, await File.ReadAllBytesAsync(path, token));
+        var bytes = await File.ReadAllBytesAsync(path, token);
+        var graph = ModelRoot.ParseGLB(bytes);
+        Assert.Empty(graph.LogicalAnimations);
+        Assert.NotNull(graph.Extras?["multitoolAnimationTimeline"]);
+        var imported = ModelPreviewPreparation.FromGlb(bytes, "native", "fixture:native.glb", token);
+        var restored = Assert.IsType<SceneAnimationTimeline>(imported.AnimationTimeline);
+        Assert.Same(imported.SharedScene, restored.Document);
+        Assert.Empty(restored.Clips);
+        Assert.Empty(restored.Document.Animations);
         Assert.Single(Directory.GetFiles(directory.Root));
     }
 

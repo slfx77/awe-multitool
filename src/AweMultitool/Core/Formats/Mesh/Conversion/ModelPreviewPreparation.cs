@@ -100,9 +100,10 @@ internal sealed class ModelPreviewPreparation
     /// <param name="timeline">The source-independent, bounded selections over the exact prepared scene.</param>
     /// <param name="frames">The existing selected animation's frame count.</param>
     /// <param name="cancellationToken">Cancels validation, triangle counting and publication.</param>
-    /// <returns>A preparation whose GLB retains the policy as AWE metadata beside the Shared animation channels.</returns>
-    /// <remarks>Ordinary glTF viewers need not apply simultaneous loops. This stores the existing policy without
-    /// baking a new animation clock or changing native playback; browser and file output reuse one encoding.</remarks>
+    /// <returns>A preparation retaining the exact policy for playback and deferred export qualification.</returns>
+    /// <remarks>Ordinary glTF viewers need not apply simultaneous loops. Native file export uses Shared's
+    /// source-bound timeline qualification; ordinary compatibility output keeps the legacy AWE metadata.
+    /// Neither route introduces a separate animation clock or changes the retained native playback policy.</remarks>
     internal static ModelPreviewPreparation FromTimeline(SceneAnimationTimeline timeline, int frames,
         CancellationToken cancellationToken)
     {

@@ -5,10 +5,12 @@ using Slfx77.Multitool.Media.Models.Import;
 
 namespace AweMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Restores an explicit AWE presentation timeline without guessing identities from clip names.</summary>
-/// <remarks>Recognizes direct prepared-scene extras and the Shared importer's exact glTF/extras envelope.
-/// No recursive metadata search is performed. Canonical Shared sidecars restore original source clip order;
-/// legacy-only matrix or synthesized flipbook clips cannot establish that source-index correspondence.</remarks>
+/// <summary>Restores an explicit Shared or legacy AWE presentation timeline without guessing identities from clip names.</summary>
+/// <remarks>The Shared reader restores certified output animation identities from its exact imported
+/// glTF/extras envelope and rejects competing legacy declarations. The legacy AWE policy retains its
+/// original source-index mapping in direct prepared-scene extras or that import envelope. No recursive
+/// metadata search is performed. Canonical Shared sidecars restore legacy source clip order; legacy-only
+/// matrix or synthesized flipbook clips cannot establish that source-index correspondence.</remarks>
 internal static class AweGlbTimelineReader
 {
     private const string Key = "aweAnimationTimeline";
@@ -18,15 +20,16 @@ internal static class AweGlbTimelineReader
     private static readonly string[] CanonicalSidecars = ["multitoolMatrixAnimations", "multitoolPresentationAnimations", "multitoolTransformBases"];
 
     /// <summary>Reads bounded ordered selections over the exact imported or prepared scene.</summary>
-    /// <param name="scene">The owned scene with source-ordered clips and retained original root metadata.</param>
-    /// <param name="cancellationToken">Cancels metadata parsing, selected rows and source-index verification.</param>
+    /// <param name="scene">The owned scene with imported clips and retained original root metadata.</param>
+    /// <param name="cancellationToken">Cancels metadata parsing, selected rows and clip-index verification.</param>
     /// <returns>The declared timeline, including an explicitly empty selection, or null when no policy exists.</returns>
     /// <exception cref="ArgumentNullException">The scene is null.</exception>
     /// <exception cref="InvalidDataException">A declaration is malformed, duplicated, ambiguous or contradicts clip identities.</exception>
     /// <exception cref="NotSupportedException">The revision is unknown or retained metadata exceeds the bounded Shared JSON expansion allowance.</exception>
     /// <exception cref="OperationCanceledException">Reading is canceled; no partial policy is returned.</exception>
-    /// <remarks>Selected storage is bounded by SceneAnimationTimeline.MaximumClips. Verification scans source
-    /// clips and canonical sidecars without allocating a mapping proportional to all source animations.</remarks>
+    /// <remarks>Selected storage is bounded by SceneAnimationTimeline.MaximumClips. Shared declarations use
+    /// the Shared reader's output mapping. Legacy verification scans source clips and canonical sidecars
+    /// without allocating a mapping proportional to all source animations.</remarks>
     internal static SceneAnimationTimeline? Read(ModelDocument scene, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scene);
@@ -36,6 +39,8 @@ internal static class AweGlbTimelineReader
         if (text.Length > MaximumMetadataCharacters)
             throw new NotSupportedException("AWE timeline metadata exceeds the bounded Shared GLB JSON expansion allowance.");
         cancellationToken.ThrowIfCancellationRequested();
+        var shared = SceneGlbTimelineReader.Read(scene, cancellationToken);
+        if (shared is not null) return shared;
         try
         {
             using var parsed = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = 65 });

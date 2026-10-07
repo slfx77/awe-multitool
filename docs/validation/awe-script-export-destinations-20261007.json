@@ -1,0 +1,200 @@
+{
+  "schema": "awe-script-export-destinations-v1",
+  "recordedUtc": "2026-10-07T17:47:12.4197932Z",
+  "commit": "d708a226a085950dde763a68495817df2b70dbb4",
+  "sourceAtBuild": "c631dc0d912d3143cd984c1153c27c7563d68c1f",
+  "workingShared": "9bfc195d38c50d34e7620caeabaa92b2c76be4f2",
+  "recordedShared": "703e34e6089a500eb846f3cd637383177f502b30",
+  "sourceCorrespondence": "Committed source matches the final portable test hashes; Windows compilation and actual portable CLI follow without source changes.",
+  "sources": [
+    {
+      "path": "src/AweMultitool/App/Tabs/ScriptsTab.Export.cs",
+      "sha256": "BEA83CB699FF9E2C96EDA88575734644A7EAAFEEA527EBB1B5CE28BE2995EC5F"
+    },
+    {
+      "path": "src/AweMultitool/CLI/ScriptCommand.cs",
+      "sha256": "B1DD20B07676906D1D4E7093E4DE8B38E71EBA7640E7D52627F83BB6CC0375C9"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/ScriptExportDestinations.cs",
+      "sha256": "C0CD54219E4CA9EF83D8840237592F6C7EED9440C520F0CC84C79E7242B8414B"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/ScriptExportOperation.cs",
+      "sha256": "DBA61E8D80A002F738DA931F2BE89CB26CE5D7C36024190CFDB04F86440BCAEF"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/ScriptExportRequest.cs",
+      "sha256": "16160E93D91E646E458446055300267C1AB3396E474F9675FE301B15D52EFA45"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/ScriptExportDestinationTests.cs",
+      "sha256": "79C33DE1624572BAC585ED6BD7F33A3FB354CD28CCF22937BE9D01930E97D926"
+    }
+  ],
+  "behavior": "GUI and CLI reserve complete script batch destinations with the existing ArchiveExportPaths allocator. Unique legacy paths and overwrite policy remain; colliding source occurrences receive existing .entry suffixes. Original names, output directories and exact merged TSV destinations are reserved before publication. Requests retain source identities and borrowed parsed payloads. GUI planning runs off its UI thread and rechecks the captured source.",
+  "compatibilityRepair": "Previous same-stem table/GAM outputs could replace earlier batch output. Colliding output filenames deliberately change to preserve each source. No CLI options, exit codes, serialized fields, noncolliding names or TSV row conventions change.",
+  "tests": {
+    "payload": [
+      {
+        "file": "AweMultitool.Tests.dll",
+        "sha256": "41A8A670BA42DCA2EE2AA96D5F9CD477F774D7CE59FD1E949590A58D3EC3DCB4"
+      },
+      {
+        "file": "AweMultitool.dll",
+        "sha256": "01FA1949958037DFFE92D86D5E3F134FAED19F20A511EE929358AC7EB90C9AF6"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "sha256": "C6F2ECB10469AD0A8A0F7F75DE48081473A678BCBCA9AAD48D820A1018F1930A"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "sha256": "79DEDB2747E359FA81CB442DE81CB8C1D339C2867C5C8E12E909B79995251F84"
+      }
+    ],
+    "total": 41,
+    "skipped": 0,
+    "failed": 0,
+    "filters": [
+      "*ScriptExportDestinationTests",
+      "*ScriptExportOperationTests",
+      "*Gen4ScriptExportOperationTests",
+      "*ScriptExportPublicationTests",
+      "*ScriptTsvStreamingTests",
+      "*ScriptTableTsvOperationTests"
+    ]
+  },
+  "builds": {
+    "portable": {
+      "errors": 0,
+      "warnings": 0,
+      "analyzerProfile": "Full",
+      "seconds": 103.66,
+      "configuration": "Release"
+    },
+    "windows": {
+      "configuration": "Release",
+      "analyzerProfile": "Full",
+      "platform": "x64",
+      "warnings": 0,
+      "seconds": 111.45,
+      "errors": 0
+    }
+  },
+  "cli": {
+    "payload": [
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0\\AweMultitool.deps.json",
+        "bytes": 9521,
+        "sha256": "42C71C2063C572C4EE74594C383DD1FA0FCB0DF76F85D80A88B9A9A1CBBDF13F"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0\\AweMultitool.dll",
+        "bytes": 2299904,
+        "sha256": "01FA1949958037DFFE92D86D5E3F134FAED19F20A511EE929358AC7EB90C9AF6"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0\\AweMultitool.runtimeconfig.json",
+        "bytes": 1737,
+        "sha256": "82FCEDCE639B9B526038E19603E50138249920C3A01116878CF58D7073B7A248"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+        "bytes": 2448896,
+        "sha256": "C6F2ECB10469AD0A8A0F7F75DE48081473A678BCBCA9AAD48D820A1018F1930A"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Blender.dll",
+        "bytes": 1568256,
+        "sha256": "0AAB5229116DE205156658EF9FEEC04AFE3AD1B43C669CAF8BB5432BF1498BFA"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+        "bytes": 1458176,
+        "sha256": "79DEDB2747E359FA81CB442DE81CB8C1D339C2867C5C8E12E909B79995251F84"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+        "bytes": 105984,
+        "sha256": "07E112D1591D695CC556E9A13198702ED319EBB46563685CCB07A50339E35446"
+      }
+    ],
+    "sources": [
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\script-export-collisions-20261007\\fixture\\scene.entry-00000002.sb3",
+        "bytes": 30,
+        "sha256": "9AC475E942D3E9E5713DA2749159DBA5556818FB2F35AF00D554CC71BDAB5459"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\script-export-collisions-20261007\\fixture\\scene.sb2",
+        "bytes": 26,
+        "sha256": "8F90C9C6C31B5671E45FB7A89E4CFB9077BCA78493817057F206ABFC634C6A0D"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\script-export-collisions-20261007\\fixture\\scene.sbt",
+        "bytes": 27,
+        "sha256": "99C3BB62DC814D580C69F4A2E7DE5B6F483BE45F64E40A8C1E4DEADD36ED5222"
+      }
+    ],
+    "command": [
+      "dotnet",
+      "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0\\AweMultitool.dll",
+      "script",
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\script-export-collisions-20261007\\fixture",
+      "--output",
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\script-export-collisions-20261007\\check1\\text",
+      "--json",
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\script-export-collisions-20261007\\check1\\json"
+    ],
+    "exitCode": 0,
+    "outputs": [
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\script-export-collisions-20261007\\check1\\text\\scene.entry-00000002.txt",
+        "bytes": 26,
+        "sha256": "4A730DF8874F17E89ACAA64264EB4786BE92771A29B509C90038B6B0F3D1B9F2"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\script-export-collisions-20261007\\check1\\json\\scene.entry-00000002.json",
+        "bytes": 246,
+        "sha256": "8B6554BB2BF565151629B1F763C15BDC511398EDEB281451D508D8CC3C63443E"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\script-export-collisions-20261007\\check1\\text\\scene.entry-00000002-1.txt",
+        "bytes": 22,
+        "sha256": "85F60B56A72D9F1FC7DE7ACED3D8D74F9B1E69E4AE4D5581A3973B2B1D173FE7"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\script-export-collisions-20261007\\check1\\json\\scene.entry-00000003.json",
+        "bytes": 223,
+        "sha256": "F1CB3641096B364A4C3639FC7AB43609CF70AEB1B73F87338EF9E03074BE7DEA"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\script-export-collisions-20261007\\check1\\text\\scene.entry-00000004.txt",
+        "bytes": 23,
+        "sha256": "E60F059AC1C9B73E54771B42E25844ED903BD6FAD2A6C93A4FBA7059D897CE5D"
+      },
+      {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\script-export-collisions-20261007\\check1\\json\\scene.entry-00000005.json",
+        "bytes": 225,
+        "sha256": "59C665EE98F4A2A6953571736383CF21D6C472741D07890E7E17372356B0124F"
+      }
+    ],
+    "checks": [
+      "exit-zero-and-three-table-census",
+      "same-stem-text-and-json-survive",
+      "authored-ordinal-name-reserved",
+      "exact-source-identities-and-content",
+      "source-and-payload-hashes-unchanged"
+    ],
+    "passed": true
+  },
+  "initialAttempt": "tests1 was rejected before execution because its class filter had an internal wildcard. tests2 uses explicit class suffixes; unchanged payload, no application fix or rebuild.",
+  "artifacts": "Multitool.Shared/TestOutput/script-export-collisions-20261007",
+  "limits": [
+    "Synthetic tables and targeted existing regressions; no new retail corpus acceptance.",
+    "GUI export call site compiled and its common captured-input jobs tested; no new picker or GUI interaction run.",
+    "Native timeline export still requires source-carrier reconstruction and combined-playback fidelity; no timeline writer change or proof retry.",
+    "No Shared runtime/pin adoption, public push, release or backup generation."
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "component": "Loose image thumbnail streamed cache snapshots",
+  "date": "2026-10-07",
+  "scope": "Focused portable producer validation; no general M3, native GUI or release acceptance.",
+  "source": {
+    "baseCommit": "71c089c8c45400ae9281b9f42d7d10e9b3952db2",
+    "testedWorkingShared": "e569d5fff148ce2217cf82ddee9f8a1249bd9d2a",
+    "acceptedSharedGitlink": "703e34e6089a500eb846f3cd637383177f502b30",
+    "gitlinkChangedByComponent": false,
+    "files": [
+      {
+        "path": "src/AweMultitool/Core/Browsing/LooseImageThumbnailProducer.cs",
+        "sha256": "AF0F40F328937A3C6EFC70C6FF5DA344208CACBBC654A7A56A64B90CFD110978"
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Browsing/LooseImageThumbnailProducerTests.cs",
+        "sha256": "AA1C224B5D3914D41B0BA9E3639737407C9498AF56D88F86630EAAE52A30A385"
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Browsing/LooseImageThumbnailStreamingTests.cs",
+        "sha256": "A9C2EBDB063522D6CB9413346B551E65C374FE6431DCF12C2A37342E64D10299"
+      }
+    ]
+  },
+  "change": {
+    "implementation": "Existing Shared SeekableInputSnapshot replaces the encoded byte array. Copying and SHA-256 share one bounded pass; dimension admission, cache identity and decoding use its same read-only snapshot.",
+    "recipe": "awt-loose-image-first-frame-canvas-fit-v2",
+    "maximumCachedPayloadBytes": 16777216,
+    "snapshotCopyBufferBytes": 65536,
+    "preserved": "Original key field encoding/raw digest, source occurrence identity, first-frame pixels, source/output dimensions, cache-disabled path and oversized encoded-file streaming bypass.",
+    "ownership": "Original input closes before decoding. The snapshot using scope retires before returning a hit or generated pixels, and on failure/cancellation; Shared owns delete-on-close temporary storage."
+  },
+  "build": {
+    "profile": "Full",
+    "configuration": "Release",
+    "target": "tests/AweMultitool.Tests/AweMultitool.Tests.csproj; net10.0",
+    "success": true,
+    "warnings": 0,
+    "errors": 0,
+    "elapsedSeconds": 110.68,
+    "log": "TestOutput/native-export-integration-20261005/thumbnail-streaming-build1.log",
+    "sha256": "F6BC18BFAB3EE2ADAF8328ECCC5E8656E7C57C837E4620FC22B5B03B81C950D6"
+  },
+  "tests": {
+    "passed": 35,
+    "failed": 0,
+    "skipped": 0,
+    "runnerSeconds": 6.163,
+    "junitSeconds": 4.563,
+    "filters": [
+      "*LooseImageThumbnailProducerTests",
+      "*LooseImageThumbnailAdmissionTests",
+      "*LooseImageThumbnailStreamingTests"
+    ],
+    "evidence": [
+      {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-seek-hint-20261007/thumbnail-tests1/run.json",
+        "sha256": "9968BF1B4D5760BBB6466B6B112D21CF500DB26306AE57FB980C2192A855CAF0"
+      },
+      {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-seek-hint-20261007/thumbnail-tests1/tests.xml",
+        "sha256": "FAEAC1EB68F53939F029C26A628008791EA115813E1102C28024F6380165C2FE"
+      },
+      {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-seek-hint-20261007/thumbnail-tests1/tests.log",
+        "sha256": "73FD5D022AC18E4AFB4AB4123A872A82A1469D64889F3A676CE93EA99503339E"
+      }
+    ],
+    "covered": [
+      "PNG/BMP/DDS/GIF fitted pixel parity, malformed later-frame isolation, dimension/output bounds and oversized encoded bypass.",
+      "Cache reopen, legacy pre-change wire-key hit, identity changes, same-size/timestamp replacement, missing/foreign input rejection, cache clearing and optional storage failure.",
+      "Exact original bytes still decoded after the pathname is replaced during the miss callback.",
+      "Precanceled and post-decode cancellation prevent publication; success, deliberate decode failure and cancellation retire the borrowed snapshot stream; original source permits exclusive reopen.",
+      "Eight-MiB padded BMP miss/hit retain pixels under a one-MiB managed-allocation assertion; the hit decoder is forbidden."
+    ]
+  },
+  "allocation": {
+    "fixture": "Tiny real BMP extended to 8 MiB with unused trailing bytes; no corpus payload.",
+    "encodedBytes": 8388608,
+    "missAllocatedBytes": 116872,
+    "hitAllocatedBytes": 94976,
+    "method": "GC.GetAllocatedBytesForCurrentThread around Produce, after a small-image warmup; output logging occurs afterward.",
+    "interpretation": "Per-request managed allocation observations, not peak resident/private memory or a throughput benchmark."
+  },
+  "payload": {
+    "directory": "tests/AweMultitool.Tests/bin/Release/net10.0",
+    "files": [
+      {
+        "file": "AweMultitool.dll",
+        "sha256": "83F0C363725BBA09054E878EF78D41871E3A3A5BC0562EAD72CFDACBF1376F3D"
+      },
+      {
+        "file": "AweMultitool.Tests.dll",
+        "sha256": "8E8184EC53C5D11CDFC3F34D757B7583DCAFBFF2C4A2C937704C120A6C515B12"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "sha256": "562DBC458FC59FD59DA7BDA7F1B79CD1CE51187E7E2D22EB3459280C0E3572D4"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "sha256": "403D27C47BD5D802ED5DD929639CEE0DEFCC8C1C73273C7FFB1A7F211423B468"
+      }
+    ]
+  },
+  "review": {
+    "sourceAndPayloadHashesRechecked": true,
+    "diffCheck": "passed",
+    "sourceChangesAfterTest": false
+  },
+  "limitations": [
+    "Bounded temporary-file reads/writes replace the encoded managed allocation, including on cache hits; no speedup or throughput claim.",
+    "No new native GUI run, corpus/general codec coverage, temporary-disk exhaustion injection or cancellation-during-copy test in this component."
+  ]
+}

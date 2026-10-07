@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
@@ -11,7 +10,9 @@ namespace AweMultitool.Core.Browsing;
 
 /// <summary>Reuses persistent artwork with bounded first-frame decoding and shared pixel-art fitting.</summary>
 /// <remarks>The existing gallery worker owns scheduling and cancellation; the application owns the optional
-/// cache. Eligible files are copied once into a bounded snapshot used for both content identity and decoding.
+/// cache. Eligible files are copied and hashed once through Shared's bounded file-backed snapshot, used for
+/// both content identity and decoding. Temporary-file I/O replaces the encoded-payload managed allocation;
+/// the snapshot is retired before returning pixels, including on cache hits, failures and cancellation.
 /// Larger files stream through the same bounded decoder without a persistent payload snapshot.
 /// Palettes and transparency are embedded; this recipe has no companion files.</remarks>
 public sealed class LooseImageThumbnailProducer
@@ -27,22 +28,22 @@ public sealed class LooseImageThumbnailProducer
     private readonly LooseTextureSource _source;
     private readonly ApplicationThumbnailCache? _cache;
     private readonly string _recipe;
-    private readonly Func<byte[], string, CancellationToken, DecodedImage> _decode;
+    private readonly Func<Stream, string, CancellationToken, DecodedImage> _decode;
 
     /// <summary>Borrows the stateless loose decoder and window cache without opening files or storage.</summary>
     /// <param name="source">The existing loose-image source, which remains available after this producer is discarded.</param>
     /// <param name="cache">The application's common storage owner, or null for the existing uncached path.</param>
     public LooseImageThumbnailProducer(LooseTextureSource source, ApplicationThumbnailCache? cache)
-        : this(source, cache, RecipeVersion, DecodeOwned) { }
+        : this(source, cache, RecipeVersion, TextureThumbnailDecoder.Decode) { }
 
     /// <summary>Retains a versioned decoder boundary for verifying cache hits and same-read ownership.</summary>
     /// <param name="source">The borrowed loose-image source.</param>
     /// <param name="cache">Optional application-owned storage.</param>
     /// <param name="recipe">The complete decoder and fitting recipe identity.</param>
-    /// <param name="decode">Decodes the privately owned bytes used to construct persistent identity.</param>
+    /// <param name="decode">Borrows the read-only snapshot at zero; never disposes or retains it.</param>
     internal LooseImageThumbnailProducer(LooseTextureSource source, ApplicationThumbnailCache? cache,
-        string recipe, Func<byte[], string, CanvasImage> decode)
-        : this(source, cache, recipe, (bytes, name, _) => TextureThumbnailDecoder.FromCanvas(decode(bytes, name)))
+        string recipe, Func<Stream, string, CanvasImage> decode)
+        : this(source, cache, recipe, (input, name, _) => TextureThumbnailDecoder.FromCanvas(decode(input, name)))
     {
         ArgumentNullException.ThrowIfNull(decode);
     }
@@ -51,9 +52,9 @@ public sealed class LooseImageThumbnailProducer
     /// <param name="source">The borrowed source used to validate loose references.</param>
     /// <param name="cache">Optional application-owned persistent storage.</param>
     /// <param name="recipe">The complete decoding and fitting identity.</param>
-    /// <param name="decode">Decodes the same bytes used for cache identity.</param>
+    /// <param name="decode">Borrows the immutable stream containing exactly the bytes used for cache identity.</param>
     private LooseImageThumbnailProducer(LooseTextureSource source, ApplicationThumbnailCache? cache,
-        string recipe, Func<byte[], string, CancellationToken, DecodedImage> decode)
+        string recipe, Func<Stream, string, CancellationToken, DecodedImage> decode)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentException.ThrowIfNullOrWhiteSpace(recipe);
@@ -87,13 +88,12 @@ public sealed class LooseImageThumbnailProducer
         if (_cache is null)
             return FitUncached(reference, cellPixels, cancellationToken);
 
-        var payload = ReadOwned(reference.SourcePath, cancellationToken);
+        using var payload = ReadOwned(reference.SourcePath, cancellationToken);
         if (payload is null) return FitUncached(reference, cellPixels, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        using (var admission = new BorrowedMemoryReadStream(payload))
-            if (!TextureThumbnailDecoder.Fits(admission, reference.Name, cancellationToken))
-                throw new NotSupportedException("The image exceeds the thumbnail source dimensions.");
-        var key = CreateKey(reference, cellPixels, payload);
+        if (!TextureThumbnailDecoder.Fits(payload.Stream, reference.Name, cancellationToken))
+            throw new NotSupportedException("The image exceeds the thumbnail source dimensions.");
+        var key = CreateKey(reference, cellPixels, Convert.FromHexString(payload.Sha256));
         var cache = key is null ? null : _cache.TryOpen(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         if (key is not null && cache?.TryRead(key, cancellationToken) is { } hit)
@@ -101,7 +101,8 @@ public sealed class LooseImageThumbnailProducer
             cancellationToken.ThrowIfCancellationRequested();
             return hit;
         }
-        var image = _decode(payload, Path.GetFileName(reference.SourcePath), cancellationToken);
+        payload.Stream.Position = 0;
+        var image = _decode(payload.Stream, Path.GetFileName(reference.SourcePath), cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         var fitted = ImageThumbnailFitter.Fit(image, cellPixels, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
@@ -110,47 +111,46 @@ public sealed class LooseImageThumbnailProducer
         return fitted;
     }
 
-    /// <summary>Decodes the exact privately owned cache snapshot using the shared bounded first-frame policy.</summary>
-    /// <param name="payload">The current bytes used for persistent identity.</param>
-    /// <param name="name">The diagnostic source label.</param>
-    /// <param name="token">Cancels metadata and pixel decoding.</param>
-    /// <returns>Independently owned RGBA pixels.</returns>
-    private static DecodedImage DecodeOwned(byte[] payload, string name, CancellationToken token)
-    {
-        using var input = new BorrowedMemoryReadStream(payload);
-        return TextureThumbnailDecoder.Decode(input, name, token);
-    }
-
-    /// <summary>Reads one bounded file snapshot, closing its handle before decoding or cache access.</summary>
+    /// <summary>Captures and hashes one bounded file through Shared, closing the original before decoding or cache access.</summary>
     /// <param name="path">The current loose-image path, opened once for this candidate snapshot.</param>
     /// <param name="cancellationToken">Cancels between bounded reads and before returning owned bytes.</param>
-    /// <returns>The exact current bytes, or null when the file exceeds persistence eligibility.</returns>
+    /// <returns>The owner of the exact current bytes, or null when the file exceeds persistence eligibility.</returns>
     /// <exception cref="IOException">The file changes length or cannot be read completely.</exception>
-    private static byte[]? ReadOwned(string path, CancellationToken cancellationToken)
+    private static SeekableInputSnapshot? ReadOwned(string path, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var stream = File.OpenRead(path);
-        if (stream.Length > MaximumCachedPayloadBytes) return null;
-        var payload = new byte[checked((int)stream.Length)];
-        for (var offset = 0; offset < payload.Length;)
+        var length = stream.Length;
+        if (length > MaximumCachedPayloadBytes) return null;
+        SeekableInputSnapshot snapshot;
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var count = Math.Min(64 * 1024, payload.Length - offset);
-            stream.ReadExactly(payload.AsSpan(offset, count));
-            offset += count;
+            snapshot = SeekableInputSnapshot.Create(stream, length, cancellationToken);
         }
-        if (stream.ReadByte() != -1)
-            throw new IOException("The loose image grew while its thumbnail input was being read.");
-        cancellationToken.ThrowIfCancellationRequested();
-        return payload;
+        catch (NotSupportedException error)
+        {
+            throw new IOException("The loose image grew while its thumbnail input was being read.", error);
+        }
+        try
+        {
+            if (snapshot.Length != length)
+                throw new EndOfStreamException("The loose image ended while its thumbnail input was being read.");
+            cancellationToken.ThrowIfCancellationRequested();
+            return snapshot;
+        }
+        catch
+        {
+            snapshot.Dispose();
+            throw;
+        }
     }
 
     /// <summary>Includes unambiguous occurrence fields, recipe, requested size and actual decoded-content identity.</summary>
     /// <param name="reference">The loose occurrence; display localization and browser generations are excluded.</param>
     /// <param name="cellPixels">The requested device-pixel edge.</param>
-    /// <param name="payload">The owned bytes passed unchanged to the decoder.</param>
+    /// <param name="contentHash">The raw SHA-256 digest of the exact immutable bytes passed to the decoder.</param>
     /// <returns>A bounded key, or null when text identity cannot be safely represented.</returns>
-    private ThumbnailCacheKey? CreateKey(CanvasRef reference, int cellPixels, ReadOnlySpan<byte> payload)
+    private ThumbnailCacheKey? CreateKey(CanvasRef reference, int cellPixels, ReadOnlySpan<byte> contentHash)
     {
         string[] fields;
         try
@@ -176,7 +176,7 @@ public sealed class LooseImageThumbnailProducer
                 writer.Write(reference.Offset);
                 writer.Write(reference.Length);
                 writer.Write(cellPixels);
-                writer.Write(SHA256.HashData(payload));
+                writer.Write(contentHash);
             }
             return new ThumbnailCacheKey(bytes.GetBuffer().AsSpan(0, (int)bytes.Length));
         }

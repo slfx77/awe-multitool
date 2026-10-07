@@ -71,11 +71,14 @@ public sealed class LooseImageThumbnailProducerTests
         using var fixture = new LooseImageThumbnailFixture(payload);
         var cache = new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory);
         var producer = new LooseImageThumbnailProducer(LooseTextureSource.Instance, cache,
-            LooseImageThumbnailProducer.RecipeVersion, (bytes, name) =>
+            LooseImageThumbnailProducer.RecipeVersion, (input, name) =>
             {
                 File.WriteAllBytes(fixture.SourcePath, CabinetThumbnailImages.Bmp(64));
+                var bytes = new byte[payload.Length];
+                input.ReadExactly(bytes);
                 Assert.Equal(payload, bytes);
-                return LooseImageFile.Decode(bytes, name);
+                input.Position = 0;
+                return LooseImageFile.DecodeStream(input, name, TestContext.Current.CancellationToken);
             });
         var first = producer.Produce(fixture.Reference, 2, TestContext.Current.CancellationToken);
         var current = new LooseImageThumbnailProducer(LooseTextureSource.Instance, cache)
@@ -112,7 +115,7 @@ public sealed class LooseImageThumbnailProducerTests
         var recipe = LooseImageThumbnailProducer.RecipeVersion + (field == "recipe" ? "-next" : string.Empty);
         var decodes = 0;
         var producer = new LooseImageThumbnailProducer(LooseTextureSource.Instance, cache, recipe,
-            (bytes, name) => { decodes++; return LooseImageFile.Decode(bytes, name); });
+            (input, name) => { decodes++; return LooseImageFile.DecodeStream(input, name, token); });
         producer.Produce(reference, field == "size" ? 4 : 2, token);
 
         Assert.Equal(1, decodes);
@@ -130,9 +133,9 @@ public sealed class LooseImageThumbnailProducerTests
         Assert.False(Directory.Exists(fixture.CacheDirectory));
         using var cancellation = new CancellationTokenSource();
         var interrupted = new LooseImageThumbnailProducer(LooseTextureSource.Instance, cache,
-            LooseImageThumbnailProducer.RecipeVersion, (bytes, name) =>
+            LooseImageThumbnailProducer.RecipeVersion, (input, name) =>
             {
-                var result = LooseImageFile.Decode(bytes, name);
+                var result = LooseImageFile.DecodeStream(input, name, cancellation.Token);
                 cancellation.Cancel();
                 return result;
             });
@@ -154,7 +157,7 @@ public sealed class LooseImageThumbnailProducerTests
         Assert.True(cache.Clear(token));
         var decodes = 0;
         var next = new LooseImageThumbnailProducer(LooseTextureSource.Instance, cache,
-            LooseImageThumbnailProducer.RecipeVersion, (bytes, name) => { decodes++; return LooseImageFile.Decode(bytes, name); });
+            LooseImageThumbnailProducer.RecipeVersion, (input, name) => { decodes++; return LooseImageFile.DecodeStream(input, name, token); });
         var regenerated = next.Produce(fixture.Reference, 2, token);
 
         Assert.Equal(1, decodes);

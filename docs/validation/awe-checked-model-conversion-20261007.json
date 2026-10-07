@@ -1,0 +1,208 @@
+{
+  "date": "2026-10-07",
+  "applicationCommit": "339ea0f1c28ad19e7189f89fa97828120190e863",
+  "sharedCommit": "f5432ca84368faa72191f1800dac18be85e59491",
+  "sourceHashes": [
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.Checks.cs",
+      "sha256": "1241bf98cba3f44b5d3adabcfac0bb9106bb768753ab7540d6bb756e615e1ebf"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml",
+      "sha256": "e92b0402fafca4d1e532c224cf48390c4af61d86e768e1253bfebf005569095b"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "sha256": "1419fac52718364811c719a7b2ee3c82b5656f7c96ab794b800e8971f0a29e7c"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Ase/AseDirectoryCatalog.cs",
+      "sha256": "49c0b396beb7f18a960b37ce77e98796f60f96653aa91492020d4f49899fcde3"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/CheckedModelConversion.cs",
+      "sha256": "8359d40dd9852332fe0d6a3ed6faeaf89e2e463285e09654982f4e0815d4b08d"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/CheckedModelConversionSource.cs",
+      "sha256": "d253d09d3d5dbd4fe3d47b2ad23bca9a1b19fbb03f7fc2fc3a6a366e75ec05c1"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/ModelWorkflow.cs",
+      "sha256": "5154ad588c646f905c6e4cb6583ade4033b8a74d2058ca901ef35eabc327c13c"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/ModelExportInputOwner.cs",
+      "sha256": "b486dd47151fb0232b6f8c21b3a7b5a76cb620a8383ba3a6d66df80a43671033"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/ModelExportJobOperation.cs",
+      "sha256": "5645c7f2cb5b7aa72f5d3dddf061c8ee88ab566fdc41d723cc00fa8cba0a9ac1"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/ModelExportJobRequest.cs",
+      "sha256": "f65b9aa62bf61925bc25b4f07ef2a16df9081bd88df9072eacd7d4754fcc8e1e"
+    },
+    {
+      "path": "src/AweMultitool/Resources/en-US.json",
+      "sha256": "ba5575b1c292a90ecf28149dc955f22fbe0c1987ea8a7e5732721de1022497b4"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/AseDirectoryCatalogTests.cs",
+      "sha256": "885b300f0dc4d87e9170836233f9a92cb46d89438de106a272f0659ccf869b0b"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/CheckedModelConversionTests.cs",
+      "sha256": "91dcdd60d1fa3e34099fdec7ca9925f218ad7987cb8d7df615f1f63009f11fa1"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/ModelExportInputOwnerTests.cs",
+      "sha256": "b999341415b317165d2ace78191c0ff7b35bf005cb04a5c4eaf5e6e7725ee412"
+    }
+  ],
+  "payloads": {
+    "windows": "620505f84939afa5472cc5750980d0b536942f44bd4320e1451b2ab1335e8469",
+    "portable": "bddc17c6be13ca6d0147939861afdfbda9253e6001ba99a54d6b7758f34e43da"
+  },
+  "builds": {
+    "awePortableFinalFullIncremental": {
+      "log": "awe-portable3.log",
+      "errors": 0,
+      "warnings": 0
+    },
+    "aweWindowsFinalFullIncremental": {
+      "log": "awe-windows2.log",
+      "errors": 0,
+      "warnings": 0
+    },
+    "sharedCoreFull": {
+      "warnings": 749,
+      "errors": 0
+    }
+  },
+  "tests": {
+    "awePassed": 55,
+    "skipped": 0,
+    "failed": 0,
+    "sharedPassed": 83
+  },
+  "gui": {
+    "checks": [
+      {
+        "check": "duplicate-basename-paths-and-independent-preview",
+        "sources": [
+          "first/same.ase",
+          "second/same.ase",
+          "broken/invalid.ase"
+        ],
+        "summary": "3 models checked, including hidden models."
+      },
+      {
+        "check": "live-localized-command-retains-selection-and-search",
+        "pseudo": "[Convert checked models…~~~~~~~]",
+        "english": "Convert checked models…"
+      },
+      {
+        "check": "actual-position-scale",
+        "relative": "first/same.glb",
+        "scale": 2,
+        "metersPerUnit": 0.01,
+        "sourcePositions": [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          2.0
+        ],
+        "expectedEdgeLengths": [
+          0.02,
+          0.044721360206604006,
+          0.04898979663848877
+        ],
+        "actualEdgeLengths": [
+          0.019999999552965164,
+          0.04472135752439499,
+          0.04898979514837265
+        ],
+        "toleranceMeters": 1E-07
+      },
+      {
+        "check": "published-glb",
+        "relative": "first/same.glb",
+        "sha256": "EE2D6A2398314CC9E80CD392DFEDDED05E71CBC7376E3079E41A9916890DAAAC"
+      },
+      {
+        "check": "actual-position-scale",
+        "relative": "second/same.glb",
+        "scale": 2,
+        "metersPerUnit": 0.01,
+        "sourcePositions": [
+          2.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          2.0
+        ],
+        "expectedEdgeLengths": [
+          0.02,
+          0.04898979663848877,
+          0.06
+        ],
+        "actualEdgeLengths": [
+          0.019999999552965164,
+          0.04898979514837265,
+          0.05999999865889549
+        ],
+        "toleranceMeters": 1E-07
+      },
+      {
+        "check": "published-glb",
+        "relative": "second/same.glb",
+        "sha256": "AB2524B3B52CF3507485AC468ECF4E70F19648542D7AD0A77515EE7CA175EA54"
+      },
+      {
+        "status": "Converted 2; skipped 0; not converted 1. Exit code: 1.",
+        "check": "partial-success-preserves-relative-paths-focus-checks-and-sources"
+      }
+    ],
+    "normalExit": 0,
+    "run": "gui6",
+    "passed": 7,
+    "visualReview": "Two native window captures reviewed; command, wrapped pseudo-localization and rounded layout visible. Text report and output geometry verified separately."
+  },
+  "outputs": [
+    {
+      "relative": "first\\same.glb",
+      "bytes": 12424,
+      "sha256": "ee2d6a2398314cc9e80cd392dfedded05e71cbc7376e3079e41a9916890daaac"
+    },
+    {
+      "relative": "second\\same.glb",
+      "bytes": 12424,
+      "sha256": "ab2524b3b52cf3507485ac468ecf4e70f19648542d7ad0a77515ee7ca175ea54"
+    }
+  ],
+  "evidenceRoot": "C:/dev/Multitool/Multitool.Shared/TestOutput/checked-model-conversion-20261007",
+  "localEvidenceBytes": 2025175.0,
+  "preservedFailures": [
+    "Initial test fixture compiler error and new diagnostics repaired.",
+    "Two fixture failures corrected without changing reader behavior or assertions.",
+    "gui1-5 retain numeric UIA precision, transient tree and foreground-guard failures.",
+    "Mistaken models convert CLI invocation retained; actual mesh convert succeeded."
+  ],
+  "limitations": [
+    "Tiny GUI ASE fixtures; real mixed ASE/OMT conversion and exact ordinal geometry covered by portable tests.",
+    "No new batch Blender, full animation, unsupported-container GUI, native picker or broader release acceptance.",
+    "CLI directory batching remains unavailable.",
+    "Focused and checked conversion retain failed cleanup; package and JSON ownership seams unchanged."
+  ],
+  "desktopPolicy": "The owner reported GUI automation disrupting a game. No further interactive GUI launches, focus changes, menus or input on the active desktop without explicit availability. Prefer portable checks and proven windowless rendering; full GUI interaction needs an isolated Windows session or VM."
+}

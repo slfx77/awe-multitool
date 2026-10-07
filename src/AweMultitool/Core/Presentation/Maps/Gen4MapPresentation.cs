@@ -42,6 +42,8 @@ internal sealed class Gen4MapPresentation : IInspectionProvider<MapInspectionCon
                 .SequenceEqual(previous._source.Objects.Select(entity => (entity.Offset, entity.ClassName)));
         Domain = sameMapping ? previous!.Domain : new InspectionDomain(sourceIdentity, generation,
             catalogIdentity, new object(), CellAndObjectGranularity, checked(LevelDocument.WalkGridBytes + source.Objects.Count));
+        Objects = Array.AsReadOnly(source.Objects.Select((entity, index) => new Gen4ObjectRow(entity,
+            new InspectionTarget(Domain, LevelDocument.WalkGridBytes + index))).ToArray());
         var units = Gen4WalkGridRenderer.WorldUnitsPerCell;
         var origin = units * Gen4WalkGridRenderer.WorldOriginCell;
         var coordinates = new MapCoordinateSpace(worldId, null, "grid cells", new Vector3(-origin, origin, 0),
@@ -55,6 +57,8 @@ internal sealed class Gen4MapPresentation : IInspectionProvider<MapInspectionCon
     public InspectionDomain Domain { get; }
     /// <summary>Gets the native map with the recovered world/grid axes and unchanged display pixels.</summary>
     internal MapDocument Document { get; }
+    /// <summary>Gets every original object occurrence in source order, including objects without visible or valid positions.</summary>
+    internal IReadOnlyList<Gen4ObjectRow> Objects { get; }
 
     /// <summary>Returns up to 63 displayed marker occurrences followed by the exact addressed raw cell.</summary>
     /// <remarks>Reverse marker drawing order determines priority. Further overlaps are omitted after 63 marker hits,

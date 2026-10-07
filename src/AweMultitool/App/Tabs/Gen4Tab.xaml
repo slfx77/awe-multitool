@@ -6,6 +6,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
     xmlns:catalog="using:AweMultitool.Core.Browsing"
+    xmlns:mapdata="using:AweMultitool.Core.Presentation.Maps"
     xmlns:maps="using:Slfx77.Multitool.WinUI.Maps"
     xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
     xmlns:operations="using:Slfx77.Multitool.WinUI.Operations"
@@ -22,6 +23,7 @@
         <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,12">
             <Button Visibility="Collapsed" x:Name="BrowseButton" Click="Browse_Click" loc:UiText.Resources="Content=Gui.Gen4Tab.BrowseButton.Content" />
             <CheckBox x:Name="ObjectMarkersCheckBox"
+                      AutomationProperties.AutomationId="Gen4.ObjectMarkers"
                      
                       IsChecked="False"
                       VerticalAlignment="Center"
@@ -132,21 +134,26 @@
                 <layout:ResponsiveSelectorBar x:Name="PanelSelector"
                              SelectionChanged="PanelSelector_SelectionChanged">
                     <SelectorBarItem x:Name="DetailsPanelItem" loc:UiText.Resources="Text=Gui.Gen4Tab.DetailsPanelItem.Text" />
+                    <SelectorBarItem x:Name="ObjectsPanelItem" AutomationProperties.AutomationId="Gen4.Objects.Tab"
+                                     loc:UiText.Resources="Text=Gen4.Objects.Title" />
                     <SelectorBarItem x:Name="ExportPanelItem" loc:UiText.Resources="Text=Gui.Gen4Tab.ExportPanelItem.Text" />
                 </layout:ResponsiveSelectorBar>
             </layout:BrowserWorkspace.InspectorHeader>
             <layout:BrowserWorkspace.InspectorContent>
                 <Grid>
-                    <Grid x:Name="DetailsPane">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <ContentControl x:Name="MapInspectionHost" Margin="12,8,12,0" />
+                    <Grid x:Name="DetailsPane" Grid.Row="1">
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <ContentControl x:Name="MapInspectionHost" Margin="12,8,12,0" />
-                        <documents:StructuredDetailsView x:Name="SummaryDetails" Grid.Row="1"
+                        <documents:StructuredDetailsView x:Name="SummaryDetails"
                             AutomationProperties.AutomationId="Gen4.Summary" />
-                        <StackPanel Grid.Row="2" Margin="12,8,12,12" Spacing="4"
+                        <StackPanel Grid.Row="1" Margin="12,8,12,12" Spacing="4"
                                     AutomationProperties.AutomationId="Gen4.CollisionLegend">
                             <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -158,7 +165,74 @@
                         </StackPanel>
                     </Grid>
 
-                    <ScrollViewer x:Name="ExportPane" Visibility="Collapsed"
+                    <Grid x:Name="ObjectsPane" Grid.Row="1" Visibility="Collapsed" RowSpacing="8" Margin="8">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <browsing:BrowserFilterToolbar x:Name="ObjectSearchToolbar"
+                                                      AutomationProperties.AutomationId="Gen4.Objects.Search" />
+                        <TextBlock x:Name="ObjectCountText" Grid.Row="1" Margin="4,0"
+                                   TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                                   AutomationProperties.AutomationId="Gen4.Objects.Count" />
+                        <Grid x:Name="ObjectTableHost" Grid.Row="2">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <Grid x:Name="ObjectTableHeader" Padding="12,4" CornerRadius="4"
+                                  Background="{ThemeResource CardBackgroundBrush}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" MinWidth="100" />
+                                    <ColumnDefinition Width="110" MinWidth="70" />
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="ObjectNameHeader" Background="Transparent" BorderThickness="0"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="4,6"
+                                        tables:FileTableBehavior.SortProperty="Name"
+                                        AutomationProperties.AutomationId="Gen4.Objects.Sort.Name" />
+                                <Button x:Name="ObjectClassHeader" Grid.Column="1" Background="Transparent" BorderThickness="0"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="4,6"
+                                        tables:FileTableBehavior.SortProperty="ClassName"
+                                        AutomationProperties.AutomationId="Gen4.Objects.Sort.Class" />
+                            </Grid>
+                            <ListView x:Name="ObjectList" Grid.Row="1" SelectionMode="None" IsItemClickEnabled="True"
+                                      HorizontalContentAlignment="Stretch" ItemClick="ObjectList_ItemClick"
+                                      AutomationProperties.AutomationId="Gen4.Objects.List"
+                                      loc:UiText.Resources="AutomationName=Gen4.Objects.Title;AutomationProperties.HelpText=Gen4.Objects.Help">
+                                <ListView.ItemContainerStyle>
+                                    <Style TargetType="ListViewItem">
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                        <Setter Property="Padding" Value="12,6" />
+                                    </Style>
+                                </ListView.ItemContainerStyle>
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="mapdata:Gen4ObjectRow">
+                                        <Grid tables:FileTableBehavior.IsRow="True"
+                                              AutomationProperties.Name="{x:Bind Name}"
+                                              AutomationProperties.HelpText="{x:Bind OffsetLabel}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="110" />
+                                            </Grid.ColumnDefinitions>
+                                            <ToolTipService.ToolTip>
+                                                <ToolTip>
+                                                    <TextBlock MaxWidth="480" TextWrapping="Wrap" DataContext="{x:Bind}"
+                                                               DataContextChanged="ObjectMetadata_DataContextChanged" />
+                                                </ToolTip>
+                                            </ToolTipService.ToolTip>
+                                            <browsing:BrowserRowView Margin="4,0" RowPadding="0" Title="{x:Bind Name}"
+                                                                    Summary="{x:Bind OffsetLabel}" />
+                                            <TextBlock Grid.Column="1" Margin="4,0" Text="{x:Bind ClassName}"
+                                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                        </Grid>
+                    </Grid>
+
+                    <ScrollViewer x:Name="ExportPane" Grid.Row="1" Visibility="Collapsed"
                                   VerticalScrollBarVisibility="Auto">
                         <StackPanel Padding="12,8,12,12" Spacing="8">
                             <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" loc:UiText.Resources="Text=Gen4.ExportHeading" />

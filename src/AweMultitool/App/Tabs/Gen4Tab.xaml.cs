@@ -59,6 +59,7 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         RefreshGridTypes(0, 0);
         _gridTypes.Changed += OnGridTypesChanged;
         InitializeGridTable();
+        InitializeObjectTable();
         SearchToolbar.SearchChanged += GridSearch_Changed;
         MapInspectionHost.Content = Preview.InspectionPanel;
         _mapVisibilityToken = RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
@@ -88,6 +89,7 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
             context.Window.Localization.BindChoice(item, "Export.SceneFormat." + (string)item.Tag);
         ExportDestination.Initialize(context.Window.Localization, "Gen4.Export.Destination");
         SearchToolbar.InitializeSearch(context.Window.Localization);
+        ObjectSearchToolbar.InitializeSearch(context.Window.Localization);
         GridTypeFilters.Initialize(_gridTypes, context.Window.Localization, "Gen4.Filter.Kinds");
         context.Workspace.Changed += OnSourceChanged;
         _export = new ExportJobPresenter<Gen4LevelExportRequest, OperationAttempt<bool>>(new RecoverableOperation<Gen4LevelExportRequest, bool>(new Gen4LevelExportOperation(),
@@ -145,6 +147,9 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         Task toolbarRetirement = Task.CompletedTask;
         try { toolbarRetirement = SearchToolbar.DisposeAsync().AsTask(); }
         catch (Exception error) { failures.Add(error); }
+        Task objectToolbarRetirement = Task.CompletedTask;
+        try { objectToolbarRetirement = ObjectSearchToolbar.DisposeAsync().AsTask(); }
+        catch (Exception error) { failures.Add(error); }
 
         Detach(() => Loaded -= OnLoaded);
         Detach(() => SearchToolbar.SearchChanged -= GridSearch_Changed);
@@ -153,6 +158,7 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         if (_workflowContext is { } context)
             Detach(() => context.Workspace.Changed -= OnSourceChanged);
         Detach(RetireGridTable);
+        Detach(RetireObjectTable);
         _entries = [];
         _selected = null;
         _root = null;
@@ -165,6 +171,7 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         try
         {
             var drain = Task.WhenAll(_pending.Append(exportRetirement).Append(toolbarRetirement)
+                .Append(objectToolbarRetirement)
                 .Append(_scanJob.DisposeAsync().AsTask()).Append(_renderJob.DisposeAsync().AsTask()));
             await drain.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
             if (drain.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
@@ -275,6 +282,7 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         _mapSource = null;
         _mapPresentation = null;
         _exportRevision++;
+        ReplaceObjectSource();
         _scanJob.Cancel();
         _renderJob.Cancel();
         _export?.Cancel();
@@ -429,6 +437,7 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
                 _renderJob.Cancel();
                 _selected = null;
                 _mapPresentation = null;
+                ReplaceObjectSource();
                 ExportSelectedButton.IsEnabled = false;
                 Preview.Clear();
                 Preview.SetPlaceholderKey("Viewer.IdleGrid");
@@ -442,6 +451,7 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
             if (!sameEntry)
             {
                 _mapPresentation = null;
+                ReplaceObjectSource();
                 Preview.Clear();
             }
             ResetDetails();
@@ -462,6 +472,8 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
                 return;
             }
 
+            _mapPresentation = null;
+            ReplaceObjectSource();
             Preview.Clear();
             ResetDetails();
             status.ReportFailure(nameof(Gen4Tab), ex);
@@ -498,11 +510,12 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         Preview.SetDocument(presentation.Document, presentation, presentation.Describe,
             preserveView: previous is not null && ReferenceEquals(previous.Domain, presentation.Domain),
             sourceCancellation: snapshot.CancellationToken);
+        ReplaceObjectSource();
 
         ShowDetails(render, presentation.Domain, snapshot);
     }
 
-    /// <summary>Switches the retained inspector between grid details and contextual export controls.</summary>
+    /// <summary>Switches retained summary, object lookup and export controls without replacing the map or inspection owner.</summary>
     /// <param name="sender">The inspector's selector.</param>
     /// <param name="args">The native selection notification.</param>
     private void PanelSelector_SelectionChanged(
@@ -514,7 +527,10 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         }
 
         var showingDetails = ReferenceEquals(sender.SelectedItem, DetailsPanelItem);
+        var showingObjects = ReferenceEquals(sender.SelectedItem, ObjectsPanelItem);
         DetailsPane.Visibility = showingDetails ? Visibility.Visible : Visibility.Collapsed;
-        ExportPane.Visibility = showingDetails ? Visibility.Collapsed : Visibility.Visible;
+        ObjectsPane.Visibility = showingObjects ? Visibility.Visible : Visibility.Collapsed;
+        MapInspectionHost.Visibility = showingDetails || showingObjects ? Visibility.Visible : Visibility.Collapsed;
+        ExportPane.Visibility = showingDetails || showingObjects ? Visibility.Collapsed : Visibility.Visible;
     }
 }

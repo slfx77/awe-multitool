@@ -889,5 +889,10 @@
   "Archive.Animation.Search": "Search animation files",
   "Archive.Animation.ChooseNote": "Select a file from this source. Its animation compatibility is checked when selected.",
   "Archive.Animation.Refine": "Showing the first 50 matching files. Refine your search to find another file.",
-  "Archive.Animation.SelectSuggestion": "Choose a listed file to use its exact source occurrence."
+  "Archive.Animation.SelectSuggestion": "Choose a listed file to use its exact source occurrence.",
+  "Gen4.Objects.Title": "Objects",
+  "Gen4.Objects.Class": "Class",
+  "Gen4.Objects.Help": "Activate an object to inspect its original properties. Objects without map positions are included.",
+  "Gen4.Objects.Count": "{0:N0} of {1:N0} objects. Activate a row to inspect it.",
+  "Gen4.Objects.Metadata": "{0}\nClass: {1}\nRecord: {2} at {3}\nAuthored properties: {4:N0}"
 }

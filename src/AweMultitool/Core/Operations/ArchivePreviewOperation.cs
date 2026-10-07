@@ -7,6 +7,7 @@ using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Images;
 using Slfx77.Multitool.Media.Models.Import;
+using SixLabors.ImageSharp;
 
 namespace AweMultitool.Core.Operations;
 
@@ -15,6 +16,66 @@ namespace AweMultitool.Core.Operations;
 /// Shared's playback preparation independently owns optional waveform analysis.</remarks>
 internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePreviewRequest, ArchivePreviewResult>
 {
+    /// <summary>Applies existing preview limits to positively identified leading bytes before temporary-file creation.</summary>
+    /// <param name="prefix">At most the materializer's fixed prefix budget, captured from the exact original input.</param>
+    /// <param name="length">The catalog's complete encoded length, still verified by the subsequent exact copy.</param>
+    /// <param name="maximumPreviewPixels">The positive decoded-image area limit.</param>
+    /// <param name="maximumImageBytes">Optional encoded-image ceiling, independent of native media admission.</param>
+    /// <param name="maximumModelBytes">The positive encoded GLB ceiling.</param>
+    /// <param name="token">Cancels metadata inspection and prevents obsolete admission.</param>
+    /// <remarks>No filename selects a decoder. WAVE and unrecognized signatures preserve media preparation;
+    /// incomplete dimension metadata is deferred to the original full prepared-file operation. Signature detection
+    /// nevertheless enforces the byte limit for recognized images with metadata beyond the captured prefix.
+    /// The existing registered ImageSharp detectors and image readers are reused without decoding pixels.</remarks>
+    internal static void AdmitBeforeMaterialization(ReadOnlyMemory<byte> prefix, long length,
+        long maximumPreviewPixels, long? maximumImageBytes, long maximumModelBytes, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (prefix.Span.StartsWith("glTF"u8))
+        {
+            EnforceModelByteLimit(maximumModelBytes, length);
+            return;
+        }
+        if (WaveFile.IsWave(prefix.Span)) return;
+        var canvas = OmCvDecoder.IsCanvas(prefix.Span);
+        var dds = DdsFile.IsDds(prefix.Span);
+        if (!canvas && !dds && !IsOrdinaryImage(prefix.Span)) return;
+        EnforceImageByteLimit(maximumImageBytes, length, token);
+        if (canvas)
+        {
+            if (OmCvDecoder.TryReadInfo(prefix.Span, out var info) &&
+                !ArchiveCanvasAdmission.Fits(info, maximumPreviewPixels))
+                throw new LocalizedPreviewException("Archive.PixelLimit");
+        }
+        else
+        {
+            using var input = new MemoryStream(prefix.ToArray(), writable: false);
+            var maximumPixels = (int)Math.Min(maximumPreviewPixels, Array.MaxLength / 4);
+            if (TryAdmitImage(input, dds, "archive preview", maximumPixels, token) == false)
+                throw new LocalizedPreviewException("Archive.PixelLimit");
+        }
+        token.ThrowIfCancellationRequested();
+    }
+
+    /// <summary>Uses the decoder registry's leading-byte recognition without requiring complete dimension metadata.</summary>
+    /// <param name="prefix">The bounded captured source prefix; filename hints are deliberately absent.</param>
+    /// <returns>Whether the existing ordinary-image decoder registry positively recognizes these bytes.</returns>
+    private static bool IsOrdinaryImage(ReadOnlySpan<byte> prefix)
+    {
+        if (prefix.IsEmpty) return false;
+        try { _ = Image.DetectFormat(prefix); return true; }
+        catch (UnknownImageFormatException) { return false; }
+    }
+
+    /// <summary>Preserves both the caller's encoded model limit and the Shared importer's independent ceiling.</summary>
+    /// <param name="maximumBytes">The positive caller policy.</param><param name="length">The complete encoded extent.</param>
+    /// <exception cref="InvalidDataException">The original GLB exceeds an existing encoded limit.</exception>
+    private static void EnforceModelByteLimit(long maximumBytes, long length)
+    {
+        if (length > Math.Min(maximumBytes, new SceneGlbImportLimits().MaximumInputBytes))
+            throw new InvalidDataException("GLB preview exceeds its encoded byte limit.");
+    }
+
     /// <summary>Inspects the prepared file and decodes admitted image pixels away from the caller's thread.</summary>
     /// <param name="request">The borrowed immutable file and caller-selected pixel limit.</param>
     /// <param name="cancellationToken">Cancels file inspection, canvas/DDS reads, selected image-frame decoding and publication.</param>
@@ -52,9 +113,7 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
             if (request.FrameIndex != 0)
                 throw new NotSupportedException("This model preview does not expose ordinary image frames.");
             using var modelStream = File.OpenRead(preparedPath);
-            var maximumBytes = Math.Min(request.MaximumModelBytes, new SceneGlbImportLimits().MaximumInputBytes);
-            if (modelStream.Length > maximumBytes)
-                throw new InvalidDataException("GLB preview exceeds its encoded byte limit.");
+            EnforceModelByteLimit(request.MaximumModelBytes, modelStream.Length);
             var bytes = new byte[checked((int)modelStream.Length)];
             await modelStream.ReadExactlyAsync(bytes, token).ConfigureAwait(false);
             var model = ModelPreviewPreparation.FromGlb(bytes, request.DisplayName, request.SourceIdentity, token);
@@ -72,7 +131,7 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
         if (OmCvDecoder.IsCanvas(header))
         {
             using var canvasStream = File.OpenRead(preparedPath);
-            EnforceImageByteLimit(request, canvasStream.Length, token);
+            EnforceImageByteLimit(request.MaximumImageBytes, canvasStream.Length, token);
             if (!OmCvDecoder.TryReadInfo(canvasStream, out var canvas, token))
                 throw new LocalizedPreviewException("Archive.NoPreview");
             if (!ArchiveCanvasAdmission.Fits(canvas, request.MaximumPreviewPixels))
@@ -101,7 +160,7 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
                 throw new LocalizedPreviewException("Archive.NoPreview");
             return new ArchivePreviewResult(false, null, metadata);
         }
-        EnforceImageByteLimit(request, imageStream.Length, token);
+        EnforceImageByteLimit(request.MaximumImageBytes, imageStream.Length, token);
         if (admitted == false)
             throw new LocalizedPreviewException("Archive.PixelLimit");
         token.ThrowIfCancellationRequested();
@@ -155,15 +214,15 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
     }
 
     /// <summary>Applies encoded-byte admission only after the source is recognized as an image or canvas.</summary>
-    /// <param name="request">The borrowed prepared file and optional image-specific byte policy.</param>
+    /// <param name="maximumBytes">The optional image-specific byte policy.</param>
     /// <param name="length">The current prepared-file length, measured without reading its complete contents.</param>
     /// <param name="token">Cancels admission before any image pixels are decoded.</param>
     /// <exception cref="LocalizedPreviewException">The encoded image exceeds the caller's explicit byte limit.</exception>
     /// <exception cref="OperationCanceledException">The preview request was canceled.</exception>
-    private static void EnforceImageByteLimit(ArchivePreviewRequest request, long length, CancellationToken token)
+    private static void EnforceImageByteLimit(long? maximumBytes, long length, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (request.MaximumImageBytes is { } maximum && length > maximum)
+        if (maximumBytes is { } maximum && length > maximum)
             throw new LocalizedPreviewException("Archive.ImageByteLimit");
     }
 

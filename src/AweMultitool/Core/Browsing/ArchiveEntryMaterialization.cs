@@ -1,11 +1,14 @@
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Playback;
+using AweMultitool.Core.Operations;
 
 namespace AweMultitool.Core.Browsing;
 
 /// <summary>Owns one temporary original entry for existing filename-based preview decoders.</summary>
 public sealed class ArchiveEntryMaterialization : IAsyncDisposable
 {
+    /// <summary>The fixed leading-byte budget for preview admission, independent of the original payload length.</summary>
+    internal const int PreviewPrefixBytes = 512;
     private readonly PreparedMediaFile _file;
 
     /// <summary>Captures the exact owned paths after materialization succeeds.</summary>
@@ -33,8 +36,45 @@ public sealed class ArchiveEntryMaterialization : IAsyncDisposable
     /// <returns>The owner of one independent complete file; the caller owns the input source throughout.</returns>
     /// <remarks>Preview admission decides the payload limit before calling this method. Copying uses a bounded buffer,
     /// verifies the captured length and never treats a folder metadata catalog as an immutable file-content snapshot.</remarks>
-    public static async Task<ArchiveEntryMaterialization> CreateAsync(AssetBrowserCatalog source,
-        AssetReference reference, CancellationToken cancellationToken = default)
+    public static Task<ArchiveEntryMaterialization> CreateAsync(AssetBrowserCatalog source,
+        AssetReference reference, CancellationToken cancellationToken = default) =>
+        CreateAsync(source, reference, null, cancellationToken);
+
+    /// <summary>Checks recognized preview formats before creating storage, then captures the exact same opened input.</summary>
+    /// <param name="source">The catalog retained by the caller's original source lease.</param>
+    /// <param name="reference">The exact original file or archive occurrence.</param>
+    /// <param name="maximumPreviewPixels">The positive decoded-image area limit.</param>
+    /// <param name="maximumImageBytes">The optional positive encoded-image limit; WAVE and unknown media bypass it.</param>
+    /// <param name="maximumModelBytes">The positive encoded GLB limit.</param>
+    /// <param name="cancellationToken">Cancels admission, copying and publication, retiring any opened input or owned output.</param>
+    /// <returns>One complete immutable prepared input whose owner is transferred to the caller.</returns>
+    /// <remarks>At most 512 leading bytes are retained. A positive image signature enforces the encoded limit even
+    /// when metadata extends beyond that prefix. Available dimensions are checked without decoding pixels; inconclusive
+    /// prefixes retain the original mandatory prepared-file checks and native media fallback. Forward-only archive
+    /// streams replay their captured prefix through Shared's exact-length writer without reopening the source.
+    /// Metadata inspection runs on the worker; memory and copy buffers do not scale with source length.</remarks>
+    public static Task<ArchiveEntryMaterialization> CreatePreviewAsync(AssetBrowserCatalog source,
+        AssetReference reference, long maximumPreviewPixels, long? maximumImageBytes = null,
+        long maximumModelBytes = 256L * 1024 * 1024, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(reference);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumPreviewPixels);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumModelBytes);
+        if (maximumImageBytes is <= 0) throw new ArgumentOutOfRangeException(nameof(maximumImageBytes));
+        return Task.Run(() => CreateAsync(source, reference,
+            (prefix, length, token) => ArchivePreviewOperation.AdmitBeforeMaterialization(prefix, length,
+                maximumPreviewPixels, maximumImageBytes, maximumModelBytes, token), cancellationToken), cancellationToken);
+    }
+
+    /// <summary>Retains the single opened source across optional prefix admission and exact-length preparation.</summary>
+    /// <param name="source">The borrowed original catalog.</param><param name="reference">Its exact record identity.</param>
+    /// <param name="admit">Optional preview admission over borrowed leading bytes and the captured full length.</param>
+    /// <param name="cancellationToken">Cancels source reads and cleans incomplete output.</param>
+    /// <returns>The owner of only the successfully prepared payload.</returns>
+    private static async Task<ArchiveEntryMaterialization> CreateAsync(AssetBrowserCatalog source,
+        AssetReference reference, Action<ReadOnlyMemory<byte>, long, CancellationToken>? admit,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();
@@ -47,8 +87,24 @@ public sealed class ArchiveEntryMaterialization : IAsyncDisposable
             {
                 if (input.CanSeek && input.Length != entry.Length)
                     throw new InvalidDataException("The original entry length changed after its catalog was prepared.");
-                file = await PreparedMediaFile.CreateAsync(input, extension, entry.Length,
-                    cancellationToken: cancellationToken).ConfigureAwait(false);
+                if (admit is null)
+                    file = await PreparedMediaFile.CreateAsync(input, extension, entry.Length,
+                        cancellationToken: cancellationToken).ConfigureAwait(false);
+                else
+                {
+                    ArgumentOutOfRangeException.ThrowIfNegative(entry.Length);
+                    var prefix = new byte[(int)Math.Min(PreviewPrefixBytes, entry.Length)];
+                    var count = await input.ReadAtLeastAsync(prefix, prefix.Length, throwOnEndOfStream: false,
+                        cancellationToken).ConfigureAwait(false);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    admit(prefix.AsMemory(0, count), entry.Length, cancellationToken);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    file = await PreparedMediaFile.CreateAsync(async (output, token) =>
+                    {
+                        await output.WriteAsync(prefix.AsMemory(0, count), token).ConfigureAwait(false);
+                        await input.CopyToAsync(output, 65536, token).ConfigureAwait(false);
+                    }, extension, entry.Length, cancellationToken).ConfigureAwait(false);
+                }
             }
             cancellationToken.ThrowIfCancellationRequested();
             return new ArchiveEntryMaterialization(file);

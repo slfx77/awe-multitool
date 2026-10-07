@@ -904,7 +904,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
                 await ShowModelPreviewAsync(sourceModel, entry, snapshot, version, modelCamera, token);
                 return;
             }
-            materialized = await ArchiveEntryMaterialization.CreateAsync(source, entry.Reference, token);
+            materialized = await ArchiveEntryMaterialization.CreatePreviewAsync(source, entry.Reference,
+                MaximumPreviewPixels, MaximumPreviewImageBytes, MaximumPreviewModelBytes, token);
             var preparedPath = materialized.FilePath;
             var result = await AweOperations.PrepareArchivePreviewAsync(
                 new ArchivePreviewRequest(preparedPath, MaximumPreviewPixels, PrepareMediaAsync,

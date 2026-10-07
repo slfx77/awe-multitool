@@ -66,6 +66,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     private List<CanvasGalleryItem> _items = [];
     private CanvasRef? _selected;
     private CanvasImage? _selectedImage;
+    private DisplayedTexture? _displayedTexture;
     private ITextureSource? _source;
     private CancellationToken _sourceCancellation;
     private ThumbnailLoader<CanvasRef>? _thumbnails;
@@ -78,6 +79,15 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     private int _displayedFrameIndex;
     private long _previewImageRevision;
     private bool _restoringImageSelection;
+
+    /// <summary>Retains one successfully displayed image with its original source occurrence and subresource identity.</summary>
+    /// <param name="Reference">The exact selected occurrence, never renamed for export.</param>
+    /// <param name="Image">Owned original RGBA pixels, independent of channel-display conversion.</param>
+    /// <param name="Snapshot">The catalog generation that admitted the source read.</param>
+    /// <param name="FrameIndex">The zero-based stored frame whose pixels were displayed.</param>
+    /// <param name="MipLevel">The zero-based authored mip whose pixels were displayed.</param>
+    private sealed record DisplayedTexture(CanvasRef Reference, CanvasImage Image, BrowserSnapshot Snapshot,
+        int FrameIndex, int MipLevel);
 
     /// <summary>Connects the existing image workflows to shared filtering, gallery presentation and search controls.</summary>
     public TexturesTab()
@@ -207,6 +217,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         TryRelease(() => Preview.FrameChanged -= OnImageSubresourceChanged, failures);
         TryRelease(Preview.Clear, failures);
         _selectedImage = null;
+        _displayedTexture = null;
         TryRelease(ResetTextureChecks, failures);
         var exportDisposal = _export is null ? Task.CompletedTask : StartRetirement(_export.DisposeAsync);
         TryRelease(() => ThumbnailCacheActions.Failed -= OnThumbnailCacheFailed, failures);
@@ -376,6 +387,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         _selected = null;
         _previewItem = null;
         _selectedImage = null;
+        _displayedTexture = null;
         _items.Clear();
         _filter.ReplaceItems(_items);
         DetailsPane.Clear();
@@ -581,6 +593,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             _previewItem = null;
             _selected = null;
             _selectedImage = null;
+            _displayedTexture = null;
             Preview.Clear();
             DetailsPane.Clear();
             RefreshExportAvailability();
@@ -683,6 +696,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             _displayedMipLevel = 0;
             _displayedFrameIndex = 0;
             _selectedImage = null;
+            _displayedTexture = null;
             Preview.Clear();
             DetailsPane.Clear();
             if (Gallery.SelectedItem is not CanvasGalleryItem item)
@@ -739,21 +753,18 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         return (result, lease.Snapshot);
     }
 
-    /// <summary>Publishes selected frame or mip pixels while retaining first-frame, full-resolution export semantics.</summary>
+    /// <summary>Publishes selected pixels and captures their original RGBA for explicit frame or mip export.</summary>
     /// <param name="reference">The source occurrence admitted by the current preview job.</param>
     /// <param name="result">The decoded image, bounded frame or mip choices and optional nonfatal discovery diagnostic.</param>
     /// <param name="snapshot">The source retained for this decode, used to reject obsolete publication.</param>
     /// <param name="preserveViewport">Whether this is a frame or mip change within the retained preview occurrence.</param>
+    /// <remarks>The PNG capture uses decoded original pixels, independently of asynchronous channel visualization.</remarks>
     private void ShowPreview(CanvasRef reference, TexturePreviewPreparation result, BrowserSnapshot snapshot,
         bool preserveViewport)
     {
         if (_disposed || _folder?.IsCurrent(snapshot) != true || snapshot.CancellationToken.IsCancellationRequested ||
             !ReferenceEquals(_selected, reference)) return;
         var image = result.Image;
-        // Subresources are preview choices. Export keeps the source's full-resolution first frame.
-        _selectedImage = result.Level == 0 && result.FrameIndex == 0 ? image : null;
-        _displayedMipLevel = result.Level;
-        _displayedFrameIndex = result.FrameIndex;
         _restoringImageSelection = true;
         try
         {
@@ -764,6 +775,12 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
                 .Select(index => new ImageFrameOption(index)), result.FrameIndex);
         }
         finally { _restoringImageSelection = false; }
+        // Existing export actions keep base pixels; only the explicit action uses another stored subresource.
+        _selectedImage = result.Level == 0 && result.FrameIndex == 0 ? image : null;
+        _displayedMipLevel = result.Level;
+        _displayedFrameIndex = result.FrameIndex;
+        _displayedTexture = new DisplayedTexture(reference, image, snapshot, result.FrameIndex, result.Level);
+        RefreshExportAvailability();
         UpdateDetails(reference, image, snapshot, result.Mips is null ? null : result.Level, result.MipDiagnostic,
             result.Frames?.FrameCount > 1 ? result.FrameIndex : null,
             result.Frames is { IsComplete: true } frames ? frames.FrameCount : null, result.FrameDiagnostic);

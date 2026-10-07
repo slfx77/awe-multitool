@@ -169,6 +169,13 @@
                                     AutomationProperties.AutomationId="Textures.ExportSelected"
                                     HorizontalAlignment="Stretch" IsEnabled="False"
                                     Click="ExportSelected_Click" Style="{StaticResource AccentButtonStyle}" loc:UiText.Resources="Content=Gui.TexturesTab.ExportSelectedButton.Content" />
+                            <Button x:Name="ExportCurrentSubresourceButton"
+                                    AutomationProperties.AutomationId="Textures.ExportCurrentSubresource"
+                                    HorizontalAlignment="Stretch" IsEnabled="False"
+                                    Click="ExportCurrentSubresource_Click"
+                                    loc:UiText.Resources="AutomationName=CanvasBrowser.ExportCurrentSubresource;ToolTip=CanvasBrowser.ExportCurrentSubresource.ToolTip">
+                                <TextBlock TextWrapping="Wrap" loc:UiText.Resources="Text=CanvasBrowser.ExportCurrentSubresource" />
+                            </Button>
                             <Button x:Name="ExportContainerButton"
                                     AutomationProperties.AutomationId="Textures.ExportShown"
                                     HorizontalAlignment="Stretch" IsEnabled="False"

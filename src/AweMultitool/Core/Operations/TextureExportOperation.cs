@@ -1,3 +1,4 @@
+using System.Globalization;
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
@@ -16,6 +17,8 @@ internal sealed class TextureExportOperation : IExecutableOperation<TextureExpor
     /// <param name="cancellationToken">Cancels worker admission, container decoding, PNG encoding, and publication.</param>
     /// <returns>True for a completed write; false for an expected decode/write failure only when the request retains legacy skip behavior.</returns>
     /// <exception cref="ArgumentNullException">The request is null.</exception>
+    /// <exception cref="ArgumentException">An explicit subresource has no captured pixels.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">An explicit frame or mip index is negative.</exception>
     /// <exception cref="OperationCanceledException">Cancellation wins before the final output is published.</exception>
     /// <remarks>Prepared-image failures and unexpected decoder failures propagate unchanged. Requests disabling legacy skips let the shared recoverable adapter retain the original error. Once PNG publication succeeds, the operation returns success even if cancellation arrives afterward.</remarks>
     public Task<bool> ExecuteAsync(TextureExportRequest request, CancellationToken cancellationToken = default)
@@ -119,17 +122,28 @@ internal sealed class TextureExportOperation : IExecutableOperation<TextureExpor
             overwrite: true, cancellationToken: cancellationToken);
     }
 
-    /// <summary>Uses captured preview pixels or the batch cache, preserving the original loose-file collision order.</summary>
+    /// <summary>Uses captured pixels or the batch cache, suffixing explicit subresources while preserving legacy names and collision order.</summary>
     /// <param name="request">The borrowed request; only its batch-local name set and source cache are mutated.</param>
     /// <param name="cancellationToken">Cancels decoding and staged output before publication.</param>
     /// <returns>Whether the shared publisher committed the output normally.</returns>
     private static async Task<bool> WriteAsync(TextureExportRequest request, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var item = request.Reference;
+        var preparedName = item.Name;
+        if (request.Subresource is { } subresource)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(subresource.FrameIndex);
+            ArgumentOutOfRangeException.ThrowIfNegative(subresource.MipLevel);
+            if (request.PreparedImage is null)
+                throw new ArgumentException("A displayed frame or mip export requires its captured pixels.", nameof(request));
+            preparedName = string.Create(CultureInfo.InvariantCulture,
+                $"{item.Name}.frame-{subresource.FrameIndex}.mip-{subresource.MipLevel}");
+        }
         var directory = DirectoryFor(request.OutputRoot, item);
         if (request.PreparedImage is { } image)
         {
-            await WriteImageAsync(image, item.Name, directory, cancellationToken).ConfigureAwait(false);
+            await WriteImageAsync(image, preparedName, directory, cancellationToken).ConfigureAwait(false);
             return true;
         }
 

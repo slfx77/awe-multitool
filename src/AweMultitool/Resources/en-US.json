@@ -569,6 +569,8 @@
   "CanvasBrowser.CheckVisible": "Check visible",
   "CanvasBrowser.ClearChecks": "Clear checks",
   "CanvasBrowser.ExportChecked": "Export checked",
+  "CanvasBrowser.ExportCurrentSubresource": "Export current frame/mip PNG…",
+  "CanvasBrowser.ExportCurrentSubresource.ToolTip": "Exports the displayed image's original colors and alpha with its frame and mip numbers in the filename.",
   "CanvasBrowser.NoChecked": "No images checked. Checking a source includes its images, including later recovery results.",
   "CanvasBrowser.CheckedCount": "{0:N0} images checked, including hidden images.",
   "Models.SourceConversion.Title": "Original model source",

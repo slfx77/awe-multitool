@@ -1,0 +1,357 @@
+{
+  "component": "AWE Recovery WAVE preview",
+  "status": "Focused behavior checked across two actual Windows runs of identical source/DLLs; first runtime exit cause remains unknown; full program incomplete",
+  "scope": "Recovered WAVE preparation and paused native preview, using original scan handles and existing Shared media ownership",
+  "source": {
+    "implementationCommit": "17488dac1b269a59a5af63ccbca99a3a60e5c2df",
+    "applicationBaseCommit": "83eda297c81cbe3d93e043002c96254d8fb21e85",
+    "workingSharedCommit": "4cb4d234cd1293624829e1b61085a7edbdbaafb4",
+    "acceptedSharedGitlink": "703e34e6",
+    "runtimeManifest": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-wave-20261007\\runtime2\\process.json",
+    "authoredFiles": [
+      {
+        "path": "src/AweMultitool/App/Tabs/RecoveryTab.Audio.cs",
+        "sha256": "FCAF23E4DA0CD32F6AAAAB3204CBFD6BA95960F9EE0B6007E4A6F4E83B401E23"
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/RecoveryTab.Preview.cs",
+        "sha256": "6CB83AFC208E1AB2D90648F1DFDEB24813034FB78556901C0006964C7241AF6E"
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml",
+        "sha256": "017E6CA1005A4D53B265B0DCAB9337EC40F8ED03592D0F57311D728C1DD320E0"
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs",
+        "sha256": "9A2ACEE2E9DAA5CB7131A4BFABCBED99F1B81E25050F38994AF692E28A1C2C52"
+      },
+      {
+        "path": "src/AweMultitool/Core/Operations/AudioPreviewOperation.cs",
+        "sha256": "9A3A1E0EFEC434C4AC19283B281CF41838C3DF5C4F3A700F4A6A6819E7166C91"
+      },
+      {
+        "path": "src/AweMultitool/Core/Operations/AweOperations.cs",
+        "sha256": "2F646236E1C0AE7F7B1972E718C65DEB651D33FC1AB22351A25B784343B75661"
+      },
+      {
+        "path": "src/AweMultitool/Core/Operations/CarvedWavePreviewOperation.cs",
+        "sha256": "BE607A12B71AB9C58DC72BECA497E15FB6D27D3F4C3FC35FB37CC8460AB79E6A"
+      },
+      {
+        "path": "src/AweMultitool/Core/Operations/CarvedWavePreviewRequest.cs",
+        "sha256": "4362CF67719E3020D598AD99D5BB9EF50BCF2ECCF081B9B2B7430B9198190960"
+      },
+      {
+        "path": "src/AweMultitool/Resources/en-US.json",
+        "sha256": "2DFD287B88DBBD8B75E28D04B30FA5C6D7DFA63C670E7C0E0ED8069E3B81109F"
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Operations/CarvedWavePreviewOperationTests.cs",
+        "sha256": "CBB1D48EDEFA9ACEF75F33A21478CB5F0098BE9DCDFC77CFC6BD044A411E1BC9"
+      }
+    ],
+    "assemblies": [
+      {
+        "file": "AweMultitool.dll",
+        "sha256": "A43A7606E1E424D1449E4D64D11003BE384015E4B02EF7690F552F1ABD12CBA1"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "sha256": "3FE28B0E32B237356EC69ECDBE87ABD57E22AD47885A88191325E421D55D96B4"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "sha256": "84C5E1B697B2DA6B340C2C1AA424A1F030052AA63EBFCD8C109A24358451A3ED"
+      },
+      {
+        "file": "Slfx77.Multitool.WinUI.dll",
+        "sha256": "A27043D66FB4629E0D3554DC13CC126208E70A9AC8B231E646458C5149591690"
+      }
+    ]
+  },
+  "implementation": [
+    "ReadOnlyFileRangeStream borrows the captured scan range; no original source pathname is reopened.",
+    "Audio and Recovery reuse AudioPreviewOperation.PrepareStreamAsync for bounded PreparedMediaFile copying, WAVE metadata and cleanup.",
+    "NativeMediaPreview/NativeMediaSession own stock playback and waveform through WindowsFirstMediaInput and the existing window decoder chain.",
+    "Selection starts paused. Native departure stops/resets playback; completed session and volume remain retained, with no automatic replay.",
+    "Selection/source replacement and shutdown drain native work before temporary input and scan handles retire. Canvas controls remain Shared."
+  ],
+  "portable": {
+    "build": {
+      "profile": "Full",
+      "warnings": 16,
+      "errors": 0,
+      "seconds": 204.63,
+      "log": "C:/dev/Multitool/AweMultitool/TestOutput/native-export-integration-20261005/recovery-wave-portable-build1.log"
+    },
+    "run": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-wave-20261007\\portable-tests1\\run.json",
+    "report": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-wave-20261007\\portable-tests1\\tests.xml",
+    "filters": [
+      "*CarvedWavePreviewOperationTests",
+      "*AudioPreviewOperationTests",
+      "*AudioEncodedCandidateTests",
+      "*CarveScanOperationTests",
+      "*CarvedAssetExportOperationTests"
+    ],
+    "payload": [
+      {
+        "file": "AweMultitool.dll",
+        "sha256": "7C0401BE09E36C3534D06D03F07277BA0703EAEA854A25033E41D38ACB496BB3"
+      },
+      {
+        "file": "AweMultitool.Tests.dll",
+        "sha256": "AEE1B28EF2245A0006A9EE3C07B51E449D7C9F899F0CD21F16BD9F0A38399EFC"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "sha256": "3FE28B0E32B237356EC69ECDBE87ABD57E22AD47885A88191325E421D55D96B4"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "sha256": "84C5E1B697B2DA6B340C2C1AA424A1F030052AA63EBFCD8C109A24358451A3ED"
+      }
+    ],
+    "total": 42,
+    "passed": 42,
+    "failed": 0,
+    "explicitNotRun": 0,
+    "skipped": 0,
+    "seconds": 2.608,
+    "authoredCases": 6,
+    "coverage": "Original handle after pathname replacement; exact PCM/encoded bytes and metadata; cursor ownership; independent waveform leases; canceled, invalid and superseded preparation cleanup."
+  },
+  "windows": {
+    "profile": "Full",
+    "log": "C:/dev/Multitool/AweMultitool/TestOutput/native-export-integration-20261005/recovery-wave-windows-build1.log",
+    "warnings": 0,
+    "errors": 0,
+    "seconds": 198.57,
+    "runtime": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-wave-20261007\\runtime2\\process.json",
+    "pid": 3504,
+    "shutdown": {
+      "pid": 3504,
+      "normalClose": true,
+      "closedUtc": "2026-10-07T06:27:29.263592Z",
+      "exitCode": null
+    },
+    "priorRuntime": {
+      "manifest": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-wave-20261007\\runtime1\\process.json",
+      "pid": 14112,
+      "sourceAndDllHashesMatch": true,
+      "exitCause": "unknown",
+      "normalClose": null,
+      "observation": "Later absent; root observed no stderr/crash-event explanation. No normal-exit or crash-cause inference."
+    }
+  },
+  "gui": {
+    "status": "Focused combined checks passed; first-run shutdown remains unqualified",
+    "result": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-wave-20261007\\transition1\\result.json",
+    "checks": [
+      {
+        "check": "actual-mixed-scan",
+        "rows": [
+          {
+            "id": "Recovery.Result.0",
+            "name": "canvas_00000080.png\r\nC:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-canvas-20261006\\fixture\\mixed.omt\r\nCanvas · 0x00000080 · 56 bytes · Unreferenced gap\r\nUnique",
+            "kind": "canvas",
+            "offset": 128
+          },
+          {
+            "id": "Recovery.Result.1",
+            "name": "wave_00000100.wav\r\nC:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-canvas-20261006\\fixture\\mixed.omt\r\nWave · 0x00000100 · 48 bytes · Unreferenced gap\r\nUnique",
+            "kind": "wave",
+            "offset": 256
+          }
+        ]
+      },
+      {
+        "check": "tiny-wave-ready-paused",
+        "state": {
+          "class": "NativeMediaPreview",
+          "offscreen": false,
+          "position": 0.0,
+          "minimum": 0.0,
+          "maximum": 1000.0,
+          "enabled": true,
+          "waveform": "Waveform: 1 channels",
+          "elapsed": "0:00 / 0:00",
+          "buttons": [
+            "Play",
+            "Mute",
+            "Stop"
+          ],
+          "status": "Recovered audio is ready. Press Play to listen."
+        }
+      },
+      {
+        "check": "new-prepared-file-observation",
+        "matchingPaths": [
+          "C:\\Users\\mmc99\\AppData\\Local\\Temp\\Multitool.Shared\\media-preview\\028f773077f147038c1f445a2fa7d094\\source.wav"
+        ],
+        "ownershipQualification": "New path since selection plus exact authored WAVE hash; unrelated temp files are never changed."
+      },
+      {
+        "check": "canvas-retires-media",
+        "audioPeerCount": 0,
+        "audioOffscreen": null
+      },
+      {
+        "check": "observed-prepared-file-retired",
+        "path": "C:\\Users\\mmc99\\AppData\\Local\\Temp\\Multitool.Shared\\media-preview\\028f773077f147038c1f445a2fa7d094\\source.wav",
+        "fileAndDirectoryAbsent": true
+      },
+      {
+        "check": "canvas-after-wave-retirement",
+        "rgb": [
+          "255,0,0",
+          "0,255,0",
+          "0,0,255",
+          "148,148,148"
+        ],
+        "screenshot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-wave-20261007\\transition1\\canvas-after-wave-retirement.png"
+      }
+    ],
+    "fixtures": [
+      {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-audio-recovery-discovery-20261006/Fixture/a-recovery-only.omt",
+        "bytes": 8196,
+        "sha256": "1F1808B6B901F7E8505A323CED43807EF5CF43A234C033D59E3DCEEC39C44DCA",
+        "waveOffset": 128,
+        "waveBytes": 8044,
+        "waveSha256": "06638AD2F2CC4E81A4995E79005DA636118379F05337B53A134D7E69A91BA4A8",
+        "durationSeconds": 1.0
+      },
+      {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-recovery-canvas-20261006/fixture/mixed.omt",
+        "bytes": 328,
+        "sha256": "7B2DDEA6BAE6C73099AEF189B7E74DEBB77F60B0F69ADC155571A452F57E8195",
+        "waveOffset": 256,
+        "waveBytes": 48,
+        "waveSha256": "C48EB01B0093F935751A0153437912F35F27A9FF574BCC0587BFBFC44EC1E7E0",
+        "durationSeconds": 0.0005
+      }
+    ],
+    "priorPartialRun": {
+      "result": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-wave-20261007\\check3\\result.json",
+      "pid": 14112,
+      "checks": [
+        {
+          "check": "new-prepared-file-observation",
+          "matchingPaths": [
+            "C:\\Users\\mmc99\\AppData\\Local\\Temp\\Multitool.Shared\\media-preview\\6918c4793d4241d9a8c06bffb2c9b750\\source.wav"
+          ],
+          "ownershipQualification": "New path since selection plus exact authored WAVE hash; unrelated temp files are never changed."
+        },
+        {
+          "check": "ready-paused-muted",
+          "state": {
+            "class": "NativeMediaPreview",
+            "offscreen": false,
+            "position": 0.0,
+            "minimum": 0.0,
+            "maximum": 1000.0,
+            "enabled": true,
+            "waveform": "Waveform: 1 channels",
+            "elapsed": "0:00 / 0:01",
+            "buttons": [
+              "Play",
+              "Mute",
+              "Stop"
+            ],
+            "status": "Recovered audio is ready. Press Play to listen."
+          },
+          "originalVolume": 80.0
+        },
+        {
+          "check": "manual-play-native-clock",
+          "positionBefore": 0,
+          "positionAfter": 242.91670000000002,
+          "rangeMaximum": 1000.0
+        },
+        {
+          "check": "away-native-position-reset",
+          "position": 0.0
+        },
+        {
+          "check": "return-paused-reset",
+          "state": {
+            "class": "NativeMediaPreview",
+            "offscreen": false,
+            "position": 0.0,
+            "minimum": 0.0,
+            "maximum": 1000.0,
+            "enabled": true,
+            "waveform": "Waveform: 1 channels",
+            "elapsed": "0:00 / 0:01",
+            "buttons": [
+              "Play",
+              "Mute",
+              "Stop"
+            ],
+            "status": "Recovered audio is ready. Press Play to listen."
+          }
+        },
+        {
+          "check": "observed-prepared-file-retired",
+          "path": "C:\\Users\\mmc99\\AppData\\Local\\Temp\\Multitool.Shared\\media-preview\\6918c4793d4241d9a8c06bffb2c9b750\\source.wav",
+          "fileAndDirectoryAbsent": true
+        },
+        {
+          "check": "replacement-releases-original-scan",
+          "bytes": 8196,
+          "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-audio-recovery-discovery-20261006/Fixture/a-recovery-only.omt"
+        },
+        {
+          "check": "new-prepared-file-observation",
+          "matchingPaths": [
+            "C:\\Users\\mmc99\\AppData\\Local\\Temp\\Multitool.Shared\\media-preview\\cd3ff057047346a09914db329c7fb463\\source.wav"
+          ],
+          "ownershipQualification": "New path since selection plus exact authored WAVE hash; unrelated temp files are never changed."
+        }
+      ],
+      "failure": "No actual control: Recovery.Audio.",
+      "cleanupFailures": [
+        "No actual control: Recovery.Audio."
+      ],
+      "interpretation": "The harness required a collapsed audio peer to remain in UIA. Fresh transition verifies absence is valid; the original result remains failed."
+    },
+    "screenshots": [
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-wave-20261007\\check3\\01-ready-native-waveform.png",
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-wave-20261007\\check3\\02-settings-after-playing.png",
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-wave-20261007\\check3\\03-return-paused.png",
+      "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-wave-20261007\\transition1\\canvas-after-wave-retirement.png"
+    ],
+    "screenshotsReviewed": true,
+    "originalVolume": 80.0,
+    "volumeRestored": true,
+    "priorFailures": [
+      {
+        "result": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-wave-20261007\\check1\\result.json",
+        "failure": "Expected one visible native media button matching ^Volume(?:\\b|$); found 0.",
+        "cleanupFailures": []
+      },
+      {
+        "result": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-wave-20261007\\check2\\result.json",
+        "failure": "Native volume did not retain its requested value.",
+        "cleanupFailures": [
+          "Native volume did not retain its requested value."
+        ]
+      },
+      {
+        "result": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-wave-20261007\\check3\\result.json",
+        "failure": "No actual control: Recovery.Audio.",
+        "cleanupFailures": [
+          "No actual control: Recovery.Audio."
+        ]
+      }
+    ]
+  },
+  "limitations": [
+    "Two retained synthetic fixtures, including a one-second PCM WAVE and a four-sample WAVE; no corpus completeness claim.",
+    "No physical audibility claim; the GUI check uses zero volume and observes the native clock and waveform.",
+    "No forced in-flight replacement/cancellation race, broad codec coverage, or exercised Windows-to-FFmpeg/application fallback claim.",
+    "Runtime1 later disappeared with unknown exit cause. Only fresh runtime2 has observed normal closure; combined evidence is not a passing uninterrupted end-to-end run.",
+    "No new High Contrast, other DPI/window-size, non-Windows GUI, or release acceptance.",
+    "No Shared runtime edit, accepted pin adoption, or native animation-conversion acceptance."
+  ]
+}

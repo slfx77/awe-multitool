@@ -13,6 +13,7 @@ namespace AweMultitool.Core.Operations;
 /// <remarks>GUI jobs retain Shared ordering and lifetime; CLI loops retain their borrowed ranges and lazy discovery.
 /// This adapter preserves each endpoint's decode-failure and collision policy.</remarks>
 internal sealed class TextureExportOperation : IExecutableOperation<TextureExportRequest, bool>,
+    IExecutableOperation<PreparedImageExportRequest, bool>,
     IExecutableOperation<(Stream Payload, string Name, string Directory), (int Width, int Height, int Depth)>,
     IExecutableOperation<(string File, string Name, string Directory), (int Width, int Height, int Depth)>
 {
@@ -71,6 +72,23 @@ internal sealed class TextureExportOperation : IExecutableOperation<TextureExpor
     {
         ArgumentNullException.ThrowIfNull(request);
         return Task.Run(() => WriteAsync(request, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>Publishes captured authored pixels with the same safe paths, PNG encoder and atomic replacement as texture exports.</summary>
+    /// <param name="request">The successful image and occurrence-safe relative output name captured before destination selection.</param>
+    /// <param name="cancellationToken">Cancels encoding and publication; completed outputs remain intact.</param>
+    /// <returns>True after the PNG is committed, without reopening or inspecting any source.</returns>
+    /// <exception cref="ArgumentNullException">The request or image is null.</exception>
+    /// <remarks>Pixels remain borrowed and unchanged. No cancellation check follows successful publication.</remarks>
+    public Task<bool> ExecuteAsync(PreparedImageExportRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(request.Image);
+        return Task.Run(async () =>
+        {
+            await WriteImageAsync(request.Image, request.RelativeName, request.OutputRoot, cancellationToken).ConfigureAwait(false);
+            return true;
+        }, cancellationToken);
     }
 
     /// <summary>Decodes a borrowed canvas payload and writes it to the caller's already planned directory.</summary>

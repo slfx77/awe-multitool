@@ -224,6 +224,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         var imageStatus = new StackPanel { Spacing = 4 };
         imageStatus.Children.Add(_previewStatus);
         imageStatus.Children.Add(_imageDiagnostic);
+        InitializeImageExportButton(imageStatus);
         AutomationProperties.SetAutomationId(_imageDiagnostic, "Archive.ImageMipDiagnostic");
         Grid.SetRow(imageStatus, 1);
         _preview.Children.Add(imageStatus);
@@ -292,6 +293,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _exportJobs = new ExportJobPresenter<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>(
             ArchiveExportItemOperation.CreateRecoverable(), _exportProgress, _exportStatus, _cancelExport, localization,
             static result => result.IsSuccess);
+        BindImageExport(localization);
         _thumbnailCache = thumbnailCache;
         _cacheActions.Initialize(thumbnailCache, localization, "Archive.ThumbnailCache.Clear");
         _typeFilters.Initialize(_assetTypes, localization, "Archive.Filter.Types");
@@ -671,6 +673,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         var count = _selection?.SelectedCount ?? 0;
         UiText.Bind(_summary, TextBlock.TextProperty, "Archive.Counts", _filter.VisibleItems.Count, _source?.Catalog.Count ?? 0, count);
         _export.IsEnabled = !_disposed && count > 0 && !_exportActions.IsBusy && _exportJobs?.IsRunning != true;
+        RefreshDisplayedImageExport();
     }
 
     /// <summary>Shows original identity and its planned export destination before attempting any preview.</summary>
@@ -719,6 +722,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     /// <summary>Cancels selected frame/mip work and retires its input after all admitted readers drain.</summary>
     private void ClearImagePreview()
     {
+        _displayedImage = null;
+        RefreshDisplayedImageExport();
         _imageSubresourceRevision++;
         try { _imageSubresourceJob.Cancel(); }
         finally
@@ -755,6 +760,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private void ShowImagePreview(ArchivePreviewResult result, bool preserveViewport)
     {
         var image = result.Image ?? throw new InvalidOperationException("The archive image preview has no decoded pixels.");
+        var entry = _focused;
+        var snapshot = CurrentSelectionSnapshot();
         _displayedMipLevel = result.Level;
         _displayedFrameIndex = result.FrameIndex;
         _imageHasFrames = result.Frames?.FrameCount > 1;
@@ -769,6 +776,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         }
         finally { _restoringImageSelection = false; }
         _image.Visibility = Visibility.Visible;
+        CaptureDisplayedImage(image, result, entry, snapshot);
         UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.ImageReady", image.Width, image.Height);
         if (result.MipDiagnostic is { } diagnostic)
         {
@@ -1036,7 +1044,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     {
         if (_disposed) return;
         UpdateSelectionStatus();
-        var busy = _exportActions.IsBusy || _exportJobs?.IsRunning == true;
+        var busy = _exportActions.IsBusy || _exportJobs?.IsRunning == true || _imageExportJobs?.IsRunning == true;
         _cancelExport.IsEnabled = busy && _exportCancellation?.IsCancellationRequested != true;
         _cancelExport.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -1076,6 +1084,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
             if (lease is null || source is null || !ReferenceEquals(lease.Snapshot.Source, source.Source) ||
                 !ReferenceEquals(lease.Snapshot, selection.Snapshot)) return;
             var entries = selection.CaptureSelected(lease.Snapshot);
+            // Both serialized jobs borrow these controls; invalidate the previous PNG admission before reuse.
+            _imageExportJobs?.ClearPresentation();
             RefreshExportControls();
             var output = await _exportDestination.CaptureAsync(() => context.Window.PickFolderAsync(),
                 () => !_disposed && !context.IsClosing);
@@ -1107,7 +1117,11 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private void CancelExport()
     {
         try { _exportCancellation?.Cancel(); }
-        finally { _exportJobs?.Cancel(); }
+        finally
+        {
+            try { _exportJobs?.Cancel(); }
+            finally { _imageExportJobs?.Cancel(); }
+        }
         RefreshExportControls();
     }
 
@@ -1206,6 +1220,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _image.MipLevelChanged -= OnImageSubresourceChanged;
         _image.FrameChanged -= OnImageSubresourceChanged;
         _exportDestination.BrowseRequested -= ExportDestination_BrowseRequested;
+        _exportDisplayedImage.Click -= ExportDisplayedImage_Click;
         if (_localization is not null) _localization.Language.Changed -= OnDisplayLanguageChanged;
         var toolbarDisposal = Task.WhenAll(StartRetirement(_toolbar.DisposeAsync), StartRetirement(_cacheActions.DisposeAsync));
         TryRelease(RetireThumbnails, failures);
@@ -1223,8 +1238,9 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         else if (actions.IsCanceled) failures.Add(new TaskCanceledException(actions));
 
         var exportDisposal = _exportJobs is null ? Task.CompletedTask : StartRetirement(_exportJobs.DisposeAsync);
+        var imageExportDisposal = _imageExportJobs is null ? Task.CompletedTask : StartRetirement(_imageExportJobs.DisposeAsync);
         var retirement = Task.WhenAll(_pending.Append(_thumbnailRetirement).Append(imageSubresourceDisposal)
-            .Append(exportDisposal).Append(mediaDisposal).Append(contentDisposal).Append(modelDisposal).Append(toolbarDisposal));
+            .Append(exportDisposal).Append(imageExportDisposal).Append(mediaDisposal).Append(contentDisposal).Append(modelDisposal).Append(toolbarDisposal));
         await retirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         if (retirement.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
         else if (retirement.IsCanceled) failures.Add(new TaskCanceledException(retirement));

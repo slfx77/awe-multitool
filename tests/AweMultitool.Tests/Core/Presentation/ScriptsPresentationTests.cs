@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Script;
 using AweMultitool.Core.Presentation.Scripts;
@@ -12,6 +13,7 @@ namespace AweMultitool.Tests.Core.Presentation;
 /// <summary>Checks original script detail content and exact reference identities through the portable shared adapter.</summary>
 public sealed class ScriptsPresentationTests : IDisposable
 {
+    private static readonly JsonSerializerOptions FixtureJson = new() { TypeInfoResolver = new DefaultJsonTypeInfoResolver() };
     private static readonly string[] ExpectedDoorLinks =
     [
         "LevelName → level2.gam", "StartPoint → landing · level2 (+1 other level(s))",
@@ -125,7 +127,7 @@ public sealed class ScriptsPresentationTests : IDisposable
     private static StringCatalog Strings(bool pseudo = false)
     {
         using var stream = typeof(GamFile).Assembly.GetManifestResourceStream("AweMultitool.Resources.en-US.json")!;
-        var strings = JsonSerializer.Deserialize<Dictionary<string, string>>(stream)!;
+        var strings = JsonSerializer.Deserialize<Dictionary<string, string>>(stream, FixtureJson)!;
         return new StringCatalog(new Dictionary<string, IReadOnlyDictionary<string, string>> { ["en-US"] = strings },
             CultureInfo.GetCultureInfo("en-US"), pseudo);
     }

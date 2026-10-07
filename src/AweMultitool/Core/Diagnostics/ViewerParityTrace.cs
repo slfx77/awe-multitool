@@ -1,14 +1,21 @@
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using System.Threading.Channels;
 
 namespace AweMultitool.Core.Diagnostics;
 
 /// <summary>Writes bounded runtime observations without treating a report as visual parity evidence.</summary>
+/// <remarks>Dynamic diagnostic payloads use explicit reflection metadata; this API does not establish NativeAOT or trimming support.</remarks>
 internal sealed class ViewerParityTrace : IAsyncDisposable
 {
-    private static readonly JsonSerializerOptions JsonOptions = new() { IncludeFields = true };
+    // Trace payloads intentionally contain captured anonymous types and public numeric fields.
+    // Resolve only this opt-in diagnostic stream explicitly; do not change application JSON defaults.
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        IncludeFields = true, TypeInfoResolver = new DefaultJsonTypeInfoResolver()
+    };
     private readonly Channel<string> _queue = Channel.CreateBounded<string>(256);
     private readonly Task _writer;
     private long _sequence;
@@ -70,6 +77,6 @@ internal sealed class ViewerParityTrace : IAsyncDisposable
         {
             kind = "trace-closed", droppedEvents = Interlocked.Read(ref _dropped),
             visualParity = "not-assessed", nativeReadback = "not-integrated"
-        })).ConfigureAwait(false);
+        }, JsonOptions)).ConfigureAwait(false);
     }
 }

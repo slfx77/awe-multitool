@@ -26,8 +26,10 @@ public sealed class ObservedNativeSourceLeaseTests
             await session.ReplaceAsync(new FolderAssetSource(directory), TestContext.Current.CancellationToken);
             Assert.True(lease.Snapshot.CancellationToken.IsCancellationRequested);
             Assert.Equal(0, source.DisposalCalls);
-            var first = owner.DisposeAsync().AsTask();
-            var second = owner.DisposeAsync().AsTask();
+            var firstRelease = owner.DisposeAsync();
+            var first = firstRelease.AsTask();
+            var secondRelease = owner.DisposeAsync();
+            var second = secondRelease.AsTask();
             Assert.Same(first, second);
             Assert.False(first.IsCompleted);
             Assert.Equal(1, source.DisposalCalls);
@@ -35,7 +37,8 @@ public sealed class ObservedNativeSourceLeaseTests
             await first;
             await owner.DisposeAsync();
             await trace.DisposeAsync();
-            var rows = File.ReadAllLines(report).Select(static line => JsonDocument.Parse(line).RootElement.Clone()).ToArray();
+            var lines = await File.ReadAllLinesAsync(report, TestContext.Current.CancellationToken);
+            var rows = lines.Select(static line => JsonDocument.Parse(line).RootElement.Clone()).ToArray();
             Assert.Single(rows, static row => row.GetProperty("kind").GetString() == "native-source-acquired");
             Assert.Single(rows, static row => row.GetProperty("kind").GetString() == "native-source-released");
         }

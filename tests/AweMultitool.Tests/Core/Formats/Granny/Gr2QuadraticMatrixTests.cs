@@ -68,7 +68,7 @@ public sealed class Gr2QuadraticMatrixTests
         foreach (var time in Samples.Concat(knots))
         {
             Assert.True(oracle.TryEvaluate(time, expected, cycle: false, duration: duration));
-            Assert.Equal(Matrix(expected), sampler.Sample(time));
+            Assert.Equal(Matrix(expected), sampler.Sample(time, token));
         }
     }
 

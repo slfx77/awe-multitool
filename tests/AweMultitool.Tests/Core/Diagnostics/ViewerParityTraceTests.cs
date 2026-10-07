@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text.Json;
 using AweMultitool.Core.Diagnostics;
 
@@ -6,6 +7,25 @@ namespace AweMultitool.Tests.Core.Diagnostics;
 /// <summary>Verifies evidence preservation, bounded overload accounting, and explicit unassessed visual results.</summary>
 public sealed class ViewerParityTraceTests
 {
+    /// <summary>Explicit trace metadata preserves anonymous payloads, public numeric fields and exact closure JSON with reflection defaults disabled.</summary>
+    [Fact]
+    public async Task DynamicPayloadFieldsAndSummaryRetainTheirExactShape()
+    {
+        var directory = Directory.CreateTempSubdirectory("awt-native-trace-shape-").FullName;
+        try
+        {
+            var path = Path.Combine(directory, "report.jsonl");
+            await using var trace = new ViewerParityTrace(path);
+            trace.Record("dynamic", new { offset = new Vector3(1, 2, 3), optional = (string?)null });
+            await trace.DisposeAsync();
+            var lines = await File.ReadAllLinesAsync(path, TestContext.Current.CancellationToken);
+            Assert.Equal(2, lines.Length);
+            Assert.Equal("""{"sequence":1,"kind":"dynamic","data":{"offset":{"X":1,"Y":2,"Z":3},"optional":null}}""", lines[0]);
+            Assert.Equal("""{"kind":"trace-closed","droppedEvents":0,"visualParity":"not-assessed","nativeReadback":"not-integrated"}""", lines[1]);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
     /// <summary>A paused scene's final observation is readable before the report owner shuts down.</summary>
     [Fact]
     public async Task IdleReportFlushesBeforeDisposal()
@@ -45,10 +65,11 @@ public sealed class ViewerParityTraceTests
             await using var trace = new ViewerParityTrace(path);
             trace.Record("observed", new { admitted = true });
             await trace.DisposeAsync();
-            var before = File.ReadAllBytes(path);
+            var before = await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken);
             Assert.Throws<IOException>(() => new ViewerParityTrace(path));
-            Assert.Equal(before, File.ReadAllBytes(path));
-            var rows = File.ReadAllLines(path).Select(static line => JsonDocument.Parse(line).RootElement.Clone()).ToArray();
+            Assert.Equal(before, await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken));
+            var lines = await File.ReadAllLinesAsync(path, TestContext.Current.CancellationToken);
+            var rows = lines.Select(static line => JsonDocument.Parse(line).RootElement.Clone()).ToArray();
             Assert.Equal(2, rows.Length);
             Assert.Equal("not-assessed", rows[1].GetProperty("visualParity").GetString());
             Assert.Equal("not-integrated", rows[1].GetProperty("nativeReadback").GetString());
@@ -67,7 +88,8 @@ public sealed class ViewerParityTraceTests
             await using var trace = new ViewerParityTrace(path);
             for (var index = 0; index < 4096; index++) trace.Record("offered", new { index });
             await trace.DisposeAsync();
-            var rows = File.ReadAllLines(path).Select(static line => JsonDocument.Parse(line).RootElement.Clone()).ToArray();
+            var lines = await File.ReadAllLinesAsync(path, TestContext.Current.CancellationToken);
+            var rows = lines.Select(static line => JsonDocument.Parse(line).RootElement.Clone()).ToArray();
             var dropped = rows[^1].GetProperty("droppedEvents").GetInt64();
             Assert.Equal(4096L, rows.LongLength - 1 + dropped);
             Assert.All(rows[..^1], static row => Assert.Equal("offered", row.GetProperty("kind").GetString()));

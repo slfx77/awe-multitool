@@ -126,7 +126,7 @@ public sealed class GrnQuadraticScaleShearTests
         Assert.Equal(controls, track.Matrices);
         var curve = new SceneMatrixCurve(track, TestContext.Current.CancellationToken);
         foreach (var sample in GrnQuadraticRuntimeFixture.Samples(layout))
-            AssertMatrix(curve.Sample(sample[0]), sample, GrnQuadraticRuntimeFixture.MaximumObservedError(layout));
+            AssertMatrix(curve.Sample(sample[0], TestContext.Current.CancellationToken), sample, GrnQuadraticRuntimeFixture.MaximumObservedError(layout));
     }
 
     /// <summary>Maps the selected source track to the existing matrix child through the production builder.</summary>

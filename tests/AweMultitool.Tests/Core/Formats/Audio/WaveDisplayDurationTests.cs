@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using AweMultitool.Core.Formats.Audio;
 
 namespace AweMultitool.Tests.Core.Formats.Audio;
@@ -7,6 +8,9 @@ namespace AweMultitool.Tests.Core.Formats.Audio;
 /// <summary>Checks display timing independently of legacy CLI values, decoding and filesystem access.</summary>
 public sealed class WaveDisplayDurationTests
 {
+    private static readonly string[] SerializedAudioInfoFields =
+        ["Format", "Duration", "FrameCount", "LoopCount", "CueCount", "CanLoopSeamlessly"];
+
     /// <summary>Times complete interleaved frames and distinguishes a valid empty sound from unavailable timing.</summary>
     /// <param name="tag">The fixed-size sample representation.</param>
     /// <param name="bits">Bits per sample.</param>
@@ -232,11 +236,12 @@ public sealed class WaveDisplayDurationTests
         Array.Fill(payload, (byte)0xff);
         Assert.Equal(TimeSpan.Zero, info.DisplayDuration);
         var legacy = new AudioInfo(info.Format, info.Duration, info.FrameCount, info.LoopCount, info.CueCount, info.CanLoopSeamlessly);
-        Assert.Equal(JsonSerializer.Serialize(legacy), JsonSerializer.Serialize(info));
-        using var json = JsonDocument.Parse(JsonSerializer.Serialize(reference));
-        Assert.Equal(new[] { "Format", "Duration", "FrameCount", "LoopCount", "CueCount", "CanLoopSeamlessly" },
+        var fixtureJson = new JsonSerializerOptions { TypeInfoResolver = new DefaultJsonTypeInfoResolver() };
+        Assert.Equal(JsonSerializer.Serialize(legacy, fixtureJson), JsonSerializer.Serialize(info, fixtureJson));
+        using var json = JsonDocument.Parse(JsonSerializer.Serialize(reference, fixtureJson));
+        Assert.Equal(SerializedAudioInfoFields,
             json.RootElement.GetProperty("Info").EnumerateObject().Select(property => property.Name));
-        using var waveJson = JsonDocument.Parse(JsonSerializer.Serialize(WaveFile.Read(WavePcmFixture.Create([]))));
+        using var waveJson = JsonDocument.Parse(JsonSerializer.Serialize(WaveFile.Read(WavePcmFixture.Create([])), fixtureJson));
         Assert.False(waveJson.RootElement.TryGetProperty("DisplayDuration", out _));
         Assert.Equal("00:00:00", waveJson.RootElement.GetProperty("Duration").GetString());
     }

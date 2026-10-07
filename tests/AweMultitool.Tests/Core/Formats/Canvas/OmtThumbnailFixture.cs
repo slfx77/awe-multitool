@@ -76,9 +76,9 @@ internal sealed class OmtThumbnailFixture : IDisposable
     public void Dispose()
     {
         var parent = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "TestOutput")) + Path.DirectorySeparatorChar;
-        if (!Path.GetFullPath(Root).StartsWith(parent, StringComparison.Ordinal) ||
-            !Path.GetFileName(Root).StartsWith("omt-thumbnail-", StringComparison.Ordinal))
-            throw new InvalidOperationException("The OMT fixture escaped its test output directory.");
+        Assert.True(Path.GetFullPath(Root).StartsWith(parent, StringComparison.Ordinal) &&
+            Path.GetFileName(Root).StartsWith("omt-thumbnail-", StringComparison.Ordinal),
+            "The OMT fixture escaped its test output directory.");
         Source.Dispose();
         Directory.Delete(Root, recursive: true);
     }

@@ -25,6 +25,7 @@ public sealed class ArchiveImageThumbnailProducerTests
     [InlineData("nested/animation.APNG")]
     public async Task AnimatedPngNamesRequestFirstFrameArtwork(string path)
     {
+        var token = TestContext.Current.CancellationToken;
         using var animation = new Image<Rgba32>(2, 1);
         animation[0, 0] = new Rgba32(0, 255, 0, 255);
         animation[1, 0] = new Rgba32(255, 0, 0, 128);
@@ -33,11 +34,10 @@ public sealed class ArchiveImageThumbnailProducerTests
         animation.Metadata.GetPngMetadata().AnimateRootFrame = true;
         foreach (var frame in animation.Frames) frame.Metadata.GetPngMetadata().BlendMethod = PngBlendMethod.Source;
         using var encoded = new MemoryStream();
-        animation.SaveAsPng(encoded);
+        await animation.SaveAsPngAsync(encoded, token);
         var payload = encoded.ToArray();
         using var inspection = new MemoryStream(payload, writable: false);
         var policy = new ImageFramePolicy(2, 2, 2, 32);
-        var token = TestContext.Current.CancellationToken;
         var frames = ImageFrameDecoder.InspectFrames(inspection, policy, token);
         Assert.True(frames.IsComplete);
         Assert.Equal(2, frames.FrameCount);

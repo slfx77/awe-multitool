@@ -12,6 +12,7 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 /// <summary>Checks the gallery's explicit animation choice through original GR2 files and the production thumbnail preparation.</summary>
 public sealed class ModelThumbnailAnimationTests : IDisposable
 {
+    private static readonly string[] AuthoredClipNames = ["capture-x", "capture-y"];
     private readonly string _root = Directory.CreateTempSubdirectory("awt-thumbnail-pose-").FullName;
 
     /// <summary>Removes only this fixture's verified immediate child of the system temporary directory.</summary>
@@ -64,7 +65,7 @@ public sealed class ModelThumbnailAnimationTests : IDisposable
         var scene = Assert.IsType<ModelDocument>(prepared.Model.SharedScene);
         var selected = Assert.IsType<ModelThumbnailAnimation>(prepared.Animation);
 
-        Assert.Equal(new[] { "capture-x", "capture-y" }, scene.Animations.Select(clip => clip.Name));
+        Assert.Equal(AuthoredClipNames, scene.Animations.Select(clip => clip.Name));
         Assert.Equal(0, selected.ClipIndex);
         Assert.Equal("capture-x", selected.Name);
         Assert.Equal(2, selected.ClipCount);
@@ -101,7 +102,8 @@ public sealed class ModelThumbnailAnimationTests : IDisposable
     [Fact]
     public async Task ExplicitPoseEditsInvalidateTheFingerprintAndClearingReturnsRest()
     {
-        var request = await WriteSources(Gr2RootPlacementFixture.Create(Matrix4x4.CreateTranslation(7, 3, 0)));
+        var animation = Gr2RootPlacementFixture.Create(Matrix4x4.CreateTranslation(7, 3, 0));
+        var request = await WriteSources(animation);
         var first = Prepare(request);
         var still = Prepare(request with { AnimationPath = null });
         Assert.Null(still.Animation);
@@ -112,8 +114,12 @@ public sealed class ModelThumbnailAnimationTests : IDisposable
         var path = request.AnimationPath!;
         var timestamp = File.GetLastWriteTimeUtc(path);
         var length = new FileInfo(path).Length;
-        await File.WriteAllBytesAsync(path, Gr2RootPlacementFixture.Create(Matrix4x4.CreateTranslation(17, 3, 0)),
-            TestContext.Current.CancellationToken);
+        // The fixture stores its first position control at section offset 1456. Change that
+        // sampled X value; independent group placement does not alter the native local pose.
+        var initialPositionOffset = Assert.Single(Gr2Container.Parse(animation, path).Sections).DataOffset + 1456;
+        Assert.Equal(0f, System.Buffers.Binary.BinaryPrimitives.ReadSingleLittleEndian(animation.AsSpan(initialPositionOffset)));
+        System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(animation.AsSpan(initialPositionOffset), 17f);
+        await File.WriteAllBytesAsync(path, animation, TestContext.Current.CancellationToken);
         File.SetLastWriteTimeUtc(path, timestamp);
         var changed = Prepare(request);
         Assert.Equal(length, new FileInfo(path).Length);

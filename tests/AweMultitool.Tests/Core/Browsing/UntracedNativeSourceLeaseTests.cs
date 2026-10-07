@@ -28,8 +28,10 @@ public sealed class UntracedNativeSourceLeaseTests
             Assert.True(lease.Snapshot.CancellationToken.IsCancellationRequested);
             Assert.Equal(0, source.DisposalCalls);
 
-            var first = owner.DisposeAsync().AsTask();
-            var second = owner.DisposeAsync().AsTask();
+            var firstRelease = owner.DisposeAsync();
+            var first = firstRelease.AsTask();
+            var secondRelease = owner.DisposeAsync();
+            var second = secondRelease.AsTask();
             Assert.Same(first, second);
             Assert.False(first.IsCompleted);
             Assert.Equal(1, source.DisposalCalls);
@@ -55,7 +57,10 @@ public sealed class UntracedNativeSourceLeaseTests
         {
             source.CompleteRelease();
             try { await owner.DisposeAsync(); }
-            catch (IOException exception) when (ReferenceEquals(exception, failure)) { }
+            catch (IOException exception) when (ReferenceEquals(exception, failure))
+            {
+                Assert.Same(failure, exception);
+            }
         }
     }
 

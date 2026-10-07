@@ -251,6 +251,7 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
     private void RefreshAvailability()
     {
         InputPanel.IsEnabled = CanStart;
+        OutputPanel.IsEnabled = CanStart;
         ExportSelectedButton.IsEnabled = CanStart && _scanResult is not null && _selected?.Asset is not null;
         ExportAllButton.IsEnabled = CanStart && _scanResult is not null && _rows.Any(row => row.Asset is not null);
     }

@@ -30,6 +30,8 @@ public sealed partial class RecoveryTab
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (_shapePresenter is not null) throw new InvalidOperationException("Native Recovery preview was already configured.");
         var context = _context ?? throw new InvalidOperationException("Recovery has not been bound to its window.");
+        // Long localized commands scroll above a usable surface instead of squeezing it out of the card.
+        ShapePreview.View.MinHeight = 160;
         _shapePresenter = new NativeModelPresenter(ShapePreview, graphics, context.Window);
         _shapePresenter.SharedPresentationFailed += OnShapePreviewFailed;
         _shapePresenter.SetPresentationActive(_previewActivity is { IsActive: true });

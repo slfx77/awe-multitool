@@ -69,12 +69,12 @@ public static class ArchiveBrowseCommand
             var failed = false;
             if (output is not null)
             {
-                var request = new SequentialOperationRequest<ArchiveExportItemRequest, ArchiveExportItemResult>(
+                var request = new SequentialOperationRequest<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>(
                     rows.Select(entry => new ArchiveExportItemRequest(catalog, entry.Reference, output)));
                 var results = await AweOperations.ExportOriginalBatchAsync(request, cancellationToken);
                 foreach (var item in results)
                 {
-                    if (item.Result.Success is { } result)
+                    if (item.Result.Value is { } result)
                     {
                         exports.Add(new JsonObject { ["id"] = result.Identity, ["path"] = result.OutputPath,
                             ["bytes"] = result.Length, ["sha256"] = result.Sha256, ["error"] = null });

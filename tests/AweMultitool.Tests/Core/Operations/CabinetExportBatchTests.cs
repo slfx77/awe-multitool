@@ -10,6 +10,63 @@ namespace AweMultitool.Tests.Core.Operations;
 /// <summary>Exercises the registered shared batch with real cabinet records, independent owners and actual committed outputs.</summary>
 public sealed class CabinetExportBatchTests
 {
+    /// <summary>The native-presenter composition retains original recoverable failures and never converts foreign cancellation into an item result.</summary>
+    /// <param name="failureKind">One of the four established failure categories, or foreign-token cancellation.</param>
+    /// <returns>Completion after actual later cabinet bytes or terminal cancellation have been checked.</returns>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public async Task SharedRecoveryPreservesOriginalFailureAndCancellation(int failureKind)
+    {
+        using var fixture = new CabinetFixture(("failed.bin", [1], false), ("later.bin", [42, 43], false));
+        await using var source = new InstallShieldAssetSource(fixture.Header);
+        using var foreignCancellation = new CancellationTokenSource();
+        await foreignCancellation.CancelAsync();
+        Exception failure = failureKind switch
+        {
+            0 => new IOException("Original I/O failure."),
+            1 => new InvalidDataException("Original data failure."),
+            2 => new UnauthorizedAccessException("Original access failure."),
+            3 => new NotSupportedException("Original format failure."),
+            _ => new OperationCanceledException("Original source cancellation.", foreignCancellation.Token)
+        };
+        await using var borrowed = new FailingReadSource(source, source.Catalog[0].Reference, failure);
+        var output = Path.Combine(fixture.Root, "output");
+        var observed = new List<SequentialOperationItemResult<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>>();
+        var request = new SequentialOperationRequest<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>(
+            source.Catalog.Select(entry => new ArchiveExportItemRequest(borrowed, entry.Reference, output)),
+            completed: observed.Add);
+        var operation = new SequentialOperation<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>(
+            ArchiveExportItemOperation.CreateRecoverable());
+        var token = TestContext.Current.CancellationToken;
+
+        if (failureKind == 4)
+        {
+            var canceled = await Assert.ThrowsAsync<OperationCanceledException>(() => operation.ExecuteAsync(request, token));
+            Assert.Same(failure, canceled);
+            Assert.Equal(foreignCancellation.Token, canceled.CancellationToken);
+            Assert.Empty(observed);
+            Assert.False(File.Exists(Path.Combine(output, "later.bin")));
+        }
+        else
+        {
+            var results = await operation.ExecuteAsync(request, token);
+            Assert.Equal(2, results.Count);
+            Assert.Equal(results, observed);
+            Assert.False(results[0].Result.IsSuccess);
+            Assert.Null(results[0].Result.Value);
+            Assert.Same(failure, results[0].Result.Failure);
+            await AssertCommittedAsync(results[1], source.Catalog[1], output, [42, 43], token);
+        }
+
+        Assert.False(File.Exists(Path.Combine(output, "failed.bin")));
+        Assert.Empty(Directory.GetFiles(output, "*.tmp", SearchOption.AllDirectories));
+        Assert.Same(source.Catalog[1], source.GetEntry(source.Catalog[1].Reference));
+    }
+
     /// <summary>An unsupported descriptor remains a failed item between two unchanged successful payloads.</summary>
     [Fact]
     public async Task ExpectedFailurePreservesOrderedSuccessfulOutputs()
@@ -23,8 +80,8 @@ public sealed class CabinetExportBatchTests
         var output = Path.Combine(fixture.Root, "output");
         var expectedFailure = await Assert.ThrowsAsync<NotSupportedException>(() =>
             ArchiveExportService.ExportAsync(source, source.Catalog[1].Reference, output, token));
-        var observed = new List<SequentialOperationItemResult<ArchiveExportItemRequest, ArchiveExportItemResult>>();
-        var request = new SequentialOperationRequest<ArchiveExportItemRequest, ArchiveExportItemResult>(
+        var observed = new List<SequentialOperationItemResult<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>>();
+        var request = new SequentialOperationRequest<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>(
             source.Catalog.Select(entry => new ArchiveExportItemRequest(source, entry.Reference, output)), completed: observed.Add);
 
         var results = await AweOperations.ExportOriginalBatchAsync(request, token);
@@ -33,7 +90,7 @@ public sealed class CabinetExportBatchTests
         Assert.Equal(results, observed);
         await AssertCommittedAsync(results[0], source.Catalog[0], output, first, token);
         Assert.Equal(1, results[1].Index);
-        Assert.Null(results[1].Result.Success);
+        Assert.Null(results[1].Result.Value);
         Assert.Equal(expectedFailure.Message, Assert.IsType<NotSupportedException>(results[1].Result.Failure).Message);
         await AssertCommittedAsync(results[2], source.Catalog[2], output, last, token);
         Assert.False(File.Exists(Path.Combine(output, "invalid.bin")));
@@ -52,7 +109,7 @@ public sealed class CabinetExportBatchTests
         var first = new ArchiveExportItemRequest(source, source.Catalog[0].Reference, output);
         var second = new ArchiveExportItemRequest(source, source.Catalog[1].Reference, output);
         var mutable = new List<ArchiveExportItemRequest> { first, second, first };
-        var request = new SequentialOperationRequest<ArchiveExportItemRequest, ArchiveExportItemResult>(mutable);
+        var request = new SequentialOperationRequest<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>(mutable);
         mutable.Clear();
 
         var results = await AweOperations.ExportOriginalBatchAsync(request, token);
@@ -64,7 +121,7 @@ public sealed class CabinetExportBatchTests
         Assert.NotEqual(source.Catalog[0].ExportPath, source.Catalog[1].ExportPath);
         await AssertCommittedAsync(results[0], source.Catalog[0], output, [7], token);
         await AssertCommittedAsync(results[1], source.Catalog[1], output, [9], token);
-        Assert.Null(results[2].Result.Success);
+        Assert.Null(results[2].Result.Value);
         Assert.IsType<IOException>(results[2].Result.Failure);
         Assert.Equal(2, Directory.GetFiles(output).Length);
     }
@@ -83,7 +140,7 @@ public sealed class CabinetExportBatchTests
         var source = Assert.IsType<InstallShieldAssetSource>(lease.Snapshot.Source);
         var entry = source.Catalog[0];
         var output = Path.Combine(first.Root, "output");
-        var request = new SequentialOperationRequest<ArchiveExportItemRequest, ArchiveExportItemResult>(
+        var request = new SequentialOperationRequest<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>(
             [new ArchiveExportItemRequest(source, entry.Reference, output)]);
         await workspace.OpenSourceAsync(replacement.Header, cancellationToken: token);
         Assert.True(lease.Snapshot.CancellationToken.IsCancellationRequested);
@@ -109,7 +166,7 @@ public sealed class CabinetExportBatchTests
         var starts = 0;
         var completions = 0;
         var output = Path.Combine(fixture.Root, "output");
-        var request = new SequentialOperationRequest<ArchiveExportItemRequest, ArchiveExportItemResult>(
+        var request = new SequentialOperationRequest<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>(
             [new ArchiveExportItemRequest(source, source.Catalog[0].Reference, output)],
             (_, _) => starts++, _ => completions++);
 
@@ -132,13 +189,13 @@ public sealed class CabinetExportBatchTests
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
         var output = Path.Combine(fixture.Root, "output");
         var starts = 0;
-        var observed = new List<SequentialOperationItemResult<ArchiveExportItemRequest, ArchiveExportItemResult>>();
-        var request = new SequentialOperationRequest<ArchiveExportItemRequest, ArchiveExportItemResult>(
+        var observed = new List<SequentialOperationItemResult<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>>();
+        var request = new SequentialOperationRequest<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>(
             source.Catalog.Select(entry => new ArchiveExportItemRequest(source, entry.Reference, output)),
             (_, _) => starts++, completed =>
             {
                 observed.Add(completed);
-                Assert.True(File.Exists(completed.Result.Success!.OutputPath));
+                Assert.True(File.Exists(completed.Result.Value!.OutputPath));
                 cancellation.Cancel();
             });
 
@@ -161,8 +218,8 @@ public sealed class CabinetExportBatchTests
         var token = TestContext.Current.CancellationToken;
         await using var source = new InstallShieldAssetSource(fixture.Header);
         var output = Path.Combine(fixture.Root, "output");
-        var observed = new List<SequentialOperationItemResult<ArchiveExportItemRequest, ArchiveExportItemResult>>();
-        var request = new SequentialOperationRequest<ArchiveExportItemRequest, ArchiveExportItemResult>(
+        var observed = new List<SequentialOperationItemResult<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>>();
+        var request = new SequentialOperationRequest<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>(
             [new ArchiveExportItemRequest(source, source.Catalog[0].Reference, output),
              new ArchiveExportItemRequest(source, new AssetReference("foreign-source", "records/00000000"), output),
              new ArchiveExportItemRequest(source, source.Catalog[1].Reference, output)], completed: observed.Add);
@@ -181,7 +238,7 @@ public sealed class CabinetExportBatchTests
         using var fixture = new CabinetFixture(("asset.bin", [1], false));
         await using var source = new InstallShieldAssetSource(fixture.Header);
         var output = Path.Combine(fixture.Root, "output");
-        var request = new SequentialOperationRequest<ArchiveExportItemRequest, ArchiveExportItemResult>(
+        var request = new SequentialOperationRequest<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>(
             [new ArchiveExportItemRequest(source, source.Catalog[0].Reference, output)]);
         await source.DisposeAsync();
 
@@ -202,14 +259,14 @@ public sealed class CabinetExportBatchTests
         await using var first = new InstallShieldAssetSource(missing.Header);
         await using var second = new InstallShieldAssetSource(valid.Header);
         var output = Path.Combine(valid.Root, "output");
-        var request = new SequentialOperationRequest<ArchiveExportItemRequest, ArchiveExportItemResult>(
+        var request = new SequentialOperationRequest<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>(
             [new ArchiveExportItemRequest(first, first.Catalog[0].Reference, output),
              new ArchiveExportItemRequest(second, second.Catalog[0].Reference, output)]);
 
         var results = await AweOperations.ExportOriginalBatchAsync(request, token);
 
         Assert.Equal(2, results.Count);
-        Assert.Null(results[0].Result.Success);
+        Assert.Null(results[0].Result.Value);
         Assert.IsType<FileNotFoundException>(results[0].Result.Failure);
         await AssertCommittedAsync(results[1], second.Catalog[0], output, [41, 42], token);
         Assert.False(File.Exists(Path.Combine(output, "missing.bin")));
@@ -224,11 +281,12 @@ public sealed class CabinetExportBatchTests
     /// <param name="token">The test lifetime for reading the committed output.</param>
     /// <returns>Completion after the actual file and hash are verified.</returns>
     private static async Task AssertCommittedAsync(
-        SequentialOperationItemResult<ArchiveExportItemRequest, ArchiveExportItemResult> item,
+        SequentialOperationItemResult<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>> item,
         ArchiveCatalogEntry entry, string output, byte[] bytes, CancellationToken token)
     {
+        Assert.True(item.Result.IsSuccess);
         Assert.Null(item.Result.Failure);
-        var result = Assert.IsType<ArchiveExportResult>(item.Result.Success);
+        var result = Assert.IsType<ArchiveExportResult>(item.Result.Value);
         Assert.Same(entry.Reference, item.Input.Reference);
         Assert.Equal(entry.Reference.Path, result.Identity);
         Assert.Equal(entry.OriginalPath, result.OriginalPath);
@@ -236,5 +294,43 @@ public sealed class CabinetExportBatchTests
         Assert.Equal(bytes.LongLength, result.Length);
         Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(bytes)), result.Sha256);
         Assert.Equal(bytes, await File.ReadAllBytesAsync(result.OutputPath, token));
+    }
+
+    /// <summary>Fails one original source open before creating a cursor and delegates every other record to a real cabinet.</summary>
+    /// <param name="source">The test-owned cabinet, borrowed unchanged by this failure seam.</param>
+    /// <param name="failedReference">The exact occurrence whose open reports the supplied failure.</param>
+    /// <param name="failure">The original exception retained by the shared recovery policy.</param>
+    private sealed class FailingReadSource(IArchiveAssetSource source, AssetReference failedReference, Exception failure)
+        : IArchiveAssetSource
+    {
+        /// <summary>Retains the real source identity.</summary>
+        public string Id => source.Id;
+        /// <summary>Retains the real display label.</summary>
+        public string DisplayName => source.DisplayName;
+        /// <summary>Retains the real source pathname.</summary>
+        public string SourcePath => source.SourcePath;
+        /// <summary>Retains the real catalog revision.</summary>
+        public string CatalogFingerprint => source.CatalogFingerprint;
+        /// <summary>Retains the cabinet revision.</summary>
+        public int FormatVersion => source.FormatVersion;
+        /// <summary>Retains the source family.</summary>
+        public ArchiveSourceKind Kind => source.Kind;
+        /// <summary>Retains exact record comparison.</summary>
+        public StringComparer PathComparer => source.PathComparer;
+        /// <summary>Retains all original catalog occurrences.</summary>
+        public IReadOnlyList<ArchiveCatalogEntry> Catalog => source.Catalog;
+        /// <summary>Resolves the exact reference through its real owner.</summary>
+        public ArchiveCatalogEntry GetEntry(AssetReference reference) => source.GetEntry(reference);
+        /// <summary>Enumerates unchanged metadata without opening payloads.</summary>
+        public IAsyncEnumerable<AssetEntry> EnumerateAsync(string? prefix = null, CancellationToken cancellationToken = default) =>
+            source.EnumerateAsync(prefix, cancellationToken);
+        /// <summary>Reports the original injected failure or opens the original cabinet cursor.</summary>
+        public ValueTask<Stream> OpenReadAsync(AssetReference reference, CancellationToken cancellationToken = default)
+        {
+            if (reference == failedReference) throw failure;
+            return source.OpenReadAsync(reference, cancellationToken);
+        }
+        /// <summary>Leaves the borrowed cabinet with its test owner.</summary>
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 }

@@ -119,7 +119,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private ArchiveCatalogEntry? _focused;
     private ArchiveCatalogEntry? _contentEntry;
     private CancellationTokenSource? _previewWork;
-    private ExportJobPresenter<ArchiveExportItemRequest, ArchiveExportItemResult>? _exportJobs;
+    private ExportJobPresenter<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>? _exportJobs;
     private readonly ExclusiveWorkflowOperation _exportActions;
     private readonly ExclusiveWorkflowOperation _destinationActions;
     private CancellationTokenSource? _exportCancellation;
@@ -289,9 +289,9 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         localization.BindChoice(_mediaMode, "Archive.View.Preview");
         localization.BindChoice(_contentsMode, "Archive.View.Contents");
         _browserWorkspace.Initialize(localization, "Fact.Records", null, "Archive");
-        _exportJobs = new ExportJobPresenter<ArchiveExportItemRequest, ArchiveExportItemResult>(
-            new ArchiveExportItemOperation(), _exportProgress, _exportStatus, _cancelExport, localization,
-            static result => result.Success is not null);
+        _exportJobs = new ExportJobPresenter<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>(
+            ArchiveExportItemOperation.CreateRecoverable(), _exportProgress, _exportStatus, _cancelExport, localization,
+            static result => result.IsSuccess);
         _thumbnailCache = thumbnailCache;
         _cacheActions.Initialize(thumbnailCache, localization, "Archive.ThumbnailCache.Clear");
         _typeFilters.Initialize(_assetTypes, localization, "Archive.Filter.Types");
@@ -1085,7 +1085,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
                 UiText.Bind(_exportStatus, TextBlock.TextProperty, "Archive.ExportCanceled");
                 return;
             }
-            var request = new SequentialOperationRequest<ArchiveExportItemRequest, ArchiveExportItemResult>(
+            var request = new SequentialOperationRequest<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>(
                 entries.Select(reference => new ArchiveExportItemRequest(source, reference, output)));
             var execution = export.RunAsync(request, ArchiveExportStatus.Create(source.DisplayName), inputOwner: lease,
                 cancellationToken: CancellationToken.None);

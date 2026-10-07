@@ -1,4 +1,5 @@
 using AweMultitool.Core.Install;
+using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Operations;
@@ -233,11 +234,11 @@ internal static class AweOperations
     /// <returns>Ordered original-record outcomes; expected failures do not discard successful files or stop later items.</returns>
     /// <exception cref="OperationCanceledException">The batch was canceled; no partial list is returned, but earlier observations and committed files remain.</exception>
     /// <remarks>Observers execute on the runner's thread and must not directly update native controls. Cancellation after a file commits can suppress its completion observation; cancellation never rolls back that file.</remarks>
-    internal static Task<IReadOnlyList<SequentialOperationItemResult<ArchiveExportItemRequest, ArchiveExportItemResult>>> ExportOriginalBatchAsync(
-        SequentialOperationRequest<ArchiveExportItemRequest, ArchiveExportItemResult> request,
+    internal static Task<IReadOnlyList<SequentialOperationItemResult<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>>> ExportOriginalBatchAsync(
+        SequentialOperationRequest<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>> request,
         CancellationToken cancellationToken = default) =>
-        Registry.ExecuteAsync<SequentialOperationRequest<ArchiveExportItemRequest, ArchiveExportItemResult>,
-            IReadOnlyList<SequentialOperationItemResult<ArchiveExportItemRequest, ArchiveExportItemResult>>>(
+        Registry.ExecuteAsync<SequentialOperationRequest<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>,
+            IReadOnlyList<SequentialOperationItemResult<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>>>(
             OriginalAssetBatchExportId, request, cancellationToken);
 
     /// <summary>Registers portable preview, conversion and export handlers before either entry point uses them.</summary>
@@ -323,10 +324,10 @@ internal static class AweOperations
         registry.Register<OriginalAssetExportRequest, OriginalAssetExportResult>(
             new OperationCapability(OriginalAssetExportId, "Archive.Export", AssetInputs, PortablePlatforms, []),
             new OriginalAssetExportOperation());
-        registry.Register<SequentialOperationRequest<ArchiveExportItemRequest, ArchiveExportItemResult>,
-            IReadOnlyList<SequentialOperationItemResult<ArchiveExportItemRequest, ArchiveExportItemResult>>>(
+        registry.Register<SequentialOperationRequest<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>,
+            IReadOnlyList<SequentialOperationItemResult<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>>>(
             new OperationCapability(OriginalAssetBatchExportId, "Archive.Export", AssetInputs, PortablePlatforms, []),
-            new SequentialOperation<ArchiveExportItemRequest, ArchiveExportItemResult>(new ArchiveExportItemOperation()));
+            new SequentialOperation<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>(ArchiveExportItemOperation.CreateRecoverable()));
         return registry;
     }
 }

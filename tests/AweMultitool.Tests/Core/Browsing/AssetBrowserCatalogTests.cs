@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Operations;
 using AweMultitool.Tests.Core.Operations;
@@ -13,6 +14,8 @@ namespace AweMultitool.Tests.Core.Browsing;
 /// <summary>Checks borrowed folder catalogs and the existing exact-byte preview and export paths.</summary>
 public sealed class AssetBrowserCatalogTests
 {
+    private static readonly JsonSerializerOptions FixtureJson = new() { TypeInfoResolver = new DefaultJsonTypeInfoResolver() };
+
     /// <summary>Discovery reads metadata only, sorts original relative paths and keeps duplicate basenames distinct.</summary>
     [Fact]
     public async Task FolderMetadataPreservesOriginalPathsWithoutPayloadReads()
@@ -135,7 +138,7 @@ public sealed class AssetBrowserCatalogTests
         var entry = catalog.Catalog[1];
         Assert.Same(source.GetEntry(entry.Reference), catalog.GetEntry(entry.Reference));
         Assert.False(entry.IsLooseFile);
-        Assert.DoesNotContain("IsLooseFile", JsonSerializer.Serialize(entry), StringComparison.Ordinal);
+        Assert.DoesNotContain("IsLooseFile", JsonSerializer.Serialize(entry, FixtureJson), StringComparison.Ordinal);
         await using (var input = await catalog.OpenReadAsync(entry.Reference, token)) Assert.Equal(2, input.ReadByte());
         Assert.Throws<NotSupportedException>(() => catalog.GetEntry(new AssetReference(source.Id, entry.Reference.Path, "invented")));
     }
@@ -181,13 +184,13 @@ public sealed class AssetBrowserCatalogTests
         Write(output.Root, "a/same.bin", [9]);
         await using var source = new FolderAssetSource(directory.Root);
         var catalog = await AssetBrowserCatalog.CreateFolderAsync(source, token);
-        var request = new SequentialOperationRequest<ArchiveExportItemRequest, ArchiveExportItemResult>(
+        var request = new SequentialOperationRequest<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>(
             catalog.Catalog.Select(entry => new ArchiveExportItemRequest(catalog, entry.Reference, output.Root)));
         var results = await AweOperations.ExportOriginalBatchAsync(request, token);
         Assert.Equal(2, results.Count);
         Assert.IsType<IOException>(results[0].Result.Failure);
-        Assert.Null(results[0].Result.Success);
-        var success = Assert.IsType<ArchiveExportResult>(results[1].Result.Success);
+        Assert.Null(results[0].Result.Value);
+        var success = Assert.IsType<ArchiveExportResult>(results[1].Result.Value);
         Assert.Equal("b/same.bin", success.Identity);
         Assert.Equal("b/same.bin", success.OriginalPath);
         Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(new byte[] { 3, 4 })), success.Sha256);

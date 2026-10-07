@@ -91,8 +91,9 @@
                                 <ListView.ItemTemplate>
                                     <DataTemplate x:DataType="catalog:SceneBrowserItem">
                                         <Grid tables:FileTableBehavior.IsRow="True"
+                                              AutomationProperties.AutomationId="Scenes.Files.Row"
                                               AutomationProperties.Name="{x:Bind Stem}"
-                                              AutomationProperties.HelpText="{x:Bind RelativePath}">
+                                              DataContextChanged="SceneMetadata_DataContextChanged">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="160" />
                                                 <ColumnDefinition Width="140" />
@@ -100,23 +101,20 @@
                                             </Grid.ColumnDefinitions>
                                             <ToolTipService.ToolTip>
                                                 <ToolTip>
-                                                    <StackPanel Spacing="4" MaxWidth="560">
-                                                        <TextBlock Text="{x:Bind Path}" TextWrapping="Wrap" />
-                                                        <TextBlock Text="{x:Bind ArtContainer}" TextWrapping="Wrap" />
-                                                    </StackPanel>
+                                                    <TextBlock MaxWidth="560" TextWrapping="Wrap" DataContext="{x:Bind}"
+                                                               AutomationProperties.AutomationId="Scenes.Files.Metadata"
+                                                               DataContextChanged="SceneMetadata_DataContextChanged" />
                                                 </ToolTip>
                                             </ToolTipService.ToolTip>
                                             <TextBlock Grid.Column="0" Margin="4,0" VerticalAlignment="Center"
                                                        Text="{x:Bind Stem}" TextTrimming="CharacterEllipsis"
-                                                       AutomationProperties.Name="{x:Bind Stem}"
-                                                       ToolTipService.ToolTip="{x:Bind Stem}" />
+                                                       AutomationProperties.Name="{x:Bind Stem}" />
                                             <TextBlock Grid.Column="1" Margin="4,0" VerticalAlignment="Center"
                                                        DataContextChanged="SceneKind_DataContextChanged"
                                                        TextTrimming="CharacterEllipsis" />
                                             <TextBlock Grid.Column="2" Margin="4,0" VerticalAlignment="Center"
                                                        Text="{x:Bind RelativePath}" TextTrimming="CharacterEllipsis"
-                                                       AutomationProperties.Name="{x:Bind RelativePath}"
-                                                       ToolTipService.ToolTip="{x:Bind RelativePath}" />
+                                                       AutomationProperties.Name="{x:Bind RelativePath}" />
                                         </Grid>
                                     </DataTemplate>
                                 </ListView.ItemTemplate>

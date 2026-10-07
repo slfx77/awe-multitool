@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-07T10:43:31.7701101Z",
+  "component": "Scenes complete localized metadata",
+  "sourceBaseCommit": "2e2d85a01cf946b9493bb7aeffbcb23a4f993072",
+  "sources": [
+    {
+      "path": "src/AweMultitool/App/Tabs/ScenesTab.xaml",
+      "sha256": "E40C9B8378629289789CE3F882439B0C14892DD6E2A60193F5AFA46EFDEA586E"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ScenesTab.Table.cs",
+      "sha256": "0E7EAF150F58A6C98EB1A268FDB468D87A702FAC6FD29F1F752366F4997CA971"
+    },
+    {
+      "path": "src/AweMultitool/Resources/en-US.json",
+      "sha256": "B88AF5F333F0C34F04AE4ED6236586039102B108177250851DD30237BBE07426"
+    }
+  ],
+  "sharedRuntime": "e569d5fff148ce2217cf82ddee9f8a1249bd9d2a",
+  "acceptedGitlink": "703e34e6089a500eb846f3cd637383177f502b30",
+  "behavior": "Scene and chapter rows expose complete localized accessible HelpText and wrapped tooltips using the existing window localization owner. Detached tooltip text follows language changes before first opening. Source identities, columns, sorting, selection and export code remain unchanged.",
+  "build": {
+    "log": "TestOutput/native-export-integration-20261005/scenes-metadata-build1.log",
+    "sha256": "5F9A001D2CBFB782DE84D8284BFBAC8A1674110FEEAE9F3D31277DC85555B70B",
+    "configuration": "Release",
+    "framework": "net10.0-windows10.0.26100.0",
+    "analyzerProfile": "Full",
+    "succeeded": true,
+    "warnings": 3,
+    "errors": 0,
+    "elapsedSeconds": 158.96,
+    "warningScope": "Three WIN2D0001 warnings in referenced Shared WinUI/Direct3D12 projects built as AnyCPU; no diagnostics in changed files. No warning suppression added."
+  },
+  "native": {
+    "result": "../Multitool.Shared/TestOutput/awe-scene-metadata-20261007/check1/result.json",
+    "sha256": "79BD9724AD174D3BE3612CB869B6D806075372AD744F4DE5FD8487F8A0F10BC0",
+    "passed": true,
+    "checks": [
+      "initial-complete-row-help",
+      "unopened-pseudo-help",
+      "unopened-restored-help",
+      "initial-hover-after-unopened-language-roundtrip",
+      "01-english-tooltip-preview",
+      "closed-tooltip-pseudo-help",
+      "first-pseudo-hover",
+      "02-pseudo-tooltip-preview",
+      "closed-tooltip-restored-help",
+      "restored-english-hover"
+    ],
+    "runtimeManifest": "../Multitool.Shared/TestOutput/awe-scene-metadata-20261007/runtime1/process.json",
+    "runtimeManifestSha256": "5AE872D5EDF7A9AAFECD019C30F8C3AE5B2F96AD6C3CEFB11FF769D5E8B3F2EF",
+    "closure": "../Multitool.Shared/TestOutput/awe-scene-metadata-20261007/runtime1/closed.json",
+    "normalWindowClose": true,
+    "exitCode": null
+  },
+  "visual": {
+    "reviewed": true,
+    "english": "../Multitool.Shared/TestOutput/awe-scene-metadata-20261007/check1/01-english-tooltip-preview.png",
+    "pseudo": "../Multitool.Shared/TestOutput/awe-scene-metadata-20261007/check1/02-pseudo-tooltip-preview.png",
+    "observation": "Full source path and metadata wrap without tooltip clipping. Authored blue preview and selected room remain through English/pseudo/restored changes."
+  },
+  "limits": [
+    "Retained fixture has one Generation 3 loose-art scene; chapter metadata and Generation 2 absent-artwork rows are not covered.",
+    "No new animation, native dialogue, other application, broad corpus, publish or release acceptance.",
+    "No shared pin change or additional build/test run. AWE source remains in its canonical checkout."
+  ]
+}

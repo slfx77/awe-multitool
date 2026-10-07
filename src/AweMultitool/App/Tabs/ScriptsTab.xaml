@@ -86,7 +86,8 @@
                                Style="{StaticResource BodyStrongTextBlockStyle}" loc:UiText.Resources="Text=Scripts.Objects" />
                     <Button x:Name="BackButton" Grid.Column="1"
                             IsEnabled="False" Padding="6,2"
-                            Click="Back_Click" loc:UiText.Resources="ToolTip=Gui.ScriptsTab.BackButton.ToolTip"
+                            AutomationProperties.AutomationId="Scripts.Back"
+                            Click="Back_Click" loc:UiText.Resources="ToolTip=Gui.ScriptsTab.BackButton.ToolTip;AutomationName=Gui.ScriptsTab.BackButton.ToolTip"
                            >
                         <FontIcon Glyph="&#xE72B;" FontSize="12" />
                     </Button>

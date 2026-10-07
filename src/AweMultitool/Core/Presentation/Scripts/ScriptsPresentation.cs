@@ -58,7 +58,7 @@ internal sealed class ScriptsPresentation
         ArgumentNullException.ThrowIfNull(target);
         level = null;
         index = -1;
-        if (!ReferenceEquals(target.Domain, Domain)) return false;
+        if (!ReferenceEquals(target.Domain, Domain) || (uint)target.OccurrenceIndex >= (uint)_occurrences.Length) return false;
         (level, index) = _occurrences[target.OccurrenceIndex];
         return level is not null;
     }
@@ -180,7 +180,7 @@ internal sealed class ScriptsPresentation
     /// <param name="level">An accepted catalog level.</param>
     /// <param name="index">Original entity index, or -1 for the file.</param>
     /// <returns>A stable occurrence within this source and catalog.</returns>
-    private InspectionTarget LevelTarget(GamScriptLevel level, int index)
+    internal InspectionTarget LevelTarget(GamScriptLevel level, int index)
     {
         if (index < -1 || index >= level.Level.Objects.Count) throw new ArgumentOutOfRangeException(nameof(index));
         return new InspectionTarget(Domain, _levels[level] + index + 1);

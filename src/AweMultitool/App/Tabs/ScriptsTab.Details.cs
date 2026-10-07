@@ -90,14 +90,17 @@ public sealed partial class ScriptsTab
         DetailsPane.SetDocument(document, preserveView, NavigateDocumentReference, snapshot.CancellationToken);
     }
 
-    /// <summary>Rejects retired references and delegates accepted entity or level jumps to the existing Back stack.</summary>
+    /// <summary>Rejects retired references before recording the exact return location in Shared's bounded history.</summary>
     /// <param name="target">The exact shared reference occurrence activated by the user.</param>
     private void NavigateDocumentReference(InspectionTarget target)
     {
         if (_disposed || _dialogueRowsSnapshot is not { } snapshot ||
             _folder?.IsCurrent(snapshot) != true || snapshot.CancellationToken.IsCancellationRequested ||
-            _scriptPresentation is not { } presentation ||
-            !presentation.TryResolveLevel(target, out var level, out var index) || level is null) return;
-        JumpTo(level, index, push: true);
+            _scriptPresentation is not { } presentation || _currentLevel is not { } currentLevel) return;
+        var currentIndex = _selectedItem is ScriptObjectRow current ? current.Index : -1;
+        var currentTarget = presentation.LevelTarget(currentLevel, currentIndex);
+        if (!_referenceNavigation.TryNavigateFrom(currentTarget, target, out var level, out var index) || level is null) return;
+        BackButton.IsEnabled = _referenceNavigation.CanGoBack;
+        JumpTo(level, index);
     }
 }

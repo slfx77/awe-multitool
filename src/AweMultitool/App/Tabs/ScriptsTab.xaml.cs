@@ -33,8 +33,8 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     private WindowWorkflowContext Workflow => _workflowContext ??
         throw new InvalidOperationException("The pane has not been bound to its owning workflow.");
 
-    /// <summary>Where each followed link came from, so Back can retrace a chain.</summary>
-    private readonly Stack<(GamScriptLevel Level, int Index)> _back = new();
+    /// <summary>Source-bound return locations for explicit references; ordinary row selection remains owned by this pane.</summary>
+    private readonly ScriptReferenceNavigation _referenceNavigation = new();
 
     private List<ListRow> _files = [];
     private readonly BrowserFilterController<ListRow> _fileFilter = new(FileSearchFields);
@@ -139,6 +139,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     private async Task DisposeWorkflowAsync(TaskCompletionSource completion)
     {
         _disposed = true;
+        _referenceNavigation.Bind(null);
         Task cancellation;
         Task exports;
         Task dialogue;
@@ -244,7 +245,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
             lease.Snapshot, lease.Snapshot.Generation);
         _textPresentation = new Gen4TextPresentation(discovered.TextFiles, lease.Snapshot, lease.Snapshot.Generation);
 
-        _back.Clear();
+        _referenceNavigation.Bind(_scriptPresentation);
         BackButton.IsEnabled = false;
         _files = [];
         ReplaceItemSource(Array.Empty<ListRow>());
@@ -311,7 +312,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         _files = [];
         _objectRows = [];
         _lineRows = [];
-        _back.Clear();
+        _referenceNavigation.Bind(null);
         FileDiagnostics.Text = string.Empty;
         FileFailures.Visibility = Visibility.Collapsed;
         BackButton.IsEnabled = false;
@@ -465,7 +466,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         _lineRows = [];
         UiText.Bind(ItemsTitle, TextBlock.TextProperty, "Scripts.Objects");
         SetItemTableKind(ScriptItemTableKind.Entity);
-        BackButton.IsEnabled = _back.Count > 0;
+        BackButton.IsEnabled = _referenceNavigation.CanGoBack;
 
         var table = GamClassTable.ForFile(entry.Path);
         _objectRows = new List<ScriptObjectRow>(entry.Level.Objects.Count);
@@ -656,14 +657,11 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     {
         try
         {
-            if (_back.Count == 0)
-            {
-                return;
-            }
-
-            var (level, index) = _back.Pop();
-            BackButton.IsEnabled = _back.Count > 0;
-            JumpTo(level, index, push: false);
+            if (_disposed || _dialogueRowsSnapshot is not { } snapshot ||
+                _folder?.IsCurrent(snapshot) != true || snapshot.CancellationToken.IsCancellationRequested ||
+                !_referenceNavigation.TryBack(out var level, out var index) || level is null) return;
+            BackButton.IsEnabled = _referenceNavigation.CanGoBack;
+            JumpTo(level, index);
         }
         catch (Exception ex)
         {
@@ -672,25 +670,16 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>
-    ///     Moves the selection to an entity, switching level if the link crosses files. With
-    ///     <paramref name="push" />, the place the user left is recorded for Back first.
+    ///     Moves an already admitted reference or Back destination into view, switching files when needed.
     /// </summary>
     /// <param name="level">The original catalog level to navigate to.</param>
     /// <param name="index">The original entity-array index, or a negative value for the file summary.</param>
-    /// <param name="push">Whether to retain the current entity location in the existing Back stack.</param>
-    private void JumpTo(GamScriptLevel level, int index, bool push)
+    private void JumpTo(GamScriptLevel level, int index)
     {
         var row = _files.OfType<ScriptFileRow>()
             .FirstOrDefault(file => ReferenceEquals(file.Entry, level));
         if (row is null) return;
         var crossing = !ReferenceEquals(_currentLevel, level);
-
-        if (push && _currentLevel is not null)
-        {
-            var from = _selectedItem is ScriptObjectRow current ? current.Index : -1;
-            _back.Push((_currentLevel, from));
-            BackButton.IsEnabled = true;
-        }
 
         // Reference navigation reveals its file even when the target remains in the current level.
         // Restoring the same logical row through the filter guard keeps its existing object identities.

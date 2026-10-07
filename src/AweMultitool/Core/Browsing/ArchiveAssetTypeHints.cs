@@ -51,6 +51,7 @@ public static class ArchiveAssetTypeHints
     /// <param name="originalPath">The unmodified archive filename; no file-system access occurs.</param>
     /// <returns>A shared kind identifier, or Other when the suffix supplies no recognized hint.</returns>
     /// <exception cref="ArgumentNullException">The original path is null.</exception>
+    /// <remarks>Image and Texture hints also schedule bounded thumbnail requests; animated PNG names retain the Image kind.</remarks>
     public static string GetKindId(string originalPath)
     {
         ArgumentNullException.ThrowIfNull(originalPath);
@@ -60,7 +61,7 @@ public static class ArchiveAssetTypeHints
             ".VID" or ".MP4" or ".AVI" or ".MPG" or ".MPEG" or ".WMV" or ".BIK" or ".MOV" or ".WEBM" or
                 ".M4V" or ".MKV" or ".ASF" or ".3GP" or ".3G2" => "Video",
             ".DDS" => "Texture",
-            ".BMP" or ".PNG" or ".JPG" or ".JPEG" or ".GIF" or ".TIF" or ".TIFF" or
+            ".BMP" or ".PNG" or ".APNG" or ".JPG" or ".JPEG" or ".GIF" or ".TIF" or ".TIFF" or
                 ".TGA" or ".WEBP" or ".PBM" or ".PGM" or ".PPM" or ".QOI" or ".SBG" or ".SBA" => "Image",
             ".ASE" or ".GRN" or ".GR2" or ".GLB" => "Model",
             ".CAB" or ".ZIP" or ".OMT" => "Archive",

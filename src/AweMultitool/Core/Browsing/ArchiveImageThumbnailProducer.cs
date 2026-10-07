@@ -81,16 +81,16 @@ public sealed class ArchiveImageThumbnailProducer
     /// <summary>Provides a metadata-only scheduling hint without treating a filename as decoder authority.</summary>
     /// <param name="entry">An archive catalog record; no payload is read by this method.</param>
     /// <returns>Whether bounded OMT canvas records or common image and engine image-alias suffixes merit a worker request.</returns>
-    /// <remarks>Other records with unknown suffixes retain generic artwork. Produce still sniffs actual bytes when called directly,
+    /// <remarks>Filename hints share the browser's Image and Texture classification. Declared OMT canvas records remain
+    /// eligible without a suffix; other OMT records retain their existing filename hint rather than using the declared display kind.
+    /// Other records with unknown suffixes retain generic artwork. Produce still sniffs actual bytes when called directly,
     /// and a misleading supported suffix cannot make non-image bytes decode as an image.</remarks>
     public static bool CanRequestThumbnail(ArchiveCatalogEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
         if (!FitsRecordPolicy(entry)) return false;
         if (entry.OmtEntry?.Type == OmtFile.CanvasType) return true;
-        return Path.GetExtension(entry.OriginalPath).ToUpperInvariant() is
-            ".BMP" or ".PNG" or ".APNG" or ".JPG" or ".JPEG" or ".GIF" or ".TIF" or ".TIFF" or
-            ".TGA" or ".DDS" or ".WEBP" or ".PBM" or ".PGM" or ".PPM" or ".QOI" or ".SBG" or ".SBA";
+        return ArchiveAssetTypeHints.GetKindId(entry.OriginalPath) is "Image" or "Texture";
     }
 
     /// <summary>Reads one record and returns existing artwork or bounded first-frame pixels fitted to the cell.</summary>

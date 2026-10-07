@@ -376,7 +376,9 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         ResetForRootChange();
         _catalogueCancellation = cancellationToken;
         status.SetStatusResource("Status.AudioTabxaml.1");
-        var scan = _scanJob.RunAsync(token => AudioCatalog.Scan(root, token), catalogue => ShowCatalogue(catalogue, status), cancellationToken);
+        // Retain unscanned recovery candidates once; the checkbox only changes their visibility.
+        var scan = _scanJob.RunAsync(token => AudioCatalog.Scan(root, includeRecoveryCandidates: true, token),
+            catalogue => ShowCatalogue(catalogue, status), cancellationToken);
         Track(scan);
         return scan;
     }
@@ -501,7 +503,9 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             foreach (var group in _all)
                 group.Filter.SetFilter(query, searching || group.Presentation.IsExpanded ? null : _ => false);
             if (replaceGroups) _groups.ReplaceItems(_all.Select(group => group.Presentation));
-            _groups.SetFilter(query);
+            var showRecoveryCandidates = RecoveredCheckBox.IsChecked == true;
+            _groups.SetFilter(query, presentation => showRecoveryCandidates ||
+                _groupRows[presentation].LiveItems.Length > 0);
             if (replaceGroups || resetChangedResults && _projectionChanged) AudioGallery.ResetScrollPositions();
             if (_previewItem is { } selected && _groups.VisibleItems.Any(presentation =>
                     _groupRows[presentation].Filter.VisibleItems.Contains(selected)))

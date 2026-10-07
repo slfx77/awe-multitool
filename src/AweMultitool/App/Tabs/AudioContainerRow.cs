@@ -78,7 +78,9 @@ internal sealed class AudioContainerRow : IDisposable
     internal void RefreshMetadata(IStringCatalog catalog)
     {
         foreach (var item in Items) item.SetDisplayCatalog(catalog);
-        Presentation.Summary = catalog.Format("AudioBrowser.GroupCount", LiveItems.Length, _recovered.Length);
+        Presentation.Summary = LiveItems.Length == 0 && !Source.IsLooseFiles && !RecoveryLoaded
+            ? catalog.GetString("AudioBrowser.RecoveryCandidate")
+            : catalog.Format("AudioBrowser.GroupCount", LiveItems.Length, _recovered.Length);
         Presentation.Metadata = string.Join(Environment.NewLine,
             Source.DisplayName, Source.Path, Presentation.Summary);
     }

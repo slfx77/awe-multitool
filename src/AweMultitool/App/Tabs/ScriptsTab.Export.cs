@@ -1,4 +1,5 @@
 using AweMultitool.Core.Formats.Level;
+using AweMultitool.Core.Formats.Script;
 using AweMultitool.Core.Operations;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -72,6 +73,16 @@ public sealed partial class ScriptsTab
         if (_disposed || Workflow.IsClosing || _scriptExportActions.IsBusy) return;
         var tables = _files.OfType<ScriptTableRow>().ToArray();
         await RunScriptExportAsync(_scriptExportActions, revision => ExportTsvAsync(tables, "scripts.tsv", revision));
+    }
+
+    /// <summary>Captures all decoded dialogue tables in CLI path order before picking a destination, independent of browser filters.</summary>
+    /// <param name="sender">The dialogue-table TSV command.</param><param name="e">The activation event.</param>
+    private async void ExportDialogueTsv_Click(object sender, RoutedEventArgs e)
+    {
+        if (_disposed || Workflow.IsClosing || _scriptExportActions.IsBusy) return;
+        var tables = _files.OfType<ScriptTableRow>().Where(table => table.Table.Kind == ScriptTableKind.Dialogue)
+            .OrderBy(table => table.Path, StringComparer.OrdinalIgnoreCase).ToArray();
+        await RunScriptExportAsync(_scriptExportActions, revision => ExportTsvAsync(tables, "dialogue.tsv", revision));
     }
 
     /// <summary>Retains the initiating source across destination picking and per-file publication, independent of preview changes.</summary>
@@ -172,6 +183,8 @@ public sealed partial class ScriptsTab
         TableExportFormat.IsEnabled = !_scriptExportActions.IsBusy;
         ExportSelectedTsvButton.IsEnabled = available && Workflow.Window.SupportsSaveFilePicker && _selectedFile is ScriptTableRow;
         ExportAllTsvButton.IsEnabled = available && Workflow.Window.SupportsSaveFilePicker && _files.OfType<ScriptTableRow>().Any();
+        ExportDialogueTsvButton.IsEnabled = available && Workflow.Window.SupportsSaveFilePicker &&
+            _files.OfType<ScriptTableRow>().Any(table => table.Table.Kind == ScriptTableKind.Dialogue);
     }
 
     /// <summary>Revokes obsolete output presentation without releasing active source leases early.</summary>

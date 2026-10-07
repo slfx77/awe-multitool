@@ -1,0 +1,112 @@
+{
+  "component": "AWE Scripts dialogue-only TSV export",
+  "date": "2026-10-06",
+  "result": "Focused portable regressions, actual Windows GUI export checks and scoped screenshot review passed.",
+  "behavior": [
+    "The new dialogue-only action captures parsed Dialogue tables before the native picker, independently of browser filters, and sorts original paths with StringComparer.OrdinalIgnoreCase to match directory CLI export.",
+    "Existing selected/all TSV behavior, source leases, exclusive workflow admission, cancellation and staged publication are reused unchanged.",
+    "The command has a localized wrapped caption and hint, suggests dialogue.tsv, and is disabled when the current source has no dialogue tables."
+  ],
+  "runtime": {
+    "manifest": "../Multitool.Shared/TestOutput/awe-dialogue-tsv-20261006/process.json",
+    "sourceCommit": "c5a5269c765d5114d418d9bd7dc4c66d371824a6",
+    "sourceState": "Working Scripts changes over this commit; the launch-manifest hashes below identify the tested source and still match at receipt preparation.",
+    "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+    "testedSharedCandidate": "311a82f745f13d969700a0d6196ead032fae7192",
+    "candidateState": "AWE's working Shared submodule is clean at the tested candidate; the accepted gitlink remains unchanged.",
+    "assemblySha256": "8FA552D39F86F5CE495718F188B63CBA4AA33D6FD96BA1B16BFE385E1702984F",
+    "sourceHashes": [
+      {
+        "path": "src/AweMultitool/App/Tabs/ScriptsTab.Export.cs",
+        "sha256": "34467320B4AB156667A7E776FA4B289E0C36BA7F003C20189E91C3E8413CE8FD"
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/ScriptsTab.xaml",
+        "sha256": "B3BBC6F867076C080F78780C2BAF0917BBCF75DD54BD628CF1527FFEE81E9154"
+      },
+      {
+        "path": "src/AweMultitool/Resources/en-US.json",
+        "sha256": "DD560D37296EED6FA2E0A81EE3C867A2F57CAAF07D301329554EEC70DE50F64B"
+      }
+    ]
+  },
+  "builds": {
+    "portable": {
+      "log": "TestOutput/native-export-integration-20261005/audio-recovery-dialogue-portable-build2.log",
+      "warnings": 16,
+      "errors": 0,
+      "elapsedSeconds": 107.11,
+      "warningScope": "All warnings are in unchanged test files; no changed-file diagnostics."
+    },
+    "windows": {
+      "log": "TestOutput/native-export-integration-20261005/audio-recovery-dialogue-windows-build2.log",
+      "warnings": 0,
+      "errors": 0,
+      "elapsedSeconds": 172.60
+    }
+  },
+  "focusedTests": {
+    "run": "../Multitool.Shared/TestOutput/awe-audio-recovery-discovery-20261006/portable-check2/run.json",
+    "report": "../Multitool.Shared/TestOutput/awe-audio-recovery-discovery-20261006/portable-check2/tests.xml",
+    "scope": "Combined Audio regressions and existing ScriptTableTsvOperationTests/ScriptTsvStreamingTests; serial execution with explicit tests off.",
+    "exitCode": 0,
+    "total": 40,
+    "passed": 38,
+    "failed": 0,
+    "explicitSkipped": 2,
+    "skipReason": "Two explicit private-corpus AudioCatalog cases were not requested."
+  },
+  "fixture": {
+    "manifest": "../Multitool.Shared/TestOutput/awe-dialogue-tsv-20261006/fixture/fixture-manifest.json",
+    "synthetic": true,
+    "sourcePaths": ["01-first/lines.sd2", "02-second/lines.sd2", "03-gameplay/gameplay.sb3"],
+    "dialogueTables": 2,
+    "dialogueAuthoredRows": 6,
+    "gameplayTablesExcluded": 1,
+    "coverage": "Duplicate dialogue basenames retain distinct relative directories. Both authored header rows remain at index zero. Accented Latin1 characters are within the production Windows-1252 decoding domain."
+  },
+  "cli": {
+    "log": "../Multitool.Shared/TestOutput/awe-dialogue-tsv-20261006/cli.log",
+    "arguments": "script <fixture> --dialogue --tsv <cli-dialogue.tsv>",
+    "reported": "2 tables: 2 dialogue, 0 script, 6 lines"
+  },
+  "gui": {
+    "receipt": "../Multitool.Shared/TestOutput/awe-dialogue-tsv-20261006/check7/result.json",
+    "appPid": 46148,
+    "finishedUtc": "2026-10-07T03:51:40.6986668Z",
+    "failure": null,
+    "export": {
+      "gui": "../Multitool.Shared/TestOutput/awe-dialogue-tsv-20261006/check7/gui-dialogue.tsv",
+      "cli": "../Multitool.Shared/TestOutput/awe-dialogue-tsv-20261006/cli-dialogue.tsv",
+      "expected": "../Multitool.Shared/TestOutput/awe-dialogue-tsv-20261006/fixture/expected-dialogue.tsv",
+      "allThreeByteIdentical": true,
+      "bytes": 365,
+      "sha256": "98B8B7E84BECE1F5F0AF6B86B727B10B83E027C6E032B6D4155535C8DCE44688",
+      "encoding": "UTF-8 without BOM, LF row terminators"
+    },
+    "picker": "The owned save dialog's actual Save control was observed, then keyboard Enter on FileNameControlHost committed the absolute output path. A second picker was dismissed through the unique native Cancel InvokePattern; existing output retained the same hash.",
+    "gameplayOnly": { "dialogueCommandEnabled": false, "allTablesCommandEnabled": true },
+    "screenshots": [
+      "../Multitool.Shared/TestOutput/awe-dialogue-tsv-20261006/check7/01-dialogue-export.png",
+      "../Multitool.Shared/TestOutput/awe-dialogue-tsv-20261006/check7/02-gameplay-only.png"
+    ],
+    "visualReview": "Root inspected both actual check7 screenshots: the new command, hint and successful result are readable in the native Export panel; gameplay-only source visibly disables the dialogue action. No broad DPI/theme or corpus claim."
+  },
+  "retainedHarnessFailures": {
+    "receipts": "../Multitool.Shared/TestOutput/awe-dialogue-tsv-20261006/check1 through check6/result.json",
+    "classification": "Harness-only navigation and native-picker targeting failures; retained separately from the successful application assertions.",
+    "attempts": [
+      { "run": "check1", "cause": "Assumed an expandable Data subroute; the actual Data item selects Scripts directly." },
+      { "run": "check2", "cause": "Save name selector also matched labels, file-type controls and Save Fields." },
+      { "run": "check3", "cause": "Numeric automation-id targeting did not commit the native save picker; waiting for export availability timed out." },
+      { "run": "check4", "cause": "Managed UIA reported native buttons as Pane without button patterns, invalidating the helper's button-only query." },
+      { "run": "check5", "cause": "GUI/CLI parity already passed; the harness stopped at its Cancel-selector qualification." },
+      { "run": "check6", "cause": "The helper rejected a numeric native Save selector before committing export." }
+    ]
+  },
+  "limits": [
+    "Synthetic focused parity and picker cancellation only; no private-corpus dialogue completeness or broad localization/DPI claim.",
+    "No in-flight write cancellation, source-retirement race or shutdown-race claim.",
+    "This slice does not adopt the Shared candidate pin or establish overall migration/release completion."
+  ]
+}

@@ -257,6 +257,13 @@
                             <Button x:Name="ExportAllTsvButton" HorizontalAlignment="Stretch" IsEnabled="False"
                                     Click="ExportAllTsv_Click" AutomationProperties.AutomationId="Scripts.Export.AllTsv"
                                     loc:UiText.Resources="Content=Scripts.Export.AllTsv" />
+                            <Button x:Name="ExportDialogueTsvButton" HorizontalAlignment="Stretch" IsEnabled="False"
+                                    Click="ExportDialogueTsv_Click" AutomationProperties.AutomationId="Scripts.Export.DialogueTsv"
+                                    loc:UiText.Resources="AutomationName=Scripts.Export.DialogueTsv">
+                                <TextBlock TextWrapping="Wrap" loc:UiText.Resources="Text=Scripts.Export.DialogueTsv" />
+                            </Button>
+                            <TextBlock TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                                       loc:UiText.Resources="Text=Scripts.Export.DialogueTsvHint" />
                             <Button x:Name="CancelExportButton" Visibility="Collapsed"
                                     HorizontalAlignment="Stretch" Click="CancelExport_Click"
                                     AutomationProperties.AutomationId="Scripts.Export.Cancel"

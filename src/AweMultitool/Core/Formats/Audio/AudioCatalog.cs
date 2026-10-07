@@ -8,9 +8,24 @@ namespace AweMultitool.Core.Formats.Audio;
 /// <summary>Indexes every sound in an installed game: container chunks, loose files and recoveries.</summary>
 public static class AudioCatalog
 {
-    /// <summary>Lists every container holding sounds plus the loose files.</summary>
+    /// <summary>Lists the existing indexed-sound catalog without adding unscanned recovery candidates.</summary>
+    /// <param name="openedRoot">The opened directory used to resolve the installed-game root.</param>
+    /// <param name="cancellationToken">Cancels discovery and live-sound metadata reads.</param>
+    /// <returns>Name-ordered banks containing indexed audio, followed by the loose-file group.</returns>
+    /// <exception cref="OperationCanceledException">The discovery request was canceled.</exception>
+    public static IReadOnlyList<AudioSource> Scan(string openedRoot, CancellationToken cancellationToken = default) =>
+        Scan(openedRoot, includeRecoveryCandidates: false, cancellationToken);
+
+    /// <summary>Lists containers holding indexed sounds and loose files, optionally retaining containers for explicit recovery.</summary>
+    /// <param name="openedRoot">The opened directory used to resolve the installed-game root.</param>
+    /// <param name="cancellationToken">Cancels discovery, directory reads and live-sound metadata inspection.</param>
+    /// <param name="includeRecoveryCandidates">Whether valid OMT containers without indexed sounds remain available
+    /// for a later explicit recovery request. Their inclusion does not establish that recoverable sounds exist.</param>
+    /// <returns>Name-ordered containers followed by the existing loose-file group; candidate containers have no live sounds.</returns>
+    /// <remarks>Discovery never carves free space. The original overload retains the indexed-sound-only catalog.</remarks>
+    /// <exception cref="OperationCanceledException">The discovery request was canceled.</exception>
     public static IReadOnlyList<AudioSource> Scan(
-        string openedRoot, CancellationToken cancellationToken = default)
+        string openedRoot, bool includeRecoveryCandidates, CancellationToken cancellationToken)
     {
         var root = GameTextureLibrary.FindInstalledRoot(openedRoot, cancellationToken);
         var sources = new List<AudioSource>();
@@ -37,7 +52,7 @@ public static class AudioCatalog
                 }
 
                 var live = ReadLive(file, source, cancellationToken);
-                if (live.Count > 0)
+                if (live.Count > 0 || includeRecoveryCandidates)
                 {
                     sources.Add(new AudioSource
                     {

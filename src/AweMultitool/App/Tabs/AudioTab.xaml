@@ -20,7 +20,7 @@
         <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,12">
             <Button Visibility="Collapsed" x:Name="BrowseButton" Click="Browse_Click" loc:UiText.Resources="Content=Gui.AudioTab.BrowseButton.Content" />
             <CheckBox x:Name="RecoveredCheckBox"
-
+                      AutomationProperties.AutomationId="Audio.Recovered"
                       IsChecked="True"
                       VerticalAlignment="Center"
                       Checked="Recovered_Changed"
@@ -82,6 +82,7 @@
 
                         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
                             <ToggleButton x:Name="LoopButton" Click="Loop_Click" IsEnabled="False"
+                                          AutomationProperties.AutomationId="Audio.Loop"
                                           Height="36" Padding="12,0" loc:UiText.Resources="ToolTip=Gui.AudioTab.LoopButton.ToolTip"
                                          >
                                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -104,8 +105,8 @@
             <layout:BrowserWorkspace.InspectorHeader>
                 <layout:ResponsiveSelectorBar x:Name="PanelSelector"
                              SelectionChanged="PanelSelector_SelectionChanged">
-                    <SelectorBarItem x:Name="DetailsPanelItem" loc:UiText.Resources="Text=Gui.AudioTab.DetailsPanelItem.Text" />
-                    <SelectorBarItem x:Name="ExportPanelItem" loc:UiText.Resources="Text=Gui.AudioTab.ExportPanelItem.Text" />
+                    <SelectorBarItem x:Name="DetailsPanelItem" AutomationProperties.AutomationId="Audio.DetailsPanel" loc:UiText.Resources="Text=Gui.AudioTab.DetailsPanelItem.Text" />
+                    <SelectorBarItem x:Name="ExportPanelItem" AutomationProperties.AutomationId="Audio.ExportPanel" loc:UiText.Resources="Text=Gui.AudioTab.ExportPanelItem.Text" />
                 </layout:ResponsiveSelectorBar>
             </layout:BrowserWorkspace.InspectorHeader>
             <layout:BrowserWorkspace.InspectorContent>
@@ -125,6 +126,7 @@
                             <operations:OutputFolderControl x:Name="ExportDestination"
                                 BrowseRequested="BrowseExportDestination_Click" />
                             <Button x:Name="ExportSelectedButton"
+                                    AutomationProperties.AutomationId="Audio.ExportSelected"
                                     HorizontalAlignment="Stretch" IsEnabled="False"
                                     Click="ExportSelected_Click" Style="{StaticResource AccentButtonStyle}" loc:UiText.Resources="Content=Gui.AudioTab.ExportSelectedButton.Content" />
                             <Button x:Name="ExportCheckedButton" HorizontalAlignment="Stretch" IsEnabled="False"
@@ -135,6 +137,7 @@
                                        Style="{StaticResource CaptionTextBlockStyle}"
                                        loc:UiText.Resources="Text=AudioBrowser.NoChecked" />
                             <Button x:Name="ExportContainerButton"
+                                    AutomationProperties.AutomationId="Audio.ExportContainer"
                                     HorizontalAlignment="Stretch" IsEnabled="False"
                                     Click="ExportContainer_Click" loc:UiText.Resources="Content=Audio.ExportContainer" />
                             <Button x:Name="ExportAllButton"

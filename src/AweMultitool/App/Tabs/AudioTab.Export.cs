@@ -33,7 +33,10 @@ public sealed partial class AudioTab
     private void SetExportEnabled(bool enabled)
     {
         ExportSelectedButton.IsEnabled = enabled && !_disposed && !_exportActions.IsBusy;
-        ExportContainerButton.IsEnabled = enabled && !_disposed && !_exportActions.IsBusy;
+        ExportContainerButton.IsEnabled = enabled && !_disposed && !_exportActions.IsBusy &&
+            _selected is { } selected && _catalogue.Any(source => source.Live.Count > 0 &&
+                (selected.Origin == AudioOrigin.LooseFile ? source.IsLooseFiles :
+                    string.Equals(source.Path, selected.SourcePath, StringComparison.OrdinalIgnoreCase)));
     }
 
     /// <summary>Refreshes every export command from current selection/checks without changing playback or gallery focus.</summary>

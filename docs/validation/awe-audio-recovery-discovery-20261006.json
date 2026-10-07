@@ -1,0 +1,147 @@
+{
+  "component": "AWE Audio recovery-only bank discovery",
+  "date": "2026-10-06",
+  "result": "Focused portable and actual Windows GUI acceptance passed; broader acceptance remains open.",
+  "behavior": [
+    "Original AudioCatalog.Scan(root, token) overload preserves the indexed-only default; explicit Scan(root, includeRecoveryCandidates, token) retains valid OMT candidates without carving.",
+    "Audio retains candidates once per source, hides zero-live banks with Recovered off, and labels unscanned banks without claiming recovered sounds exist.",
+    "Explicit expansion uses existing bounded recovery, native preview and selected/checked export owners. Indexed-container export is disabled for a bank with no live sounds."
+  ],
+  "runtime": {
+    "sourceCommit": "c5a5269c765d5114d418d9bd7dc4c66d371824a6",
+    "sourceState": "Working Audio changes over the recorded commit; hashes below identify the tested runtime source.",
+    "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+    "testedSharedCandidate": "311a82f745f13d969700a0d6196ead032fae7192",
+    "candidateState": "Clean detached submodule at receipt preparation; accepted gitlink unchanged.",
+    "manifest": "../Multitool.Shared/TestOutput/awe-audio-recovery-discovery-20261006/process.json",
+    "assemblySha256": "8FA552D39F86F5CE495718F188B63CBA4AA33D6FD96BA1B16BFE385E1702984F",
+    "sourceHashes": [
+      {
+        "path": "src/AweMultitool/App/Tabs/AudioContainerRow.cs",
+        "sha256": "823D0D1B47119CE5DF5E7B17BE35F10308FBAFE8515B631D05F5C8196FF6B15F"
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/AudioTab.Export.cs",
+        "sha256": "B462D14178AF4641CC613C82E5943402EFB1D15BE05B240449CB1DFABD69EFD1"
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/AudioTab.xaml",
+        "sha256": "37B6098FE8C5CB8B0AEACDFE754E2CB90B3C06744F04D2C9FE586DDD38F6E9D4"
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+        "sha256": "23C999278A4C2B686352F38438365EEDBA842F79D674A388542C1FB2CCD5ADF5"
+      },
+      {
+        "path": "src/AweMultitool/Core/Formats/Audio/AudioCatalog.cs",
+        "sha256": "42F03E3CFE4EDB867890E12B7461E9B749E7C0E3A85759073ECA00DCD968F3DF"
+      },
+      {
+        "path": "src/AweMultitool/Resources/en-US.json",
+        "sha256": "DD560D37296EED6FA2E0A81EE3C867A2F57CAAF07D301329554EEC70DE50F64B"
+      }
+    ],
+    "sourceHashBasis": "Copied from the actual GUI launch manifest; all six still match the current source. en-US.json also contains the parallel dialogue-export strings."
+  },
+  "testSource": {
+    "path": "tests/AweMultitool.Tests/Core/Formats/Audio/AudioCatalogRecoveryTests.cs",
+    "sha256": "181C48703AD7C7FDB25869C259AA60CD32B3AE7D416DC5E66F31272B1FC70C0D",
+    "lastWriteUtc": "2026-10-07T03:36:41.6976477Z",
+    "basis": "Frozen test file hashed at receipt preparation; test sources are not included in the runtime launch manifest."
+  },
+  "builds": {
+    "portable": {
+      "log": "TestOutput/native-export-integration-20261005/audio-recovery-dialogue-portable-build2.log",
+      "warnings": 16,
+      "errors": 0,
+      "elapsedSeconds": 107.11,
+      "changedFileWarnings": 0
+    },
+    "windows": {
+      "log": "TestOutput/native-export-integration-20261005/audio-recovery-dialogue-windows-build2.log",
+      "warnings": 0,
+      "errors": 0,
+      "elapsedSeconds": 172.6
+    },
+    "warningClassification": {
+      "scope": "All final portable warnings occur in unchanged test files, none in this change.",
+      "S6966": 6,
+      "xUnit1051": 4,
+      "S5034": 2,
+      "CA1861": 2,
+      "S108": 1,
+      "S3877": 1
+    },
+    "earlierAttempts": [
+      {
+        "log": "TestOutput/native-export-integration-20261005/audio-recovery-dialogue-portable-build.log",
+        "warnings": 19,
+        "errors": 0,
+        "elapsedSeconds": 114.92
+      },
+      {
+        "log": "TestOutput/native-export-integration-20261005/audio-recovery-dialogue-windows-build.log",
+        "warnings": 1,
+        "errors": 0,
+        "elapsedSeconds": 181.4
+      }
+    ],
+    "analyzerFixes": [
+      "CA1068: retain the original Scan overload and put CancellationToken last in the explicit candidate overload.",
+      "Two new-test CA1861 warnings: replace constant array arguments with collection expressions."
+    ]
+  },
+  "portableTests": {
+    "run": "../Multitool.Shared/TestOutput/awe-audio-recovery-discovery-20261006/portable-check2/run.json",
+    "report": "../Multitool.Shared/TestOutput/awe-audio-recovery-discovery-20261006/portable-check2/tests.xml",
+    "exitCode": 0,
+    "finishedUtc": "2026-10-07T03:39:59.6993488Z",
+    "passed": 38,
+    "failed": 0,
+    "errors": 0,
+    "notRun": 2,
+    "notRunReason": "The two explicit private-corpus AudioCatalog tests were excluded by --explicit off.",
+    "audioCasesPassed": 24,
+    "newRecoveryCasesPassed": 5,
+    "scope": "Audio catalog/check/CLI regressions plus the parallel existing dialogue TSV operation/streaming suites. New cases cover opt-in admission, exact recovered payload, live/loose metadata and ordering, no carving during discovery, invalid inputs and pre-cancellation."
+  },
+  "gui": {
+    "receipt": "../Multitool.Shared/TestOutput/awe-audio-recovery-discovery-20261006/check2/result.json",
+    "appPid": 64244,
+    "finishedUtc": "2026-10-07T03:44:14.3840967Z",
+    "failure": null,
+    "cleanupFailures": [],
+    "fixture": "../Multitool.Shared/TestOutput/awe-audio-recovery-discovery-20261006/fixture.json",
+    "screenshot": "../Multitool.Shared/TestOutput/awe-audio-recovery-discovery-20261006/check2/selected-recovered.png",
+    "gates": [
+      "Fresh candidate has unscanned text alongside the live bank and loose group.",
+      "Recovered off hides only the candidate; on restores it.",
+      "Explicit expansion produces wave_00000080 and reports one recovered sound.",
+      "Selecting it presents visible NativeMediaPreview, completed one-channel waveform, enabled seek and disabled loop.",
+      "Native group and leaf checks retain the selected row, player and waveform control identities.",
+      "Selected export is enabled and indexed-container export disabled for the recovery-only bank.",
+      "Typed absolute destination exports exactly one byte-identical recovered WAVE.",
+      "Refresh clears the recovered leaf and restores unscanned state; explicit re-expansion recovers it again.",
+      "Harness cleanup restores captured view, search, recovery option, inspector panel and destination without failures."
+    ],
+    "export": {
+      "path": "../Multitool.Shared/TestOutput/awe-audio-recovery-discovery-20261006/check2/ExportSelected/a-recovery-only/recovered/wave_00000080.wav",
+      "bytes": 8044,
+      "sha256": "06638AD2F2CC4E81A4995E79005DA636118379F05337B53A134D7E69A91BA4A8",
+      "expectedSha256": "06638AD2F2CC4E81A4995E79005DA636118379F05337B53A134D7E69A91BA4A8",
+      "fileCount": 1
+    },
+    "retainedFailure": {
+      "receipt": "../Multitool.Shared/TestOutput/awe-audio-recovery-discovery-20261006/check1/result.json",
+      "message": "Audio groups differ from the exact fixture scope.",
+      "classification": "Harness-only order comparison error: all three expected groups were present. Sorting the names before set comparison repaired the harness; application source was unchanged between checks."
+    }
+  },
+  "limitations": [
+    "Synthetic one-second mono 8-bit 8000 Hz PCM fixture; no private-corpus recovery completeness claim.",
+    "No deterministic in-flight cancellation or shutdown-race check; portable tests cover pre-cancellation.",
+    "No physical audibility, general codec, playback fidelity, broad localization, DPI, cross-platform or release claim.",
+    "Root inspected the actual screenshot: native rounded browser/preview/details cards show the recovered source, metadata tooltip, one-channel waveform and elapsed/total controls. The constant-amplitude synthetic sound produces a uniform envelope; no broad waveform fidelity claim.",
+    "Passing this slice does not adopt the Shared candidate pin or complete M1-M6/TB1-TB6."
+  ]
+}

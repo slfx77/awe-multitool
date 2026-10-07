@@ -1,0 +1,135 @@
+{
+  "date": "2026-10-06",
+  "scope": "One bounded real Reporter consumer measurement of Shared normalized-point correlation",
+  "sourceParent": "5456457a79b491d5fd8d995770abd643d770de99",
+  "sharedCandidate": "311a82f745f13d969700a0d6196ead032fae7192",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "build": {
+    "errors": 0,
+    "warnings": 563,
+    "seconds": 158.72,
+    "log": "TestOutput/native-export-integration-20261005/build56.log",
+    "configuration": "Release",
+    "profile": "Full",
+    "framework": "net10.0"
+  },
+  "uncommittedNonModelSlice": "GIF/APNG image discovery and tests built in the same consumer; model adapters unchanged.",
+  "componentReceipt": "Multitool.Shared/docs/validation/granny2-normalized-point-20261006.json",
+  "actualMeasurement": {
+    "normalDegreesLimit": 0.1,
+    "windowVerdicts": [
+      {
+        "depth": 0,
+        "verdict": "finite-decline",
+        "vertex": 137,
+        "previousVertex": 137,
+        "positionBound": 0.0009077121310178841,
+        "previousPositionBound": 0.0009299111460554059
+      },
+      {
+        "depth": 1,
+        "verdict": "finite-decline",
+        "vertex": 137,
+        "previousVertex": 137,
+        "positionBound": 0.000752822207177742,
+        "previousPositionBound": 0.000761922656683179
+      },
+      {
+        "depth": 2,
+        "verdict": "finite-decline",
+        "vertex": 137,
+        "previousVertex": 137,
+        "positionBound": 0.0006914125230248779,
+        "previousPositionBound": 0.0006951336852239797
+      },
+      {
+        "depth": 3,
+        "verdict": "finite-decline",
+        "vertex": 137,
+        "previousVertex": 137,
+        "positionBound": 0.0006672077471459497,
+        "previousPositionBound": 0.0006698310774226554
+      },
+      {
+        "depth": 4,
+        "verdict": "finite-decline",
+        "vertex": 137,
+        "previousVertex": 137,
+        "positionBound": 0.0006608024488974869,
+        "previousPositionBound": 0.0006632117832199926
+      },
+      {
+        "depth": 5,
+        "verdict": "finite-decline",
+        "vertex": 137,
+        "previousVertex": 137,
+        "positionBound": 0.0006589583321874367,
+        "previousPositionBound": 0.0006613700412517057
+      },
+      {
+        "depth": 6,
+        "verdict": "finite-decline",
+        "vertex": 137,
+        "previousVertex": 137,
+        "positionBound": 0.0006548369529033116,
+        "previousPositionBound": 0.0006572508841254625
+      },
+      {
+        "depth": 7,
+        "verdict": "finite-decline",
+        "vertex": 137,
+        "previousVertex": 137,
+        "positionBound": 0.0006526036655952025,
+        "previousPositionBound": 0.0006550214440754015
+      },
+      {
+        "depth": 8,
+        "verdict": "finite-decline",
+        "vertex": 137,
+        "previousVertex": 137,
+        "positionBound": 0.0006526036559621632,
+        "previousPositionBound": 0.0006550214345656253
+      },
+      {
+        "depth": 9,
+        "verdict": "finite-decline",
+        "vertex": 137,
+        "previousVertex": 137,
+        "positionBound": 0.0006410734117969245,
+        "previousPositionBound": 0.0006434450819724466
+      },
+      {
+        "depth": 10,
+        "verdict": "finite-decline",
+        "vertex": 137,
+        "previousVertex": 137,
+        "positionBound": 0.0006410734101181975,
+        "previousPositionBound": 0.000643445080298677
+      },
+      {
+        "depth": 11,
+        "verdict": "finite-decline",
+        "vertex": 137,
+        "previousVertex": 137,
+        "positionBound": 0.0005790903328431947,
+        "previousPositionBound": 0.0005813578282861719
+      }
+    ],
+    "seconds": 38.4765732,
+    "positionLimit": 0.0005,
+    "requestedTimes": 116,
+    "peakWorkingSetBytes": 105574400,
+    "sourceTimeBitsUnchanged": true
+  },
+  "artifacts": {
+    "probeSha256": "67b51daf27157a6cf2567cf85120d92de1741cc2b70dd40dea7f6452e71658fd",
+    "payloadManifest": "C:/dev/Multitool/Multitool.Shared/TestOutput/near-zero-position-20261006/normalized-point-311a82f7-payload.json",
+    "directory": "C:/dev/Multitool/Multitool.Shared/TestOutput/near-zero-position-20261006/normalized-point-311a82f7"
+  },
+  "result": "All twelve whole-window verdicts still decline at vertex137. Deepest bound improves by about0.39% but remains above the unchanged allowance; not a complete clip or output acceptance.",
+  "next": "Keep independent AWE browsing/media work moving; defer further animation runtime changes until a materially stronger hierarchy approach is justified.",
+  "limitations": [
+    "No unchanged full conversion retry, new native animated output or accepted pin adoption.",
+    "Single-run timing and memory are observations, not benchmark speedup evidence."
+  ]
+}

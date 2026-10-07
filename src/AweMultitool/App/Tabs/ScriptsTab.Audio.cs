@@ -89,6 +89,7 @@ public sealed partial class ScriptsTab
             }
             if (!IsDialogueCurrent(version, snapshot) || token.IsCancellationRequested) return;
             var binding = report.Rows.Single(row => row.LineIndex == line.Line.Index);
+            ShowDialogueEvidence(table, line, report);
             DialoguePreview.ShowStatus(DocumentText.Resource(binding.Status switch
             {
                 BindingStatus.Matched => "Dialogue.AudioMatched",
@@ -118,6 +119,18 @@ public sealed partial class ScriptsTab
         {
             if (ReferenceEquals(_dialogueWork, work)) _dialogueWork = null;
         }
+    }
+
+    /// <summary>Refreshes the admitted line's existing details without changing voice eligibility or the original inspection target.</summary>
+    /// <param name="table">The exact table whose digest and current source were checked before this synchronous publication.</param>
+    /// <param name="line">The original selected line occurrence.</param>
+    /// <param name="report">The retained report for those table bytes.</param>
+    /// <remarks>Shared document admission failures retain the original details and are reported independently of playback.</remarks>
+    private void ShowDialogueEvidence(ScriptTableRow table, ScriptLineRow line, DialogueAudioReport report)
+    {
+        if (_scriptPresentation is not { } presentation) return;
+        try { ShowDocument(presentation.Line(table.Table, line.Line, report, table.Sha256)); }
+        catch (ArgumentException error) { Workflow.Window.ReportFailure(nameof(ScriptsTab), error); }
     }
 
     /// <summary>Checks both row identity and the window's source generation before publishing asynchronous results.</summary>

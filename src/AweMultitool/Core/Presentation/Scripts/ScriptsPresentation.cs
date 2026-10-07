@@ -143,6 +143,39 @@ internal sealed class ScriptsPresentation
                 new DocumentProperty(DocumentText.Resource("Scripts.Details.Field", index), DocumentText.Raw(field))).ToArray());
     }
 
+    /// <summary>Adds previously resolved voice evidence only for the exact selected table identity and original source line.</summary>
+    /// <param name="table">The original parsed table owned by this presentation.</param>
+    /// <param name="line">The exact line occurrence selected independently of visible ordering.</param>
+    /// <param name="report">The resolver's retained report, including its original path and raw-byte digest.</param>
+    /// <param name="tableSha256">The digest captured when the selected table was parsed.</param>
+    /// <returns>The same line domain, target and raw fields with descriptive resolution sections.</returns>
+    /// <exception cref="ArgumentNullException">The report or selected-table digest is null.</exception>
+    /// <exception cref="ArgumentException">The line is foreign, the table identity differs or the report has no unique source-line row.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The complete document exceeds the shared row budget.</exception>
+    internal StructuredDocument Line(ScriptTable table, ScriptLine line, DialogueAudioReport report, string tableSha256)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+        ArgumentNullException.ThrowIfNull(tableSha256);
+        var document = Line(table, line);
+        var source = _tables[table].Source;
+        var reportedPath = Path.GetFullPath(Path.Combine(report.SourceRoot, report.TablePath));
+        if (!string.Equals(Path.GetFullPath(source.Path), reportedPath,
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal) ||
+            !string.Equals(tableSha256, report.TableSha256, StringComparison.Ordinal))
+            throw new ArgumentException("The dialogue report does not identify the selected table bytes.", nameof(report));
+        DialogueAudioBinding? binding = null;
+        foreach (var row in report.Rows)
+        {
+            if (row.LineIndex != line.Index) continue;
+            if (binding is not null)
+                throw new ArgumentException("The report does not contain a unique source-line occurrence.", nameof(report));
+            binding = row;
+        }
+        if (binding is null)
+            throw new ArgumentException("The selected line does not belong to this dialogue report.", nameof(report));
+        return DialogueAudioPresentation.AddTo(document, report, binding);
+    }
+
     /// <summary>Creates an exact level or object reference, rejecting indices outside the original file.</summary>
     /// <param name="level">An accepted catalog level.</param>
     /// <param name="index">Original entity index, or -1 for the file.</param>

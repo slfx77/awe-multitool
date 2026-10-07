@@ -145,10 +145,12 @@ public sealed class ArchiveCanvasPreviewTests
         var cachePath = Path.Combine(fixture.Root, "cache");
         using var duringDecode = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var producer = new ArchiveImageThumbnailProducer(source, new ApplicationThumbnailCache("AweMultitool", cachePath),
-            ArchiveImageThumbnailProducer.RecipeVersion, (bytes, name) =>
+            ArchiveImageThumbnailProducer.RecipeVersion, (input, name) =>
             {
-                Assert.Equal(canvas.Payload, bytes.ToArray());
-                var image = OmCvDecoder.Decode(bytes.Span, name);
+                var bytes = new byte[canvas.Payload.Length];
+                input.ReadExactly(bytes);
+                Assert.Equal(canvas.Payload, bytes);
+                var image = OmCvDecoder.Decode(bytes, name);
                 duringDecode.Cancel();
                 return image;
             });

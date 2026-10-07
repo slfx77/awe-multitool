@@ -1,13 +1,16 @@
 using System.Buffers.Binary;
+using System.Security.Cryptography;
 using System.Text;
 using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
+using AweMultitool.Tests.Core.Formats.Mesh;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.PixelFormats;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Images;
 
 namespace AweMultitool.Tests.Core.Browsing;
@@ -178,7 +181,15 @@ public sealed class ArchiveImageThumbnailProducerTests
         var recipe = ArchiveImageThumbnailProducer.RecipeVersion + (field == "recipe" ? "-next" : string.Empty);
         var decodes = 0;
         var changed = new ArchiveImageThumbnailProducer(selected, cache, recipe,
-            (bytes, name) => { decodes++; Assert.Equal(payload, bytes.ToArray()); return LooseImageFile.Decode(bytes.ToArray(), name); });
+            (stream, name) =>
+            {
+                decodes++;
+                var bytes = new byte[payload.Length];
+                stream.ReadExactly(bytes);
+                Assert.Equal(payload, bytes);
+                stream.Position = 0;
+                return DecodeCanvas(stream, name);
+            });
         Assert.NotNull(changed.Produce(selected.Catalog[0].Reference, field == "cell" ? 4 : 2, token));
         Assert.Equal(1, decodes);
     }
@@ -196,9 +207,17 @@ public sealed class ArchiveImageThumbnailProducerTests
         Assert.Throws<OperationCanceledException>(() => producer.Produce(reference, 2, new CancellationToken(true)));
         Assert.False(Directory.Exists(directory));
         using var cancellation = new CancellationTokenSource();
+        string? preparedPath = null;
         var interrupted = new ArchiveImageThumbnailProducer(source, cache, ArchiveImageThumbnailProducer.RecipeVersion,
-            (bytes, name) => { var image = LooseImageFile.Decode(bytes.ToArray(), name); cancellation.Cancel(); return image; });
+            (stream, name) =>
+            {
+                preparedPath = Assert.IsType<FileStream>(stream).Name;
+                var image = DecodeCanvas(stream, name);
+                cancellation.Cancel();
+                return image;
+            });
         Assert.Throws<OperationCanceledException>(() => interrupted.Produce(reference, 2, cancellation.Token));
+        AssertPreparedFileRetired(preparedPath);
         Assert.Empty(Directory.GetFiles(directory, "*.thumb", SearchOption.AllDirectories));
         Assert.NotNull(producer.Produce(reference, 2, TestContext.Current.CancellationToken));
     }
@@ -367,7 +386,7 @@ public sealed class ArchiveImageThumbnailProducerTests
         Assert.Equal(new byte[] { 255, 0, 0, 255 }, actual.Pixels.ToArray());
     }
 
-    /// <summary>Optional storage failure keeps real decoding usable without materializing archive records to files.</summary>
+    /// <summary>Optional cache failure keeps independent pixels and the borrowed archive usable without source-directory writes.</summary>
     [Fact]
     public async Task UnavailableCacheKeepsOwnedPixelsAndBorrowedSourceUsable()
     {
@@ -387,5 +406,213 @@ public sealed class ArchiveImageThumbnailProducerTests
         Assert.Equal(255, actual.Pixels.Span[0]);
         Assert.Equal(3, Directory.GetFiles(fixture.Root).Length);
         Assert.Empty(Directory.GetDirectories(fixture.Root));
+    }
+
+    /// <summary>The existing persisted key schema remains readable without invoking a new miss decoder.</summary>
+    [Fact]
+    public async Task ExistingArrayHashCacheIdentityRemainsReadable()
+    {
+        var payload = CabinetThumbnailImages.Png();
+        using var fixture = new CabinetFixture(("image.png", payload, true));
+        await using var source = new InstallShieldAssetSource(fixture.Header);
+        var entry = Assert.Single(source.Catalog);
+        var token = TestContext.Current.CancellationToken;
+        var cache = new ApplicationThumbnailCache("AweMultitool", Path.Combine(fixture.Root, "cache"));
+        using var identity = new MemoryStream();
+        using (var writer = new BinaryWriter(identity, new UTF8Encoding(false, true), leaveOpen: true))
+        {
+            // Persist the pre-streaming v1 schema with its original array SHA-256, independently of the producer.
+            foreach (var field in new[] { "awt-cabinet-thumbnail-key-v1", ArchiveImageThumbnailProducer.RecipeVersion,
+                         source.SourcePath, source.CatalogFingerprint, entry.Reference.SourceId, entry.Reference.Path,
+                         entry.OriginalPath, "companions:none" }) writer.Write(field);
+            writer.Write(entry.Index);
+            writer.Write(entry.Volume);
+            writer.Write(entry.Offset);
+            writer.Write(entry.Length);
+            writer.Write(entry.StoredLength);
+            writer.Write(entry.IsCompressed);
+            writer.Write(1);
+            writer.Write(SHA256.HashData(payload));
+        }
+        var key = new ThumbnailCacheKey(identity.ToArray());
+        byte[] expectedPixels = [13, 27, 41, 255];
+        var expected = new DecodedImage(1, 1, expectedPixels);
+        Assert.True(cache.TryOpen(token)!.TryStore(key, expected, token));
+        var producer = new ArchiveImageThumbnailProducer(source, cache, ArchiveImageThumbnailProducer.RecipeVersion,
+            (_, _) => throw new InvalidOperationException("The original persisted identity missed."));
+
+        var result = producer.Produce(entry.Reference, 1, token);
+
+        Assert.NotNull(result);
+        Assert.Equal(expected.Pixels.ToArray(), result.Pixels.ToArray());
+    }
+
+    /// <summary>A sequential record is captured through bounded reads, decoded from one file and rehashed for cache hits.</summary>
+    [Fact]
+    public async Task SequentialRecordUsesBoundedSnapshotForMissAndHit()
+    {
+        const int length = 8 * 1024 * 1024;
+        var prefix = CabinetThumbnailImages.Bmp();
+        using var fixture = new Is7CabinetExportFixture(("image.png", prefix, (ulong)length));
+        await using var archive = new InstallShieldAssetSource(fixture.Header);
+        await using var source = new StreamingThumbnailSource(archive, prefix, length);
+        var reference = Assert.Single(source.Catalog).Reference;
+        var cache = new ApplicationThumbnailCache("AweMultitool", Path.Combine(fixture.Root, "cache"));
+        var decodes = 0;
+        string? preparedPath = null;
+        var producer = new ArchiveImageThumbnailProducer(source, cache, ArchiveImageThumbnailProducer.RecipeVersion,
+            (stream, name) =>
+            {
+                decodes++;
+                var input = Assert.IsType<FileStream>(stream);
+                preparedPath = input.Name;
+                Assert.False(input.CanWrite);
+                Assert.Equal(0, input.Position);
+                Assert.Equal(length, input.Length);
+                Assert.Equal("image.png", name);
+                Assert.True(Assert.Single(source.Opened).Disposed);
+                input.Position = length - 1;
+                Assert.Equal(0xA5, input.ReadByte());
+                input.Position = 0;
+                return DecodeCanvas(input, name);
+            });
+        var token = TestContext.Current.CancellationToken;
+
+        var first = producer.Produce(reference, 2, token);
+        AssertPreparedFileRetired(preparedPath);
+        var hit = producer.Produce(reference, 2, token);
+
+        Assert.NotNull(first);
+        Assert.NotNull(hit);
+        Assert.Equal<byte>([255, 0, 0, 255, 0, 0, 255, 255], first.Pixels.ToArray());
+        Assert.Equal(first.Pixels.ToArray(), hit.Pixels.ToArray());
+        Assert.Equal(1, decodes);
+        Assert.Equal(2, source.Opened.Count);
+        Assert.All(source.Opened, stream =>
+        {
+            Assert.True(stream.Disposed);
+            Assert.Equal(length, stream.BytesRead);
+            Assert.InRange(stream.MaximumReadRequest, 1, 64 * 1024);
+        });
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>Both declined image data and unexpected decoder defects retire their exact prepared file and directory.</summary>
+    /// <param name="malformed">Whether the decoder reports a normal unreadable image instead of an unexpected failure.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PreparedFileRetiresWhenDecoderFails(bool malformed)
+    {
+        using var fixture = new CabinetFixture(("image.png", CabinetThumbnailImages.Bmp(), false));
+        await using var source = new InstallShieldAssetSource(fixture.Header);
+        string? preparedPath = null;
+        var producer = new ArchiveImageThumbnailProducer(source, null, ArchiveImageThumbnailProducer.RecipeVersion,
+            (stream, _) =>
+            {
+                preparedPath = Assert.IsType<FileStream>(stream).Name;
+                if (malformed) throw new InvalidDataException("declined fixture");
+                throw new InvalidOperationException("decoder fixture failure");
+            });
+        var reference = Assert.Single(source.Catalog).Reference;
+        var token = TestContext.Current.CancellationToken;
+
+        if (malformed) Assert.Null(producer.Produce(reference, 2, token));
+        else Assert.Equal("decoder fixture failure", Assert.Throws<InvalidOperationException>(() =>
+            producer.Produce(reference, 2, token)).Message);
+
+        AssertPreparedFileRetired(preparedPath);
+        Assert.NotNull(new ArchiveImageThumbnailProducer(source, null).Produce(reference, 2, token));
+    }
+
+    /// <summary>Cancellation during sequential capture closes the admitted source before any decode or cache publication.</summary>
+    [Fact]
+    public async Task SequentialCaptureCancellationRetiresInputWithoutDecoding()
+    {
+        const int length = 192 * 1024;
+        var prefix = CabinetThumbnailImages.Bmp();
+        using var fixture = new Is7CabinetExportFixture(("image.png", prefix, (ulong)length));
+        await using var archive = new InstallShieldAssetSource(fixture.Header);
+        using var cancellation = new CancellationTokenSource();
+        await using var source = new StreamingThumbnailSource(archive, prefix, length)
+        {
+            OnRead = _ => cancellation.Cancel()
+        };
+        var directory = Path.Combine(fixture.Root, "cache");
+        var producer = new ArchiveImageThumbnailProducer(source, new ApplicationThumbnailCache("AweMultitool", directory),
+            ArchiveImageThumbnailProducer.RecipeVersion, (_, _) => throw new InvalidOperationException("Canceled capture decoded."));
+
+        var failure = Assert.ThrowsAny<OperationCanceledException>(() =>
+            producer.Produce(Assert.Single(source.Catalog).Reference, 2, cancellation.Token));
+        Assert.Equal(cancellation.Token, failure.CancellationToken);
+
+        var stream = Assert.Single(source.Opened);
+        Assert.True(stream.Disposed);
+        Assert.InRange(stream.BytesRead, 1, 64 * 1024);
+        Assert.InRange(stream.MaximumReadRequest, 1, 64 * 1024);
+        Assert.False(source.Disposed);
+        Assert.False(Directory.Exists(directory));
+    }
+
+    /// <summary>Uses the same stream-capable decoder in observed miss callbacks without constructing encoded input arrays.</summary>
+    private static CanvasImage DecodeCanvas(Stream stream, string name)
+    {
+        var decoded = TextureThumbnailDecoder.Decode(stream, name, TestContext.Current.CancellationToken);
+        return new CanvasImage(decoded.Width, decoded.Height, 32, decoded.Pixels.ToArray());
+    }
+
+    /// <summary>Checks only the observed request's own prepared paths, without inspecting other concurrent temporary files.</summary>
+    private static void AssertPreparedFileRetired(string? path)
+    {
+        Assert.NotNull(path);
+        Assert.False(File.Exists(path));
+        Assert.False(Directory.Exists(Path.GetDirectoryName(path)));
+    }
+
+    /// <summary>Borrows real archive metadata while exposing the existing virtual sequential stream fixture.</summary>
+    private sealed class StreamingThumbnailSource(IArchiveAssetSource source, byte[] prefix, long length) : IArchiveAssetSource
+    {
+        /// <inheritdoc />
+        public string Id => source.Id;
+        /// <inheritdoc />
+        public string DisplayName => source.DisplayName;
+        /// <inheritdoc />
+        public StringComparer PathComparer => source.PathComparer;
+        /// <inheritdoc />
+        public string SourcePath => source.SourcePath;
+        /// <inheritdoc />
+        public string CatalogFingerprint => source.CatalogFingerprint;
+        /// <inheritdoc />
+        public int FormatVersion => source.FormatVersion;
+        /// <inheritdoc />
+        public ArchiveSourceKind Kind => source.Kind;
+        /// <inheritdoc />
+        public IReadOnlyList<ArchiveCatalogEntry> Catalog => source.Catalog;
+        /// <summary>Whether this borrowed adapter was explicitly retired.</summary>
+        internal bool Disposed { get; private set; }
+        /// <summary>The exact input lifetimes and bounded read requests.</summary>
+        internal List<AseTextureStreamingStream> Opened { get; } = [];
+        /// <summary>An optional cancellation trigger after bytes are read.</summary>
+        internal Action<long>? OnRead { get; init; }
+        /// <inheritdoc />
+        public ArchiveCatalogEntry GetEntry(AssetReference reference)
+        {
+            ObjectDisposedException.ThrowIf(Disposed, this);
+            return source.GetEntry(reference);
+        }
+        /// <inheritdoc />
+        public IAsyncEnumerable<AssetEntry> EnumerateAsync(string? prefix = null, CancellationToken cancellationToken = default) =>
+            source.EnumerateAsync(prefix, cancellationToken);
+        /// <inheritdoc />
+        public ValueTask<Stream> OpenReadAsync(AssetReference reference, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            _ = GetEntry(reference);
+            var stream = new AseTextureStreamingStream(prefix, length, seekable: false, count => OnRead?.Invoke(count));
+            Opened.Add(stream);
+            return ValueTask.FromResult<Stream>(stream);
+        }
+        /// <inheritdoc />
+        public ValueTask DisposeAsync() { Disposed = true; return ValueTask.CompletedTask; }
     }
 }

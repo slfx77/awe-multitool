@@ -1,0 +1,178 @@
+{
+  "date": "2026-10-07",
+  "status": "Focused native GUI and portable checks passed.",
+  "recoveryCommit": "b8bd91b8fa2f1218a40d5b1c887e343c73dab4c8",
+  "textureCommit": "bf8271da984364f35c6ff703a10bdd5a227ecbc0",
+  "workingShared": "9bfc195d38c50d34e7620caeabaa92b2c76be4f2",
+  "acceptedSharedGitlink": "703e34e6089a500eb846f3cd637383177f502b30",
+  "evidenceRoot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-recovery-shape-20261007",
+  "sources": [
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml",
+      "sha256": "F78CDA650D13E16BEEF75CD990CB915C13C83950207C54C024D396CAEF4D5F9D",
+      "blob": "8d893cbb3d7e79802132da613f7496155f55d599"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs",
+      "sha256": "C22E74A135942082C67F0DE3877D3161FA077BC5F91FC90F9134F617776AA487",
+      "blob": "9723cc1c7bf564e0d85083646d9b91d254a3ac37"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.Models.cs",
+      "sha256": "AA4EFDEDCF687F9B0751362B11813A202452A7B1C42946835367351F9A50F50E",
+      "blob": "4c5c8a1b64c83bf2aba278634430d904e1bb77a3"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "sha256": "C85C0A5C8BC82C5A0391ED8D49146E239CA4E527E21BE4AFCC4DCDC7E0AF676E",
+      "blob": "559d3b844a3082a789c2b5ba5bb73f69d648fac6"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Canvas/TexturePreviewPreparation.cs",
+      "sha256": "D3A220AC3D92F6F260B1AF3BB657CADBCA36E5B2522CBCC128DCF8749130BA8E",
+      "blob": "993e6182912c9dfbb01adebb76edebcfac98ee0f"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Canvas/TexturePreviewAdmissionTests.cs",
+      "sha256": "1AC3EE51F874C2CD3B628C04EF3AE2EE2FCDF305D8ADE270627EC7FA7E457AEF",
+      "blob": "5c3edfada8b88ae7bb73af4daea8a862db338a80"
+    }
+  ],
+  "recovery": {
+    "implementation": "Output destination and export actions span the workspace footer; responsive commands and a Shape-only scroll host preserve preview space, independent inputs and existing job controls.",
+    "result": {
+      "path": "layout-check2/result.json",
+      "sha256": "E033AC6CB459015F6C3D1D776A88AAF7201DEADA1ACA3CA2D330EDA7BE32FE77"
+    },
+    "checks": 3,
+    "englishViewportHeight": 189.0,
+    "pseudoViewportHeight": 160.0,
+    "pseudoVisibleViewportHeight": 160,
+    "rawExport": "890 original bytes; SHA256 B8526C48FFAC9534D68EFDB6979FF566AAD39DC57EDBB0E3591CA252B52E134A",
+    "visualReview": "English viewport is larger with footer controls clear. Long-string scene content intentionally scrolls; the recorded view reveals the full 160-pixel surface. This is not a DPI/window-size matrix or material-fidelity check.",
+    "screenshots": [
+      {
+        "path": "layout-check2/01-layout-english.png",
+        "sha256": "6B2DA13AE11E192C5C9DB23E2444C695952BAA239D65093852F9A000B63E0949"
+      },
+      {
+        "path": "layout-check2/02-layout-pseudo.png",
+        "sha256": "5EEE9BB9FC66490AC8712AFEC752D67290F1AF23C290101468F3A20CE7492062"
+      }
+    ]
+  },
+  "textures": {
+    "implementation": "GUI admission bounds encoded bytes, actual image dimensions and OMT padded surfaces before decoding through the same opened source. Existing CLI/export routes retain their defaults. Fresh-selection failure clears the preview and restores its localized empty hint.",
+    "policy": {
+      "maximumEncodedBytes": 67108864,
+      "maximumPixels": 16777216,
+      "maximumFrames": 256,
+      "maximumDecodedFramePrefixBytes": 268435456,
+      "omtMaximumEdge": 8192,
+      "omtCombinedRawAndRgbaBytes": 67108864
+    },
+    "result": {
+      "path": "texture-admission-check2/result.json",
+      "sha256": "287924C26592BB6F4430564E8D69188CBC96AD55C92A7AA01AFFDA37CD5DD44F"
+    },
+    "checks": 4,
+    "observed": "Later GIF frame and authored DDS mip retain exact center pixels/dimensions; oversized PNG reports the precise dimension-policy refusal, clears selectors/pixels/export capture, and a valid image subsequently recovers.",
+    "fixtureBoundary": "The 70-byte PNG has valid dimension/header CRCs and zlib framing but incomplete pixels. Only the specific predecode dimension-policy error counts; the fixture never allocates its advertised 8192-square image.",
+    "tests": {
+      "passed": 92,
+      "failed": 0,
+      "skipped": 0,
+      "run": {
+        "path": "texture-tests1/run.json",
+        "sha256": "CDA7E9E5C919BC339B2D7B6BCCD0E130669397BBB6EEEFD55D192EE293E906EC"
+      },
+      "results": {
+        "path": "texture-tests1/tests.xml",
+        "sha256": "5E40C38FD48FB098546900CA1BE2F86387322724F1D8A7B4E244AE7FD5BBCD35"
+      },
+      "filters": [
+        "*TexturePreviewAdmissionTests",
+        "*TextureFramePreviewTests",
+        "*DdsMipPreviewTests",
+        "*OmtTextureSourceLifetimeTests",
+        "*TextureSourcePreparationTests",
+        "*TextureExportOperationTests",
+        "*CanvasCommandExportTests"
+      ]
+    }
+  },
+  "builds": [
+    {
+      "target": "Windows initial layout",
+      "warnings": 0,
+      "errors": 0,
+      "seconds": 151.78,
+      "log": {
+        "path": "layout-windows-build1.log",
+        "sha256": "A62DA88E6C9B437763DCB7F4284FC24BF71D925CBD5A0E46EC7586D84993E1AC"
+      }
+    },
+    {
+      "target": "Windows combined candidate",
+      "warnings": 4,
+      "errors": 0,
+      "seconds": 123.0,
+      "log": {
+        "path": "layout-texture-windows-build2.log",
+        "sha256": "31F5368286491CD74A35AD99D383437CF88D8472A5B6DBF85C0F68911D7EDB15"
+      }
+    },
+    {
+      "target": "Windows analyzer corrections",
+      "warnings": 0,
+      "errors": 0,
+      "seconds": 116.21,
+      "log": {
+        "path": "layout-texture-windows-build3.log",
+        "sha256": "AA3A0A8B487CD734D52A9AB93A210ADE115027B930DAA0F57F3B433492521148"
+      }
+    },
+    {
+      "target": "Portable test project",
+      "warnings": 0,
+      "errors": 0,
+      "seconds": 98.45,
+      "log": {
+        "path": "texture-portable-build1.log",
+        "sha256": "8A39717306B790D0B0C1CBDBA464CBD3FAB1EA4843366ED67C7C23832B5EB7FB"
+      }
+    },
+    {
+      "target": "Windows final failure hint",
+      "warnings": 0,
+      "errors": 0,
+      "seconds": 122.15,
+      "log": {
+        "path": "layout-texture-windows-build4.log",
+        "sha256": "76828F391E04B5C4C8349E4EC9D362BA8944DE92BA3EAFDCD4447FDDC635D5CD"
+      }
+    }
+  ],
+  "preservedFindings": [
+    "layout-check1 automated checks passed, but visual inspection found a squeezed pseudo-localized viewport; the Shape-only scroll correction is validated by layout-check2.",
+    "Four introduced analyzer warnings (two cancellation-token order and two nested ternaries) were fixed without suppression before the clean build.",
+    "texture-admission-check1 confirmed policy refusal, cleared selectors and disabled export, but the empty hint stayed hidden after loading. Preview.Clear restores it; check2 reruns the same assertions."
+  ],
+  "outstandingObservation": "The application status bar retains the previous failure after a subsequent valid preview loads. Pixel/selector/displayed-export recovery passes; automatic success-status replacement is not implemented by this slice.",
+  "review": "Scoped WinUI review retained theme resources, existing localization ownership, accessible stable IDs and native controls. OutputPanel follows existing CanStart; Cancel remains outside the disabled subtree. Decode admission and cancellation preserve borrowed stream positions and retained OMT identity.",
+  "boundaries": [
+    "Codec workspace is additional to bounded image arrays; no whole-process memory or throughput claim.",
+    "No Shared runtime change, accepted pin adoption, full animation result, broad corpus suite or release acceptance.",
+    "Other applications, peer dirty source and BMT pins remain untouched."
+  ],
+  "shutdown": [
+    {
+      "path": "runtime-layout2/closed.json",
+      "sha256": "5D4FB8DE5B2C38756927FBB1E4750DB7118222517E12061C6E960AC104CEA756"
+    },
+    {
+      "path": "runtime-textures2/closed.json",
+      "sha256": "50CB7989FC06BFE1F9FD27F4E1C9F669782981CA41D22AEBEBA93F7D9A940F07"
+    }
+  ]
+}

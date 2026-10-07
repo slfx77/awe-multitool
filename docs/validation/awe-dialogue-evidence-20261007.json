@@ -1,0 +1,284 @@
+{
+  "components": [
+    "Source-bound dialogue resolution in existing shared native details",
+    "Scoped trace serialization and focused test quality repairs"
+  ],
+  "implementationCommits": [
+    "947c4619961c4a17d4c95ff33c0e788c7af94440",
+    "42f01cbb3fe102869ff90539e312f6cdadbd1e6b"
+  ],
+  "sourceCommit": "42f01cbb3fe102869ff90539e312f6cdadbd1e6b",
+  "acceptedSharedGitlink": "703e34e6089a500eb846f3cd637383177f502b30",
+  "workingSharedCommit": "4cb4d234cd1293624829e1b61085a7edbdbaafb4",
+  "sources": [
+    {
+      "path": "src/AweMultitool/Core/Presentation/Scripts/DialogueAudioPresentation.cs",
+      "sha256": "50B277AA7EE7BA948EB8FEC5A694547791815480719CF2E6A71F4ABC6BC07226"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Presentation/DialogueAudioPresentationTests.cs",
+      "sha256": "62F79D92144C41FE8A81D9F5CC80F2A2D04534AB4D26434D554AE66BBD73ADBD"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ScriptsTab.Audio.cs",
+      "sha256": "B48798149000D33223AB353C217A9CCAAF1190C1A1AE48D8B86C812DBA92062C"
+    },
+    {
+      "path": "src/AweMultitool/Core/Diagnostics/ViewerParityTrace.cs",
+      "sha256": "3BDD83F141E515B5ED3DAD7E2A96F330175200004B089AE51B23752BAA4DF72A"
+    },
+    {
+      "path": "src/AweMultitool/Core/Presentation/Scripts/ScriptsPresentation.cs",
+      "sha256": "7D878572C05FE2A371184099F91BBAA31D2B1D4BFFDC41ED1A8FB4D7067A96A2"
+    },
+    {
+      "path": "src/AweMultitool/Resources/en-US.json",
+      "sha256": "057D9A49C638448CC762F893401AAD8360C9BC1FDED2C3C8CD290DA7DF1EE2DD"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Browsing/ArchiveImageThumbnailProducerTests.cs",
+      "sha256": "2C86D981095C447C54432F4ED442CEC757E89D2DC553953C7D3EA51A79999B3F"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Browsing/ObservedNativeSourceLeaseTests.cs",
+      "sha256": "1271B06732A1C0B72BFBEEE2C0EBB84BCA2BCFCB934FCDDD040209D4A96380E7"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Browsing/UntracedNativeSourceLeaseTests.cs",
+      "sha256": "FFAE22B5DF970146E8093E6AC375EAF604210A271941B20A36A0AC2813AF4CA1"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Diagnostics/ViewerParityTraceTests.cs",
+      "sha256": "762A365EEDB9099C532422608150C5EB4D9A942A4DB291D8E22F89283DBAC71A"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Audio/WaveDisplayDurationTests.cs",
+      "sha256": "CA59DDC57E460AE65DBC75524E94B4AFDEE966C7B8A43E51F529CFDAF9E756CA"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Canvas/OmtThumbnailFixture.cs",
+      "sha256": "34B7F252D713BAEDA8DCC6D1ACAF409DAA2726365E9822791E12D023C1FDFE25"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2QuadraticMatrixTests.cs",
+      "sha256": "7EF9F6C78B1252C8907A8F2A0014C5EF4BA4791B945A94BC0A8B550A4BFD1C8B"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/GrnQuadraticScaleShearTests.cs",
+      "sha256": "63EA5EAD0BB28669451DD434BDA6A7917B72DAD704F4A14AF778667F5D1EEF96"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/ModelThumbnailAnimationTests.cs",
+      "sha256": "3FF79E39BBF519647D09A8FB05D155FD3E8AB99FBDDB82B5BB0312F82EFCBBD1"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Presentation/ScriptsPresentationTests.cs",
+      "sha256": "9C6B2CDA9443A37205A508ED10399CB30126487344940363E337A4D0933C32BB"
+    }
+  ],
+  "builds": [
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\TestOutput\\native-export-integration-20261005\\dialogue-evidence-portable-build1.log",
+      "sha256": "1F664E5558EEDE7838561FEDE80217AB38A87CBA12544BF3477AA5923F5B2C51",
+      "profile": "Full",
+      "warnings": 0,
+      "errors": 0,
+      "elapsed": "00:01:38.91"
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\TestOutput\\native-export-integration-20261005\\dialogue-evidence-portable-build2.log",
+      "sha256": "376E1F5EABC9DA44BCE164D256CB057029E85249255EE8C96D8CE2FC92766735",
+      "profile": "Full",
+      "warnings": 1,
+      "errors": 0,
+      "elapsed": "00:01:47.94"
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\TestOutput\\native-export-integration-20261005\\dialogue-evidence-portable-build3.log",
+      "sha256": "7DC15607F82DFBEC60177DFBF582CDD594FB5FD58A2B183F6D79F37EB3E7F234",
+      "profile": "Full",
+      "warnings": 0,
+      "errors": 0,
+      "elapsed": "00:00:55.25"
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\TestOutput\\native-export-integration-20261005\\dialogue-evidence-windows-build1.log",
+      "sha256": "00C6C89244A3F964C909B69A7A99A00DC3E29742F04B7012042EFF741B17A0E7",
+      "profile": "Full",
+      "warnings": 0,
+      "errors": 0,
+      "elapsed": "00:02:36.95"
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\TestOutput\\native-export-integration-20261005\\dialogue-evidence-windows-build2.log",
+      "sha256": "D4A991BFF20448E33B30BE77A63AAE6DFECFDED125F878ED29F708C2E4D97688",
+      "profile": "Full",
+      "warnings": 0,
+      "errors": 0,
+      "elapsed": "00:02:19.21"
+    }
+  ],
+  "portable": {
+    "payload": [
+      {
+        "file": "AweMultitool.dll",
+        "sha256": "5B106AB5322469DC66E3EF8CD507E3DED0D7BFF81336335D8FAB8C32FAE15209"
+      },
+      {
+        "file": "AweMultitool.Tests.dll",
+        "sha256": "92B87704F80FE33E4ADB340F95DE7640B41F2AA91B641E75D217FB8B0D8A24C0"
+      },
+      {
+        "file": "Slfx77.Multitool.Core.dll",
+        "sha256": "3FE28B0E32B237356EC69ECDBE87ABD57E22AD47885A88191325E421D55D96B4"
+      },
+      {
+        "file": "Slfx77.Multitool.Media.dll",
+        "sha256": "84C5E1B697B2DA6B340C2C1AA424A1F030052AA63EBFCD8C109A24358451A3ED"
+      }
+    ],
+    "skipped": 5,
+    "failed": 0,
+    "initial": {
+      "skipped": 5,
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-dialogue-evidence-20261007/tests1/run.json",
+      "failed": 9,
+      "causes": [
+        "Trace and fixture serialization used metadata unavailable under the existing portable reflection policy.",
+        "The thumbnail fixture edited independent group placement, which native playback intentionally ignores. It now changes an authored position control with the same file size and timestamp; all assertions remain."
+      ],
+      "passed": 183
+    },
+    "passed": 195,
+    "run": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-dialogue-evidence-20261007/tests3/run.json",
+    "countsBasis": "Console summary: 200 total, 195 passed, zero failed, five explicit private-oracle cases not run. JUnit contains only the 195 executed cases."
+  },
+  "gui": {
+    "earlierFailure": "First harness expected scene.sbt; the observed native catalog label is scene. The application was unchanged. Check2 passed; final payload checked in check3.",
+    "screenshots": [
+      "check3/01-matched-evidence.png",
+      "check3/02-pseudo-evidence.png"
+    ],
+    "shutdown": {
+      "pid": 54132,
+      "startedUtc": "2026-10-07T08:19:19.6953056Z",
+      "normalClose": true,
+      "closedUtc": "2026-10-07T08:21:08.1443023Z"
+    },
+    "earlierRuns": [
+      "check1/result.json",
+      "check2/result.json"
+    ],
+    "coverage": [
+      "Ambiguous, missing, unsupported and matched voices show exact original evidence; only a match enables voice export.",
+      "Original line text and candidate paths/hashes remain invariant under pseudo-localization.",
+      "Row/header changes and empty-source replacement clear obsolete evidence."
+    ],
+    "run": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-dialogue-evidence-20261007/check3/result.json",
+    "screenshotsReviewed": true,
+    "runtime": {
+      "pid": 54132,
+      "startedUtc": "2026-10-07T08:19:19.6953056Z",
+      "sourceCommit": "b7d9499002ff02734e2b6eec73f5e31553434b53",
+      "sharedCommit": "4cb4d234cd1293624829e1b61085a7edbdbaafb4",
+      "sources": [
+        {
+          "path": "src/AweMultitool/Core/Presentation/Scripts/DialogueAudioPresentation.cs",
+          "sha256": "50B277AA7EE7BA948EB8FEC5A694547791815480719CF2E6A71F4ABC6BC07226"
+        },
+        {
+          "path": "tests/AweMultitool.Tests/Core/Presentation/DialogueAudioPresentationTests.cs",
+          "sha256": "62F79D92144C41FE8A81D9F5CC80F2A2D04534AB4D26434D554AE66BBD73ADBD"
+        },
+        {
+          "path": "src/AweMultitool/App/Tabs/ScriptsTab.Audio.cs",
+          "sha256": "B48798149000D33223AB353C217A9CCAAF1190C1A1AE48D8B86C812DBA92062C"
+        },
+        {
+          "path": "src/AweMultitool/Core/Diagnostics/ViewerParityTrace.cs",
+          "sha256": "3BDD83F141E515B5ED3DAD7E2A96F330175200004B089AE51B23752BAA4DF72A"
+        },
+        {
+          "path": "src/AweMultitool/Core/Presentation/Scripts/ScriptsPresentation.cs",
+          "sha256": "7D878572C05FE2A371184099F91BBAA31D2B1D4BFFDC41ED1A8FB4D7067A96A2"
+        },
+        {
+          "path": "src/AweMultitool/Resources/en-US.json",
+          "sha256": "057D9A49C638448CC762F893401AAD8360C9BC1FDED2C3C8CD290DA7DF1EE2DD"
+        },
+        {
+          "path": "tests/AweMultitool.Tests/Core/Browsing/ArchiveImageThumbnailProducerTests.cs",
+          "sha256": "2C86D981095C447C54432F4ED442CEC757E89D2DC553953C7D3EA51A79999B3F"
+        },
+        {
+          "path": "tests/AweMultitool.Tests/Core/Browsing/ObservedNativeSourceLeaseTests.cs",
+          "sha256": "1271B06732A1C0B72BFBEEE2C0EBB84BCA2BCFCB934FCDDD040209D4A96380E7"
+        },
+        {
+          "path": "tests/AweMultitool.Tests/Core/Browsing/UntracedNativeSourceLeaseTests.cs",
+          "sha256": "FFAE22B5DF970146E8093E6AC375EAF604210A271941B20A36A0AC2813AF4CA1"
+        },
+        {
+          "path": "tests/AweMultitool.Tests/Core/Diagnostics/ViewerParityTraceTests.cs",
+          "sha256": "762A365EEDB9099C532422608150C5EB4D9A942A4DB291D8E22F89283DBAC71A"
+        },
+        {
+          "path": "tests/AweMultitool.Tests/Core/Formats/Audio/WaveDisplayDurationTests.cs",
+          "sha256": "CA59DDC57E460AE65DBC75524E94B4AFDEE966C7B8A43E51F529CFDAF9E756CA"
+        },
+        {
+          "path": "tests/AweMultitool.Tests/Core/Formats/Canvas/OmtThumbnailFixture.cs",
+          "sha256": "34B7F252D713BAEDA8DCC6D1ACAF409DAA2726365E9822791E12D023C1FDFE25"
+        },
+        {
+          "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2QuadraticMatrixTests.cs",
+          "sha256": "7EF9F6C78B1252C8907A8F2A0014C5EF4BA4791B945A94BC0A8B550A4BFD1C8B"
+        },
+        {
+          "path": "tests/AweMultitool.Tests/Core/Formats/Granny/GrnQuadraticScaleShearTests.cs",
+          "sha256": "63EA5EAD0BB28669451DD434BDA6A7917B72DAD704F4A14AF778667F5D1EEF96"
+        },
+        {
+          "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/ModelThumbnailAnimationTests.cs",
+          "sha256": "3FF79E39BBF519647D09A8FB05D155FD3E8AB99FBDDB82B5BB0312F82EFCBBD1"
+        },
+        {
+          "path": "tests/AweMultitool.Tests/Core/Presentation/ScriptsPresentationTests.cs",
+          "sha256": "9C6B2CDA9443A37205A508ED10399CB30126487344940363E337A4D0933C32BB"
+        }
+      ],
+      "assemblies": [
+        {
+          "file": "AweMultitool.dll",
+          "sha256": "990F482EBB7BAD66A0411BA6E5E4716F86EE2AA0DE920C23ADD5707617208D20"
+        },
+        {
+          "file": "Slfx77.Multitool.Core.dll",
+          "sha256": "3FE28B0E32B237356EC69ECDBE87ABD57E22AD47885A88191325E421D55D96B4"
+        },
+        {
+          "file": "Slfx77.Multitool.Media.dll",
+          "sha256": "84C5E1B697B2DA6B340C2C1AA424A1F030052AA63EBFCD8C109A24358451A3ED"
+        },
+        {
+          "file": "Slfx77.Multitool.WinUI.dll",
+          "sha256": "A27043D66FB4629E0D3554DC13CC126208E70A9AC8B231E646458C5149591690"
+        }
+      ],
+      "exploreSource": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-dialogue-evidence-20261007\\fixture"
+    },
+    "visualObservation": "New evidence and pseudo-localized values are readable. The English capture still shows a 0:00 transport hint over the Details header after pointer movement; the pseudo capture is clear. Record this for focused transport/scroll retirement follow-up, not as a completed visual parity gate.",
+    "recordedObservations": 14
+  },
+  "additionalWork": [
+    "Fourteen prior test warnings repaired without suppressions or removed assertions.",
+    "ViewerParityTrace now explicitly resolves its opt-in dynamic diagnostic metadata, including its closure record; exact event and summary JSON are tested.",
+    "Wave and Scripts test fixtures explicitly supply their metadata resolver without changing application JSON defaults."
+  ],
+  "limitations": [
+    "Five existing explicit private-oracle cases not run; no new corpus or cross-platform/release acceptance.",
+    "Synthetic dialogue layout only; playback/export execution and concurrent replacement races are not claimed by these UI checks.",
+    "Trace dynamic metadata does not establish NativeAOT/trimming support.",
+    "Animation export remains incomplete. No Shared runtime edit or accepted pin adoption; peer changes preserved."
+  ]
+}

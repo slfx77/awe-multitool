@@ -62,13 +62,7 @@ public sealed class DialogueTable
         ArgumentNullException.ThrowIfNull(text);
 
         var lines = text.Split('\n');
-        if (lines.Length == 0 || !IsDialogue(lines[0]))
-        {
-            throw new InvalidDataException(
-                $"'{name}': does not start with a dialogue header row ('Scene', tab, 'Conver.').");
-        }
-
-        var columns = lines[0].TrimEnd('\r').Split('\t');
+        var columns = ParseColumns(lines[0], name);
         var scene = IndexOf(columns, "Scene");
         var speaker = IndexOf(columns, "Speaker");
         var line = IndexOf(columns, "Line");
@@ -103,6 +97,38 @@ public sealed class DialogueTable
         return Parse(table.ToText(), table.Name);
     }
 
+    /// <summary>Reads only the first physical header line of an already decoded table without rebuilding its text or rows.</summary>
+    /// <param name="table">The original decoded source, whose header text remains authoritative over its split fields.</param>
+    /// <param name="cancellationToken">The resolver lifetime, checked before inspection and before returning columns.</param>
+    /// <returns>The same ordered columns as <see cref="FromScript" />, including duplicate names and empty fields.</returns>
+    /// <remarks>An embedded LF terminates the header exactly as joining and parsing the table would. Trailing CRs
+    /// are removed by the common parser; later source lines are neither read nor projected.</remarks>
+    /// <exception cref="InvalidDataException">The first physical line lacks the existing case-sensitive dialogue prefix.</exception>
+    /// <exception cref="OperationCanceledException">The resolver was canceled before the header was accepted.</exception>
+    internal static IReadOnlyList<string> ReadColumns(ScriptTable table, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        cancellationToken.ThrowIfCancellationRequested();
+        var header = table.Lines.Count == 0 ? string.Empty : table.Lines[0].Text ?? string.Empty;
+        var newline = header.IndexOf('\n');
+        var columns = ParseColumns(newline < 0 ? header : header[..newline], table.Name);
+        cancellationToken.ThrowIfCancellationRequested();
+        return columns;
+    }
+
+    /// <summary>Applies the original header validation, CR trimming and tab splitting to one physical line.</summary>
+    /// <param name="header">The first physical line, excluding its LF separator.</param>
+    /// <param name="name">The unchanged source name reported for malformed headers.</param>
+    /// <returns>Ordered, unnormalized column names; lookup retains its independent matching rules.</returns>
+    /// <exception cref="InvalidDataException">The original dialogue header prefix is absent.</exception>
+    private static string[] ParseColumns(string header, string name)
+    {
+        if (!IsDialogue(header))
+            throw new InvalidDataException(
+                $"'{name}': does not start with a dialogue header row ('Scene', tab, 'Conver.').");
+        return header.TrimEnd('\r').Split('\t');
+    }
+
     /// <summary>
     ///     The column named <paramref name="columnName" />, or -1 when this table has no such column.
     /// </summary>
@@ -116,7 +142,11 @@ public sealed class DialogueTable
         return IndexOf(Columns, columnName);
     }
 
-    private static int IndexOf(IReadOnlyList<string> columns, string columnName)
+    /// <summary>Finds the first matching authored column using the same trimmed, case-insensitive singular/plural policy.</summary>
+    /// <param name="columns">The ordered header returned by the common parser.</param>
+    /// <param name="columnName">The existing semantic field name.</param>
+    /// <returns>The first matching column index, or -1 when absent.</returns>
+    internal static int IndexOf(IReadOnlyList<string> columns, string columnName)
     {
         for (var i = 0; i < columns.Count; i++)
         {

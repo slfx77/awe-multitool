@@ -58,6 +58,8 @@ public static class DialogueAudioResolver
     }
 
     /// <summary>Matches exact scene-relative paths; duplicate row keys or candidate identities remain ambiguous.</summary>
+    /// <remarks>Only dialogue header columns are projected. Bindings continue to borrow the original source-line
+    /// fields and indices without joining the complete table text or building unused conversation rows.</remarks>
     public static DialogueAudioReport Resolve(string sourceRoot, string tablePath, string tableSha256,
         ScriptTable table, IReadOnlyList<DialogueAudioCandidate> candidates,
         CancellationToken cancellationToken = default)
@@ -72,7 +74,7 @@ public static class DialogueAudioResolver
         var supported = SupportsPath(full) && table.Kind == ScriptTableKind.Dialogue &&
                         string.Equals(Path.GetDirectoryName(Path.GetDirectoryName(full)), root,
                             OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
-        var dialogue = table.Kind == ScriptTableKind.Dialogue ? DialogueTable.FromScript(table) : null;
+        var columns = table.Kind == ScriptTableKind.Dialogue ? DialogueTable.ReadColumns(table, cancellationToken) : null;
         var sceneStem = Path.GetFileNameWithoutExtension(full);
         var byPath = candidates.Where(candidate => candidate.Audio.Origin == AudioOrigin.LooseFile)
             .Where(candidate => BelongsToRoot(root, candidate.Audio))
@@ -80,12 +82,12 @@ public static class DialogueAudioResolver
             .ToDictionary(group => group.Key, group => group.OrderBy(item => item.Audio.SourcePath, StringComparer.Ordinal).ToArray(),
                 StringComparer.OrdinalIgnoreCase);
         var rows = new List<DialogueAudioBinding>();
-        foreach (var line in table.Lines.Skip(dialogue is null ? 0 : 1))
+        foreach (var line in table.Lines.Skip(columns is null ? 0 : 1))
         {
             cancellationToken.ThrowIfCancellationRequested();
             string Field(string name)
             {
-                var index = dialogue?.IndexOf(name) ?? -1;
+                var index = columns is null ? -1 : DialogueTable.IndexOf(columns, name);
                 return index >= 0 && index < line.Fields.Count ? line.Fields[index] : "";
             }
             var scene = Field("Scene");

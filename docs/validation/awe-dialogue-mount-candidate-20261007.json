@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-07T10:06:53.0778623Z",
+  "component": "AWE same-target dialogue metadata retention candidate",
+  "applicationHead": "fd3784731ca18ecf7e082b3bc70ca9e786f75762",
+  "candidateShared": "e569d5fff148ce2217cf82ddee9f8a1249bd9d2a",
+  "acceptedShared": "703e34e6089a500eb846f3cd637383177f502b30",
+  "acceptedPinChanged": false,
+  "applicationEditsPending": [
+    "src/AweMultitool/App/Tabs/ScriptsTab.Audio.cs",
+    "src/AweMultitool/App/Tabs/ScriptsTab.Details.cs"
+  ],
+  "sources": [
+    {
+      "root": "C:/dev/Multitool/Multitool.Shared",
+      "path": "src/Slfx77.Multitool.WinUI/Playback/PlaybackTimelinePresentation.cs",
+      "sha256": "73A04AA72EA7E981394F7D353189E1378401585262C6B3F88396D7493F1816BA"
+    },
+    {
+      "root": "C:/dev/Multitool/Multitool.Shared",
+      "path": "src/Slfx77.Multitool.WinUI/Documents/StructuredDetailsView.xaml.cs",
+      "sha256": "253C5A924F78D129F15FDEEE40024F73D60A8B2506D9ECD0BEE75F467B34E3F9"
+    },
+    {
+      "root": "C:/dev/Multitool/Multitool.Shared",
+      "path": "src/Slfx77.Multitool.WinUI/Documents/StructuredDetailRow.cs",
+      "sha256": "B8BF5186569DB24E5D4F6CCCE966555F52B0CD15A8C1F2EA83E29B603482E6DB"
+    },
+    {
+      "root": "C:\\dev\\Multitool\\AweMultitool\\shared\\Multitool.Shared",
+      "path": "src/Slfx77.Multitool.WinUI/Playback/PlaybackTimelinePresentation.cs",
+      "sha256": "73A04AA72EA7E981394F7D353189E1378401585262C6B3F88396D7493F1816BA"
+    },
+    {
+      "root": "C:\\dev\\Multitool\\AweMultitool\\shared\\Multitool.Shared",
+      "path": "src/Slfx77.Multitool.WinUI/Documents/StructuredDetailsView.xaml.cs",
+      "sha256": "253C5A924F78D129F15FDEEE40024F73D60A8B2506D9ECD0BEE75F467B34E3F9"
+    },
+    {
+      "root": "C:\\dev\\Multitool\\AweMultitool\\shared\\Multitool.Shared",
+      "path": "src/Slfx77.Multitool.WinUI/Documents/StructuredDetailRow.cs",
+      "sha256": "B8BF5186569DB24E5D4F6CCCE966555F52B0CD15A8C1F2EA83E29B603482E6DB"
+    },
+    {
+      "root": "C:/dev/Multitool/AweMultitool",
+      "path": "src/AweMultitool/App/Tabs/ScriptsTab.Audio.cs",
+      "sha256": "BB913FCEC08C6F21F805E97E00E40E941E79E5B92BFA287E8F19565685DBA23C"
+    },
+    {
+      "root": "C:/dev/Multitool/AweMultitool",
+      "path": "src/AweMultitool/App/Tabs/ScriptsTab.Details.cs",
+      "sha256": "8966541CA36F864FCD6015DE51DD168B27EA34BDD340BF702F0C42A1DD395B56"
+    }
+  ],
+  "payload": [
+    {
+      "file": "AweMultitool.exe",
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\AweMultitool.exe",
+      "sha256": "86F575139F70FBD5D0126ADA58E2259BEC4B29283916B901C2EB436D096E4895"
+    },
+    {
+      "file": "AweMultitool.dll",
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\AweMultitool.dll",
+      "sha256": "0B842DCDC4BD5C9076F6EC58DB69196BA0F100B1102D15198C0F899C26E1462D"
+    },
+    {
+      "file": "AweMultitool.runtimeconfig.json",
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\AweMultitool.runtimeconfig.json",
+      "sha256": "564EDFAD8990E994033CABA1FBFC6D7B10E935CDB4842F9C9A6225A4C09F70AA"
+    },
+    {
+      "file": "Slfx77.Multitool.Core.dll",
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Slfx77.Multitool.Core.dll",
+      "sha256": "562DBC458FC59FD59DA7BDA7F1B79CD1CE51187E7E2D22EB3459280C0E3572D4"
+    },
+    {
+      "file": "Slfx77.Multitool.Media.dll",
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Slfx77.Multitool.Media.dll",
+      "sha256": "403D27C47BD5D802ED5DD929639CEE0DEFCC8C1C73273C7FFB1A7F211423B468"
+    },
+    {
+      "file": "Slfx77.Multitool.WinUI.dll",
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Slfx77.Multitool.WinUI.dll",
+      "sha256": "F46B822289C27FAFA9AC73BDE48DF8A0E2A2700BEEAEEE7618C5FD2096533F56"
+    }
+  ],
+  "build": {
+    "log": "TestOutput/native-export-integration-20261005/workflow-retention-build2.log",
+    "sha256": "00840E8E4165CE12DC8B1F696B65D8443B1F5D9A2D11413CE491B603CB9DECBE",
+    "profile": "Full",
+    "framework": "net10.0-windows10.0.26100.0",
+    "warnings": 759,
+    "errors": 0,
+    "elapsedSeconds": 271.0,
+    "passed": true,
+    "excludedAttempt": "../Multitool.Shared/TestOutput/awe-seek-hint-20261007/workflow-consumer-build1-aborted.json"
+  },
+  "gui": {
+    "passed": false,
+    "pid": 51664,
+    "startedUtc": "2026-10-07T10:03:43.0519041Z",
+    "result": "../Multitool.Shared/TestOutput/awe-seek-hint-20261007/retention1/result.json",
+    "resultSha256": "E04D42F2B66EA201345D468DC628BB819E9DD2FF4D176F76B4767CC936BC1F7E",
+    "screenshot": "../Multitool.Shared/TestOutput/awe-seek-hint-20261007/retention1/player-metadata.png",
+    "screenshotSha256": "61BF2B3406312C5FC8D5AD9AD9FDD43788DADFFDA4633F346135034362C12622",
+    "visuallyReviewed": true,
+    "observed": "Matched line5 evidence and waveform are present, but stock transport and elapsed caption remain blank on initial selection. The initial readiness wait timed out before any seek/play/row replacement/Settings return assertions could pass.",
+    "failure": "{\r\n  \"found\": false,\r\n  \"waitedMs\": 15208,\r\n  \"timedOut\": true\r\n}\r\n",
+    "cleanupFailures": [],
+    "closure": null
+  },
+  "limits": [
+    "This candidate does not resolve the actual initial blank transport regression. Native workflow row retention is committed in Shared e569d5ff; application caller edits remain pending.",
+    "Three gallery failures remain separately recorded; actual application acceptance is not inferred from unchanged visual ancestry.",
+    "Original hover issue, complete native lifecycle, animation, other-consumer and release gates remain open. No further native retry in this slice."
+  ]
+}

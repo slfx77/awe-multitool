@@ -1,0 +1,236 @@
+{
+  "schema": "awe-selection-framing-dialogue-v1",
+  "recordedUtc": "2026-10-07T19:55:10.1622202Z",
+  "sharedRuntimeCommit": "948bfcf56c896d518d7fac53aaa6a6460dde1a18",
+  "dialogueRuntimeCommit": "80dd3e3f0e3b43bc97c76869a2f913623add2f54",
+  "sharedWorkingPin": "948bfcf56c896d518d7fac53aaa6a6460dde1a18",
+  "changes": [
+    "Frame selected visible placement using the existing camera and retained inspection workspace; preserve source, selection, history and playback.",
+    "Resolve AWE dialogue audio from header columns without rebuilding decoded table text and unused rows."
+  ],
+  "builds": [
+    {
+      "log": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-selection-dialogue-20261007\\portable-build1.log",
+      "sha256": "B585637507EF22B95AC35F21B3C6B3624298D6635DBD9B58EF984CF6ED5AB1F0",
+      "warnings": 0,
+      "errors": 0,
+      "elapsed": "00:01:46.73"
+    },
+    {
+      "log": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-selection-dialogue-20261007\\shared-windows-build2.log",
+      "sha256": "594C334C8305814CC20637254A9C4BCA7AF07BBE3122C589EB13A5281F7E7C6A",
+      "warnings": 104,
+      "errors": 0,
+      "elapsed": "00:00:30.89"
+    },
+    {
+      "log": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-selection-dialogue-20261007\\shared-tests-build2.log",
+      "sha256": "AD8E2FF40485434014F43A7C54D44EC17BBD91416545D30882DC5FB8D1B68D1C",
+      "warnings": 42,
+      "errors": 0,
+      "elapsed": "00:00:17.57"
+    },
+    {
+      "log": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-selection-dialogue-20261007\\awe-windows-build1.log",
+      "sha256": "B42F70542A5BCA72E5C65D2B4C16FEF8A515B88BD6BD82FF25001271EAED063E",
+      "warnings": 757,
+      "errors": 0,
+      "elapsed": "00:03:59.47"
+    }
+  ],
+  "tests": [
+    {
+      "report": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-selection-dialogue-20261007\\dialogue-tests1\\tests.xml",
+      "sha256": "593ADD00C087AC6CCA9E7EBD921C5BB562751F7C389F1225CD22B3A52AC9990D",
+      "total": 32,
+      "failed": 0,
+      "skipped": 0,
+      "run": {
+        "exitCode": 0,
+        "sourceCommit": "b6646c4fd937130e14ac345e366f7d26a2675226",
+        "sharedCommit": "6771da4c12c83ec1a0b5375d4d264961b39cb8ea",
+        "filters": [
+          "*DialogueAudioHeaderTests",
+          "*DialogueAudioResolverTests",
+          "*DialogueAudioOperationTests",
+          "*DialogueAudioPresentationTests"
+        ],
+        "payload": [
+          {
+            "file": "AweMultitool.Tests.dll",
+            "sha256": "97C334E9D2254A23C7FB839A903CB9B9F80D988D9E9958F88359B383D81ECA32"
+          },
+          {
+            "file": "AweMultitool.dll",
+            "sha256": "7F42A42FB092F006677EF47A97242893BAA77830780EBC4CBE7840EDA7EAFA9F"
+          },
+          {
+            "file": "Slfx77.Multitool.Core.dll",
+            "sha256": "D7F899D1429164BA6B2FF17E00E65894D863F1F0FEBA5CBCA93C1DC0C9B644C2"
+          }
+        ],
+        "sources": [
+          {
+            "path": "src/AweMultitool/Core/Formats/Script/DialogueTable.cs",
+            "sha256": "263E6421F3D91D1BF9CA16CE5C113625D6B73AB7C5137D2A9DE5E74C14CC330E"
+          },
+          {
+            "path": "src/AweMultitool/Core/Formats/Script/DialogueAudioResolver.cs",
+            "sha256": "200D269295FF8ADE2400D5523F9ED5DC2BE76A6871A1FA2A64FE926D838786DC"
+          },
+          {
+            "path": "tests/AweMultitool.Tests/Core/Formats/Script/DialogueAudioHeaderTests.cs",
+            "sha256": "46FAC296422B41821F9F69EAE266708CE5B5A4FEA28055F212801F3DD8F9D713"
+          }
+        ]
+      }
+    },
+    {
+      "report": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-selection-dialogue-20261007\\framing-tests3\\tests.xml",
+      "sha256": "1EC85D4E802767BB5B959530519E0D1B6C2FD7CB09A8997388E6C1835CE21B55",
+      "total": 72,
+      "failed": 0,
+      "skipped": 0,
+      "run": {
+        "exitCode": 0,
+        "payloadSha256": "E56C03EF5CBBE55CB53F8D4250C342A724C789945D94FD6DA654B35DE7938BAE",
+        "helperSha256": "C566E1DEC4E1B0394583144F13666A2EC7C89A6762949ED41BD74653D7DBBBE0",
+        "testsSha256": "5C9BC0B6286285759AADA67BFF7E483F0E115F55C0C4B647B29EFAA63C96D0E0"
+      }
+    }
+  ],
+  "dialogueAllocation": {
+    "scope": "Synthetic already-decoded table; original row text retained. Not a before/after timing benchmark.",
+    "decodedTextBytes": 8232960,
+    "allocatedBytes": 395456,
+    "rows": 1024
+  },
+  "sourceManifest": {
+    "baseCommit": "7787a3eaea10214832db9127c22aa471591db97d",
+    "files": [
+      {
+        "path": "src/Slfx77.Multitool.Core/Resources/en-US.json",
+        "sha256": "9E7B49AA112B87671A254A506DBCBB90D6ED47DD49AD48792857864D16DB6142"
+      },
+      {
+        "path": "src/Slfx77.Multitool.WinUI.Direct3D12/Scenes/NativeSceneCameraInput.cs",
+        "sha256": "1292AD8768A36A80A2C6D0604ACD00E8A68359EC90761A73600351383B841603"
+      },
+      {
+        "path": "src/Slfx77.Multitool.WinUI.Direct3D12/Scenes/NativeSceneController.cs",
+        "sha256": "E3854CCFDE399339B9EA8FD2880F5FC3CFD0999358DD98696F79143FB9ECAE1B"
+      },
+      {
+        "path": "src/Slfx77.Multitool.WinUI.Direct3D12/Scenes/NativeSceneInspectionControls.cs",
+        "sha256": "2DBAAAD5DBB1628B91A8CBC255DF45DC5531A565A224ED2608C0C2FFE38ED3CD"
+      },
+      {
+        "path": "src/Slfx77.Multitool.WinUI.Direct3D12/Scenes/NativeSceneInspectionState.cs",
+        "sha256": "E20A0DAC5A9A73352069C976BFBA32B11410823AD24ADE32CB37524E39DF6C4C"
+      },
+      {
+        "path": "src/Slfx77.Multitool.WinUI.Direct3D12/Scenes/NativeScenePresenter.cs",
+        "sha256": "761276B3051BE38FA69ECA19BDBE27D04955FB49DA5FC370AAD8C14C0EAD35D8"
+      },
+      {
+        "path": "src/Slfx77.Multitool.WinUI.Direct3D12/Scenes/SceneSelectionFraming.cs",
+        "sha256": "C566E1DEC4E1B0394583144F13666A2EC7C89A6762949ED41BD74653D7DBBBE0"
+      },
+      {
+        "path": "tests/Slfx77.Multitool.WinUI.Direct3D12.Tests/Slfx77.Multitool.WinUI.Direct3D12.Tests.csproj",
+        "sha256": "EBC6232EB5A1F95E0090ACDC8496C5CCD21F9FDC39F3399CF80DC011FF5CCAC1"
+      },
+      {
+        "path": "tests/Slfx77.Multitool.WinUI.Direct3D12.Tests/SceneSelectionFramingTests.cs",
+        "sha256": "5C9BC0B6286285759AADA67BFF7E483F0E115F55C0C4B647B29EFAA63C96D0E0"
+      }
+    ]
+  },
+  "consumerManifest": {
+    "files": [
+      {
+        "path": "src/Slfx77.Multitool.Core/Resources/en-US.json",
+        "gitBlob": "58e4bd06132b574e4166e5972e88fddc8479e8ad",
+        "canonicalSha256": "9E7B49AA112B87671A254A506DBCBB90D6ED47DD49AD48792857864D16DB6142",
+        "consumerSha256": "6299795C560C4AB037B8A11D966EDA37F3FF79E5731503F53E2AA7701093F706"
+      },
+      {
+        "path": "src/Slfx77.Multitool.WinUI.Direct3D12/Scenes/NativeSceneCameraInput.cs",
+        "gitBlob": "443c44742740434511826a6c034c816c76bbd27e",
+        "canonicalSha256": "1292AD8768A36A80A2C6D0604ACD00E8A68359EC90761A73600351383B841603",
+        "consumerSha256": "1292AD8768A36A80A2C6D0604ACD00E8A68359EC90761A73600351383B841603"
+      },
+      {
+        "path": "src/Slfx77.Multitool.WinUI.Direct3D12/Scenes/NativeSceneController.cs",
+        "gitBlob": "0bbcc43f57ab23f910102f6e8f40485596156b2c",
+        "canonicalSha256": "E3854CCFDE399339B9EA8FD2880F5FC3CFD0999358DD98696F79143FB9ECAE1B",
+        "consumerSha256": "E3854CCFDE399339B9EA8FD2880F5FC3CFD0999358DD98696F79143FB9ECAE1B"
+      },
+      {
+        "path": "src/Slfx77.Multitool.WinUI.Direct3D12/Scenes/NativeSceneInspectionControls.cs",
+        "gitBlob": "445d01adef165bfcd4d2830f705d6c2fdda27361",
+        "canonicalSha256": "2DBAAAD5DBB1628B91A8CBC255DF45DC5531A565A224ED2608C0C2FFE38ED3CD",
+        "consumerSha256": "2DBAAAD5DBB1628B91A8CBC255DF45DC5531A565A224ED2608C0C2FFE38ED3CD"
+      },
+      {
+        "path": "src/Slfx77.Multitool.WinUI.Direct3D12/Scenes/NativeSceneInspectionState.cs",
+        "gitBlob": "43c7dcd0a84ca1948a845f238274397aeaaaf242",
+        "canonicalSha256": "E20A0DAC5A9A73352069C976BFBA32B11410823AD24ADE32CB37524E39DF6C4C",
+        "consumerSha256": "E20A0DAC5A9A73352069C976BFBA32B11410823AD24ADE32CB37524E39DF6C4C"
+      },
+      {
+        "path": "src/Slfx77.Multitool.WinUI.Direct3D12/Scenes/NativeScenePresenter.cs",
+        "gitBlob": "06fc6785cd34a7c4d1933adfa6bbc5583fa09ca5",
+        "canonicalSha256": "761276B3051BE38FA69ECA19BDBE27D04955FB49DA5FC370AAD8C14C0EAD35D8",
+        "consumerSha256": "9D1737C4610F95485C0A5A09CB182643BC9450DD5243ACE4AE99E7D885A57B1F"
+      },
+      {
+        "path": "src/Slfx77.Multitool.WinUI.Direct3D12/Scenes/SceneSelectionFraming.cs",
+        "gitBlob": "40ef0fe005aafa99339417dcb29d0a9c002e786a",
+        "canonicalSha256": "C566E1DEC4E1B0394583144F13666A2EC7C89A6762949ED41BD74653D7DBBBE0",
+        "consumerSha256": "C566E1DEC4E1B0394583144F13666A2EC7C89A6762949ED41BD74653D7DBBBE0"
+      },
+      {
+        "path": "tests/Slfx77.Multitool.WinUI.Direct3D12.Tests/Slfx77.Multitool.WinUI.Direct3D12.Tests.csproj",
+        "gitBlob": "b47f3825caa0b794afdf7f26a58fd73054644d37",
+        "canonicalSha256": "EBC6232EB5A1F95E0090ACDC8496C5CCD21F9FDC39F3399CF80DC011FF5CCAC1",
+        "consumerSha256": "EFBA2AD8F5FFDA49D935FE5BD66DD73FB3BBA4CE5AAD4B6C7A115F9C61B05706"
+      },
+      {
+        "path": "tests/Slfx77.Multitool.WinUI.Direct3D12.Tests/SceneSelectionFramingTests.cs",
+        "gitBlob": "743809db7f2b9adea2c6ccb34c85659605c73b5e",
+        "canonicalSha256": "5C9BC0B6286285759AADA67BFF7E483F0E115F55C0C4B647B29EFAA63C96D0E0",
+        "consumerSha256": "5C9BC0B6286285759AADA67BFF7E483F0E115F55C0C4B647B29EFAA63C96D0E0"
+      }
+    ],
+    "sha256": "CD54FD7EF587D6EAC701EBA3CCCB733832E360EEED22489A1C527B1A43F3609E",
+    "file": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-selection-dialogue-20261007\\consumer-sources.json",
+    "comparison": "All nine consumer Git blobs match canonical948bfcf5. Catalog raw hashes differ due checkout newline normalization; both retained, no byte-identical checkout claim."
+  },
+  "gui": {
+    "visualReview": "Reviewed before.png and after-selection-frame.png: native level visible, selected GROUND placement highlighted, compact Frame selection command visible and accessible; no new clipping or overlap from this control. Source path uses existing ellipsis. Existing 25 preview warnings remain; no complete renderer fidelity claim.",
+    "cleanupFailures": [],
+    "result": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-selection-dialogue-20261007\\selection-gui2\\result.json",
+    "failure": null,
+    "exitCode": 0,
+    "sha256": "540E4EAF14D26CEE83EF161B517D9E0B0154C01C922A1CD46A9D7DE88248AC57",
+    "checks": 3
+  },
+  "captureDiagnosis": {
+    "sha256": "542D7A5AB10AA83ED89288DAEC5013173D22654DCFDC291C6A0CB2F0055C8121",
+    "image": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-selection-dialogue-20261007\\awake-startup.png",
+    "review": "Fresh ordinary startup capture visibly normal after owner reported sleeping displays. No application repair or service restart. Supports capture/display-state explanation; not a controlled sleep/wake causal test."
+  },
+  "preservedFailures": [
+    "framing-tests1 rejected an unsupported report option before execution; corrected to --report-junit.",
+    "framing-tests2 executed 71 passes and one failing new billboard oracle. Oracle omitted the documented separate rigid mesh correction; corrected without tolerance changes.",
+    "Initial Windows build introduced two CA1068 warnings and one redundant-null diagnostic; all three repaired. Earlier camera-continuity failures remain preserved.",
+    "selection-gui1 produced no accepted inspection using center-click automation; immediate black capture and later normal failure screenshot retained. selection-gui2 used foreground plus stationary SendInput at a reviewed point and selected GROUND node158 occurrence130. No speculative runtime change."
+  ],
+  "limits": [
+    "Portable dialogue tests used Shared pin6771da4c; final Windows consumer uses948bfcf5. Portable behavior changes between pins are localized catalog additions only.",
+    "Counts are per recorded build, including incremental build scopes; existing diagnostic debt remains open.",
+    "This is a focused AWE component check, not full native animation/material, all-workflow, source-replacement-race, platform, publish or release acceptance.",
+    "No other consumer pin moved, no public publication, no new checkout or payload copy."
+  ]
+}

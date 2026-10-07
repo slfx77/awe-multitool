@@ -1,0 +1,408 @@
+{
+  "schema": "consumer-comparison-v1",
+  "date": "2026-10-06",
+  "applicationHead": "4fbd3decf2d17d7e39232963d2d9f6b2f68aeeb3",
+  "runtimeSource": "cf086303409333c2e9e05b0c525c5a51182a743f",
+  "acceptedSharedPin": "703e34e6089a500eb846f3cd637383177f502b30",
+  "workingSharedCandidate": "916ea8593bab138ae141aeddd102c83de670f6a9",
+  "build": {
+    "profile": "Full Release",
+    "warnings": 563,
+    "errors": 0,
+    "seconds": 297.81,
+    "log": "C:/dev/Multitool/AweMultitool/TestOutput/native-export-integration-20261005/build55.log"
+  },
+  "runtimeDlls": [
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.dll",
+      "sha256": "2b2a15bdda03cb396970497f4ec602e8a2ced0fcc19ae47a8cd08c9e48af06e9",
+      "bytes": 2235392
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+      "sha256": "1de58f80174e0eefcbfe1b18552319e6a80b4643df7d596a6d63d4cc7ee6c62e",
+      "bytes": 2441216
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+      "sha256": "c1cdf917b5d5ff5965e2831a315542176fb9ef8e6098c965cf95b3e076e277f9",
+      "bytes": 1458176
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+      "sha256": "0ff8dce647c16f4ad5dd5cf6bd77dcff30ec073dfbf5f24610fb0480d6fe727d",
+      "bytes": 105984
+    }
+  ],
+  "sharedValidation": {
+    "changedFileDiagnostics": 0,
+    "corePassed": 125,
+    "receipt": "Multitool.Shared/docs/validation/granny2-point-reference-20261006.json",
+    "failed": 0,
+    "skipped": 0,
+    "mediaPassed": 40
+  },
+  "baseline": {
+    "diagnostic": "Multitool.Shared/TestOutput/near-zero-position-20261006/common-reference-descent-e4a0-r2/probe.json",
+    "shared": "e4a046203c357dffa710da339434637065783e89",
+    "seconds": 40.7309924,
+    "peakWorkingSetBytes": 108748800
+  },
+  "candidate": {
+    "diagnostic": "Multitool.Shared/TestOutput/near-zero-position-20261006/point-reference-descent-916e/probe.json",
+    "seconds": 46.2602539,
+    "repairTimesIdentical": true,
+    "completedWindows": 0,
+    "normalDegreesLimit": 0.1,
+    "peakWorkingSetBytes": 108257280,
+    "focusMode": "complete-and-last",
+    "repairTimeCount": 116,
+    "stopReason": "twelve-window diagnostic limit",
+    "positionLimit": 0.0005
+  },
+  "comparisons": [
+    {
+      "depth": 0,
+      "first": 0,
+      "last": 0.0004166667,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselineVertex": 41,
+      "candidateVertex": 137,
+      "baselinePosition": 0.0005006559976738035,
+      "candidatePosition": 0.0009299111460554059,
+      "candidateNormalDegrees": 0.00203144566371243,
+      "comparisonKind": "common-source-world"
+    },
+    {
+      "depth": 1,
+      "first": 0,
+      "last": 0.00020833335,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselineVertex": 111,
+      "candidateVertex": 137,
+      "baselinePosition": 0.0005904416719535509,
+      "candidatePosition": 0.000761922656683179,
+      "candidateNormalDegrees": 0.0017466279769163368,
+      "comparisonKind": "common-source-world"
+    },
+    {
+      "depth": 2,
+      "first": 0,
+      "last": 0.00010416668,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselineVertex": 111,
+      "candidateVertex": 137,
+      "baselinePosition": 0.0005179271718592403,
+      "candidatePosition": 0.0006951336852239797,
+      "candidateNormalDegrees": 0.0017329813655418734,
+      "comparisonKind": "common-source-world"
+    },
+    {
+      "depth": 3,
+      "first": 0,
+      "last": 5.208334E-05,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselineVertex": 127,
+      "candidateVertex": 137,
+      "baselinePosition": 0.0006088770111077874,
+      "candidatePosition": 0.0006698310774226554,
+      "candidateNormalDegrees": 0.0017241345680017197,
+      "comparisonKind": "common-source-world"
+    },
+    {
+      "depth": 4,
+      "first": 0,
+      "last": 2.604167E-05,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselineVertex": 127,
+      "candidateVertex": 137,
+      "baselinePosition": 0.0005995122452699998,
+      "candidatePosition": 0.0006632117832199926,
+      "candidateNormalDegrees": 0.0017210972210204714,
+      "comparisonKind": "common-source-world"
+    },
+    {
+      "depth": 5,
+      "first": 0,
+      "last": 1.3020835E-05,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselineVertex": 127,
+      "candidateVertex": 137,
+      "baselinePosition": 0.0005943336400098485,
+      "candidatePosition": 0.0006613700412517057,
+      "candidateNormalDegrees": 0.0017195793577003007,
+      "comparisonKind": "common-source-world"
+    },
+    {
+      "depth": 6,
+      "first": 0,
+      "last": 6.5104173E-06,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselineVertex": 127,
+      "candidateVertex": 137,
+      "baselinePosition": 0.0005729709890828781,
+      "candidatePosition": 0.0006572508841254625,
+      "candidateNormalDegrees": 0.0017182136683526806,
+      "comparisonKind": "common-source-world"
+    },
+    {
+      "depth": 7,
+      "first": 0,
+      "last": 3.2552086E-06,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselineVertex": 127,
+      "candidateVertex": 137,
+      "baselinePosition": 0.0005723336879594763,
+      "candidatePosition": 0.0006550214440754015,
+      "candidateNormalDegrees": 0.0017178382510838585,
+      "comparisonKind": "common-source-world"
+    },
+    {
+      "depth": 8,
+      "first": 0,
+      "last": 1.6276043E-06,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselineVertex": 127,
+      "candidateVertex": 137,
+      "baselinePosition": 0.0005717024311234265,
+      "candidatePosition": 0.0006550214345656253,
+      "candidateNormalDegrees": 0.0017176463132220273,
+      "comparisonKind": "common-source-world"
+    },
+    {
+      "depth": 9,
+      "first": 0,
+      "last": 8.1380216E-07,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselineVertex": 127,
+      "candidateVertex": 137,
+      "baselinePosition": 0.0005714800185788854,
+      "candidatePosition": 0.0006434450819724466,
+      "candidateNormalDegrees": 0.0017175498681876393,
+      "comparisonKind": "common-source-world"
+    },
+    {
+      "depth": 10,
+      "first": 0,
+      "last": 4.0690108E-07,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselineVertex": 127,
+      "candidateVertex": 137,
+      "baselinePosition": 0.0005712268636897008,
+      "candidatePosition": 0.000643445080298677,
+      "candidateNormalDegrees": 0.0017174591524109159,
+      "comparisonKind": "common-source-world"
+    },
+    {
+      "depth": 11,
+      "first": 0,
+      "last": 2.0345054E-07,
+      "verdict": "finite-decline",
+      "completedWindow": null,
+      "baselineVertex": 137,
+      "candidateVertex": 137,
+      "baselinePosition": 0.000701905272940601,
+      "candidatePosition": 0.0005813578282861719,
+      "candidateNormalDegrees": 0.0017053381403826359,
+      "comparisonKind": "common-source-world"
+    }
+  ],
+  "interpretation": "All twelve windows now reach vertex137, beyond the earlier vertices41,111 and127. The deepest comparison is the same vertex and improves from0.000701905272940601 to0.0005813578282861719, about17.17 percent. All whole-window verdicts still decline. Earlier-window prefix bounds are different vertices, not maxima or regressions. One bounded run is not a performance benchmark.",
+  "finalAttribution": {
+    "node": 42,
+    "nativePosition": {
+      "originalBound": 0.0032268846530218503,
+      "optionalBound": 0.0005813578282861719,
+      "refinedBound": 0.0005813578282861719,
+      "optionalProofCompleted": true,
+      "optionalProofUsed": true,
+      "sourceReference": [
+        [
+          -34.8741607666016,
+          -34.8709564208984
+        ],
+        [
+          160.3896026611327,
+          160.3912811279298
+        ],
+        [
+          -4.283454895019534,
+          -4.280364990234372
+        ]
+      ],
+      "witnessReference": [
+        [
+          -34.87416716762702,
+          -34.87096143373563
+        ],
+        [
+          160.38958595056891,
+          160.39128913280712
+        ],
+        [
+          -4.2834629269051785,
+          -4.280354791524241
+        ]
+      ],
+      "referenceDifference": [
+        0.0032107467286195406,
+        0.0016951773608866463,
+        0.0031001034952931055
+      ],
+      "comparisonKind": "common-source-world",
+      "nativeReferenceErrors": [
+        3.1763404933502915E-05,
+        7.608725003151167E-05,
+        3.553331302739666E-05
+      ],
+      "nativeReferenceWeightAdjusted": false,
+      "destinationResidual": [
+        0.00029162713382956807,
+        0.0002792347761075431,
+        0.0002917918184376058
+      ],
+      "destinationAttribution": {
+        "refinementRan": true,
+        "influenceCount": 4,
+        "activeCount": 1,
+        "hasSingleUnitInfluence": true,
+        "slotJoints": [
+          34,
+          0,
+          0,
+          0
+        ],
+        "writtenWeights": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "witnessOriginal": [
+          0.0021760420061796067,
+          0.0013351411175396215,
+          0.0021992061019634195
+        ],
+        "witnessRefined": [
+          0.00029162713382956807,
+          0.0002792347761075431,
+          0.0002917918184376058
+        ],
+        "witnessRefinedWins": [
+          true,
+          true,
+          true
+        ],
+        "inherited": [
+          0.0002796085878986539,
+          0.00025057206990793156,
+          0.0002753809109886341
+        ],
+        "hierarchyContraction": [
+          0.0002572492492287888,
+          0.00021634867988495904,
+          0.00024692141360671224
+        ],
+        "paletteRoundoff": [
+          2.235933866986496E-05,
+          3.422339002297238E-05,
+          2.845949738192168E-05
+        ],
+        "contractedSlots": 1,
+        "singleUnitCutDepth": [
+          6,
+          0,
+          6
+        ],
+        "singleUnitHierarchyAttribution": [
+          {
+            "kind": "DestinationPath",
+            "cutDepth": 6,
+            "prefix": 2.569822234302073E-05,
+            "tail": 0.00023155102688576792,
+            "descendantRoundoff": 2.569822234302073E-05,
+            "hasSignedDifference": true,
+            "signedDifference": [
+              -0.00019910294408020948,
+              0.00023155102688576792
+            ],
+            "largestLocalRoundoff": 6.670514736129071E-06,
+            "largestLocalRoundoffDepth": 1
+          },
+          {
+            "kind": "DestinationPath",
+            "cutDepth": 0,
+            "prefix": 0,
+            "tail": 0.000216348679884959,
+            "descendantRoundoff": 0,
+            "hasSignedDifference": true,
+            "signedDifference": [
+              -0.0002129319761934312,
+              0.000216348679884959
+            ],
+            "largestLocalRoundoff": 0,
+            "largestLocalRoundoffDepth": -1
+          },
+          {
+            "kind": "DestinationPath",
+            "cutDepth": 6,
+            "prefix": 1.2923489600465904E-05,
+            "tail": 0.00023399792400624622,
+            "descendantRoundoff": 1.2923489600465904E-05,
+            "hasSignedDifference": true,
+            "signedDifference": [
+              -0.00023399792400624622,
+              0.0002304637326897563
+            ],
+            "largestLocalRoundoff": 2.058508069805509E-06,
+            "largestLocalRoundoffDepth": 1
+          }
+        ],
+        "weightConversion": [
+          0,
+          0,
+          0
+        ],
+        "weightedPointRounding": [
+          1.6175737398707142E-05,
+          4.7782786236514E-05,
+          1.6921416411350252E-05
+        ],
+        "groupedMatrixRounding": [
+          3.9462637342058764E-05,
+          8.140919566603061E-05,
+          9.113207029057923E-05
+        ],
+        "singleUnitRounding": [
+          1.2018545930914139E-05,
+          2.8662706199611455E-05,
+          1.6410907448971594E-05
+        ],
+        "pointRounding": [
+          1.2018545930914139E-05,
+          2.8662706199611455E-05,
+          1.6410907448971594E-05
+        ],
+        "pointRoundingSource": [
+          2,
+          2,
+          2
+        ]
+      }
+    },
+    "vertex": 137,
+    "next": "Remaining source/destination ancestor point-reference correlation; hierarchy tail still dominates. Inspect the measured same-point terms before any further consumer build."
+  },
+  "acceptance": "Actual Full portable consumer build and bounded comparison only. No full unchanged export retry, new native animated output, accepted pin adoption, GUI or release claim. BMT exact-rest S1 and peer source/pins remain untouched. All owned runs terminal."
+}

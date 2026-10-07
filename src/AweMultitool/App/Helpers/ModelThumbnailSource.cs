@@ -20,7 +20,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
 {
     private const int MaximumPixels = 2048;
     /// <summary>Versions application import, default-scene selection, framing and fixed appearance; shared capture versions renderer pixels.</summary>
-    private const string Recipe = "awt-native-model-thumbnail-shared-face-gr2-default-idle-v15";
+    private const string Recipe = "awt-native-model-thumbnail-shared-face-gr2-default-idle-v16";
     private static readonly UTF8Encoding IdentityEncoding = new(false, true);
     private readonly string _root;
     private readonly BrowserSnapshot? _snapshot;
@@ -104,7 +104,8 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
             if (prepared.Animation is { } animation && (animation.ClipCount != scene.Animations.Count ||
                 (uint)animation.ClipIndex >= (uint)scene.Animations.Count || scene.Animations[animation.ClipIndex].Name != animation.Name))
                 throw new InvalidDataException("The thumbnail animation selection does not match its prepared scene.");
-            var capture = ModelPortraitCapture.CreateRequest(pixels, pixels, scene, prepared.Animation?.ClipIndex, portrait);
+            var capture = ModelPortraitCapture.CreateRequest(pixels, pixels, scene, prepared.Animation?.ClipIndex, portrait,
+                isCharacter: prepared.IsCharacter);
             var image = await _producer.GetAsync(key, captureToken => AcquireAsync(scene, sceneIndex, captureToken), capture, token)
                 .ConfigureAwait(false);
             return new ThumbnailContent(image, PoseMessages(prepared, portrait is not null)
@@ -187,6 +188,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
             Path.GetFullPath(request.Path), request.AnimationPath is { } clip ? Path.GetFullPath(clip) : "",
             prepared.IdleBinding?.AnimationPath ?? "", prepared.IdleBinding?.OwnerIdentity ?? "",
             prepared.IdleBinding?.ExecutableSha256 ?? "", "companions:same-read-v1",
+            prepared.IsCharacter ? "role:character-facing-right" : "role:object-front-lower-left",
             request.Source switch
             {
                 ModelSource.Ase => AweMultitool.Core.Formats.Mesh.Sources.AseModelAppearanceBuilder.Profile,

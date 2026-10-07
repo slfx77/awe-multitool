@@ -3,6 +3,7 @@ using System.Numerics;
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Operations;
@@ -20,6 +21,8 @@ namespace AweMultitool.Tests.Core.Operations;
 /// <summary>Checks exact Files artwork preparation, same-read cache invalidation and borrowed source ownership.</summary>
 public sealed class ArchiveModelThumbnailOperationTests
 {
+    private static readonly JsonSerializerOptions FixtureJson = new() { TypeInfoResolver = new DefaultJsonTypeInfoResolver() };
+
     /// <summary>Scheduling uses bounded suffix hints without decoding assets or presenting unknown extensions as implemented.</summary>
     /// <param name="name">The original catalog filename.</param><param name="expected">Whether it is a model artwork candidate.</param>
     [Theory]
@@ -57,8 +60,8 @@ public sealed class ArchiveModelThumbnailOperationTests
         var again = await PrepareAsync(firstRequest, token);
         var preview = await new ArchiveModelPreviewOperation().ExecuteAsync(firstRequest, token);
 
-        Assert.Equal(JsonSerializer.Serialize(first.Reference), one.Model.SharedScene!.SourceIdentity);
-        Assert.Equal(JsonSerializer.Serialize(second.Reference), two.Model.SharedScene!.SourceIdentity);
+        Assert.Equal(JsonSerializer.Serialize(first.Reference, FixtureJson), one.Model.SharedScene!.SourceIdentity);
+        Assert.Equal(JsonSerializer.Serialize(second.Reference, FixtureJson), two.Model.SharedScene!.SourceIdentity);
         Assert.NotEqual(one.ContentHash, two.ContentHash);
         Assert.Equal(one.ContentHash, again.ContentHash);
         Assert.NotEqual(Key(firstRequest, one), Key(secondRequest, two));
@@ -198,6 +201,7 @@ public sealed class ArchiveModelThumbnailOperationTests
         Assert.NotNull(thumbnail.ContentHash);
         Assert.Null(thumbnail.Animation);
         Assert.Null(thumbnail.IdleBinding);
+        Assert.False(thumbnail.IsCharacter);
         Assert.Equal(preview.Triangles, thumbnail.Model.Triangles);
         Assert.Equal(preview.SharedScene!.Nodes.Select(node => node.LocalTransform),
             thumbnail.Model.SharedScene!.Nodes.Select(node => node.LocalTransform));
@@ -221,9 +225,9 @@ public sealed class ArchiveModelThumbnailOperationTests
         var request = new ArchiveModelPreviewRequest(AssetBrowserCatalog.FromArchive(source), entry.Reference);
         var result = await PrepareAsync(request, token);
         using var expected = new SourceReadFingerprint(token);
-        expected.Record(JsonSerializer.Serialize(entry.Reference), bytes);
+        expected.Record(JsonSerializer.Serialize(entry.Reference, FixtureJson), bytes);
         Assert.Equal(expected.Complete(), result.ContentHash);
-        Assert.Equal(JsonSerializer.Serialize(entry.Reference), result.Model.SharedScene!.SourceIdentity);
+        Assert.Equal(JsonSerializer.Serialize(entry.Reference, FixtureJson), result.Model.SharedScene!.SourceIdentity);
         Assert.NotNull(Key(request, result));
         bytes.AsSpan().Clear();
         await source.DisposeAsync();
@@ -400,6 +404,12 @@ public sealed class ArchiveModelThumbnailOperationTests
         var prepared = await PrepareAsync(request, TestContext.Current.CancellationToken);
         var key = ArchiveModelThumbnailIdentity.Create(request, prepared, 0, 128);
         Assert.NotNull(key);
+        Assert.False(prepared.IsCharacter);
+        var character = prepared with { IsCharacter = true };
+        Assert.Same(prepared.Model, character.Model);
+        Assert.Same(prepared.ContentHash, character.ContentHash);
+        Assert.NotEqual(key, ArchiveModelThumbnailIdentity.Create(request, character, 0, 128));
+        Assert.Equal(key, ArchiveModelThumbnailIdentity.Create(request, character with { IsCharacter = false }, 0, 128));
         Assert.NotEqual(key, ArchiveModelThumbnailIdentity.Create(request, prepared, 0, 256));
         Assert.NotEqual(key, ArchiveModelThumbnailIdentity.Create(request, prepared, 1, 128));
         Assert.Null(ArchiveModelThumbnailIdentity.Create(request, prepared with { ContentHash = null }, 0, 128));

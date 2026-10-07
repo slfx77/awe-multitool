@@ -970,7 +970,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     {
         if (_tiles.TryGetValue(row, out var tile)) return tile;
         var request = row is ModelEntry model
-            ? new ModelPreviewRequest(model.Source, model.Path, model.DisplayName, model.ChunkId, OmtDirectoryOrdinal: model.OmtDirectoryOrdinal)
+            ? new ModelPreviewRequest(model.Source, model.Path, model.DisplayName, model.ChunkId,
+                OmtDirectoryOrdinal: model.OmtDirectoryOrdinal, IsCharacter: model.CharacterBinding is not null)
             : new ModelPreviewRequest(ModelSource.Shape, ((ContainerEntry)row).Path, row.DisplayName);
         tile = new ModelThumbnailTile(row, request, ThumbnailText);
         tile.RefreshMetadata(ThumbnailStrings);
@@ -1527,7 +1528,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             : null;
 
         var presentationRequest = new ModelPreviewRequest(entry.Source, path, entry.DisplayName,
-            entry.ChunkId, includeCollision, animateOwnAnimation, animationPath, OmtDirectoryOrdinal: entry.OmtDirectoryOrdinal);
+            entry.ChunkId, includeCollision, animateOwnAnimation, animationPath, OmtDirectoryOrdinal: entry.OmtDirectoryOrdinal,
+            IsCharacter: entry.CharacterBinding is not null);
         RefreshModelThumbnail(entry, presentationRequest);
 
         _lastStem = entry.Source switch

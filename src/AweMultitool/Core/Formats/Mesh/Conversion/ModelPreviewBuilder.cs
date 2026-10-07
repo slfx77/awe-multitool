@@ -95,7 +95,7 @@ internal static class ModelPreviewBuilder
                 companions, content, cancellationToken);
         }
         return ModelThumbnailPreparation.Create(prepared, content.Complete(), idle, unavailable,
-            request.AnimationPath is not null || request.AnimateOwnAnimation);
+            request.AnimationPath is not null || request.AnimateOwnAnimation, request.IsCharacter);
     }
 
     /// <summary>Runs the unchanged format interpretation with optional shared same-read identity tracking.</summary>

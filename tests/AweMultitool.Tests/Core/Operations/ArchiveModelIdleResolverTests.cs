@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 using System.Numerics;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
@@ -15,6 +16,7 @@ namespace AweMultitool.Tests.Core.Operations;
 /// <summary>Checks that Files idle discovery uses exact retained installation evidence without opening guessed models or clips.</summary>
 public sealed class ArchiveModelIdleResolverTests(TestPaths paths)
 {
+    private static readonly JsonSerializerOptions FixtureJson = new() { TypeInfoResolver = new DefaultJsonTypeInfoResolver() };
     private const string ModelDirectory = "Models/biologist";
     private const string ModelName = "biologist_model.GR2";
     private const string SceneDirectory = "scenes/L3D_jellyfields";
@@ -74,7 +76,7 @@ public sealed class ArchiveModelIdleResolverTests(TestPaths paths)
         var request = new ArchiveModelPreviewRequest(catalog, model.Reference);
         using var before = new SourceReadFingerprint(token);
         Assert.Null(await ArchiveModelIdleResolver.ResolveAsync(request,
-            (reference, input) => before.ObserveReads(JsonSerializer.Serialize(reference), input, catalog.GetEntry(reference).Length), token));
+            (reference, input) => before.ObserveReads(JsonSerializer.Serialize(reference, FixtureJson), input, catalog.GetEntry(reference).Length), token));
         Assert.Equal(executable.Reference, Assert.Single(source.Opened));
         Assert.Equal(1, before.Count);
         var beforeHash = before.Complete();
@@ -84,7 +86,7 @@ public sealed class ArchiveModelIdleResolverTests(TestPaths paths)
         source.Opened.Clear();
         using var after = new SourceReadFingerprint(token);
         Assert.Null(await ArchiveModelIdleResolver.ResolveAsync(request,
-            (reference, input) => after.ObserveReads(JsonSerializer.Serialize(reference), input, catalog.GetEntry(reference).Length), token));
+            (reference, input) => after.ObserveReads(JsonSerializer.Serialize(reference, FixtureJson), input, catalog.GetEntry(reference).Length), token));
         Assert.Equal(executable.Reference, Assert.Single(source.Opened));
         Assert.Equal(1, after.Count);
         var afterHash = after.Complete();

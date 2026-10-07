@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization.Metadata;
 using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Operations;
@@ -14,6 +15,8 @@ namespace AweMultitool.Tests.Core.Operations;
 /// <summary>Checks exact OMT source ownership, companion resolution and occurrence identity at the Files model operation.</summary>
 public sealed class ArchiveModelPreviewOperationTests
 {
+    private static readonly JsonSerializerOptions FixtureJson = new() { TypeInfoResolver = new DefaultJsonTypeInfoResolver() };
+
     /// <summary>Same-name, same-ID shapes retain their distinct geometry and serialized original references with real material/canvas companions.</summary>
     /// <returns>Completion after both preparations and another original-source read succeed.</returns>
     [Fact]
@@ -61,7 +64,7 @@ public sealed class ArchiveModelPreviewOperationTests
         var reference = source.Catalog[2].Reference;
         var prepared = await AweOperations.PrepareArchiveModelPreviewAsync(new(source, reference, includeCollision), token);
         var scene = Assert.IsType<ModelDocument>(prepared.SharedScene);
-        Assert.Equal(JsonSerializer.Serialize(reference), scene.SourceIdentity);
+        Assert.Equal(JsonSerializer.Serialize(reference, FixtureJson), scene.SourceIdentity);
         var node = Assert.Single(scene.Nodes);
         Assert.Empty(scene.Images);
         if (!includeCollision)
@@ -197,7 +200,7 @@ public sealed class ArchiveModelPreviewOperationTests
         Assert.Null(prepared.NativeUnsupportedReason);
         Assert.Equal(1, prepared.Triangles);
         var scene = Assert.IsType<ModelDocument>(prepared.SharedScene);
-        var identity = JsonSerializer.Serialize(reference);
+        var identity = JsonSerializer.Serialize(reference, FixtureJson);
         Assert.Equal(identity, scene.SourceIdentity);
         Assert.Equal("same", scene.Name);
         Assert.Equal("OMT", scene.SourceFormat);

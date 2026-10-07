@@ -97,7 +97,8 @@ internal sealed class ArchiveModelThumbnailOperation : IExecutableOperation<Arch
     /// <returns>The owning observed stream, preserving the original source's seek capability.</returns>
     private static Stream Observe(SourceReadFingerprint fingerprint, AssetBrowserCatalog catalog, AssetReference reference, Stream input)
     {
-        return fingerprint.ObserveReads(JsonSerializer.Serialize(reference), input, catalog.GetEntry(reference).Length);
+        return fingerprint.ObserveReads(JsonSerializer.Serialize(reference, ArchiveModelIdentityContext.Default.AssetReference),
+            input, catalog.GetEntry(reference).Length);
     }
 
     /// <summary>Reads one exact self-contained GLB once within the same Files and Shared import budgets as preview.</summary>
@@ -132,7 +133,7 @@ internal sealed class ArchiveModelThumbnailOperation : IExecutableOperation<Arch
         if (await input.ReadAsync(header.AsMemory(0, 1), token).ConfigureAwait(false) != 0)
             throw new IOException("The model length changed while its original occurrence was read.");
         token.ThrowIfCancellationRequested();
-        var identity = JsonSerializer.Serialize(entry.Reference);
+        var identity = JsonSerializer.Serialize(entry.Reference, ArchiveModelIdentityContext.Default.AssetReference);
         fingerprint.Record(identity, bytes);
         var prepared = ModelPreviewPreparation.FromGlb(bytes, entry.Descriptor.Name, identity, token);
         token.ThrowIfCancellationRequested();

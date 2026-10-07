@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 using System.Numerics;
+using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
@@ -21,10 +22,12 @@ internal static class ModelPortraitCapture
     /// <param name="portrait">An optional source-resolved facial and shoulder binding for that exact scene.</param>
     /// <param name="timeSeconds">The nonnegative selected clip time; thumbnail artwork uses zero.</param>
     /// <param name="animationLayers">Optional source timeline sample; null retains the existing selected-clip behavior.</param>
+    /// <param name="isCharacter">Explicit source registration for character-facing full-model fallback; measured anatomy remains authoritative.</param>
     /// <returns>The complete pixel recipe, with explicit native payload limits.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The clip index or time is invalid.</exception>
     internal static NativeSceneCaptureRequest CreateRequest(int width, int height, ModelDocument scene, int? clipIndex,
-        PortraitAnatomyBinding? portrait, double timeSeconds = 0, IReadOnlyList<SceneAnimationLayer>? animationLayers = null)
+        PortraitAnatomyBinding? portrait, double timeSeconds = 0, IReadOnlyList<SceneAnimationLayer>? animationLayers = null,
+        bool isCharacter = false)
     {
         ArgumentNullException.ThrowIfNull(scene);
         if (clipIndex is { } selected && (uint)selected >= (uint)scene.Animations.Count)
@@ -50,22 +53,12 @@ internal static class ModelPortraitCapture
                 ? PortraitFraming.Create(bounds ?? throw new InvalidDataException("The actor has no frameable geometry."),
                     region.Facing, region.Up, aspect, .01, region.Region,
                     PortraitFramingOrientation.CharacterFacingRight)
-                : FrameFullModel(bounds, aspect),
+                : ModelPortraitFraming.CreateFullModel(bounds, aspect, isCharacter),
             Preparation = new NativeScenePreparationOptions(256 * Mebibyte, 16 * (int)Mebibyte, 256 * Mebibyte),
             Limits = new NativeSceneLimits(256 * (ulong)Mebibyte, 512 * (ulong)Mebibyte, 32 * (ulong)Mebibyte),
             MaximumTargetBytes = 32 * Mebibyte,
             MaximumReadbackBytes = 64 * Mebibyte
         };
     }
-
-    /// <summary>Uses the shared object preset for the full-model fallback without inventing anatomical landmarks.</summary>
-    /// <param name="bounds">The actual selected-pose framing bounds produced by native capture.</param>
-    /// <param name="aspect">The physical output aspect ratio.</param>
-    /// <returns>A Y-up orthographic isometric camera showing the explicit -Z front toward the image's lower-left.</returns>
-    /// <exception cref="InvalidDataException">No frameable indexed geometry remains.</exception>
-    private static CameraFrame FrameFullModel(Bounds3? bounds, float aspect) =>
-        PortraitFraming.Create(bounds ?? throw new InvalidDataException("The native model has no frameable indexed geometry."),
-            -Vector3.UnitZ, Vector3.UnitY, aspect, .01, region: null,
-            orientation: PortraitFramingOrientation.ObjectFrontLowerLeft);
 
 }

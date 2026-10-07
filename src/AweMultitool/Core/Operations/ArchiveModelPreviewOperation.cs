@@ -87,7 +87,8 @@ internal sealed class ArchiveModelPreviewOperation : IExecutableOperation<Archiv
                 $"{source.ExcludedPathCount} authored paths cannot be resolved inside the retained source and were excluded from companion lookup.")));
         var identified = new ModelDocument(scene.SourceFormat, scene.Name, scene.Scenes, scene.Nodes, scene.Meshes,
             scene.Materials, scene.Images, scene.Samplers, scene.Animations, scene.DefaultSceneIndex,
-            JsonSerializer.Serialize(request.Reference), scene.ExtrasJson, scene.Skins, diagnostics, scene.Units,
+            JsonSerializer.Serialize(request.Reference, ArchiveModelIdentityContext.Default.AssetReference),
+            scene.ExtrasJson, scene.Skins, diagnostics, scene.Units,
             scene.SourceBasis, scene.NativeStates, scene.LayerSets, scene.Palettes, scene.Cameras)
         { SourceProvenance = scene.SourceProvenance, ReflectedFaces = scene.ReflectedFaces };
         var frames = 0;
@@ -137,7 +138,8 @@ internal sealed class ArchiveModelPreviewOperation : IExecutableOperation<Archiv
                 return observeRead is null ? input : observeRead(reference, input);
             }, token);
         var scene = OmtModelAppearanceBuilder.BuildShape(borrowed, selected.Descriptor,
-            selected.OmtEntry.Name, request.IncludeCollision, JsonSerializer.Serialize(request.Reference), token);
+            selected.OmtEntry.Name, request.IncludeCollision,
+            JsonSerializer.Serialize(request.Reference, ArchiveModelIdentityContext.Default.AssetReference), token);
         token.ThrowIfCancellationRequested();
         return ModelPreviewPreparation.FromScene(scene, 0, token);
     }

@@ -4,8 +4,12 @@ The Models and Files galleries and `capture --portrait` use the same native offs
 capture recipe. AWE resolves the source anatomy; Shared `PortraitAnatomyBinding` measures
 posed landmarks and indexed region geometry, and `PortraitFraming` provides the
 orthographic camera. Characters use a shallow right-facing three-quarter preset
-(30-degree azimuth, 10-degree elevation). Props and the generic full-model
-fallback use a separate isometric preset with their front facing lower-left.
+(30-degree azimuth, 10-degree elevation). When a Models entry has an explicit
+character registration but lacks measured anatomy, its full-model fallback retains
+that right-facing preset. Props and unqualified entries use a separate isometric
+preset with their front facing lower-left. Full-model framing retains the existing
+normalized negative-Z front and positive-Y up; character registration alone does
+not establish a game-specific facing axis or head region.
 Neither preset changes authored eye gaze; aiming supported eyes toward the
 viewer remains an adapter task. No live viewport is stored in a tile.
 
@@ -15,7 +19,10 @@ include `PortraitFraming.RecipeVersion`. The new Reporter render and actual
 Models/Files GUI screenshots are in Shared's
 `docs/awe-visual-review-20260930.html`. Historical captures below retain their
 original camera descriptions. `capture --portrait` still requires supported
-character anatomy; prop artwork is produced by the gallery fallback.
+character anatomy; prop artwork is produced by the gallery fallback. Models recipe
+v16 and Files recipe v5 include the explicit character role in their cache identity.
+Files entries without a qualified role continue using measured anatomy when
+available, or the prop fallback otherwise.
 
 Granny 1 retains its authored head, eyelid, lip, neck and shoulder mapping. Its
 extended hair exclusion remains unchanged. Granny 2 admits the measured Winthorp

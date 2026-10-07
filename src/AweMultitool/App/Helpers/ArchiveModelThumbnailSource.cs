@@ -57,7 +57,7 @@ internal sealed class ArchiveModelThumbnailSource : IAsyncDisposable
         }
         var portrait = ModelPortraitBinding.TryCreate(scene, token);
         var capture = ModelPortraitCapture.CreateRequest(pixels, pixels, scene, layers is null ? prepared.Animation?.ClipIndex : null,
-            portrait, animationLayers: layers);
+            portrait, animationLayers: layers, isCharacter: prepared.IsCharacter);
         var key = ArchiveModelThumbnailIdentity.Create(request, prepared, sceneIndex, pixels);
         var image = await _capture.GetAsync(key, captureToken => AcquireAsync(scene, sceneIndex, captureToken), capture, token)
             .ConfigureAwait(false);

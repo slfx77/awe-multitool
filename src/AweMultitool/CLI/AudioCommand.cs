@@ -2,6 +2,7 @@ using System.CommandLine;
 using System.Diagnostics;
 using AweMultitool.Core.Formats.Audio;
 using AweMultitool.Core.Formats.Omt;
+using AweMultitool.Core.Media;
 using AweMultitool.Core.Operations;
 using Spectre.Console;
 
@@ -9,7 +10,7 @@ namespace AweMultitool.CLI;
 
 /// <summary>
 ///     Lists and extracts OMT <c>Wave</c> chunks and loose RIFF files, with the authoring metadata their
-///     payloads carry.
+///     payloads carry. Explicit encoded candidates can also be listed or copied without decoder admission.
 /// </summary>
 public static class AudioCommand
 {
@@ -19,11 +20,11 @@ public static class AudioCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "An .omt/.wav/.sbv file, or a directory containing them"
+            Description = "An .omt/.wav/.sbv file or directory; --include-encoded also admits loose audio filename hints"
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for extracted .wav files",
+            Description = "Output directory for WAVE files and explicitly included original encoded candidates",
             DefaultValueFactory = _ => "TestOutput"
         };
         var listOption = new Option<bool>("-l", "--list")
@@ -34,18 +35,24 @@ public static class AudioCommand
         {
             Description = "Show loop points, cue markers and INFO credits"
         };
+        var includeEncodedOption = new Option<bool>("--include-encoded")
+        {
+            Description = "Include loose audio filename hints as unprobed candidates; copy original bytes and suffix without decoding"
+        };
 
-        var command = new Command("audio", "List or extract game sounds as RIFF WAVE files");
+        var command = new Command("audio", "List or extract WAVE sounds and explicitly included original encoded candidates");
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(listOption);
         command.Options.Add(metadataOption);
+        command.Options.Add(includeEncodedOption);
 
         command.SetAction((parseResult, cancellationToken) => Task.FromResult(Execute(
             parseResult.GetValue(inputArgument)!,
             parseResult.GetValue(outputOption)!,
             parseResult.GetValue(listOption),
             parseResult.GetValue(metadataOption),
+            parseResult.GetValue(includeEncodedOption),
             cancellationToken)));
 
         return command;
@@ -62,7 +69,23 @@ public static class AudioCommand
     /// <exception cref="IOException">An uncaught source read or output write fails.</exception>
     internal static int Execute(
         string input, string output, bool list, bool metadata,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        Execute(input, output, list, metadata, includeEncoded: false, cancellationToken);
+
+    /// <summary>Optionally lists or copies the same unprobed loose audio candidates as the native Audio pane.</summary>
+    /// <param name="input">A direct source or directory, retaining WAVE and OMT magic precedence.</param>
+    /// <param name="output">The unchanged direct or root-relative export destination.</param>
+    /// <param name="list">Whether to report without writing files.</param>
+    /// <param name="metadata">Whether to print authored WAVE metadata; candidate metadata remains unknown.</param>
+    /// <param name="includeEncoded">Whether the existing shared filename policy admits additional unprobed candidates.</param>
+    /// <param name="cancellationToken">Cancels discovery, metadata reads and staged publication.</param>
+    /// <returns>The original command status; copying a candidate does not establish decoder acceptance.</returns>
+    /// <remarks>No encoded decoder runs. Candidate counts are separate from parsed WAVE counts and duration.</remarks>
+    /// <exception cref="OperationCanceledException">The command is canceled before publication.</exception>
+    /// <exception cref="IOException">An uncaught source or publication failure occurs.</exception>
+    internal static int Execute(
+        string input, string output, bool list, bool metadata, bool includeEncoded,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -70,7 +93,8 @@ public static class AudioCommand
         string[] files;
         if (directoryInput)
         {
-            files = AudioFileIndex.Enumerate(input, cancellationToken).ToArray();
+            files = (includeEncoded ? AudioFileIndex.EnumerateSupportedAudio(input, cancellationToken) :
+                AudioFileIndex.Enumerate(input, cancellationToken)).ToArray();
         }
         else if (File.Exists(input))
         {
@@ -87,6 +111,7 @@ public static class AudioCommand
         var failed = 0;
         var duration = TimeSpan.Zero;
         var looping = 0;
+        var encoded = 0;
         using var reader = new AudioExportReadSession();
         var plan = new AudioExportPlan(reader, output, StringComparer.Ordinal);
         Span<byte> header = stackalloc byte[12];
@@ -120,6 +145,25 @@ public static class AudioCommand
 
             if (!OmtFile.IsOmt(header[..probed]))
             {
+                if (includeEncoded && AudioCandidateFormats.IsEncodedCandidatePath(file))
+                {
+                    if (source.Length > int.MaxValue)
+                        throw new IOException("The audio payload exceeds the supported signed 32-bit length.");
+                    var reference = new AudioRef
+                    {
+                        Origin = AudioOrigin.LooseFile, PayloadKind = AudioPayloadKind.EncodedCandidate,
+                        SourcePath = file, Name = Path.GetFileNameWithoutExtension(file),
+                        RelativePath = Path.GetRelativePath(input, file), Length = (int)source.Length
+                    };
+                    var displayName = directoryInput ? reference.RelativePath : Path.GetFileName(file);
+                    AnsiConsole.MarkupLine($"  {Markup.Escape(displayName)} [grey]unprobed encoded candidate, " +
+                        $"{source.Length:N0} bytes; codec, duration and loops unknown[/]");
+                    if (!list)
+                        AudioExportOperation.Execute(directoryInput ? plan.Plan(reference) : plan.PlanDirectLoose(reference),
+                            cancellationToken);
+                    encoded++;
+                    continue;
+                }
                 if (!directoryInput)
                 {
                     AnsiConsole.MarkupLine(
@@ -164,6 +208,7 @@ public static class AudioCommand
         AnsiConsole.MarkupLine(
             $"\n{verb} [green]{total}[/] sound(s){(failed > 0 ? $", [red]{failed} failed[/]" : "")} — " +
             $"[grey]{duration.TotalMinutes:F1} min total, {looping} looping[/] " +
+            (encoded > 0 ? $"[grey]+ {encoded} unprobed encoded candidate(s)[/] " : "") +
             $"in {stopwatch.Elapsed.TotalSeconds:F2}s");
         return failed > 0 ? 1 : 0;
     }

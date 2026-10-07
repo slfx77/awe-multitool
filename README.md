@@ -98,6 +98,12 @@ pixels, including their original colors and alpha rather than the selected displ
 magic. Directory export keeps standalone sounds below `wav/loose/` in their install-relative tree,
 so repeated dialogue basenames do not overwrite one another.
 
+Add `audio --include-encoded` to list or copy the same loose audio filename candidates
+as the Audio pane, such as `AweMultitool audio music.mp3 --include-encoded -o originals`.
+These candidates retain their original bytes and filename suffix. Their codec, duration
+and loops remain explicitly unknown: this option does not decode or transcode them.
+Without the option, the existing WAVE/OMT discovery and validation remain unchanged.
+
 The later games add three more verbs. `script` decodes the obfuscated tables that carry every line of
 dialogue and every gameplay script, `scene` reads the room descriptions — the layer list, the
 walkable-area grid and the chapter index — and `entity` reads the fourth generation's entity data:

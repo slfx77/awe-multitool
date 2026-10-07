@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-07T09:10:30.4695741+00:00",
+  "component": "AWE Files GUI and CLI shared export recovery results",
+  "sourceCommit": "5009761d0c866043eefd29301ad667ba66a2ed88",
+  "sourceCommitAtTests": "adec729fee7adc8eaf1a8e2c5c7eb514d450ab62",
+  "sourceCorrespondence": "Tests ran before commit on the pending eight-file component. All seven retained physical source hashes from export-tests2 match live files at sourceCommit; git diff against that commit is empty for these paths. The eighth file remains deleted.",
+  "shared": {
+    "testedRuntimeCommit": "fc279753de182d1f7781110d78288ea874c33541",
+    "currentWorkingCommit": "4cb4d234cd1293624829e1b61085a7edbdbaafb4",
+    "tooltipWithdrawalCommit": "94699c7cbd52cd8e630178a7667318c0c0c48640",
+    "currentDifference": "The consumer working Shared checkout is restored to 4cb4d234. Canonical 94699c7c withdrew tooltip candidates fc279753 and 28fde720; no Core/export runtime changed. The historical 41-test result retains its exact tested fc279753 identity and does not claim a new run against the restored checkout.",
+    "acceptedGitlink": "703e34e6089a500eb846f3cd637383177f502b30",
+    "acceptedGitlinkChanged": false
+  },
+  "behavior": "Both the Files GUI presenter and registered archive-browse batch compose Shared RecoverableOperation and OperationAttempt around the original export service. The duplicate ArchiveExportItemResult is removed. Exact four recoverable exception categories, original exception identity, cancellation propagation, source ownership, paths, protected outputs, CLI JSON and exit codes, and GUI counters/captions remain.",
+  "sources": [
+    {
+      "path": "src/AweMultitool/App/ArchiveExportStatus.cs",
+      "sha256": "1E3896E6DA7EC6D600709EF672C65AB047C5744E83D0C0FDB95A698C5D2C36ED",
+      "deleted": false
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ArchiveTab.cs",
+      "sha256": "9891E83106FFDE88260D97CE99FBAFAFF37C5FFC5827CC215C8DF54F0E48F038",
+      "deleted": false
+    },
+    {
+      "path": "src/AweMultitool/CLI/ArchiveBrowseCommand.cs",
+      "sha256": "F392940DFDEA1EFD9F7B5946CDF40A0DAEBCFF2A5B35BD770C1DB2DD4C63ABCC",
+      "deleted": false
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/ArchiveExportItemOperation.cs",
+      "sha256": "7D3C68379A76B1E07E50EF1A178DACA85226522626EF7318D9D46E56C2209B5C",
+      "deleted": false
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/ArchiveExportItemResult.cs",
+      "sha256": null,
+      "deleted": true
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/AweOperations.cs",
+      "sha256": "A061352B5B56FAFF39B672EE9F6ACFE231FBB778BDCF1989C9E751A7257AC94D",
+      "deleted": false
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Browsing/AssetBrowserCatalogTests.cs",
+      "sha256": "BF8B95EA42831CC65168013B843E5B57CE8664803281D364F534586AEB131D74",
+      "deleted": false
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/CabinetExportBatchTests.cs",
+      "sha256": "F22740953EFFE3203C38EE7645CBD38352C653436052A65E1B43F8CCABE446D1",
+      "deleted": false
+    }
+  ],
+  "sourceHashesVerified": true,
+  "deletedFileAbsenceVerified": true,
+  "filters": [
+    "*CabinetExportBatchTests",
+    "*AssetBrowserCatalogTests",
+    "*FolderAssetBrowseCommandTests",
+    "*DiscArchiveBrowseCommandTests"
+  ],
+  "builds": [
+    {
+      "log": "TestOutput/native-export-integration-20261005/archive-shared-recovery-portable-build1.log",
+      "sha256": "9E26E71992895988ED167DF169A45FEC7D352E2E4C876745FA6292B42196B54B",
+      "analyzerProfile": "Full",
+      "succeeded": true,
+      "warnings": 0,
+      "errors": 0,
+      "changedFileDiagnosticCount": 0,
+      "elapsed": "00:01:56.45"
+    },
+    {
+      "log": "TestOutput/native-export-integration-20261005/archive-shared-recovery-portable-build2.log",
+      "sha256": "76181C8BFC06A77298C8F10D4FC953C92CFC0F08A3F2EEC1F829C276DC6FDD01",
+      "analyzerProfile": "Full",
+      "succeeded": true,
+      "warnings": 547,
+      "errors": 0,
+      "changedFileDiagnosticCount": 0,
+      "elapsed": "00:03:20.61"
+    },
+    {
+      "log": "TestOutput/native-export-integration-20261005/seek-hint-archive-windows-build1.log",
+      "sha256": "128BF6AD4418C9DCC37D44563E83853C499BD766AD08E3F735BB981469749DBB",
+      "analyzerProfile": "Full",
+      "succeeded": true,
+      "warnings": 212,
+      "errors": 0,
+      "changedFileDiagnosticCount": 0,
+      "elapsed": "00:03:53.17"
+    }
+  ],
+  "tests": [
+    {
+      "receipt": "../Multitool.Shared/TestOutput/awe-seek-hint-20261007/export-tests1/run.json",
+      "receiptSha256": "EB28C73BEC07E9786E05C0DB01AA765ECE4D91190527B5A4F3429D1056822DE4",
+      "testLog": "../Multitool.Shared/TestOutput/awe-seek-hint-20261007/export-tests1/tests.log",
+      "testXml": "../Multitool.Shared/TestOutput/awe-seek-hint-20261007/export-tests1/tests.xml",
+      "exitCode": 2,
+      "total": 41,
+      "passed": 40,
+      "failed": 1,
+      "skipped": 0,
+      "junitSeconds": 2.819
+    },
+    {
+      "receipt": "../Multitool.Shared/TestOutput/awe-seek-hint-20261007/export-tests2/run.json",
+      "receiptSha256": "55444C7224B0980767B0A843276B11AA84EFA8873EAC05A7D571C874FF7D0631",
+      "testLog": "../Multitool.Shared/TestOutput/awe-seek-hint-20261007/export-tests2/tests.log",
+      "testXml": "../Multitool.Shared/TestOutput/awe-seek-hint-20261007/export-tests2/tests.xml",
+      "exitCode": 0,
+      "total": 41,
+      "passed": 41,
+      "failed": 0,
+      "skipped": 0,
+      "junitSeconds": 2.249
+    }
+  ],
+  "initialFailure": {
+    "test": "AssetBrowserCatalogTests.ArchiveProjectionPreservesExistingCatalogAndOccurrencePolicy",
+    "reason": "The fixture invoked default JSON reflection while the test executable disables reflection-based serialization.",
+    "repair": "Added cached fixture-local JsonSerializerOptions with DefaultJsonTypeInfoResolver and supplied it to the existing serialization call. The assertion, serialized content and global reflection policy remain unchanged."
+  },
+  "finalTestPayload": [
+    {
+      "file": "AweMultitool.dll",
+      "sha256": "376F7CDF0532B8C89950A74BAD4CEBD546E0422109212C711F1DA6622C05D810"
+    },
+    {
+      "file": "AweMultitool.Tests.dll",
+      "sha256": "24A8357B86E4E5F6A68C7A909BCCF02D53F9E2FBF91712AAF3DDBC9B74A29D41"
+    },
+    {
+      "file": "Slfx77.Multitool.Core.dll",
+      "sha256": "5B55B7829EABDE1206511FB55B1775C15EC2D6150F7F808671CA4855DC047B13"
+    },
+    {
+      "file": "Slfx77.Multitool.Media.dll",
+      "sha256": "7262609453D44743D2DD80C4ABEEB73456180FF35259B5330576C64598037ED2"
+    }
+  ],
+  "coverage": [
+    "Five new cases retain the original four recoverable exception objects and later real cabinet output, or propagate a foreign cancellation token without starting the next item.",
+    "Existing cases retain duplicate occurrence identity, partial success, paths and hashes, source leases, disposed-source and invalid-identity faults, cancellation, and folder/disc CLI JSON and exit behavior."
+  ],
+  "limits": [
+    "The native GUI presenter adoption compiled in the Windows build. Actual Files GUI export interaction was not rerun in this slice; no new native job-interaction claim is made.",
+    "This is focused component validation, not broad corpus, full animation, other-consumer or release acceptance.",
+    "The current status correction changes this receipt only; it adds no build, test or GUI evidence and changes no source or pin."
+  ]
+}

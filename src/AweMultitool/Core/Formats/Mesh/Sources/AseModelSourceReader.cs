@@ -60,9 +60,24 @@ public sealed class AseModelSourceReader : IModelSourceReader, IModelSourceForma
         if (context.AppOptions.ContainsKey(OmtModelSelection.OptionName))
             throw new ArgumentException("--omt-shape-ordinal applies only to OMT container inputs.", nameof(context));
         var units = AseModelUnits.Resolve(context);
-        var bytes = ReadBytes(context.Input, MaximumSourceBytes, cancellationToken);
+        byte[]? bytes = null;
         string text;
-        try { text = TextEncoding.GetString(bytes); }
+        string sha256;
+        try
+        {
+            if (context.NativeDetail == ModelNativeDetail.Full)
+            {
+                bytes = ReadBytes(context.Input, MaximumSourceBytes, cancellationToken);
+                text = TextEncoding.GetString(bytes);
+                sha256 = Convert.ToHexStringLower(SHA256.HashData(bytes));
+            }
+            else
+            {
+                var sourceText = SourceFileRead.ReadToEndUtf8(context.Input, MaximumSourceBytes, cancellationToken);
+                text = sourceText.Text;
+                sha256 = sourceText.Sha256;
+            }
+        }
         catch (DecoderFallbackException exception)
         { throw new NotSupportedException("ASE source must use ASCII or valid UTF-8; legacy code pages require an explicit decoder adapter.", exception); }
         if (text.StartsWith('\uFEFF')) text = text[1..];
@@ -84,7 +99,7 @@ public sealed class AseModelSourceReader : IModelSourceReader, IModelSourceForma
         var original = result.Document;
         var native = original.NativeStates.Concat(AseSourceCensus.RetainMetadata(census, cancellationToken)).ToList();
         if (donor is not null) native.Add(DonorMetadata(donor));
-        if (context.NativeDetail == ModelNativeDetail.Full)
+        if (bytes is not null)
             native.Add(new SceneNativeState(new(SceneElementKind.Document), "awt.ase.raw", 1, "{}",
                 new SceneSourceLocation(item.Reference.SourceId, assetReference: item.Reference), bytes));
         var document = new ModelDocument(FormatId, original.Name, original.Scenes, original.Nodes, original.Meshes,
@@ -93,7 +108,7 @@ public sealed class AseModelSourceReader : IModelSourceReader, IModelSourceForma
             diagnostics: Diagnostics(original, donor),
             units: units, sourceBasis: original.SourceBasis, nativeStates: native, layerSets: original.LayerSets,
             palettes: original.Palettes, cameras: original.Cameras)
-        { SourceProvenance = new SceneSourceProvenance(item.Reference.Path, Convert.ToHexStringLower(SHA256.HashData(bytes))) };
+        { SourceProvenance = new SceneSourceProvenance(item.Reference.Path, sha256) };
         var typedTimingIdentity = original.Animations.Count > 0 ? frameRate?.Identity : null;
         var coverage = new ModelSourceCoverage(item.Reference,
             "Independent whole-text keyword and block scan before strict ASE parsing; original tag ordinals include every unknown field.",

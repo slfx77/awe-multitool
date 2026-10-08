@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: 0BSD
 using System.Numerics;
 using System.Collections.ObjectModel;
-using System.Security.Cryptography;
 using System.Text;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Models.Sources;
+using Slfx77.Multitool.Media.IO;
 
 namespace AweMultitool.Core.Formats.Mesh.Sources;
 
@@ -19,7 +19,6 @@ public static class AseModelDonorResolver
     public const int MaximumCandidates = 256;
     /// <summary>Bounds total decoded ASE bytes examined during one search, independently of retained image caches.</summary>
     public const int MaximumScannedBytes = 128 * 1024 * 1024;
-    private static readonly UTF8Encoding TextEncoding = new(false, true);
 
     /// <summary>Returns an exact donor suggestion without taking ownership of the caller's source, stream or scene.</summary>
     /// <param name="original">The strictly parsed original scene, retained unchanged.</param>
@@ -90,12 +89,12 @@ public static class AseModelDonorResolver
                     "The companion policy returned a different source occurrence than the admitted sibling; no path fallback was used.",
                     candidates: [reference, item.Reference]);
 
-            byte[] bytes;
+            SourceTextReadResult sourceText;
             await using (var input = await item.OpenReadAsync(cancellationToken).ConfigureAwait(false))
-                bytes = AseModelSourceReader.ReadBytes(input,
+                sourceText = ReadText(input,
                     Math.Min(AseModelSourceReader.MaximumSourceBytes, MaximumScannedBytes - scannedBytes), cancellationToken);
-            scannedBytes = checked(scannedBytes + bytes.Length);
-            var text = Decode(bytes);
+            scannedBytes = checked(scannedBytes + sourceText.ByteCount);
+            var text = sourceText.Text.StartsWith('\uFEFF') ? sourceText.Text[1..] : sourceText.Text;
             var parsed = AseParser.ParseStrict(text, Path.GetFileNameWithoutExtension(item.Reference.Path),
                 item.Reference.Path, cancellationToken);
             if (!HasSurface(parsed) || !wanted.SequenceEqual(Signature(parsed))) continue;
@@ -105,8 +104,7 @@ public static class AseModelDonorResolver
             var prefixLength = CommonPrefix(Path.GetFileNameWithoutExtension(item.Reference.Path), sourceName);
             if (selected is null || RanksBefore(item.Reference, matchesClass, prefixLength, selected))
             {
-                var provenance = new SceneSourceProvenance(item.Reference.Path,
-                    Convert.ToHexStringLower(SHA256.HashData(bytes)));
+                var provenance = new SceneSourceProvenance(item.Reference.Path, sourceText.Sha256);
                 selected = new(item.Reference, parsed, provenance, matchesClass, prefixLength);
             }
         }
@@ -199,13 +197,16 @@ public static class AseModelDonorResolver
         return separator < 0 ? string.Empty : path[..separator];
     }
 
-    /// <summary>Decodes admitted source text while preserving original bytes for hashing and rejecting code-page guesses.</summary>
-    private static string Decode(byte[] bytes)
+    /// <summary>Streams admitted UTF-8 text and its original-byte digest without guessing another encoding.</summary>
+    /// <param name="input">Borrowed donor input, left open for its caller to retire.</param>
+    /// <param name="maximumBytes">Remaining encoded-source budget for this donor.</param>
+    /// <param name="cancellationToken">Cancels bounded reads and publication.</param>
+    /// <returns>Decoded text, byte count and same-read provenance.</returns>
+    /// <exception cref="NotSupportedException">The admitted donor encoding or extent is unsupported.</exception>
+    private static SourceTextReadResult ReadText(Stream input, int maximumBytes, CancellationToken cancellationToken)
     {
-        string text;
-        try { text = TextEncoding.GetString(bytes); }
+        try { return SourceFileRead.ReadToEndUtf8(input, maximumBytes, cancellationToken); }
         catch (DecoderFallbackException exception)
         { throw new NotSupportedException("ASE donor encoding requires ASCII or valid UTF-8.", exception); }
-        return text.StartsWith('\uFEFF') ? text[1..] : text;
     }
 }

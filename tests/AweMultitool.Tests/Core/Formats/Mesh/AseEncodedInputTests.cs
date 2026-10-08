@@ -2,6 +2,7 @@
 
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json.Nodes;
 using AweMultitool.Core.Formats.Mesh.Sources;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Models.Sources;
@@ -11,6 +12,97 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 /// <summary>Checks actual ASE interpretation and encoded companion ownership through the shared bounded input reader.</summary>
 public sealed class AseEncodedInputTests
 {
+    /// <summary>Native appearance hashes the exact BOM-bearing inputs it parses, including the independently identified donor.</summary>
+    [Fact]
+    public async Task PreviewPreservesOriginalAndDonorEncodedProvenanceFromTheirOnlyReads()
+    {
+        const string nodeName = "caf\u00E9 \U0001F3AD";
+        var originalText = AseSourceAppearanceFixture.Ase(textured: false)
+            .Replace("*NODE_NAME \"mesh\"", "*NODE_NAME \"" + nodeName + "\"", StringComparison.Ordinal);
+        var donorText = AseSourceAppearanceFixture.Ase(textured: true);
+        var originalBytes = Encoding.UTF8.GetBytes("\uFEFF" + originalText);
+        var donorBytes = Encoding.UTF8.GetBytes("\uFEFF" + donorText);
+        await using var source = new AseSourceAppearanceFixture();
+        var original = source.Add("models/__encoded_pose__.ase", originalBytes, "archive:3");
+        var donor = source.Add("models/__encoded_surface__.ase", donorBytes, "archive:9");
+
+        var result = await AseModelSourceAppearance.PrepareAsync(new ModelSourceItem(source, original),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(original.Reference.ToString(), result.SourceIdentity);
+        Assert.Equal(original.Reference.Path, result.SourceProvenance!.RelativePath);
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(originalBytes)), result.SourceProvenance.Sha256);
+        Assert.Equal(nodeName, Assert.Single(result.Nodes).Name);
+        Assert.NotEmpty(Assert.Single(Assert.Single(result.Meshes).Primitives).Vertices);
+        var native = Assert.Single(result.NativeStates, state => state.Kind == "awt.ase.preview-donor");
+        var metadata = JsonNode.Parse(native.PayloadJson)!;
+        Assert.Equal("Resolved", metadata["status"]!.GetValue<string>());
+        Assert.Equal(donor.Reference.SourceId, metadata["sourceId"]!.GetValue<string>());
+        Assert.Equal(donor.Reference.Path, metadata["path"]!.GetValue<string>());
+        Assert.Equal(donor.Reference.OccurrenceId, metadata["occurrence"]!.GetValue<string>());
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(donorBytes)), metadata["sha256"]!.GetValue<string>());
+        Assert.Equal([original.Reference, donor.Reference], source.Opened.Select(opened => opened.Reference));
+        Assert.All(source.Opened, opened => Assert.True(opened.Stream.Disposed));
+        Assert.DoesNotContain(result.NativeStates, state => state.Kind == "awt.ase.raw");
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>Neither native preview nor metadata inspection guesses an encoding or replaces invalid source bytes.</summary>
+    /// <param name="encoding">The unsupported encoding or malformed UTF-8 sequence inserted into otherwise valid ASE.</param>
+    [Theory]
+    [InlineData("invalid-utf8")]
+    [InlineData("truncated-utf8")]
+    [InlineData("utf16-le")]
+    [InlineData("utf16-be")]
+    public async Task InvalidEncodedSourceIsRejectedByPreviewAndMetadata(string encoding)
+    {
+        var bytes = InvalidEncodedText(AseSourceAppearanceFixture.Ase(textured: true), encoding);
+        await using var source = new AseSourceAppearanceFixture();
+        var item = new ModelSourceItem(source, source.Add("models/__invalid_encoded__.ase", bytes, "archive:4"));
+        var token = TestContext.Current.CancellationToken;
+
+        var previewFailure = await Assert.ThrowsAsync<NotSupportedException>(() =>
+            AseModelSourceAppearance.PrepareAsync(item, token).AsTask());
+
+        Assert.IsType<DecoderFallbackException>(previewFailure.InnerException);
+        Assert.True(Assert.Single(source.Opened).Stream.Disposed);
+        await using var input = new ForwardOnlyModelTestStream(bytes);
+        await using var cache = new AseModelReadCache();
+        var context = new ModelReadContext(item, input, cache, ModelNativeDetail.Metadata,
+            purpose: ModelReadPurpose.Inspection);
+
+        var inspectionFailure = Assert.Throws<NotSupportedException>(() =>
+            new AseModelSourceReader().Read(item, context, token));
+
+        Assert.IsType<DecoderFallbackException>(inspectionFailure.InnerException);
+        Assert.False(input.Disposed);
+        Assert.True(input.CanRead);
+        Assert.Single(source.Opened);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>A corrupt admitted donor stops preview preparation before a valid lower-ranked sibling can conceal it.</summary>
+    /// <param name="encoding">The malformed or unsupported source encoding of the first admitted donor.</param>
+    [Theory]
+    [InlineData("invalid-utf8")]
+    [InlineData("utf16-le")]
+    public async Task InvalidEncodedDonorDoesNotSilentlySelectAnotherSurface(string encoding)
+    {
+        await using var source = new AseSourceAppearanceFixture();
+        var original = source.Add("models/__pose__.ase", AseSourceAppearanceFixture.Ase(textured: false), "archive:2");
+        var broken = source.Add("models/aaa.ase",
+            InvalidEncodedText(AseSourceAppearanceFixture.Ase(textured: true), encoding), "archive:4");
+        source.Add("models/zzz.ase", AseSourceAppearanceFixture.Ase(textured: true), "archive:6");
+
+        var failure = await Assert.ThrowsAsync<NotSupportedException>(() => AseModelSourceAppearance.PrepareAsync(
+            new ModelSourceItem(source, original), TestContext.Current.CancellationToken).AsTask());
+
+        Assert.IsType<DecoderFallbackException>(failure.InnerException);
+        Assert.Equal([original.Reference, broken.Reference], source.Opened.Select(opened => opened.Reference));
+        Assert.All(source.Opened, opened => Assert.True(opened.Stream.Disposed));
+        Assert.False(source.Disposed);
+    }
+
     /// <summary>Sequential primary input preserves geometry, same-read provenance, native detail and exact archive occurrence identity.</summary>
     /// <param name="detail">Whether the reader retains only interpreted metadata or the complete original encoded source.</param>
     [Theory]
@@ -150,4 +242,18 @@ public sealed class AseEncodedInputTests
         await cache.DisposeAsync();
         Assert.Equal(bytes, image.Source.Original.CopyContent());
     }
+
+    /// <summary>Encodes a valid document in UTF-16 or adds invalid UTF-8 inside an otherwise ignorable comment.</summary>
+    /// <param name="text">The valid ASE document whose interpretation must not hide invalid encoded input.</param>
+    /// <param name="encoding">A fixture encoding name used by the focused rejection cases.</param>
+    /// <returns>Original encoded bytes for an explicitly unsupported input.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The fixture encoding is unknown.</exception>
+    private static byte[] InvalidEncodedText(string text, string encoding) => encoding switch
+    {
+        "invalid-utf8" => [.. Encoding.UTF8.GetBytes(text + "\n*COMMENT \""), 0xC3, 0x28, 0x22],
+        "truncated-utf8" => [.. Encoding.UTF8.GetBytes(text + "\n*COMMENT \""), 0xF0, 0x9F, 0x8E],
+        "utf16-le" => [.. Encoding.Unicode.GetPreamble(), .. Encoding.Unicode.GetBytes(text)],
+        "utf16-be" => [.. Encoding.BigEndianUnicode.GetPreamble(), .. Encoding.BigEndianUnicode.GetBytes(text)],
+        _ => throw new ArgumentOutOfRangeException(nameof(encoding), encoding, "Unknown fixture encoding.")
+    };
 }

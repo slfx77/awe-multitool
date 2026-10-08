@@ -1,18 +1,16 @@
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Models.Sources;
+using Slfx77.Multitool.Media.IO;
 
 namespace AweMultitool.Core.Formats.Mesh.Sources;
 
 /// <summary>Prepares the established Models appearance from one retained ASE occurrence and its source-bound companions.</summary>
 internal static class AseModelSourceAppearance
 {
-    private static readonly UTF8Encoding TextEncoding = new(false, true);
-
     /// <summary>Reads a bounded source, resolves its surface donor and prepares owned native geometry and textures.</summary>
     /// <param name="item">The exact occurrence in the caller-retained source; no ownership transfers.</param>
     /// <param name="cancellationToken">Cancels primary, donor, texture and appearance work before publication.</param>
@@ -28,11 +26,11 @@ internal static class AseModelSourceAppearance
         await using var input = await item.OpenReadAsync(cancellationToken).ConfigureAwait(false);
         await using var cache = new AseModelReadCache();
         var context = new ModelReadContext(item, input, cache, purpose: ModelReadPurpose.Preview);
-        var bytes = AseModelSourceReader.ReadBytes(input, AseModelSourceReader.MaximumSourceBytes, cancellationToken);
-        string text;
-        try { text = TextEncoding.GetString(bytes); }
+        SourceTextReadResult sourceText;
+        try { sourceText = SourceFileRead.ReadToEndUtf8(input, AseModelSourceReader.MaximumSourceBytes, cancellationToken); }
         catch (DecoderFallbackException failure)
         { throw new NotSupportedException("ASE preview requires ASCII or valid UTF-8 source text.", failure); }
+        var text = sourceText.Text;
         if (text.StartsWith('\uFEFF')) text = text[1..];
         var scene = AseParser.ParseStrict(text, Path.GetFileNameWithoutExtension(item.Reference.Path),
             item.Reference.Path, cancellationToken);
@@ -62,7 +60,7 @@ internal static class AseModelSourceAppearance
             skins: appearance.Skins, diagnostics: diagnostics, units: appearance.Units, sourceBasis: appearance.SourceBasis,
             nativeStates: native, layerSets: appearance.LayerSets, palettes: appearance.Palettes, cameras: appearance.Cameras)
         {
-            SourceProvenance = new SceneSourceProvenance(item.Reference.Path, Convert.ToHexStringLower(SHA256.HashData(bytes))),
+            SourceProvenance = new SceneSourceProvenance(item.Reference.Path, sourceText.Sha256),
             ReflectedFaces = appearance.ReflectedFaces
         };
     }

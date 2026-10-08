@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: 0BSD
 using System.Globalization;
+using System.Runtime.ExceptionServices;
+using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Formats.Granny;
+using AweMultitool.Core.Operations;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Models.Catalog;
 using Slfx77.Multitool.Core.Models.Export;
@@ -462,6 +465,56 @@ public static class ModelWorkflow
         var result = await ConvertAsync(request, cancellationToken).ConfigureAwait(false);
         await RetireReturnedResourcesAsync(result).ConfigureAwait(false);
         return result;
+    }
+
+    /// <summary>Discovers original archive model occurrences and converts them with the same request and writers as Files.</summary>
+    /// <param name="input">An explicitly selected OMT container, InstallShield cabinet or supported disc image.</param>
+    /// <param name="output">The output directory or exact filename accepted by the existing planner.</param>
+    /// <param name="format">The registered GLB or Blender writer identifier.</param>
+    /// <param name="scale">A positive multiplier applied after source-unit conversion.</param>
+    /// <param name="overwrite">Whether existing model outputs may be replaced; report files remain independent.</param>
+    /// <param name="sourceMetersPerUnit">The explicit source-unit assumption.</param>
+    /// <param name="readerOptions">Frozen Granny choices, applied only to content-recognized Granny inputs.</param>
+    /// <param name="reportPath">An optional independent JSON report filename.</param>
+    /// <param name="reportStream">An optional borrowed report stream, left open.</param>
+    /// <param name="cancellationToken">Cancels discovery, source reads, planning and conversion.</param>
+    /// <returns>Shared per-item results, preserving successful sibling outputs and exact source provenance.</returns>
+    /// <exception cref="ModelSourceRetirementException">Cleanup failed; the exception retains the ordered source owner for retry.</exception>
+    public static async Task<ModelConvertResult> ConvertArchiveAsync(string input, string output, string format,
+        double scale, bool overwrite, double? sourceMetersPerUnit,
+        IReadOnlyDictionary<string, string>? readerOptions, string? reportPath, Stream? reportStream,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var capturedOptions = Options(null, null, readerOptions);
+        var source = ArchiveAssetSources.Open(input, cancellationToken);
+        ModelExportInputOwner? owner = null;
+        ModelConvertResult? result = null;
+        Exception? executionFailure = null;
+        try
+        {
+            var models = await ModelArchiveSource.OpenAsync(AssetBrowserCatalog.FromArchive(source), null,
+                capturedOptions, cancellationToken).ConfigureAwait(false);
+            owner = new ModelExportInputOwner(models, source);
+            var request = CreateConversionRequest(models.Inputs, output,
+                new ModelConvertOptions(format, scale, overwrite), sourceMetersPerUnit, null, null,
+                reportPath, reportStream, cancellationToken);
+            result = await ConvertAsync(request, cancellationToken).ConfigureAwait(false);
+            owner.Capture(result);
+        }
+        catch (Exception failure)
+        {
+            executionFailure = failure;
+        }
+        IAsyncDisposable retainedOwner = owner is null ? source : owner;
+        try { await retainedOwner.DisposeAsync().ConfigureAwait(false); }
+        catch (Exception cleanupFailure)
+        {
+            throw new ModelSourceRetirementException("Archive model inputs could not be retired.",
+                retainedOwner, cleanupFailure, executionFailure);
+        }
+        if (executionFailure is not null) ExceptionDispatchInfo.Capture(executionFailure).Throw();
+        return result!;
     }
 
     /// <summary>Retries failed inspection cleanup before a caller releases the exact input's retained source.</summary>

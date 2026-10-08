@@ -7,7 +7,6 @@ using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Models.Catalog;
 using Slfx77.Multitool.Core.Models.Sources;
-using Slfx77.Multitool.Core.Playback;
 
 namespace AweMultitool.Core.Formats.Mesh.Sources;
 
@@ -53,51 +52,8 @@ public sealed class OmtModelSourceReader : IModelSourceReader, IModelSourceForma
         if (item.Reference != context.Item.Reference || !ReferenceEquals(item.Source, context.Item.Source))
             throw new ArgumentException("The OMT reader must borrow the context's exact source occurrence.", nameof(item));
         cancellationToken.ThrowIfCancellationRequested();
-        if (context.Input.CanSeek) return ReadCore(context, context.Input, cancellationToken);
-        if (item.Length is not { } length)
-            throw new NotSupportedException("Nonseekable OMT input requires a known source length for bounded file preparation.");
-        if (length > int.MaxValue)
-            throw new InvalidDataException("OMT offsets exceed the supported signed 32-bit range.");
-        if (length < 8)
-            throw new InvalidDataException($"OMT file is {length} bytes, too short to hold a header.");
-        return ReadStaged(context, length, cancellationToken);
-    }
-
-    /// <summary>Adapts one sequential borrowed payload to the existing random-access parser without acquiring its source.</summary>
-    /// <param name="context">Original source identities, options, cache and borrowed input.</param>
-    /// <param name="length">Known decoded extent admitted by the strict OMT size limits.</param>
-    /// <param name="cancellationToken">Cancels staging and parsing; cleanup always completes independently.</param>
-    /// <returns>The same owned source document produced for an equivalent seekable payload.</returns>
-    /// <exception cref="AggregateException">Reading and one or more owned-resource retirements fail.</exception>
-    private ModelReadResult ReadStaged(ModelReadContext context, long length, CancellationToken cancellationToken)
-    {
-        PreparedMediaFile? prepared = null;
-        FileStream? staged = null;
-        ModelReadResult? result = null;
-        Exception? failure = null;
-        try
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            prepared = PreparedMediaFile.CreateAsync(context.Input, ".omt", length,
-                cancellationToken: cancellationToken).GetAwaiter().GetResult();
-            cancellationToken.ThrowIfCancellationRequested();
-            staged = new FileStream(prepared.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read,
-                65536, FileOptions.RandomAccess);
-            result = ReadCore(context, staged, cancellationToken);
-        }
-        catch (Exception readFailure) { failure = readFailure; }
-        try { staged?.Dispose(); }
-        catch (Exception streamFailure)
-        {
-            failure = failure is null ? streamFailure : new AggregateException(failure, streamFailure);
-        }
-        try { prepared?.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
-        catch (Exception fileFailure)
-        {
-            failure = failure is null ? fileFailure : new AggregateException(failure, fileFailure);
-        }
-        if (failure is not null) ExceptionDispatchInfo.Capture(failure).Throw();
-        return result!;
+        return OmtSourceAccess.Read(context.Input, item.Length,
+            source => ReadCore(context, source, cancellationToken), cancellationToken);
     }
 
     /// <summary>Reads original OMT semantics through a seekable cursor while retaining the original borrowed source context.</summary>

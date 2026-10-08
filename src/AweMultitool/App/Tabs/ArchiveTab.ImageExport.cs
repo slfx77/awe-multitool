@@ -95,6 +95,7 @@ public sealed partial class ArchiveTab
     /// <remarks>Source changes do not retarget admitted pixels. Channel, zoom and subsequent frame selections have no effect on this request.</remarks>
     private async Task ExportDisplayedImageAsync(DisplayedArchiveImage displayed)
     {
+        await RetryFailedArchiveModelInputOwnerAsync();
         Exception? failure = null;
         try { await ExportDisplayedImageCoreAsync(displayed, error => failure = error); }
         catch (Exception error) { failure = failure is null ? error : new AggregateException(failure, error); }
@@ -117,6 +118,7 @@ public sealed partial class ArchiveTab
             var name = TextureExportOperation.SubresourceName(displayed.Entry.ExportPath, displayed.Frame, displayed.Mip);
             // Do not let an earlier original-entry admission retain authority over the shared status controls.
             _exportJobs?.ClearPresentation();
+            ClearModelExportPresentation();
             RefreshExportControls();
             var output = await _exportDestination.CaptureAsync(() => context.Window.PickFolderAsync(),
                 () => !_disposed && !context.IsClosing);

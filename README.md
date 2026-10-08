@@ -140,7 +140,7 @@ AweMultitool granny  model.grn --animate --textures png -o glb
 AweMultitool granny  model.gr2 --animation idle.gr2 --textures png -o glb
 ```
 
-`mesh convert` uses the same Shared GLB/Blender operation as the Models pane.
+`mesh convert` uses the same Shared GLB/Blender operation as the Models and Files panes.
 It accepts a named model or a folder scanned recursively. Folder batches preserve
 relative directories and expand each original OMT shape by its directory ordinal,
 so duplicate shape names and IDs remain distinct. Declare source units explicitly:
@@ -148,6 +148,7 @@ so duplicate shape names and IDs remain distinct. Declare source units explicitl
 ```text
 AweMultitool mesh convert extracted converted --source-meters-per-unit 0.01 --report conversion.json
 AweMultitool mesh convert game/models converted --source-root game --source-meters-per-unit 1 --format blend
+AweMultitool mesh convert data1.hdr converted --archive --source-meters-per-unit 0.01
 ```
 
 The optional `--source-root` controls companion resolution; output paths stay
@@ -155,8 +156,17 @@ relative to the selected input folder. Existing outputs are skipped unless
 `--overwrite` is supplied. Successful outputs survive individual model failures,
 which remain in the shared text/JSON report and exit code. `--omt-shape-ordinal`
 is for a named container; folder conversion selects all original shapes. Explicit
-Granny options apply to Granny entries in a mixed folder. File-based commands and
-their existing output naming are unchanged; archive expansion is separate work.
+Granny options apply to Granny entries in mixed batches. File-based commands and
+their existing output naming are unchanged.
+
+Use `--archive` explicitly for an OMT container, InstallShield cabinet or supported
+disc image. Archive conversion preserves outer record occurrences and expands all
+original OMT shapes; safe output names distinguish duplicate archive paths. The
+archive supplies companions, so `--source-root` and `--omt-shape-ordinal` cannot
+be combined with this mode. In Files, **Convert checked models...** uses checked
+entries independently of the focused preview, with format, scale, source units
+and overwrite options beside the command. Compressed entries are staged one at a
+time when a reader requires seeking.
 
 `mesh package` prepares a Blender import ZIP from an original ASE, selected OMT
 shape, or Granny model without locating or launching Blender. Declare physical

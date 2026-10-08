@@ -16,6 +16,8 @@ internal sealed class ArchiveModelAssetSource : IAssetSource
     private readonly Dictionary<AssetReference, ArchiveCatalogEntry> _originals = [];
     private readonly Dictionary<AssetReference, AssetEntry> _projected = [];
     private readonly List<AssetEntry> _entries = [];
+    private readonly Dictionary<AssetReference, AssetEntry> _unsupported = [];
+    private readonly HashSet<AssetReference> _unsupportedReferences = [];
     private bool _disposed;
 
     /// <summary>Indexes bounded safe authored paths without extracting or reading any payload.</summary>
@@ -74,6 +76,28 @@ internal sealed class ArchiveModelAssetSource : IAssetSource
         return new ModelSourceItem(this, entry);
     }
 
+    /// <summary>Maps a conversion primary or retains an unsafe authored path as an explicit per-item failure.</summary>
+    /// <param name="reference">The exact original catalog identity, never a display or export filename.</param>
+    /// <returns>A primary-only opaque mapping for unsafe paths; it is never enumerated as a companion.</returns>
+    /// <remarks>The original reference and authored path remain provenance. The opaque path does not claim that
+    /// the invalid authored filename was resolved, and opening it always reports the unsupported path.</remarks>
+    internal ModelSourceItem GetConversionItem(AssetReference reference)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var original = _catalog.GetEntry(reference);
+        if (_projected.TryGetValue(reference, out var entry)) return new ModelSourceItem(this, entry);
+        if (!_unsupported.TryGetValue(reference, out entry))
+        {
+            var rejected = new AssetReference(Id, original.Reference.Path,
+                "unsafe-record:" + original.Index.ToString(CultureInfo.InvariantCulture));
+            entry = new AssetEntry(rejected, original.Length,
+                Provenance: original.Reference + " | unsupported authored path: " + original.OriginalPath);
+            _unsupported.Add(reference, entry);
+            _unsupportedReferences.Add(rejected);
+        }
+        return new ModelSourceItem(this, entry);
+    }
+
     /// <summary>Enumerates original-order metadata with exact occurrence tokens and no payload access.</summary>
     /// <param name="prefix">Optional source-relative directory, compared with the retained source's path rules.</param>
     /// <param name="cancellationToken">Cancels enumeration, including an empty source.</param>
@@ -103,6 +127,8 @@ internal sealed class ArchiveModelAssetSource : IAssetSource
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         cancellationToken.ThrowIfCancellationRequested();
+        if (_unsupportedReferences.Contains(reference))
+            throw new NotSupportedException("The selected model's authored path cannot be resolved within its source.");
         if (!_originals.TryGetValue(reference, out var original))
             throw new ArgumentException("The reference is not an exact model companion occurrence.", nameof(reference));
         if (!original.CanRead) throw new NotSupportedException("The selected model companion exceeds archive read limits.");

@@ -140,25 +140,48 @@ public sealed class OmtAssetSource : IArchiveAssetSource
         {
             var entry = GetEntry(reference);
             if (!entry.CanRead) throw new NotSupportedException("The OMT entry exceeds the 256 MiB read limit or has an invalid range.");
-            _stamp.Verify();
-            var owner = new FileStream(SourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
-                64 * 1024, FileOptions.Asynchronous | FileOptions.RandomAccess);
-            OmtEntryStream? stream = null;
-            try
-            {
-                stream = new OmtEntryStream(owner, _stamp, entry.Offset, entry.Length, cancellationToken);
-                cancellationToken.ThrowIfCancellationRequested();
-                _stamp.Verify();
-                return stream;
-            }
-            catch
-            {
-                if (stream is not null) await stream.DisposeAsync().ConfigureAwait(false);
-                else await owner.DisposeAsync().ConfigureAwait(false);
-                throw;
-            }
+            return await OpenRangeAsync(entry.Offset, entry.Length, cancellationToken).ConfigureAwait(false);
         }
         finally { _readGate.Release(); }
+    }
+
+    /// <summary>Opens the catalog's complete original container for an exact normalized shape reader.</summary>
+    /// <param name="cancellationToken">The retained operation cancellation, also checked by subsequent range reads.</param>
+    /// <returns>A caller-owned seekable cursor with the same stamp checks and retirement policy as entry reads.</returns>
+    /// <remarks>This internal seam preserves in-container materials and directory ordinals without reopening an
+    /// unchecked pathname. The strict parser's container extent limit applies; no payload is buffered in memory.</remarks>
+    internal async ValueTask<Stream> OpenContainerReadAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await _readGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+            return await OpenRangeAsync(0, _stamp.Length, cancellationToken).ConfigureAwait(false);
+        }
+        finally { _readGate.Release(); }
+    }
+
+    /// <summary>Admits an independent stamped range while the caller holds the source admission gate.</summary>
+    private async ValueTask<Stream> OpenRangeAsync(long offset, long length, CancellationToken cancellationToken)
+    {
+        _stamp.Verify();
+        var owner = new FileStream(SourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            64 * 1024, FileOptions.Asynchronous | FileOptions.RandomAccess);
+        OmtEntryStream? stream = null;
+        try
+        {
+            stream = new OmtEntryStream(owner, _stamp, offset, length, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            _stamp.Verify();
+            return stream;
+        }
+        catch
+        {
+            if (stream is not null) await stream.DisposeAsync().ConfigureAwait(false);
+            else await owner.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
     }
 
     /// <summary>Retires future stream admission exactly once; admitted streams retain their own handles and stamp evidence.</summary>

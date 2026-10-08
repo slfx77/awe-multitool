@@ -215,6 +215,13 @@ public sealed partial class ScriptsTab
         }
     }
 
+    /// <summary>Whether this pane's catalog loads and their retained source cleanup have retired.</summary>
+    internal bool FolderSourceRetired => _folder?.IsRetired != false;
+
+    /// <summary>Drains catalog ownership independently of this pane's one-time native teardown.</summary>
+    /// <returns>A shared drain or a retry of unfinished final-lease cleanup.</returns>
+    internal ValueTask RetireFolderSourceAsync() => _folder?.DisposeAsync() ?? ValueTask.CompletedTask;
+
     /// <summary>Detaches panel layout and attempts every subscription and player cleanup before reporting collected failures.</summary>
     /// <returns>Completion after owned reads and playback retire; accumulated cleanup failures are reported together.</returns>
     /// <exception cref="AggregateException">One or more cleanup operations failed after the remaining owners were visited.</exception>
@@ -250,18 +257,17 @@ public sealed partial class ScriptsTab
         catch (Exception ex) { failures.Add(ex); }
         try { await _dialogueRetired.DisposeAsync(); }
         catch (Exception ex) { failures.Add(ex); }
-        try { _folder?.Dispose(); }
-        catch (Exception ex) { failures.Add(ex); }
+        Task folderRetirement;
+        try { folderRetirement = RetireFolderSourceAsync().AsTask(); }
+        catch (Exception ex) { folderRetirement = Task.FromException(ex); }
         try { if (_dialogueWork is { } work) await work.CancelAsync(); }
         catch (Exception ex) { failures.Add(ex); }
         try { await DialoguePreview.DisposeAsync(); }
         catch (Exception ex) { failures.Add(ex); }
-        try { await Task.WhenAll(_dialoguePending); }
-        catch (OperationCanceledException)
-        {
-            // Pane lifetime cancellation is expected while an owned source scan drains.
-        }
-        catch (Exception ex) { failures.Add(ex); }
+        var drain = Task.WhenAll(_dialoguePending.Append(folderRetirement));
+        await drain.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        if (drain.Exception is { } drainFailures) failures.AddRange(drainFailures.InnerExceptions);
+        // Pane lifetime cancellation is expected while an owned source scan drains.
         if (failures.Count > 0) throw new AggregateException("Dialogue preview teardown failed.", failures);
     }
 }

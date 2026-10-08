@@ -6,7 +6,7 @@ using Slfx77.Multitool.WinUI.Workflows;
 namespace AweMultitool;
 
 /// <summary>Loads a window's current source on demand and cancels scans when that source is replaced.</summary>
-internal sealed class SharedFolderBinding : IDisposable
+internal sealed class SharedFolderBinding : IDisposable, IAsyncDisposable
 {
     private readonly WindowWorkflowContext _context;
     private readonly ExploreWorkspace _workspace;
@@ -17,8 +17,15 @@ internal sealed class SharedFolderBinding : IDisposable
     private readonly bool _loadOwnsFailureStatus;
     private readonly long _visibilityToken;
     private readonly BrowserSourceLoad _sourceLoad = new();
+    private readonly CancellationTokenSource _loadLifetime = new();
+    private readonly object _disposeGate = new();
+    private readonly Action? _cancelLoad;
     private Task? _observedLoad;
-    private bool _disposed;
+    private Task? _disposal;
+    private volatile bool _disposed;
+    private bool _detached;
+    private bool _cancellationDrained;
+    private bool _lifetimeDisposed;
 
     /// <summary>Binds an existing persistent pane to its owning window's source.</summary>
     /// <param name="context">The source policy and services explicitly supplied by this pane's owning window.</param>
@@ -28,9 +35,11 @@ internal sealed class SharedFolderBinding : IDisposable
     /// <param name="load">Publishes the catalog under the source token and captured status authority.</param>
     /// <param name="loadOwnsFailureStatus">The load presents faults under narrower request authority before rethrowing;
     /// this binding still observes its original task and reports diagnostics, without a second source-only display.</param>
+    /// <param name="cancelLoad">Cancels the pane's existing scan owner before complete catalog loads are drained.</param>
     /// <exception cref="ArgumentNullException">The owning context is null.</exception>
     public SharedFolderBinding(WindowWorkflowContext context, FrameworkElement owner, string tabName, Action<string> showPath,
-        Func<string, IWindowWorkflowServices, CancellationToken, Task> load, bool loadOwnsFailureStatus = false)
+        Func<string, IWindowWorkflowServices, CancellationToken, Task> load, bool loadOwnsFailureStatus = false,
+        Action? cancelLoad = null)
     {
         ArgumentNullException.ThrowIfNull(context);
         _context = context;
@@ -40,6 +49,7 @@ internal sealed class SharedFolderBinding : IDisposable
         _showPath = showPath;
         _load = load;
         _loadOwnsFailureStatus = loadOwnsFailureStatus;
+        _cancelLoad = cancelLoad;
         _workspace.Changed += OnSourceChanged;
         _visibilityToken = owner.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_, _) => Sync());
     }
@@ -47,7 +57,7 @@ internal sealed class SharedFolderBinding : IDisposable
     /// <summary>Loads a visible pane through its shared attempt and attaches at most one ordinary error observer.</summary>
     public void Sync()
     {
-        if (_disposed || _owner.Visibility != Visibility.Visible || _workspace.Folder is null) return;
+        if (_disposed || _context.IsClosing || _owner.Visibility != Visibility.Visible || _workspace.Folder is null) return;
         var snapshot = _workspace.Session.Current;
         if (snapshot is null) return;
         Task task;
@@ -66,7 +76,7 @@ internal sealed class SharedFolderBinding : IDisposable
     /// <exception cref="InvalidOperationException">The source is not the window's current folder.</exception>
     internal Task EnsureLoadedAsync(BrowserSnapshot snapshot)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(_disposed || _context.IsClosing, this);
         ArgumentNullException.ThrowIfNull(snapshot);
         snapshot.CancellationToken.ThrowIfCancellationRequested();
         if (!_workspace.Session.IsCurrent(snapshot) || _workspace.Folder is not { } folder)
@@ -84,12 +94,18 @@ internal sealed class SharedFolderBinding : IDisposable
 
     /// <summary>Retains the window's current source for one read or prepared preview.</summary>
     /// <returns>A caller-owned lease, or null after disposal or before a source is opened.</returns>
-    internal BrowserLease? AcquireCurrent() => _disposed ? null : _workspace.Session.AcquireCurrent();
+    internal BrowserLease? AcquireCurrent() => _disposed || _context.IsClosing ? null : _workspace.Session.AcquireCurrent();
 
     /// <summary>Checks whether a prepared selection still belongs to the window's current source.</summary>
     /// <param name="snapshot">The snapshot captured before reading or preparing the selection.</param>
     /// <returns>True only while this binding and that source generation remain current.</returns>
     internal bool IsCurrent(BrowserSnapshot snapshot) => !_disposed && _workspace.Session.IsCurrent(snapshot);
+
+    /// <summary>Whether catalog admission is closed and every admitted load and retained cleanup has finished.</summary>
+    internal bool IsRetired => _sourceLoad.IsRetired && _lifetimeDisposed;
+
+    /// <summary>Cancels catalog scans at binding shutdown without replacing the snapshot token used for source identity.</summary>
+    internal CancellationToken LoadCancellation => _loadLifetime.Token;
 
     /// <summary>Routes legacy pane picker actions to the window's shared source.</summary>
     /// <returns>Completion after a selected folder is published; dismissal leaves the source unchanged.</returns>
@@ -98,7 +114,7 @@ internal sealed class SharedFolderBinding : IDisposable
         if (_disposed || _context.IsClosing) return;
         var folder = await _context.Window.PickFolderAsync();
         if (folder is not null && !_disposed && !_context.IsClosing)
-            await _workspace.OpenFolderAsync(folder, refresh: true);
+            await _workspace.OpenFolderAsync(folder, refresh: true, cancellationToken: _loadLifetime.Token);
     }
 
     /// <summary>Requests the newly published source without starting a duplicate generation scan.</summary>
@@ -147,11 +163,59 @@ internal sealed class SharedFolderBinding : IDisposable
     }
 
     /// <summary>Unsubscribes source and visibility callbacks.</summary>
-    public void Dispose()
+    public void Dispose() => DetachCallbacks();
+
+    /// <summary>Closes admission and removes callbacks once without starting asynchronous retirement.</summary>
+    private void DetachCallbacks()
     {
-        if (_disposed) return;
         _disposed = true;
+        if (_detached) return;
+        _detached = true;
         _workspace.Changed -= OnSourceChanged;
         _owner.UnregisterPropertyChangedCallback(UIElement.VisibilityProperty, _visibilityToken);
+    }
+
+    /// <summary>Closes callbacks, drains every complete catalog load and retries retained final-lease cleanup.</summary>
+    /// <returns>The cleanup attempt; later calls retry unfinished cleanup without loading a catalog again.</returns>
+    public ValueTask DisposeAsync()
+    {
+        TaskCompletionSource completion;
+        lock (_disposeGate)
+        {
+            _disposed = true;
+            if (_disposal is not null && !_disposal.IsFaulted && !_disposal.IsCanceled)
+                return new ValueTask(_disposal);
+            completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _disposal = completion.Task;
+        }
+        _ = CompleteDisposalAsync(completion);
+        return new ValueTask(completion.Task);
+    }
+
+    /// <summary>Attempts cancellation once and drains every load even if a cancellation callback fails.</summary>
+    /// <param name="completion">The shared attempt published before callbacks can reenter.</param>
+    /// <returns>Completion after the current cleanup result has reached the published attempt.</returns>
+    private async Task CompleteDisposalAsync(TaskCompletionSource completion)
+    {
+        List<Exception> failures = [];
+        try { DetachCallbacks(); }
+        catch (Exception exception) { failures.Add(exception); }
+        if (!_cancellationDrained)
+        {
+            try { _cancelLoad?.Invoke(); }
+            catch (Exception exception) { failures.Add(exception); }
+            try { await _loadLifetime.CancelAsync(); }
+            catch (Exception exception) { failures.Add(exception); }
+            _cancellationDrained = true;
+        }
+        try { await _sourceLoad.DisposeAsync(); }
+        catch (Exception exception) { failures.Add(exception); }
+        if (_sourceLoad.IsRetired && !_lifetimeDisposed)
+        {
+            _loadLifetime.Dispose();
+            _lifetimeDisposed = true;
+        }
+        if (failures.Count > 0) completion.TrySetException(new AggregateException("Catalog binding cleanup failed.", failures));
+        else completion.TrySetResult();
     }
 }

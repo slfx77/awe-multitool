@@ -260,7 +260,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         {
             FolderText.Text = path;
             FolderText.Visibility = Visibility.Collapsed;
-        }, LoadModelsAsync, loadOwnsFailureStatus: true);
+        }, LoadModelsAsync, loadOwnsFailureStatus: true, cancelLoad: _scanJob.Cancel);
     }
 
     /// <summary>Injects window-owned services into the admitted native Models presenter with optional parity observations.</summary>
@@ -381,6 +381,13 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         finally { _selectingModelSource = selecting; }
     }
 
+    /// <summary>Whether this pane's catalog loads and their retained source cleanup have retired.</summary>
+    internal bool FolderSourceRetired => _folder?.IsRetired != false;
+
+    /// <summary>Drains catalog ownership independently of this pane's one-time native teardown.</summary>
+    /// <returns>A shared drain or a retry of unfinished final-lease cleanup.</returns>
+    internal ValueTask RetireFolderSourceAsync() => _folder?.DisposeAsync() ?? ValueTask.CompletedTask;
+
     /// <summary>Publishes shutdown before callbacks can reenter and drains conversion while the window remains mounted.</summary>
     /// <returns>The shared shutdown task; after failure, an explicit later call retries only retained model inputs
     /// while preserving the original shutdown diagnostic.</returns>
@@ -455,7 +462,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         DetailsPane.Dispose();
         SourceCheckResultView.Failed -= SourceCheckPresentationFailed;
         SourceCheckResultView.Dispose();
-        _folder?.Dispose();
+        Task folderRetirement;
+        try { folderRetirement = RetireFolderSourceAsync().AsTask(); }
+        catch (Exception exception) { folderRetirement = Task.FromException(exception); }
         var scanRetirement = _scanJob.DisposeAsync().AsTask();
         ResetPresentedCamera();
         Task cacheRetirement;
@@ -467,6 +476,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         try { await exportRetirement; }
         catch (Exception exception) { failures.Add(exception); }
         try { await scanRetirement; }
+        catch (Exception exception) { failures.Add(exception); }
+        try { await folderRetirement; }
         catch (Exception exception) { failures.Add(exception); }
         try { await thumbnailRetirement; }
         catch (Exception exception) { failures.Add(exception); }

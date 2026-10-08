@@ -175,7 +175,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
             PanelSelector.SelectedItem = DetailsPanelItem;
 
             _folder = new SharedFolderBinding(
-                Workflow, this, nameof(ScriptsTab), path => FolderText.Text = path, LoadAsync);
+                Workflow, this, nameof(ScriptsTab), path => FolderText.Text = path, LoadAsync, cancelLoad: _scriptsLifetime.Cancel);
             _folder.Sync();
         }
         catch (Exception ex)

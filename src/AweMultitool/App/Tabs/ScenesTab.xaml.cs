@@ -132,6 +132,13 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         RefreshExportAvailability();
     }
 
+    /// <summary>Whether this pane's catalog loads and their retained source cleanup have retired.</summary>
+    internal bool FolderSourceRetired => _folder?.IsRetired != false;
+
+    /// <summary>Drains catalog ownership independently of this pane's one-time native teardown.</summary>
+    /// <returns>A shared drain or a retry of unfinished final-lease cleanup.</returns>
+    internal ValueTask RetireFolderSourceAsync() => _folder?.DisposeAsync() ?? ValueTask.CompletedTask;
+
     /// <summary>Publishes one shutdown task before canceling and draining exports, scans and renders.</summary>
     /// <returns>The same retirement task for repeated or reentrant shutdown calls.</returns>
     public ValueTask DisposeAsync()
@@ -195,12 +202,14 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
         TryDetach(_catalogRetired.Dispose, failures);
         _selected = null;
         TryDetach(() => UnregisterPropertyChangedCallback(VisibilityProperty, _mapVisibilityToken), failures);
-        TryDetach(() => _folder?.Dispose(), failures);
+        Task folderRetirement;
+        try { folderRetirement = RetireFolderSourceAsync().AsTask(); }
+        catch (Exception exception) { folderRetirement = Task.FromException(exception); }
         TryDetach(_scanJob.Dispose, failures);
         TryDetach(_renderJob.Dispose, failures);
         try
         {
-            var drain = Task.WhenAll(_pending.Append(exportRetirement).Append(toolbarRetirement)
+            var drain = Task.WhenAll(_pending.Append(exportRetirement).Append(toolbarRetirement).Append(folderRetirement)
                     .Append(_scanJob.DisposeAsync().AsTask()).Append(_renderJob.DisposeAsync().AsTask()));
             await drain.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
             if (drain.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
@@ -257,7 +266,7 @@ public sealed partial class ScenesTab : UserControl, IAsyncDisposable
             Preview.SetPlaceholderKey("Viewer.IdleScene");
 
             _folder = new SharedFolderBinding(
-                Workflow, this, nameof(ScenesTab), path => FolderText.Text = path, LoadAsync);
+                Workflow, this, nameof(ScenesTab), path => FolderText.Text = path, LoadAsync, cancelLoad: _scanJob.Cancel);
             _folder.Sync();
         }
         catch (Exception ex)

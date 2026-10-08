@@ -180,6 +180,13 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     /// <remarks>Call <see cref="DisposeAsync"/> before releasing the window's settings and localization owners. Shared workspace disposal does not dispose its retained preview content.</remarks>
     public void Dispose() => _ = DisposeAsync().AsTask();
 
+    /// <summary>Whether this pane's catalog loads and their retained source cleanup have retired.</summary>
+    internal bool FolderSourceRetired => _folder?.IsRetired != false;
+
+    /// <summary>Drains catalog ownership independently of this pane's one-time native teardown.</summary>
+    /// <returns>A shared drain or a retry of unfinished final-lease cleanup.</returns>
+    internal ValueTask RetireFolderSourceAsync() => _folder?.DisposeAsync() ?? ValueTask.CompletedTask;
+
     /// <summary>Publishes one retirement task before stopping admission, canceling work or invoking native callbacks.</summary>
     /// <returns>The same complete shutdown task for repeated or reentrant calls, including original cleanup failures.</returns>
     public ValueTask DisposeAsync()
@@ -236,12 +243,12 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         TryRelease(() => TextureGallery.ThumbnailRequested -= OnThumbnailRequested, failures);
         if (_displayLanguage is { } language)
             TryRelease(() => language.Changed -= OnDisplayLanguageChanged, failures);
-        TryRelease(() => _folder?.Dispose(), failures);
+        var folderRetirement = StartRetirement(RetireFolderSourceAsync);
         TryRelease(RetireSource, failures);
         TryRelease(_filter.Dispose, failures);
         TryRelease(TextureGallery.Dispose, failures);
         TryRelease(DetailsPane.Dispose, failures);
-        var retirement = Task.WhenAll(viewModeDisposal, exportDisposal, containerDisposal, previewDisposal,
+        var retirement = Task.WhenAll(viewModeDisposal, exportDisposal, containerDisposal, previewDisposal, folderRetirement,
             _sourceRetirement, Preview.ChannelUpdate);
         await retirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         if (retirement.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
@@ -400,7 +407,18 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         Preview.SetPlaceholderKey("Viewer.IdleImage");
         status.SetStatusResource("Status.TexturesTabxaml.1");
 
-        var catalogue = await Task.Run(() => CanvasCatalog.Scan(root, cancellationToken), cancellationToken);
+        using var scanCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken,
+            _folder?.LoadCancellation ?? CancellationToken.None);
+        IReadOnlyList<CanvasSource> catalogue;
+        try
+        {
+            catalogue = await Task.Run(() => CanvasCatalog.Scan(root, scanCancellation.Token), scanCancellation.Token);
+        }
+        catch (OperationCanceledException exception) when (exception.CancellationToken == scanCancellation.Token &&
+            cancellationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(exception.Message, exception, cancellationToken);
+        }
         cancellationToken.ThrowIfCancellationRequested();
         if (_disposed || cancellationToken != _sourceCancellation) return;
         _catalogue = catalogue;

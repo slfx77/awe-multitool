@@ -172,6 +172,13 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         return false;
     }
 
+    /// <summary>Whether this pane's catalog loads and their retained source cleanup have retired.</summary>
+    internal bool FolderSourceRetired => _folder?.IsRetired != false;
+
+    /// <summary>Drains catalog ownership independently of this pane's one-time native teardown.</summary>
+    /// <returns>A shared drain or a retry of unfinished final-lease cleanup.</returns>
+    internal ValueTask RetireFolderSourceAsync() => _folder?.DisposeAsync() ?? ValueTask.CompletedTask;
+
     /// <summary>Publishes one shutdown task before retiring exports, previews and native controls.</summary>
     /// <returns>The shared teardown task, including all accepted export input retirement.</returns>
     public ValueTask DisposeAsync()
@@ -250,7 +257,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             SearchToolbar.SearchChanged -= Filter_TextChanged;
             if (_displayLanguage is { } language) language.Changed -= OnDisplayLanguageChanged;
             Detach(Workspace.Dispose);
-            Detach(() => _folder?.Dispose());
+            Retire(RetireFolderSourceAsync);
             Retire(_scanJob.DisposeAsync);
         }
         catch (Exception failure) { failures.Add(failure); }
@@ -339,7 +346,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
                 new BrowserViewSettings(new WorkflowSettingsStore(workflowPath), "Audio"));
             if (_disposed) return;
             _folder = new SharedFolderBinding(
-                Workflow, this, nameof(AudioTab), path => FolderText.Text = path, LoadAsync);
+                Workflow, this, nameof(AudioTab), path => FolderText.Text = path, LoadAsync, cancelLoad: _scanJob.Cancel);
             _folder.Sync();
         }
         catch (Exception ex)

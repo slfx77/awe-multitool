@@ -292,6 +292,13 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         return Task.WhenAll(ModelViewer.ClearAsync(), _nativePresenter?.ClearAsync() ?? Task.CompletedTask);
     }
 
+    /// <summary>Whether this pane's catalog loads and their retained source cleanup have retired.</summary>
+    internal bool FolderSourceRetired => _folder?.IsRetired != false;
+
+    /// <summary>Drains catalog ownership independently of this pane's one-time native teardown.</summary>
+    /// <returns>A shared drain or a retry of unfinished final-lease cleanup.</returns>
+    internal ValueTask RetireFolderSourceAsync() => _folder?.DisposeAsync() ?? ValueTask.CompletedTask;
+
     /// <summary>Publishes asynchronous retirement once so shutdown drains preparation before releasing native owners.</summary>
     /// <returns>The same complete retirement for repeated calls.</returns>
     public ValueTask DisposeAsync()
@@ -356,7 +363,8 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         CollectCleanupFailure(SourceDetails.Dispose, failures);
         CollectCleanupFailure(ExportResult.Dispose, failures);
         CollectCleanupFailure(Workspace.Dispose, failures);
-        CollectCleanupFailure(() => _folder?.Dispose(), failures);
+        try { await RetireFolderSourceAsync(); }
+        catch (Exception failure) { failures.Add(failure); }
         if (_nativePresenter is not null)
         {
             CollectCleanupFailure(() => _nativePresenter.PresentationFailed -= OnNativePresentationFailed, failures);
@@ -476,7 +484,18 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         cancellationToken.ThrowIfCancellationRequested();
         status.SetStatusResource("Status.LevelsTabxaml.2");
 
-        var found = await Task.Run(() => LevelBrowserCatalog.Scan(openedRoot, cancellationToken), cancellationToken);
+        using var scanCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken,
+            _folder?.LoadCancellation ?? CancellationToken.None);
+        IReadOnlyList<LevelEntry> found;
+        try
+        {
+            found = await Task.Run(() => LevelBrowserCatalog.Scan(openedRoot, scanCancellation.Token), scanCancellation.Token);
+        }
+        catch (OperationCanceledException exception) when (exception.CancellationToken == scanCancellation.Token &&
+            cancellationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(exception.Message, exception, cancellationToken);
+        }
         cancellationToken.ThrowIfCancellationRequested();
         if (_disposed || _catalogSourceCancellation != cancellationToken) return;
 

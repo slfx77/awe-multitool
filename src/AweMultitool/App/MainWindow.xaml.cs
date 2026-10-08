@@ -117,7 +117,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         _lifetime = new Slfx77.Multitool.WinUI.Shell.WindowLifetime(this, ApplicationFrame,
             DisposeCoreAsync, static exception => System.Diagnostics.Trace.TraceError("Window cleanup failed: {0}", exception),
             () => ModelsTabContent.NativeResourcesRetired && LevelsTabContent.NativeResourcesRetired &&
-                ArchiveTabContent.NativeResourcesRetired && RecoveryTabContent.NativeResourcesRetired && _nativeGraphics is null);
+                ArchiveTabContent.NativeResourcesRetired && RecoveryTabContent.NativeResourcesRetired &&
+                _nativeGraphics is null && SourceOwnersRetired, RetrySourceCleanupAsync);
         WindowRoot.Loaded += OnLoaded;
     }
 
@@ -674,7 +675,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         }
         AppNavigation.SelectionChanged -= OnNavigationSelectionChanged;
         Workspace.Changed -= OnSourceChanged;
-        await Task.WhenAll(_levelPresentationTasks.ToArray());
+        try { await Task.WhenAll(_levelPresentationTasks.ToArray()); }
+        catch (Exception exception) { failures.Add(exception); }
         failures.AddRange(_levelPresentationFailures);
         await ReleaseAsync(RecoveryTabContent, failures);
         await ReleaseAsync(GameSetupTabContent, failures);
@@ -704,6 +706,37 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         _parityTrace?.Record("window-owners-released", new { failures = failures.Select(static exception => exception.ToString()).ToArray() });
         await ReleaseAsync(_parityTrace, failures);
         if (failures.Count > 0) throw new AggregateException("Window resource cleanup failed.", failures);
+    }
+
+    /// <summary>Distinguishes remaining source ownership from previously reported operation or teardown failures.</summary>
+    private bool SourceOwnersRetired => Workspace.IsRetired && AudioTabContent.FolderSourceRetired &&
+        Gen4TabContent.FolderSourceRetired && LevelsTabContent.FolderSourceRetired && ModelsTabContent.FolderSourceRetired &&
+        ScenesTabContent.FolderSourceRetired && TexturesTabContent.FolderSourceRetired && ScriptsTabContent.FolderSourceRetired;
+
+    /// <summary>Retries only retained catalog and session cleanup without replaying cached pane or native teardown.</summary>
+    /// <returns>Completion after every source owner is visited, preserving all failures from this retry.</returns>
+    private async Task RetrySourceCleanupAsync()
+    {
+        List<Task> attempts = [];
+        foreach (var retire in new Func<ValueTask>[]
+        {
+            Workspace.DisposeAsync,
+            AudioTabContent.RetireFolderSourceAsync,
+            Gen4TabContent.RetireFolderSourceAsync,
+            LevelsTabContent.RetireFolderSourceAsync,
+            ModelsTabContent.RetireFolderSourceAsync,
+            ScenesTabContent.RetireFolderSourceAsync,
+            TexturesTabContent.RetireFolderSourceAsync,
+            ScriptsTabContent.RetireFolderSourceAsync
+        })
+        {
+            try { attempts.Add(retire().AsTask()); }
+            catch (Exception exception) { attempts.Add(Task.FromException(exception)); }
+        }
+        var drain = Task.WhenAll(attempts);
+        await drain.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        if (drain.Exception is { } failures) throw failures;
+        if (drain.IsCanceled) throw new TaskCanceledException(drain);
     }
 
     /// <summary>Attempts a synchronous owner even when another owner has already failed.</summary>

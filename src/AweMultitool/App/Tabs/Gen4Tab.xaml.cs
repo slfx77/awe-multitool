@@ -100,6 +100,13 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
             "Gui.Gen4Tab.Generation4levels.Text", "Gui.Gen4Tab.DetailsPanelItem.Text", "Gen4");
     }
 
+    /// <summary>Whether this pane's catalog loads and their retained source cleanup have retired.</summary>
+    internal bool FolderSourceRetired => _folder?.IsRetired != false;
+
+    /// <summary>Drains catalog ownership independently of this pane's one-time native teardown.</summary>
+    /// <returns>A shared drain or a retry of unfinished final-lease cleanup.</returns>
+    internal ValueTask RetireFolderSourceAsync() => _folder?.DisposeAsync() ?? ValueTask.CompletedTask;
+
     /// <summary>Cancels and drains exports, scans and renders before this pane's window services retire.</summary>
     /// <returns>The same complete shutdown task on every call, including any cleanup failures.</returns>
     public ValueTask DisposeAsync()
@@ -163,7 +170,9 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         _selected = null;
         _root = null;
         Detach(() => UnregisterPropertyChangedCallback(VisibilityProperty, _mapVisibilityToken));
-        Detach(() => _folder?.Dispose());
+        Task folderRetirement;
+        try { folderRetirement = RetireFolderSourceAsync().AsTask(); }
+        catch (Exception error) { folderRetirement = Task.FromException(error); }
         Detach(_scanJob.Dispose);
         Detach(_renderJob.Dispose);
         Detach(Workspace.Dispose);
@@ -171,7 +180,7 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
         try
         {
             var drain = Task.WhenAll(_pending.Append(exportRetirement).Append(toolbarRetirement)
-                .Append(objectToolbarRetirement)
+                .Append(objectToolbarRetirement).Append(folderRetirement)
                 .Append(_scanJob.DisposeAsync().AsTask()).Append(_renderJob.DisposeAsync().AsTask()));
             await drain.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
             if (drain.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
@@ -222,7 +231,7 @@ public sealed partial class Gen4Tab : UserControl, IAsyncDisposable
             Preview.SetPlaceholderKey("Viewer.IdleGrid");
 
             _folder = new SharedFolderBinding(
-                Workflow, this, nameof(Gen4Tab), path => FolderText.Text = path, LoadAsync);
+                Workflow, this, nameof(Gen4Tab), path => FolderText.Text = path, LoadAsync, cancelLoad: _scanJob.Cancel);
             _folder.Sync();
         }
         catch (Exception ex)

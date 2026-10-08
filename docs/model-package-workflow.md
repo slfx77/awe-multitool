@@ -70,6 +70,11 @@ always uses Blender options regardless of the conversion format selected above.
 The existing export job owns progress, cancellation and shutdown. The result
 separates publication, an existing output left intact, unsupported content,
 cancellation and failure. Published bytes remain reported even if cleanup fails.
+Failed readers and caches retain their original source owner across repeated
+cleanup failures. The pane retries that retained owner explicitly before another
+export or during shutdown; successful releases are not repeated. JSON export uses
+the same ownership path, while preserving its refusal to publish after an original
+dump or cleanup failure.
 Action labels and status captions use the application catalog; the detailed
 report uses the existing invariant CLI fields.
 

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: 0BSD
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Models.Export;
+using Slfx77.Multitool.Core.Models.Inspection.Dump;
+using Slfx77.Multitool.Media.Blender.Operations;
 
 namespace AweMultitool.Core.Operations;
 
@@ -32,8 +34,24 @@ internal sealed class ModelExportInputOwner : IAsyncDisposable
         CaptureReturnedResources(resources);
     }
 
-    /// <summary>Captures one bounded conversion's remaining dependencies without retrying any completed release.</summary>
-    /// <param name="resources">Reader and cache owners returned by the finished conversion, in release order.</param>
+    /// <summary>Retains failed package readers before publication observers run or original sources retire.</summary>
+    /// <param name="result">The package result, including independently reported publication and cleanup outcomes.</param>
+    internal void Capture(ModelPackageResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        CaptureReturnedResources(result.UnretiredInput, result.UnretiredCache);
+    }
+
+    /// <summary>Retains failed JSON readers before status checks abort staged publication.</summary>
+    /// <param name="result">The original dump result; capturing its handles does not change its failure or publication eligibility.</param>
+    internal void Capture(ModelDumpResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        CaptureReturnedResources(result.UnretiredInput, result.UnretiredCache);
+    }
+
+    /// <summary>Captures one bounded export's remaining dependencies without retrying any completed release.</summary>
+    /// <param name="resources">Reader and cache owners returned by the finished export, in release order.</param>
     /// <exception cref="InvalidOperationException">A result was already captured.</exception>
     /// <exception cref="ObjectDisposedException">Retirement has already started.</exception>
     internal void CaptureReturnedResources(IEnumerable<IAsyncDisposable> resources)
@@ -46,6 +64,17 @@ internal sealed class ModelExportInputOwner : IAsyncDisposable
             _retirement = new MediaInputOwner([.. resources, _sources]);
             _captured = true;
         }
+    }
+
+    /// <summary>Places only unfinished reader and cache handles ahead of the original source prerequisites.</summary>
+    /// <param name="input">The failed input owner, or null after successful retirement.</param>
+    /// <param name="cache">The failed cache owner, or null after successful retirement.</param>
+    private void CaptureReturnedResources(IAsyncDisposable? input, IAsyncDisposable? cache)
+    {
+        var resources = new List<IAsyncDisposable>(2);
+        if (input is not null) resources.Add(input);
+        if (cache is not null) resources.Add(cache);
+        CaptureReturnedResources(resources);
     }
 
     /// <summary>Attempts ordered cleanup once, preserving failed prerequisites for an explicit subsequent call.</summary>

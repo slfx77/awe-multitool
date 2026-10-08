@@ -9,11 +9,14 @@ internal sealed class ModelExportJobRequest
     /// <summary>Captures original source JSON export under the caller's retained source lease.</summary>
     /// <param name="sourceDump">The immutable source choices and independent JSON destination.</param>
     /// <param name="reportFailure">Optional synchronous worker-thread failure observer; null preserves exception propagation.</param>
-    internal ModelExportJobRequest(ModelSourceDumpRequest sourceDump, Action<Exception>? reportFailure = null)
+    /// <param name="inputOwner">Optional owner transferred to the shared presenter; retains returned readers before publication checks.</param>
+    internal ModelExportJobRequest(ModelSourceDumpRequest sourceDump, Action<Exception>? reportFailure = null,
+        ModelExportInputOwner? inputOwner = null)
     {
         ArgumentNullException.ThrowIfNull(sourceDump);
         SourceDump = sourceDump;
         ReportFailure = reportFailure;
+        InputOwner = inputOwner;
     }
 
     /// <summary>Captures a direct source conversion under the caller's retained source lease.</summary>
@@ -33,12 +36,15 @@ internal sealed class ModelExportJobRequest
     /// <summary>Captures an inspection package under the caller's retained source lease without launching Blender.</summary>
     /// <param name="package">The immutable request accepted by the Shared-backed CLI package workflow.</param>
     /// <param name="completed">Worker-thread result observer; it must not update native controls or release input ownership.</param>
-    internal ModelExportJobRequest(ModelPackageRequest package, Action<ModelPackageResult> completed)
+    /// <param name="inputOwner">Optional owner transferred to the shared presenter; receives returned handles before observers.</param>
+    internal ModelExportJobRequest(ModelPackageRequest package, Action<ModelPackageResult> completed,
+        ModelExportInputOwner? inputOwner = null)
     {
         ArgumentNullException.ThrowIfNull(package);
         ArgumentNullException.ThrowIfNull(completed);
         Package = package;
         PackageCompleted = completed;
+        InputOwner = inputOwner;
     }
 
     /// <summary>Captures a model export without starting its preparation or writing.</summary>
@@ -69,7 +75,7 @@ internal sealed class ModelExportJobRequest
     /// <summary>The result observer for direct conversion, retaining failures and skips beyond the presenter's count.</summary>
     internal Action<ModelConvertResult>? ConversionCompleted { get; }
 
-    /// <summary>The transferred conversion owner; its presenter, not this item adapter, retires returned handles and sources.</summary>
+    /// <summary>The transferred source-export owner; its presenter, not this item adapter, retires returned handles and sources.</summary>
     internal ModelExportInputOwner? InputOwner { get; }
 
     /// <summary>The Blender inspection package request, or null for another export kind.</summary>

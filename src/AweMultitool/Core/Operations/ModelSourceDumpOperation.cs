@@ -34,7 +34,17 @@ internal sealed class ModelSourceDumpOperation : IExecutableOperation<ModelSourc
     /// <exception cref="OperationCanceledException">Cancellation was observed before publication.</exception>
     /// <remarks>Existing files in a folder source are protected as potential companions, regardless of suffix.
     /// Choose an external output folder when replacement is required. No whole JSON buffer is allocated.</remarks>
-    public async Task<bool> ExecuteAsync(ModelSourceDumpRequest request, CancellationToken cancellationToken = default)
+    public Task<bool> ExecuteAsync(ModelSourceDumpRequest request, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(request, null, cancellationToken);
+
+    /// <summary>Publishes successful JSON while transferring failed reader cleanup to the existing source-export owner.</summary>
+    /// <param name="request">The captured source and independent destination under the caller's retained source.</param>
+    /// <param name="inputOwner">The owner already retained by the shared job, or null for the original caller-managed cleanup path.</param>
+    /// <param name="cancellationToken">Cancels source preparation, serialization and prepublication work.</param>
+    /// <returns>True only after complete JSON with no original execution or cleanup failure is published.</returns>
+    /// <remarks>A cleanup failure still refuses publication even when subsequent owner retirement succeeds.</remarks>
+    internal async Task<bool> ExecuteAsync(ModelSourceDumpRequest request, ModelExportInputOwner? inputOwner,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
@@ -42,6 +52,7 @@ internal sealed class ModelSourceDumpOperation : IExecutableOperation<ModelSourc
         await StagedStreamExport.WriteGeneratedAsync(request.OutputPath, async (output, token) =>
         {
             var result = await _dump(request.CreateDumpRequest(output, token), token).ConfigureAwait(false);
+            inputOwner?.Capture(result);
             Exception? dumpFailure = null;
             try
             {
@@ -56,11 +67,14 @@ internal sealed class ModelSourceDumpOperation : IExecutableOperation<ModelSourc
             {
                 dumpFailure = failure;
             }
-            try { await ModelWorkflow.RetireReturnedResourcesAsync(result).ConfigureAwait(false); }
-            catch (Exception cleanupFailure)
+            if (inputOwner is null)
             {
-                if (dumpFailure is null) throw;
-                throw new AggregateException("Source JSON export and input retirement both failed.", dumpFailure, cleanupFailure);
+                try { await ModelWorkflow.RetireReturnedResourcesAsync(result).ConfigureAwait(false); }
+                catch (Exception cleanupFailure)
+                {
+                    if (dumpFailure is null) throw;
+                    throw new AggregateException("Source JSON export and input retirement both failed.", dumpFailure, cleanupFailure);
+                }
             }
             if (dumpFailure is not null) ExceptionDispatchInfo.Capture(dumpFailure).Throw();
         }, request.Overwrite, () => ValidateDestination(request), cancellationToken).ConfigureAwait(false);

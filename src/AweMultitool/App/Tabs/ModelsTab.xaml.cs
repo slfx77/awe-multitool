@@ -2019,12 +2019,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             var source = lease?.Snapshot.Source ?? independent!;
             var physicalRoot = lease is null ? Path.GetDirectoryName(selectedPath)! : root!;
             var input = ModelWorkflow.CreateFileInput(source, physicalRoot, selectedPath);
-            if (kind == SourceExportKind.Conversion)
-            {
-                inputOwner = new ModelExportInputOwner((IAsyncDisposable?)lease ?? independent!);
-                lease = null;
-                independent = null;
-            }
+            inputOwner = new ModelExportInputOwner((IAsyncDisposable?)lease ?? independent!);
+            lease = null;
+            independent = null;
             IReadOnlyDictionary<string, string>? readerOptions = null;
             if (selected.Source is ModelSource.Granny1 or ModelSource.Granny2)
             {
@@ -2050,9 +2047,12 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                     _ => DocumentText.Resource("Models.SourcePackage.Preparing"),
                     _ => DocumentText.Resource("Models.SourcePackage.Preparing"),
                     (job, _) => SourcePackageCaption(packaged, job.CancellationRequested));
+                var packageExportRequest = new ModelExportJobRequest(packageRequest, result => packaged = result, inputOwner);
+                var packageOwner = inputOwner;
+                inputOwner = null;
                 try
                 {
-                    await RunModelExportAsync([new ModelExportJobRequest(packageRequest, result => packaged = result)], packageCaptions);
+                    await RunModelExportAsync([packageExportRequest], packageCaptions, packageOwner);
                 }
                 finally
                 {
@@ -2082,7 +2082,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                             return DocumentText.Resource("Models.SourceDump.Completed", outputPath);
                         return DocumentText.Resource(job.CancellationRequested ? "Models.SourceDump.Canceled" : "Models.SourceDump.Failed");
                     });
-                await RunModelExportAsync([new ModelExportJobRequest(dumpRequest)], dumpCaptions);
+                var dumpExportRequest = new ModelExportJobRequest(dumpRequest, inputOwner: inputOwner);
+                var dumpOwner = inputOwner;
+                inputOwner = null;
+                await RunModelExportAsync([dumpExportRequest], dumpCaptions, dumpOwner);
                 if (!_disposed && revision == _exportRequestRevision) SourceConversionReport.Text = string.Empty;
                 return;
             }

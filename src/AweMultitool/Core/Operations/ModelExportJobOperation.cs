@@ -34,7 +34,7 @@ internal sealed class ModelExportJobOperation : IExecutableOperation<ModelExport
         try
         {
             if (request.SourceDump is { } sourceDump)
-                return await _sourceDump.ExecuteAsync(sourceDump, cancellationToken).ConfigureAwait(false);
+                return await _sourceDump.ExecuteAsync(sourceDump, request.InputOwner, cancellationToken).ConfigureAwait(false);
             if (request.Conversion is { } conversion)
             {
                 var converted = await ModelWorkflow.ConvertAsync(conversion, cancellationToken).ConfigureAwait(false);
@@ -50,8 +50,13 @@ internal sealed class ModelExportJobOperation : IExecutableOperation<ModelExport
             if (request.Package is { } package)
             {
                 var packaged = await _package(package, cancellationToken).ConfigureAwait(false);
+                request.InputOwner?.Capture(packaged);
                 try { request.PackageCompleted!(packaged); }
-                finally { await ModelWorkflow.RetireReturnedResourcesAsync(packaged).ConfigureAwait(false); }
+                finally
+                {
+                    if (request.InputOwner is null)
+                        await ModelWorkflow.RetireReturnedResourcesAsync(packaged).ConfigureAwait(false);
+                }
                 return packaged.Outcome == ModelItemOutcome.Converted;
             }
             if (request.Texture is { } texture)

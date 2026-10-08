@@ -7,7 +7,7 @@ namespace AweMultitool.Core.Operations;
 
 /// <summary>Captures one model occurrence and its retained companion catalog for portable preview preparation.</summary>
 /// <remarks>The caller holds the browser lease through completion. Returned geometry and images are owned;
-/// no preparation may reopen a temporary model or resolve companions outside this catalog.</remarks>
+/// sequential OMT preparation is bounded and retired before return, and companions stay inside this catalog.</remarks>
 internal sealed class ArchiveModelPreviewRequest
 {
     /// <summary>Retains the existing OMT shape call without changing collision-selection defaults.</summary>
@@ -22,8 +22,11 @@ internal sealed class ArchiveModelPreviewRequest
     /// <param name="reference">The exact original occurrence, independent of its authored filename.</param>
     /// <param name="includeCollision">OMT collision visibility; false retains the existing default.</param>
     /// <param name="readerOptions">Explicit reader choices, including Granny animation selection; no clip is inferred.</param>
+    /// <param name="omtDirectoryOrdinal">An embedded OMT shape's original all-entry ordinal; null permits only a sole shape.</param>
+    /// <param name="expectedOmtDirectoryFingerprint">The optional captured directory hash, checked before preparing a selected shape.</param>
     internal ArchiveModelPreviewRequest(AssetBrowserCatalog source, AssetReference reference,
-        bool includeCollision = false, IReadOnlyDictionary<string, string>? readerOptions = null)
+        bool includeCollision = false, IReadOnlyDictionary<string, string>? readerOptions = null,
+        int? omtDirectoryOrdinal = null, string? expectedOmtDirectoryFingerprint = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(reference);
@@ -31,6 +34,12 @@ internal sealed class ArchiveModelPreviewRequest
         Reference = reference;
         IncludeCollision = includeCollision;
         ReaderOptions = ModelOptionBag.Copy(readerOptions);
+        if (omtDirectoryOrdinal is < 0) throw new ArgumentOutOfRangeException(nameof(omtDirectoryOrdinal));
+        if (expectedOmtDirectoryFingerprint is not null &&
+            (expectedOmtDirectoryFingerprint.Length != 64 || expectedOmtDirectoryFingerprint.Any(static value => !Uri.IsHexDigit(value))))
+            throw new ArgumentException("An OMT directory fingerprint must contain exactly 64 hexadecimal characters.", nameof(expectedOmtDirectoryFingerprint));
+        OmtDirectoryOrdinal = omtDirectoryOrdinal;
+        ExpectedOmtDirectoryFingerprint = expectedOmtDirectoryFingerprint;
     }
 
     /// <summary>The borrowed complete catalog used for every primary and companion read.</summary>
@@ -41,4 +50,8 @@ internal sealed class ArchiveModelPreviewRequest
     internal bool IncludeCollision { get; }
     /// <summary>Immutable bounded reader options captured before worker execution.</summary>
     internal IReadOnlyDictionary<string, string> ReaderOptions { get; }
+    /// <summary>The exact all-entry position inside the selected OMT container, independent of names and signed IDs.</summary>
+    internal int? OmtDirectoryOrdinal { get; }
+    /// <summary>The captured byte-exact directory identity required before preparing the selected occurrence.</summary>
+    internal string? ExpectedOmtDirectoryFingerprint { get; }
 }

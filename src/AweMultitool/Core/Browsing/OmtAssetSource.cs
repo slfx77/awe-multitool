@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Omt;
@@ -200,27 +201,41 @@ public sealed class OmtAssetSource : IArchiveAssetSource
     };
 
     /// <summary>Hashes exact length/header/directory bytes through a fixed 64 KiB buffer, skipping all unrelated asset payloads.</summary>
-    private static string Fingerprint(FileStream source, OmtDirectory directory, CancellationToken cancellationToken)
+    /// <remarks>The borrowed cursor's incoming position is restored even after failure; restoration failures retain
+    /// the original failure. Payload bytes outside the directory are deliberately excluded from this identity.</remarks>
+    internal static string Fingerprint(Stream source, OmtDirectory directory, CancellationToken cancellationToken)
     {
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        Span<byte> prefix = stackalloc byte[16];
-        BinaryPrimitives.WriteInt64BigEndian(prefix[..8], source.Length);
-        source.Position = 0;
-        source.ReadExactly(prefix[8..]);
-        hash.AppendData(prefix);
-        source.Position = directory.DirectoryOffset;
-        var remaining = directory.DirectoryEnd - directory.DirectoryOffset;
-        var buffer = new byte[64 * 1024];
-        while (remaining > 0)
+        var position = source.Position;
+        string? result = null;
+        Exception? failure = null;
+        try
         {
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             cancellationToken.ThrowIfCancellationRequested();
-            var count = Math.Min(remaining, buffer.Length);
-            source.ReadExactly(buffer.AsSpan(0, count));
-            hash.AppendData(buffer.AsSpan(0, count));
-            remaining -= count;
+            Span<byte> prefix = stackalloc byte[16];
+            BinaryPrimitives.WriteInt64BigEndian(prefix[..8], source.Length);
+            source.Position = 0;
+            source.ReadExactly(prefix[8..]);
+            hash.AppendData(prefix);
+            source.Position = directory.DirectoryOffset;
+            var remaining = directory.DirectoryEnd - directory.DirectoryOffset;
+            var buffer = new byte[64 * 1024];
+            while (remaining > 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var count = Math.Min(remaining, buffer.Length);
+                source.ReadExactly(buffer.AsSpan(0, count));
+                hash.AppendData(buffer.AsSpan(0, count));
+                remaining -= count;
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            result = Convert.ToHexStringLower(hash.GetHashAndReset());
         }
-        cancellationToken.ThrowIfCancellationRequested();
-        return Convert.ToHexStringLower(hash.GetHashAndReset());
+        catch (Exception readFailure) { failure = readFailure; }
+        try { source.Position = position; }
+        catch (Exception restoreFailure) { failure = failure is null ? restoreFailure : new AggregateException(failure, restoreFailure); }
+        if (failure is not null) ExceptionDispatchInfo.Capture(failure).Throw();
+        return result!;
     }
 
     /// <summary>Rejects new source operations after retirement without affecting independently admitted entry streams.</summary>

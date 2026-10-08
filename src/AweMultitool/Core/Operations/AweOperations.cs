@@ -45,8 +45,8 @@ internal static class AweOperations
     private static readonly string[] AudioInputs = ["wav", "omt"];
     private static readonly string[] ArchiveInputs = ["hdr", "cab", "omt", "iso", "bin", "img", "cue"];
     private static readonly string[] ArchivePreviewInputs = ["cabinet-entry", "omt-entry"];
-    private static readonly string[] ArchiveModelPreviewInputs = ["omt-shape-entry", "ase", "grn", "gr2"];
-    private static readonly string[] ArchiveModelThumbnailInputs = ["omt-shape-entry", "ase", "grn", "gr2", "glb"];
+    private static readonly string[] ArchiveModelPreviewInputs = ["omt-shape-entry", "omt", "ase", "grn", "gr2"];
+    private static readonly string[] ArchiveModelThumbnailInputs = ["omt-shape-entry", "omt", "ase", "grn", "gr2", "glb"];
     private static readonly string[] CarvedInputs = ["omt"];
     private static readonly string[] TextureInputs = ["image", "canvas"];
     private static readonly string[] SceneInputs = ["scene"];

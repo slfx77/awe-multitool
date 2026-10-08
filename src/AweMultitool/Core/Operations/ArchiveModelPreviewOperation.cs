@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: 0BSD
+using System.Globalization;
 using System.Text.Json;
 using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Formats.Archives;
@@ -8,6 +9,7 @@ using AweMultitool.Core.Formats.Mesh.Sources;
 using AweMultitool.Core.Formats.Omt;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Models.Sources;
 using Slfx77.Multitool.Core.Operations;
@@ -51,18 +53,27 @@ internal sealed class ArchiveModelPreviewOperation : IExecutableOperation<Archiv
                 throw new ArgumentException("OMT shape previews do not accept external model reader options.", nameof(request));
             return PrepareOmt(request, omt, observeRead, token);
         }
-        if (request.IncludeCollision)
-            throw new ArgumentException("Collision selection applies only to OMT shape previews.", nameof(request));
-        if (!selected.CanRead || selected.Length > ArchiveCatalogEntry.MaximumEntryBytes)
-            throw new NotSupportedException("The model exceeds the 256 MiB Files preview input limit.");
+        ArchiveModelShapeDiscovery.Admit(selected);
         await using var source = new ArchiveModelAssetSource(request.Source, token, observeRead);
         var item = source.GetItem(request.Reference);
         var candidate = await ModelSourceCandidate.CreateAsync(item, token).ConfigureAwait(false);
         var selection = ModelWorkflow.CreateReaders().Probe(candidate, token);
+        if (!selection.Matches.Any(static match => match.FormatId == "awt.omt") &&
+            (request.IncludeCollision || request.OmtDirectoryOrdinal is not null || request.ExpectedOmtDirectoryFingerprint is not null))
+            throw new ArgumentException("OMT shape selection and collision options require an OMT container.", nameof(request));
         if (selection.Reader is not { } reader)
             throw new NotSupportedException(selection.Kind == ModelSourceSelectionKind.Unsupported
                 ? selection.Matches[0].Result.Reason ?? "This model revision is unsupported."
-                : "The selected bytes do not identify one supported ASE or Granny model.");
+                : "The selected bytes do not identify one supported ASE, Granny or OMT model.");
+
+        if (reader is OmtModelSourceReader)
+        {
+            if (request.ReaderOptions.Count != 0)
+                throw new ArgumentException("OMT shape previews do not accept external model reader options.", nameof(request));
+            await using var input = await item.OpenReadAsync(token).ConfigureAwait(false);
+            return OmtSourceAccess.Read(input, selected.Length,
+                stream => PrepareEmbeddedOmt(request, stream, selected.Length, token), token);
+        }
 
         ModelDocument scene;
         if (reader is AseModelSourceReader)
@@ -79,7 +90,7 @@ internal sealed class ArchiveModelPreviewOperation : IExecutableOperation<Archiv
                 purpose: ModelReadPurpose.Preview);
             scene = reader.Read(item, context, token).Document;
         }
-        else throw new NotSupportedException("Open OMT containers as sources to select an exact shape occurrence.");
+        else throw new NotSupportedException("The selected model reader does not provide Files appearance preparation.");
         token.ThrowIfCancellationRequested();
         var diagnostics = scene.Diagnostics.AsEnumerable();
         if (source.ExcludedPathCount > 0)
@@ -102,6 +113,68 @@ internal sealed class ArchiveModelPreviewOperation : IExecutableOperation<Archiv
         return ModelPreviewPreparation.FromScene(identified, frames, token);
     }
 
+    /// <summary>Prepares one exact embedded shape with the same appearance rules as a standalone OMT source.</summary>
+    /// <param name="request">The original outer record, optional raw shape ordinal and captured directory identity.</param>
+    /// <param name="input">The observed original cursor or its bounded sequential preparation, borrowed until all leaves close.</param>
+    /// <param name="length">The complete outer record extent, checked against its catalog.</param>
+    /// <param name="token">Cancellation throughout metadata, appearance preparation and result publication.</param>
+    /// <returns>Owned Shared scene data with both outer record and inner shape identity.</returns>
+    /// <exception cref="IOException">The original directory differs from the captured selection.</exception>
+    /// <exception cref="NotSupportedException">Several shapes exist and no exact ordinal was selected.</exception>
+    /// <exception cref="InvalidDataException">No shape exists or the selected ordinal is not a shape occurrence.</exception>
+    private static ModelPreviewPreparation PrepareEmbeddedOmt(ArchiveModelPreviewRequest request, Stream input,
+        long length, CancellationToken token)
+    {
+        var (directory, fingerprint) = ArchiveModelShapeDiscovery.ReadDirectory(input, length, token);
+        VerifyDirectoryFingerprint(request, fingerprint);
+        var ordinal = SelectEmbeddedShape(directory, request.OmtDirectoryOrdinal, token);
+        var original = request.Reference;
+        var shapeToken = "omt-shape:" + ordinal.ToString(CultureInfo.InvariantCulture) + "/directory-sha256:" + fingerprint;
+        var reference = new AssetReference(original.SourceId, original.Path,
+            original.OccurrenceId is null ? shapeToken : original.OccurrenceId + "/" + shapeToken);
+        var identity = JsonSerializer.Serialize(reference, ArchiveModelIdentityContext.Default.AssetReference);
+        // Appearance preparation is synchronous and serial: independent leaf positions never race the borrowed cursor.
+        using var borrowed = OmSceneSource.Borrow(identity, length, directory.Entries,
+            (entry, readToken) => new BorrowedReadOnlyRangeStream(input, entry.Offset, entry.Size, readToken), token);
+        var scene = OmtModelAppearanceBuilder.BuildShape(borrowed, directory.Entries[ordinal],
+            directory.SourceEntries[ordinal].Name, request.IncludeCollision, identity, token);
+        token.ThrowIfCancellationRequested();
+        return ModelPreviewPreparation.FromScene(scene, 0, token);
+    }
+
+    /// <summary>Selects an original all-entry ordinal, permitting automatic choice only when the directory has one shape.</summary>
+    /// <param name="directory">The validated original directory, including nonshape entries.</param>
+    /// <param name="requested">The exact all-entry ordinal, or null for unambiguous automatic selection.</param>
+    /// <param name="token">Cancels the bounded original-order scan.</param>
+    /// <returns>The original shape ordinal.</returns>
+    private static int SelectEmbeddedShape(OmtDirectory directory, int? requested, CancellationToken token)
+    {
+        if (requested is { } ordinal)
+        {
+            if ((uint)ordinal >= (uint)directory.SourceEntries.Count || directory.SourceEntries[ordinal].Type != OmtFile.ShapeType)
+                throw new InvalidDataException("The selected OMT directory ordinal is not an original shape occurrence.");
+            return ordinal;
+        }
+        int? selected = null;
+        foreach (var entry in directory.SourceEntries)
+        {
+            token.ThrowIfCancellationRequested();
+            if (entry.Type != OmtFile.ShapeType) continue;
+            if (selected is not null) throw new NotSupportedException("Select an exact OMT shape directory ordinal before previewing this container.");
+            selected = entry.Ordinal;
+        }
+        return selected ?? throw new InvalidDataException("The OMT container has no shape occurrences.");
+    }
+
+    /// <summary>Rejects stale metadata before any selected shape or companion payload is parsed.</summary>
+    /// <param name="request">The caller's optional captured directory identity.</param>
+    /// <param name="fingerprint">The directory identity read from the retained original occurrence.</param>
+    private static void VerifyDirectoryFingerprint(ArchiveModelPreviewRequest request, string fingerprint)
+    {
+        if (request.ExpectedOmtDirectoryFingerprint is { } expected && !StringComparer.OrdinalIgnoreCase.Equals(expected, fingerprint))
+            throw new IOException("The OMT directory changed after shape selection. Refresh the shape list before previewing.");
+    }
+
     /// <summary>Maps original descriptor instances to source references while keeping all reads under the caller's lease.</summary>
     /// <param name="request">The borrowed catalog and exact selected shape with the caller's visibility option.</param>
     /// <param name="source">The original OMT source, borrowed under the caller's lease.</param>
@@ -115,6 +188,9 @@ internal sealed class ArchiveModelPreviewOperation : IExecutableOperation<Archiv
         var selected = source.GetEntry(request.Reference);
         if (selected.OmtEntry?.Type != OmtFile.ShapeType)
             throw new ArgumentException("The selected OMT occurrence is not a shape.", nameof(request));
+        if (request.OmtDirectoryOrdinal is { } ordinal && ordinal != selected.OmtEntry.Ordinal)
+            throw new InvalidDataException("The requested OMT directory ordinal differs from the selected original shape.");
+        VerifyDirectoryFingerprint(request, source.CatalogFingerprint);
         if (source.Catalog.Count > ModelDocument.MaximumNativeStates)
             throw new NotSupportedException("OMT presentation exceeds its 65,536 directory-entry admission limit.");
 

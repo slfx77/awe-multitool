@@ -11,7 +11,7 @@ namespace AweMultitool.Core.Operations;
 internal static class ArchiveModelThumbnailIdentity
 {
     private static readonly UTF8Encoding IdentityEncoding = new(false, true);
-    private const string Recipe = "awt-files-model:portrait-source-verified-idle-v5";
+    private const string Recipe = "awt-files-model:portrait-source-verified-idle-v6";
 
     /// <summary>Hashes bounded, length-delimited source, occurrence, appearance and rendering inputs without localized labels.</summary>
     /// <param name="request">Exact retained source catalog, original occurrence and model interpretation options.</param>
@@ -31,6 +31,7 @@ internal static class ArchiveModelThumbnailIdentity
         string[] fields = [Recipe, PortraitFraming.RecipeVersion, NativeModelPreviewAdmission.Profile, request.Source.Source.Id,
             request.Source.CatalogFingerprint, request.Reference.SourceId, request.Reference.Path,
             request.Reference.OccurrenceId ?? "", "companions:same-read-v1",
+            request.ExpectedOmtDirectoryFingerprint ?? "",
             AseModelAppearanceBuilder.Profile, OmtModelAppearanceBuilder.Profile,
             GrnModelAppearanceBuilder.Profile, Gr2ModelAppearanceBuilder.Profile,
             prepared.IdleBinding?.AnimationPath ?? "", prepared.IdleBinding?.OwnerIdentity ?? "",
@@ -57,6 +58,9 @@ internal static class ArchiveModelThumbnailIdentity
                 foreach (var field in fields) writer.Write(field);
                 writer.Write(request.Reference.OccurrenceId is not null);
                 writer.Write(request.IncludeCollision);
+                writer.Write(request.OmtDirectoryOrdinal.HasValue);
+                if (request.OmtDirectoryOrdinal is { } ordinal) writer.Write(ordinal);
+                writer.Write(request.ExpectedOmtDirectoryFingerprint is not null);
                 writer.Write(prepared.IsCharacter);
                 writer.Write(request.ReaderOptions.Count);
                 foreach (var pair in request.ReaderOptions.OrderBy(static pair => pair.Key, StringComparer.Ordinal))

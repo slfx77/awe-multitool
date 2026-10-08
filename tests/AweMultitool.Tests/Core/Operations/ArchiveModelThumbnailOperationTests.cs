@@ -31,7 +31,7 @@ public sealed class ArchiveModelThumbnailOperationTests
     [InlineData("actor.gr2", true)]
     [InlineData("actor.GLB", true)]
     [InlineData("actor.bin", false)]
-    [InlineData("actor.omt", false)]
+    [InlineData("actor.omt", true)]
     [InlineData("actor.png", false)]
     public async Task CandidateHintsDoNotReadPayloads(string name, bool expected)
     {

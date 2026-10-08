@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 using System.Numerics;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Formats.Mesh.Sources;
@@ -17,6 +18,8 @@ namespace AweMultitool.Tests.Core.Operations;
 /// <summary>Checks original archive model occurrences, retained companion resolution and borrowed-source lifetimes.</summary>
 public sealed class ArchiveGrannyPreviewTests
 {
+    private static readonly JsonSerializerOptions FixtureJson = new() { TypeInfoResolver = new DefaultJsonTypeInfoResolver() };
+
     /// <summary>Changed loose lengths are rejected on the opened handle, which closes before the caller retries through its still-live source.</summary>
     [Fact]
     public async Task LooseGrowthAfterCatalogEnumerationClosesRejectedInput()
@@ -99,8 +102,8 @@ public sealed class ArchiveGrannyPreviewTests
         var secondPrepared = await AweOperations.PrepareArchiveModelPreviewAsync(new(catalog, second.Reference), token);
         var firstScene = Assert.IsType<ModelDocument>(firstPrepared.SharedScene);
         var secondScene = Assert.IsType<ModelDocument>(secondPrepared.SharedScene);
-        Assert.Equal(JsonSerializer.Serialize(first.Reference), firstScene.SourceIdentity);
-        Assert.Equal(JsonSerializer.Serialize(second.Reference), secondScene.SourceIdentity);
+        Assert.Equal(JsonSerializer.Serialize(first.Reference, FixtureJson), firstScene.SourceIdentity);
+        Assert.Equal(JsonSerializer.Serialize(second.Reference, FixtureJson), secondScene.SourceIdentity);
         Assert.NotEqual(firstScene.SourceIdentity, secondScene.SourceIdentity);
         Assert.Equal("same", firstScene.Name);
         Assert.Equal(1, firstPrepared.Triangles);

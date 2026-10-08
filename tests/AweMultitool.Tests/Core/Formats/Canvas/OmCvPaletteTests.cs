@@ -179,7 +179,7 @@ public sealed class OmCvPaletteTests
     /// <param name="pixelKey">The version-one index, which may lie outside the source table.</param>
     /// <param name="rgbKey">The exact version-zero RGB16 key, defaulting to black.</param>
     /// <returns>The encoded canvas and its first original color-entry offset.</returns>
-    private static (byte[] Payload, int ColorOffset) CreateCanvas(string kind, byte[] colors, byte[] pixels,
+    internal static (byte[] Payload, int ColorOffset) CreateCanvas(string kind, byte[] colors, byte[] pixels,
         int version = 1, bool transparent = false, uint pixelKey = 0, byte[]? rgbKey = null)
     {
         var transparencyBytes = version == 0 ? 6 : 0;

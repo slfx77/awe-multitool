@@ -238,6 +238,11 @@ Granny 2 animation remains an explicit file-picker action. See
 [granny1.md](docs/formats/granny1.md) and [granny2.md](docs/formats/granny2.md) for the verified
 format boundaries.
 
+Files also previews individual shapes inside revision-two `.omt` containers retained in an archive
+or folder. Choose a shape in the preview header when several exist; original names and chunk IDs may
+repeat, so each choice retains its exact directory ordinal. Checked exports remain independent.
+See [archive preview behavior and limits](docs/formats/archive-explore.md#shapes-inside-an-omt-container).
+
 The Maps → 2D scenes pane also exposes the background and every authored `2DOB` placement independently.
 Export Selected follows that visibility snapshot; Export All writes canonical complete rooms.
 

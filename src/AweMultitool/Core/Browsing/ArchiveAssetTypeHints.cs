@@ -15,7 +15,7 @@ public static class ArchiveAssetTypeHints
     {
         ArgumentNullException.ThrowIfNull(entry);
         return entry.OmtEntry is { } omt ? omt.Type == OmtFile.ShapeType :
-            Path.GetExtension(entry.OriginalPath).ToUpperInvariant() is ".ASE" or ".GRN" or ".GR2";
+            Path.GetExtension(entry.OriginalPath).ToUpperInvariant() is ".ASE" or ".GRN" or ".GR2" or ".OMT";
     }
 
     /// <summary>Counts every original record in the current catalog, including duplicate filenames.</summary>

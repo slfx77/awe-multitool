@@ -112,6 +112,7 @@ public sealed partial class ArchiveTab
     /// <summary>Stops native animation when the retained viewport or any containing pane leaves presentation.</summary>
     private void OnModelPresentationInactive()
     {
+        DismissModelShapePopup();
         _modelAnimationSearch.IsSuggestionListOpen = false;
         _modelAnimationMode.IsDropDownOpen = false;
         _nativeModelPresenter?.SetPresentationActive(false);
@@ -156,6 +157,7 @@ public sealed partial class ArchiveTab
     /// <summary>Revokes the selected model immediately, then drains native work before its shared source lease is released.</summary>
     private void ClearModelPreview()
     {
+        DismissModelShapePopup();
         DismissModelAnimationControls();
         _modelDocument = null;
         _modelSnapshot = null;
@@ -182,6 +184,7 @@ public sealed partial class ArchiveTab
     private async ValueTask DisposeModelPreviewAsync()
     {
         if (NativeResourcesRetired) return;
+        DisposeModelShapeControls();
         _modelAnimationMode.SelectionChanged -= OnModelAnimationModeChanged;
         _modelAnimationSearch.TextChanged -= OnModelAnimationSearchChanged;
         _modelAnimationSearch.QuerySubmitted -= OnModelAnimationSubmitted;

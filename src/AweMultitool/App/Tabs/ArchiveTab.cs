@@ -220,6 +220,9 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         InitializeModelAnimationControls();
         Grid.SetColumn(_modelAnimationPanel, 1);
         previewHeader.Children.Add(_modelAnimationPanel);
+        InitializeModelShapeControls();
+        Grid.SetColumn(_modelShapes, 1);
+        previewHeader.Children.Add(_modelShapes);
         _preview.Children.Add(previewHeader);
         var imageStatus = new StackPanel { Spacing = 4 };
         imageStatus.Children.Add(_previewStatus);
@@ -337,6 +340,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         if (_disposed || _localization is null) return;
         var catalog = ThumbnailStrings;
         foreach (var tile in _tiles.Values) tile.SetDisplayCatalog(catalog);
+        RefreshModelShapeCaptions();
     }
 
     /// <summary>Switches only the focused preview implementation; checked exports and the source snapshot are retained.</summary>
@@ -424,6 +428,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     {
         RetireThumbnails();
         SetModelAnimationContext(null, null);
+        SetModelShapeContext(null, null);
         ClearPreview();
         if (_selection is not null) _selection.Changed -= OnChecksChanged;
         _selection = null;
@@ -689,6 +694,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         if (CurrentSelectionSnapshot() is not { } snapshot || _selection?.ContainsNode(entry) != true ||
             ReferenceEquals(_focused, entry)) return;
         _focused = entry;
+        SetModelShapeContext(entry, snapshot);
         _details.UseSharedCatalog = false;
         _details.SetDocument(ArchiveDetailsPresentation.Create(entry, snapshot, snapshot.Generation),
             sourceCancellation: snapshot.CancellationToken);
@@ -718,6 +724,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
                 try { ClearImagePreview(); }
                 finally
                 {
+                    DismissModelShapeControls();
                     try { ClearModelPreview(); }
                     finally { UiText.SetValue(_previewStatus, TextBlock.TextProperty, string.Empty); }
                 }
@@ -866,6 +873,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         var snapshot = CurrentSelectionSnapshot();
         if (selection is null || snapshot is null || !selection.ContainsNode(entry)) return;
         SetModelAnimationContext(entry, snapshot);
+        SetModelShapeContext(entry, snapshot);
         var modelCamera = CaptureModelAnimationCamera(preserveModelCamera);
         var modelOptions = _modelReaderOptions;
         var mediaDecoders = Workflow.MediaDecoders;
@@ -912,8 +920,13 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
             UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.Loading");
             if (ArchiveAssetTypeHints.RequiresModelCompanions(entry))
             {
+                var embeddedOmt = entry.OmtEntry is null &&
+                    Path.GetExtension(entry.OriginalPath).Equals(".omt", StringComparison.OrdinalIgnoreCase);
+                if (embeddedOmt && !await PrepareModelShapeSelectionAsync(source, entry, snapshot, version, token)) return;
                 var sourceModel = await AweOperations.PrepareArchiveModelPreviewAsync(
-                    new ArchiveModelPreviewRequest(source, entry.Reference, readerOptions: modelOptions), token);
+                    new ArchiveModelPreviewRequest(source, entry.Reference, readerOptions: modelOptions,
+                        omtDirectoryOrdinal: embeddedOmt ? _modelShapeOrdinal : null,
+                        expectedOmtDirectoryFingerprint: embeddedOmt ? _modelShapeCatalog?.DirectoryFingerprint : null), token);
                 token.ThrowIfCancellationRequested();
                 await ShowModelPreviewAsync(sourceModel, entry, snapshot, version, modelCamera, token);
                 return;

@@ -62,7 +62,8 @@ internal sealed class ArchiveModelThumbnailOperation : IExecutableOperation<Arch
         else
         {
             var selected = idle is null ? request : new ArchiveModelPreviewRequest(request.Source, request.Reference,
-                request.IncludeCollision, GrannyConversionSelection.CaptureOptions(false, "./" + idle.AnimationPath, null));
+                request.IncludeCollision, GrannyConversionSelection.CaptureOptions(false, "./" + idle.AnimationPath, null),
+                request.OmtDirectoryOrdinal, request.ExpectedOmtDirectoryFingerprint);
             try
             {
                 model = await ArchiveModelPreviewOperation.PrepareAsync(selected, token, observeRead).ConfigureAwait(false);
@@ -110,7 +111,8 @@ internal sealed class ArchiveModelThumbnailOperation : IExecutableOperation<Arch
     private static async Task<ModelPreviewPreparation> PrepareGlbAsync(ArchiveModelPreviewRequest request,
         ArchiveCatalogEntry entry, SourceReadFingerprint fingerprint, CancellationToken token)
     {
-        if (request.IncludeCollision || request.ReaderOptions.Count != 0)
+        if (request.IncludeCollision || request.ReaderOptions.Count != 0 ||
+            request.OmtDirectoryOrdinal is not null || request.ExpectedOmtDirectoryFingerprint is not null)
             throw new ArgumentException("Self-contained GLB artwork does not accept OMT or Granny options.", nameof(request));
         var maximum = Math.Min(ArchiveCatalogEntry.MaximumEntryBytes, new SceneGlbImportLimits().MaximumInputBytes);
         if (entry.Length < 12 || entry.Length > maximum)

@@ -140,14 +140,35 @@ The supported direct OMT source revision is 2 (`0MF2`), using strict directory p
 metadata admission. Other revisions, including compressed revision 3, remain unsupported by this
 source adapter. The existing cabinet reader retains version-6 dispatch through the version-7 layout,
 but the historical corpus acceptance below covers four version-5 and five version-7 cabinets only.
-Nested archive browsing, obfuscated cabinet records and payloads spanning cabinet volumes remain
+Recursive archive-tree expansion, obfuscated cabinet records and payloads spanning cabinet volumes remain
 unsupported. Selecting a later cabinet volume without its same-stem header is unsupported; open
 `data1.hdr` to catalog ordinary numbered volumes.
 
-Maps, native model companion resolution and dialogue/audio binding still require a game folder.
+Maps and dialogue/audio binding still require a game folder. Files model preview resolves supported
+ASE and Granny companions inside its retained catalog; the existing ambiguity and safe-path rules apply.
 Unsupported individual records retain metadata, Contents inspection and original export within the
 read budget; having a catalog entry does not imply that its game-specific preview or conversion is
 implemented.
+
+### Shapes inside an OMT container
+
+In Files, focusing a revision-two `.omt` inside a cabinet, supported disc source or folder exposes
+its shapes in the native Preview selector. A sole shape is selected automatically; multiple shapes
+require an explicit choice. Captions include the authored name, signed chunk ID and original directory
+ordinal, so identical names and IDs remain distinguishable. Contents still inspects the outer record
+without decoding a shape. Preview choice does not change checked export selection.
+
+Preparation reuses the standalone OMT appearance builder, including handedness, texture coordinates,
+indexed palettes and default collision visibility. Both the original outer occurrence and inner
+all-entry ordinal remain in scene identity. A captured directory hash rejects a changed selection;
+thumbnail keys also include the consumed source bytes and chosen shape. Containers with several
+shapes retain fallback artwork until an exact shape is requested, rather than picking an arbitrary one.
+
+Seekable inputs use borrowed bounded ranges. Sequential records use one bounded temporary container
+during each discovery or preparation operation, released before that operation returns. The entire
+archive is never extracted. Synthetic portable checks cover raw/compressed duplicate cabinet records,
+geometry, decoded pixels, indexed transparency, cancellation and source retirement. Native selector
+interaction, layout and real-game visual acceptance remain open while desktop automation is deferred.
 
 ## Bounds, source changes and cancellation
 

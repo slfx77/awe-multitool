@@ -1,0 +1,132 @@
+{
+  "date": "2026-10-07",
+  "applicationCommit": "34582082c4a94f999c3933c5816431dcb6505dc8",
+  "implementationCommits": [
+    "68193a8aed016fa126e6fd28db950bf04952fdd8",
+    "34582082c4a94f999c3933c5816431dcb6505dc8"
+  ],
+  "sharedCommit": "f5432ca84368faa72191f1800dac18be85e59491",
+  "sourceHashes": [
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "sha256": "6c28a5edf9027680c3d1e13dc822fa023de410fced624603d25f826c61d94cc9"
+    },
+    {
+      "path": "src/AweMultitool/CLI/ModelConvertCommand.cs",
+      "sha256": "7817a770e3c3c00bf1ea308f666cba1eb7b46b85d7bc1674f6535bb3d5c65a89"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/ModelDirectorySource.cs",
+      "sha256": "a6efd051efd8f8c332e845748cc2228ddd92ea37f0c08ad8c8f21791ee04cb38"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/ModelWorkflow.cs",
+      "sha256": "d81b92a1f332be407fac154f843cd554cd7e3b7654485e05d7d9b7db89c1b2c8"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/ModelExportInputOwner.cs",
+      "sha256": "9b4ebf1d34167e220284f67ee25bbbafa1b22f77e89521b9e94d1d17dd09a698"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/ModelExportJobOperation.cs",
+      "sha256": "8ff8cbecb08eb18dccb9ca0735e7b495099c7ab7d3fab3adaa46d7b0d85a1eb9"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/ModelExportJobRequest.cs",
+      "sha256": "32d1c5e97f2e9dc56a8c4d69f5e627e2208eb6b52a073b8f7f4be8958d5da5b9"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/ModelSourceDumpOperation.cs",
+      "sha256": "9a426d17035e4c85b45b2ef48697720a7785606d2c8e6f1149d8d1fb4de3c6f9"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/CLI/ModelDirectoryConvertCommandTests.cs",
+      "sha256": "5b05daddac193e2744ec7fc119a7751f6dd6086819fe9e41b8bd9ef8f06292f9"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/ModelDirectorySourceTests.cs",
+      "sha256": "1261f4613a7a903c91fa509f9d2e799daaac22f3865400ad751bb92b036ae7c1"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/ModelSourceExportInputOwnerTests.cs",
+      "sha256": "a97cf213472b864d2a4afadc0e0894f674a88553b707998abdb643fc774edc92"
+    }
+  ],
+  "payloads": {
+    "portable": "29fecfa0dcf4f0cc56c5cf0d1d7e462af023f8f84fb734e256cca265b9f11d47",
+    "windows": "696163f6309e7ab8fb9fbc7c65fdd0d903c96dbf129e3726d365ee18932b99c3"
+  },
+  "scope": [
+    "Recursive content-based folder conversion through the existing Shared registry and executable operation.",
+    "Exact OMT all-entry ordinals, including duplicate IDs and extensionless containers.",
+    "Independent companion-root identities and input-folder-relative destinations; frozen Granny-only options.",
+    "Confirmed non-model companions remain readable without reserving output names.",
+    "Failed package and JSON readers retain their original source through repeated cleanup failure and explicit recovery.",
+    "Existing named-file commands, report schema, unsupported-discovery policy and JSON publication rules remain unchanged."
+  ],
+  "builds": {
+    "executionHost": "Windows",
+    "analyzerProfile": "Full",
+    "configuration": "Release",
+    "portable": {
+      "target": "net10.0",
+      "warnings": 0,
+      "errors": 0,
+      "log": "portable-build-final.log"
+    },
+    "windows": {
+      "target": "net10.0-windows10.0.26100.0",
+      "platform": "x64",
+      "warnings": 0,
+      "errors": 0,
+      "log": "windows-build.log"
+    },
+    "scope": "Affected incremental builds; existing repository-wide diagnostic debt is not reclassified."
+  },
+  "tests": {
+    "passed": 86,
+    "failed": 0,
+    "skipped": 0,
+    "newCases": 13,
+    "log": "focused-tests-final.log",
+    "durationSeconds": 7.052,
+    "parallel": "none"
+  },
+  "cli": {
+    "passed": true,
+    "exitCode": 1,
+    "converted": 2,
+    "failed": 1,
+    "sourcesUnchanged": true,
+    "outputs": [
+      {
+        "relative": "first/same.glb",
+        "bytes": 12404,
+        "sha256": "237F1DA3F350DBD7F9F18A76EC509C632A523E0EED22379A83FC391FB36A7E16"
+      },
+      {
+        "relative": "second/same.glb",
+        "bytes": 12404,
+        "sha256": "418FBF067A992409C27300352F428990E62AA62D413A09EEC6C5785905B08D9D"
+      }
+    ]
+  },
+  "review": {
+    "source": "Directory bounds, content recognition, output collision prevention and per-input reader choices inspected.",
+    "winui": "Existing source-export event wiring only; shared job ownership, source retirement, status and localization preserved. No new layout or binding."
+  },
+  "priorEvidence": [
+    "portable-build.log retains one introduced S3267 diagnostic, repaired before final builds.",
+    "focused-tests.log retains the initial 86 passing cases; final rerun follows the diagnostic repair."
+  ],
+  "evidenceRoot": "C:/dev/Multitool/Multitool.Shared/TestOutput/model-directory-retirement-20261007",
+  "localEvidenceBytes": 67165.0,
+  "desktopInteraction": false,
+  "limitations": [
+    "Synthetic folder fixtures; no new real-game render or full animation acceptance.",
+    "No new folder Blender runtime or archive-batch acceptance.",
+    "Windows GUI compiled but was not launched or controlled.",
+    "Linux/macOS and published-binary release checks remain open.",
+    "All M1-M6 and TB1-TB6 requirements remain in the active program."
+  ]
+}

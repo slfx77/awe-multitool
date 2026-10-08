@@ -11,8 +11,11 @@ AweMultitool mesh convert props.omt prop.glb --omt-shape-ordinal 0 --source-mete
 ```
 
 The ordinal addresses the original all-entry directory before name sorting, not a
-FormID, chunk ID or shape-list index. A sole shape is selected automatically;
-multiple shapes require a selection. `0.01` is an explicit example assumption,
+FormID, chunk ID or shape-list index. For a named container, a sole shape is selected
+automatically and multiple shapes require a selection. Folder conversion recursively
+expands every original shape and writes `<relative stem>.shape-<ordinal>.<format>`.
+Companions remain available under the retained source root; non-model files do not
+reserve output names. `0.01` is an explicit example assumption,
 not a verified game scale. The native Models pane captures its selected directory
 ordinal and uses the same shared conversion operation as the CLI.
 It names selected-shape exports `<container>.shape-<ordinal>.<format>` so two shapes

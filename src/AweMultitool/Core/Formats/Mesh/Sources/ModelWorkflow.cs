@@ -421,16 +421,16 @@ public static class ModelWorkflow
         => ConvertAsync(input, output, format, scale, overwrite, sourceMetersPerUnit, omtShapeOrdinal,
             readerOptions, sourceRoot, null, null, cancellationToken);
 
-    /// <summary>Converts a named source while Shared streams its detailed results to optional independent destinations.</summary>
-    /// <param name="input">The original loose model beneath the retained source root.</param>
+    /// <summary>Converts a named model or recursive folder while Shared streams detailed results to independent destinations.</summary>
+    /// <param name="input">The original loose model or folder beneath the retained source root.</param>
     /// <param name="output">The model destination file or directory.</param>
     /// <param name="format">The registered Shared writer identifier.</param>
     /// <param name="scale">The positive output multiplier after source-unit conversion.</param>
     /// <param name="overwrite">Whether model outputs may be replaced; reports never use this policy.</param>
     /// <param name="sourceMetersPerUnit">The explicit source-unit assumption.</param>
-    /// <param name="omtShapeOrdinal">Optional original OMT shape ordinal.</param>
-    /// <param name="readerOptions">Explicit reader choices relative to the retained root.</param>
-    /// <param name="sourceRoot">Optional companion folder; null retains the input-folder default.</param>
+    /// <param name="omtShapeOrdinal">Optional original OMT shape ordinal for a named file; folder batches expand every shape.</param>
+    /// <param name="readerOptions">Explicit Granny choices relative to the retained root, applied only to Granny entries in folders.</param>
+    /// <param name="sourceRoot">Optional companion folder; null uses the input folder or named model's containing folder.</param>
     /// <param name="reportPath">Optional JSON filename interpreted from the current directory, independently of the source root.</param>
     /// <param name="reportStream">Borrowed exclusive report stream; the caller retains ownership after success or failure.</param>
     /// <param name="cancellationToken">Cancels conversion; Shared finalizes terminal report accounting independently.</param>
@@ -440,6 +440,21 @@ public static class ModelWorkflow
         IReadOnlyDictionary<string, string>? readerOptions, string? sourceRoot, string? reportPath, Stream? reportStream,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (Directory.Exists(input))
+        {
+            if (omtShapeOrdinal is not null)
+                throw new ArgumentException("--omt-shape-ordinal selects one named container; folder conversion expands every original shape.", nameof(omtShapeOrdinal));
+            var capturedOptions = Options(null, null, readerOptions);
+            await using var directory = await ModelDirectorySource.OpenAsync(input, sourceRoot, capturedOptions,
+                cancellationToken).ConfigureAwait(false);
+            var batch = CreateConversionRequest(directory.Inputs, output,
+                new ModelConvertOptions(format, scale, overwrite), sourceMetersPerUnit, null, null,
+                reportPath, reportStream, cancellationToken);
+            var batchResult = await ConvertAsync(batch, cancellationToken).ConfigureAwait(false);
+            await RetireReturnedResourcesAsync(batchResult).ConfigureAwait(false);
+            return batchResult;
+        }
         await using var source = await ModelFileSource.OpenAsync(input, sourceRoot, cancellationToken).ConfigureAwait(false);
         var request = CreateConversionRequest([source.Input], output,
             new ModelConvertOptions(format, scale, overwrite), sourceMetersPerUnit, omtShapeOrdinal, readerOptions,

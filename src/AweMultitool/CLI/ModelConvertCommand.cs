@@ -12,7 +12,7 @@ public static class ModelConvertCommand
     /// <returns>The conversion subcommand; existing outputs are skipped unless overwrite is requested.</returns>
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "An ASE, Granny 1/2 file or selected OMT shape; directory and archive batches are not yet supported by this route" };
+        var input = new Argument<string>("input") { Description = "An ASE, Granny 1/2 file, selected OMT shape, or folder scanned recursively; folder batches expand all original OMT shapes" };
         var output = new Argument<string>("output_path") { Description = "Output directory, or an exact matching-format filename for one input file" };
         var format = new Option<string>("--format")
         {
@@ -125,8 +125,8 @@ public static class ModelConvertCommand
         ExecuteAsync(input, output, format, scale, overwrite, sourceMetersPerUnit, standardOutput, error,
             omtShapeOrdinal, readerOptions, sourceRoot, null, null, cancellationToken);
 
-    /// <summary>Converts one model with independent file and borrowed-stream reports using the shared JSON schema.</summary>
-    /// <param name="input">The explicitly selected loose model inside the retained source root.</param>
+    /// <summary>Converts a named model or folder batch with independent reports using the shared JSON schema.</summary>
+    /// <param name="input">The selected loose model or recursive input folder inside the retained source root.</param>
     /// <param name="output">The exact model output file or directory.</param>
     /// <param name="format">The registered Shared writer identifier.</param>
     /// <param name="scale">A positive multiplier applied after source units are converted to meters.</param>

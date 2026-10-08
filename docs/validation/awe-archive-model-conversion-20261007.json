@@ -1,0 +1,173 @@
+{
+  "date": "2026-10-07",
+  "applicationCommit": "88f9b280ae3d2d6e5322f31507d6c2df19ae4690",
+  "sharedCommit": "f5432ca84368faa72191f1800dac18be85e59491",
+  "sourceHashes": [
+    {
+      "path": "src/AweMultitool/App/Tabs/ArchiveTab.ModelExport.cs",
+      "sha256": "0e7f9ba8e613e5e0170ce470a8328b910abe511fe55addd03efe3776552f2383"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/ModelArchiveSource.cs",
+      "sha256": "ecbede9e72350c948a8352b0be4bb503e25b91c8f591ca60de1522855e617eee"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/ModelInputDiscovery.cs",
+      "sha256": "b3010a1f693f020b0894b5a9a557ff56929a48fdbaf35d5d404b4ac1c6ce1e60"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/ModelSourceRetirementException.cs",
+      "sha256": "8db46b9181846297c6a8036d686a72141df351c609ffb42b787d3f3e26cbd527"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/OmtContainerModelSource.cs",
+      "sha256": "e2950929b0c92ca84cf4c02b81eea927dc285395e7ebd7f63ee6263d0aaaf12f"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/OmtSourceAccess.cs",
+      "sha256": "c448b486c2c07558c9484bea7eaebfd91abe76290fe8ed1ac36122f082169b94"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/CLI/ModelArchiveConvertCommandTests.cs",
+      "sha256": "6c5f4e89f798b0e56938d1ebc962bdab2a467c5d74831a9272f9d6f97522ac05"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/ModelArchiveSourceTests.cs",
+      "sha256": "9cf1a117fca4b11f11b302c093e5a33de976925eeab6f4d63b257455ed809160"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/ModelSourceRetirementExceptionTests.cs",
+      "sha256": "7a59169ded766e6a50befdf69893af867e4d17797c2184539120523b40aa97bd"
+    },
+    {
+      "path": "README.md",
+      "sha256": "83ca457b25557781041e1299c350ed1ee131b0fa5d8307f5c371a739ff1b789d"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ArchiveTab.ImageExport.cs",
+      "sha256": "66f3c8893c2c18d1a527db57e21dee80dc1c1be6ac595648f646d567b5e4abe2"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/ArchiveTab.cs",
+      "sha256": "72e992c203f53a09d2485e6a00322301f77030b19eb5519163fa7630b1e17788"
+    },
+    {
+      "path": "src/AweMultitool/CLI/ModelConvertCommand.cs",
+      "sha256": "73742430e1f9c5e28716a7a6fa0a0081e2beaae7d6bafb22780d56990e582cda"
+    },
+    {
+      "path": "src/AweMultitool/Core/Browsing/ArchiveModelAssetSource.cs",
+      "sha256": "f1826e780a92682586c2aa9d0f69b259c8060b6d9f042bd03fc923b5233d7a9e"
+    },
+    {
+      "path": "src/AweMultitool/Core/Browsing/OmtAssetSource.cs",
+      "sha256": "b9a75ea64ec7b62fda40e451aa33be95d873f83c20ce418b2604b842cbaeb051"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/CheckedModelConversionSource.cs",
+      "sha256": "d2e3c965fefd38c5e1c449c90cd1fe692b0a3f1c50d138ad7abd9c2b6ca90d82"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/ModelDirectorySource.cs",
+      "sha256": "6a02ce224978fb2eda9ad197c2517989e55a500fddf874c5065a0f1d035bedd5"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/ModelWorkflow.cs",
+      "sha256": "e71918e9f07a3f523d07512dfc776985a3a94decd7ea50ca4f16a19448e7eeea"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/OmtModelSourceReader.cs",
+      "sha256": "65a8a9224d2016e981e26e943d436465c045cb690d4f5a14fee36d0cb91d9424"
+    },
+    {
+      "path": "src/AweMultitool/Resources/en-US.json",
+      "sha256": "6de8bfbcc2ac2d7ba9e56dcc4cbc0b9db84154700e8675fff6f68f8e65d2309e"
+    }
+  ],
+  "payloads": {
+    "portable": "6bcdcc01ae309c93c57ada3f85e8f720b2ed282824f549f4fff812a36a62edb4",
+    "windows": "f8218d39ccc0659524407f8ea30bd319391275c126f95b315ce8904028a5944a"
+  },
+  "scope": [
+    "Files checked model conversion uses Shared options, executable conversion, writers, jobs and retained source ownership.",
+    "Explicit mesh convert --archive discovers OMT, InstallShield and supported disc sources without changing named-file selection.",
+    "Common folder/archive discovery preserves outer record occurrences, exact inner OMT ordinals, source companions and collision-safe output paths.",
+    "Sequential OMT staging is bounded and retired per record; no archive-wide payload copy.",
+    "Malformed records preserve successful siblings; unsafe authored primaries remain explicit individual failures.",
+    "Repeated cleanup failures retain an actionable owner; original failures and per-item reports remain visible."
+  ],
+  "builds": {
+    "executionHost": "Windows",
+    "analyzerProfile": "Full",
+    "configuration": "Release",
+    "portable": {
+      "target": "net10.0",
+      "warnings": 0,
+      "errors": 0,
+      "durationSeconds": 167.81,
+      "log": "portable-build-final.log"
+    },
+    "windows": {
+      "target": "net10.0-windows10.0.26100.0",
+      "platform": "x64",
+      "warnings": 0,
+      "errors": 0,
+      "durationSeconds": 256.53,
+      "log": "windows-build.log"
+    },
+    "scope": "Affected incremental builds; not clean recursive restore, publish or whole-repository diagnostic closure."
+  },
+  "tests": {
+    "passed": 96,
+    "failed": 0,
+    "skipped": 0,
+    "newCases": 15,
+    "log": "focused-tests-final.log",
+    "durationSeconds": 13.368,
+    "parallel": "none",
+    "coverage": [
+      "Actual compressed/raw duplicate CAB records, exact shape ordinals, independent GLB geometry and artwork readback, malformed partial failure and original volume hashes.",
+      "Standalone full-container OMT, cooked/raw Mode1/Mode2 discs, checked subset deduplication, BrowserSession replacement and borrowed lifetime.",
+      "Explicit CLI option admission, incompatible options, independent exact report destinations, cancellation, source retirement retries, and affected existing folder/reader/operation regressions."
+    ]
+  },
+  "cli": {
+    "exitCode": 0,
+    "reportExitCode": 0,
+    "source": "C:/dev/Multitool/Multitool.Shared/TestOutput/archive-waveform-20260914/OmtModelFixtures/duplicate-shapes.omt",
+    "sourceBeforeSha256": "000A1934B5F37A1BB30AAC54776D76DB6A7760807EFD59AE09F06BD4CE8D7E02",
+    "sourceAfterSha256": "000A1934B5F37A1BB30AAC54776D76DB6A7760807EFD59AE09F06BD4CE8D7E02",
+    "sourcesUnchanged": true,
+    "outputs": [
+      {
+        "relative": "duplicate-shapes\\3DSh\\same_7.entry-00000000.shape-0.glb",
+        "bytes": 13016,
+        "sha256": "B74FB857C4688855B4F81EB1E8D3BE971E8AC7B74BDE774918D4E247F038DF89"
+      },
+      {
+        "relative": "duplicate-shapes\\3DSh\\same_7.entry-00000001.shape-1.glb",
+        "bytes": 13016,
+        "sha256": "63562A967C7FFDCE5B45C0D4CCEE9B918ED89B2AF6FBA9254668ACFC94B184BF"
+      }
+    ]
+  },
+  "review": {
+    "backend": "Source/occurrence identity, output mapping, bounded staging, cancellation and retirement reviewed by implementation and independent reviewer.",
+    "winui": "Native flyout uses Shared controls, live localization, automation IDs, responsive actions and existing serialized export lifetime; actual interactions deferred.",
+    "exception": "RCS1194 narrowly suppressed on ModelSourceRetirementException: every constructor must retain the exact unfinished owner and cleanup failure."
+  },
+  "priorEvidence": [
+    "Initial Full portable build passed with seven introduced warnings; initial-build-summary.txt records their exact locations. All actionable warnings repaired before final builds.",
+    "Initial 96 passing cases are retained in focused-tests.log; final rerun follows warning remediation."
+  ],
+  "evidenceRoot": "C:/dev/Multitool/Multitool.Shared/TestOutput/archive-model-conversion-20261007",
+  "localEvidenceBytes": 130306.0,
+  "desktopInteraction": false,
+  "limitations": [
+    "No GUI launch, input, focus change or capture. The new Files conversion flyout still requires actual interaction/localization/layout/source-replacement acceptance when explicitly available.",
+    "Synthetic archive/disc fixtures and GLB readback; no new real-game rendering or archive Blender runtime acceptance.",
+    "Existing native Reporter animation bound remains 0.000554290153025817 versus 0.0005. Static review found no proven safe shortcut; no repeated full export or tolerance change.",
+    "Linux/macOS, clean checkout builds and published-binary release checks remain open.",
+    "Shared runtime and all consumer pins remain unchanged; inherited Shared dirt and Bethesda claims preserved. All M1-M6/TB1-TB6 remain active."
+  ]
+}

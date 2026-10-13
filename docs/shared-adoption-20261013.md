@@ -1,8 +1,29 @@
 # Shared adoption: October 13, 2026
 
+## Projected quaternion point refinement successor
+
+This adoption advances exact `af51f8d6241dc066c89645387cc69762baa675cb` to
+`031417f7d6739c13407820186e103a5d57fbb077`. Application runtime and locks
+are unchanged. The native point proof now retains quaternion dependence through
+parent projection, preserving the existing independent rounding charges,
+source provenance, fallback bounds, tolerances and work limits.
+
+The Full locked portable/test build passes with 550 warnings and zero errors
+(144.16 seconds). The Full locked Windows build passes with 254 warnings and
+zero errors (153.72 seconds). All eight affected model/export cases pass without
+skips. Evidence: canonical Shared
+`docs/validation/awe-projected-point-adoption-20261013.json`.
+Existing warnings remain debt. No native GUI or complete animated fidelity
+acceptance is established by this adoption.
+
+Build-time application source is `60da120c37aabc4e1b657e809068afe482e74303`
+with the exact successor submodule. Only this document and the gitlink change.
+The original 116-time reduced Reporter window is the next numerical check;
+a full conversion retry requires evidence that the remaining failure is addressed.
+
 ## Signed hierarchy refinement successor
 
-The current adoption advances exact `8ca4cda810833e69aeb63a541ca95ca92c9605e4`
+The earlier adoption advanced exact `8ca4cda810833e69aeb63a541ca95ca92c9605e4`
 to `af51f8d6241dc066c89645387cc69762baa675cb`. Application runtime and locks
 are unchanged. The runtime retains signed hierarchy defects across edges and
 completed cuts while preserving independent rounding, fallbacks and limits.

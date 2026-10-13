@@ -14,9 +14,13 @@ All eight affected model/export cases pass without skips. Build-time application
 source is `10b2ea820b754c981c5116610659ca0b914a0357` with the exact successor
 submodule. Existing warning debt remains; native and release acceptance stay open.
 
-The unchanged reduced Reporter window is the next check. This checkpoint does
-not claim improvement for that real model or complete animated conversion.
-Evidence: canonical Shared `TestOutput/awe-centered-point-adoption-20261013/`.
+The original 116-time reduced Reporter window improves from
+`0.0005443616238551727` to `0.0005242160845453473`, but still declines against
+`0.0005` at node 42, primitive 0, vertex 137. No full conversion was retried.
+The helper runner initially included prior generated artifacts; its corrected
+source exclusion produced the successful diagnostic without changing the app.
+Evidence: canonical Shared `docs/validation/awe-centered-point-adoption-20261013.json`
+and `docs/validation/reporter-centered-point-20261013.json`.
 
 ## Projected quaternion point refinement successor
 

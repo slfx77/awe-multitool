@@ -1,6 +1,28 @@
 # Shared adoption: October 13, 2026
 
-AWE advances its recorded Shared submodule from
+## Signed hierarchy refinement successor
+
+The current adoption advances exact `8ca4cda810833e69aeb63a541ca95ca92c9605e4`
+to `af51f8d6241dc066c89645387cc69762baa675cb`. Application runtime and locks
+are unchanged. The runtime retains signed hierarchy defects across edges and
+completed cuts while preserving independent rounding, fallbacks and limits.
+
+Both affected Release Full locked builds pass: portable 550 warnings/zero
+errors (131.92 seconds), Windows 254 warnings/zero errors (166.54 seconds).
+Eight native timeline/export, skin/rig, input-ownership and refusal-preservation
+tests pass without skips. Existing warning debt remains. Unrelated browser and
+media tests were not repeated for this numerical-only change.
+
+The source was built at application `09fe81880270fcaf3e89bcb8650774ee23187e0b`
+with the exact successor submodule before committing this gitlink/documentation.
+Logs and CTRF evidence: canonical Shared
+`TestOutput/awe-signed-prefix-adoption-20261013/`. The original Reporter window
+must still be checked on this consumer payload; no complete animated conversion
+or GUI acceptance is established by these builds.
+
+## Earlier adoption
+
+AWE previously advanced its recorded Shared submodule from
 `69c3d9f7fa4917ce633c6ae56f3c89e8993a7029` to
 `8ca4cda810833e69aeb63a541ca95ca92c9605e4`. Application implementation is
 unchanged from `01ad8c6605ddc12e8448a354b741d9374426abd8`.

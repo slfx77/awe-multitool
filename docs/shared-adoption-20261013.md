@@ -1,5 +1,23 @@
 # Shared adoption: October 13, 2026
 
+## Centered projected-defect refinement successor
+
+AWE advances exact `031417f7d6739c13407820186e103a5d57fbb077` to
+`da83f2583700f082e2bc29583fec741c03979aca`. The Shared proof retains
+common point and parent-transform uncertainty before intersecting its old bound.
+Application runtime and locks are unchanged; tolerances, work limits, rounding
+charges and fallback remain unchanged.
+
+Full locked portable/test and Windows builds pass with 550 and 254 warnings,
+respectively, zero errors and no findings in the changed Shared runtime file.
+All eight affected model/export cases pass without skips. Build-time application
+source is `10b2ea820b754c981c5116610659ca0b914a0357` with the exact successor
+submodule. Existing warning debt remains; native and release acceptance stay open.
+
+The unchanged reduced Reporter window is the next check. This checkpoint does
+not claim improvement for that real model or complete animated conversion.
+Evidence: canonical Shared `TestOutput/awe-centered-point-adoption-20261013/`.
+
 ## Projected quaternion point refinement successor
 
 This adoption advances exact `af51f8d6241dc066c89645387cc69762baa675cb` to

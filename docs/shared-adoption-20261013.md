@@ -18,8 +18,11 @@ acceptance is established by this adoption.
 
 Build-time application source is `60da120c37aabc4e1b657e809068afe482e74303`
 with the exact successor submodule. Only this document and the gitlink change.
-The original 116-time reduced Reporter window is the next numerical check;
-a full conversion retry requires evidence that the remaining failure is addressed.
+The fresh original 116-time reduced Reporter check remains declined at
+`0.0005443616238551727`, exactly the preceding bound, against `0.0005`. This
+refinement does not improve the limiting case (node 42, primitive 0, vertex 137).
+No full conversion was retried. See canonical Shared
+`docs/validation/reporter-projected-point-20261013.json`.
 
 ## Signed hierarchy refinement successor
 

@@ -1,6 +1,7 @@
 using System.Runtime.ExceptionServices;
 using AweMultitool.Core.Browsing;
 using Slfx77.Multitool.Core.Concurrency;
+using Slfx77.Multitool.Core.Lifetime;
 using Slfx77.Multitool.WinUI.Workflows;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Models;
@@ -62,6 +63,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     private SharedFolderBinding? _folder;
     private IWindowWorkflowServices? _catalogStatus;
     private readonly LatestOnlyJob _previewJobs = new(1);
+    private readonly RetainedAsyncDisposal _auxiliarySourceCleanup = new();
     private long _previewRevision;
     private long _activePreviewRevision;
     private CancellationToken _catalogSourceCancellation;
@@ -296,16 +298,19 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         return Task.WhenAll(ModelViewer.ClearAsync(), _nativePresenter?.ClearAsync() ?? Task.CompletedTask);
     }
 
-    /// <summary>Whether catalog ownership and all queued, active or failed preparation inputs have retired.</summary>
-    internal bool FolderSourceRetired => _folder?.IsRetired != false && !_previewJobs.HasRetainedInputs;
+    /// <summary>Whether catalog ownership, preparation inputs and independent source-lease cleanup have retired.</summary>
+    internal bool FolderSourceRetired => _folder?.IsRetired != false &&
+        !_previewJobs.HasRetainedInputs && !_auxiliarySourceCleanup.HasPending;
 
-    /// <summary>Explicitly retries retained preparation inputs and catalog cleanup without repeating native teardown.</summary>
-    /// <returns>Completion after both independent owner groups have received their cleanup attempt.</returns>
-    /// <exception cref="Exception">One original cleanup fails, or an aggregate preserves both independent failures.</exception>
+    /// <summary>Explicitly retries retained preparation, independent source leases and catalog cleanup without repeating native teardown.</summary>
+    /// <returns>Completion after all three independent owner groups have received their cleanup attempt.</returns>
+    /// <exception cref="Exception">One original cleanup fails, or an aggregate preserves all independent failures.</exception>
     internal async ValueTask RetireFolderSourceAsync()
     {
         List<Exception> failures = [];
         try { await _previewJobs.RetryRetainedInputCleanupAsync(); }
+        catch (Exception failure) { failures.Add(failure); }
+        try { await _auxiliarySourceCleanup.RetryFailedAsync(); }
         catch (Exception failure) { failures.Add(failure); }
         try
         {
@@ -922,12 +927,14 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         if (!ReferenceEquals(failedSource, snapshot) ||
             !(ReferenceEquals(document, preparation.Document) || ReferenceEquals(document, preparation.SharedScene)) ||
             !IsCurrent(entry, owner, snapshot, token)) return;
-        await using var lease = snapshot.AcquireLease();
-        try { await initialCompletion; }
-        catch (Exception) { return; } // The initial operation already owns its failure report.
-        if (!IsCurrent(entry, owner, snapshot, token) || !IsCurrentNative(document, snapshot, request)) return;
-        _nativeFailureHandler = null;
-        Report(failure, status);
+        await _auxiliarySourceCleanup.RunOwnedAsync(async () =>
+        {
+            try { await initialCompletion; }
+            catch (Exception) { return; } // The initial operation already owns its failure report.
+            if (!IsCurrent(entry, owner, snapshot, token) || !IsCurrentNative(document, snapshot, request)) return;
+            _nativeFailureHandler = null;
+            Report(failure, status);
+        }, snapshot.AcquireLease());
     }
 
     /// <summary>Checks the original document type against the single shared presenter's request and source authority.</summary>
@@ -999,9 +1006,11 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         bool preserveCamera, bool propagateFailure, CancellationToken token)
     {
         if (!IsCurrent(entry, owner, snapshot, token)) return;
-        await using var lease = snapshot.AcquireLease();
-        await ShowBrowserPreparedAsync(preparation, result, entry, owner, snapshot, status,
-            preserveCamera, propagateFailure, token);
+        await _auxiliarySourceCleanup.RunOwnedAsync(async () =>
+        {
+            await ShowBrowserPreparedAsync(preparation, result, entry, owner, snapshot, status,
+                preserveCamera, propagateFailure, token);
+        }, snapshot.AcquireLease());
     }
 
     /// <summary>Preserves the existing loaded-level message and first assembly warning for either backend.</summary>

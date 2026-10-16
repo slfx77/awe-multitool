@@ -27,6 +27,7 @@ using Slfx77.Multitool.WinUI.Workflows;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Concurrency;
+using Slfx77.Multitool.Core.Lifetime;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Settings;
 using Slfx77.Multitool.WinUI.Browsing;
@@ -120,6 +121,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private string _lastTextureRelativeSource = "model.source";
     private string? _modelRoot;
     private readonly LatestOnlyJob _previewJobs = new(1);
+    private readonly RetainedAsyncDisposal _auxiliarySourceCleanup = new();
     private long _previewRevision;
     private long _activePreviewRevision;
     private GameTextureLibrary? _textures;
@@ -385,16 +387,19 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         finally { _selectingModelSource = selecting; }
     }
 
-    /// <summary>Whether catalog loads and scheduler-owned preparation inputs have completely retired.</summary>
-    internal bool FolderSourceRetired => !_previewJobs.HasRetainedInputs && _folder?.IsRetired != false;
+    /// <summary>Whether catalog loads, preparation inputs and independent source-lease cleanup have completely retired.</summary>
+    internal bool FolderSourceRetired => !_previewJobs.HasRetainedInputs &&
+        !_auxiliarySourceCleanup.HasPending && _folder?.IsRetired != false;
 
-    /// <summary>Explicitly retries retained preparation inputs and catalog cleanup without replaying native teardown.</summary>
-    /// <returns>Completion after both independent owner groups have received their cleanup attempt.</returns>
-    /// <exception cref="Exception">One original cleanup fails, or an aggregate preserves both independent failures.</exception>
+    /// <summary>Explicitly retries retained preparation, independent source leases and catalog cleanup without replaying native teardown.</summary>
+    /// <returns>Completion after all three independent owner groups have received their cleanup attempt.</returns>
+    /// <exception cref="Exception">One original cleanup fails, or an aggregate preserves all independent failures.</exception>
     internal async ValueTask RetireFolderSourceAsync()
     {
         List<Exception> failures = [];
         try { await _previewJobs.RetryRetainedInputCleanupAsync(); }
+        catch (Exception failure) { failures.Add(failure); }
+        try { await _auxiliarySourceCleanup.RetryFailedAsync(); }
         catch (Exception failure) { failures.Add(failure); }
         try
         {
@@ -1885,20 +1890,22 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         if (!IsCurrentPreparation(result, entry, revision, snapshot, token) ||
             !(ReferenceEquals(result.Document, failedDocument) || ReferenceEquals(result.SharedScene, failedDocument)) ||
             !ReferenceEquals(snapshot, failedSource)) return;
-        await using var lease = snapshot?.AcquireLease();
-        try { await initialCompletion; }
-        catch (Exception) { return; } // Initial admission already owns its failure report.
-        var currentNative = failedDocument switch
+        await _auxiliarySourceCleanup.RunOwnedAsync(async () =>
         {
-            LegacyModelDocument legacy => _nativePresenter?.IsCurrent(legacy, snapshot, request) == true,
-            Slfx77.Multitool.Core.Models.ModelDocument shared => _nativePresenter?.IsCurrent(shared, snapshot, request) == true,
-            _ => false
-        };
-        if (_nativeFailureReporter is null || !currentNative ||
-            !IsCurrentPreparation(result, entry, revision, snapshot, token)) return;
-        _nativeFailureReporter = null;
-        WritePreviewDiagnostic(failure);
-        status.ReportFailure(nameof(ModelsTab), failure);
+            try { await initialCompletion; }
+            catch (Exception) { return; } // Initial admission already owns its failure report.
+            var currentNative = failedDocument switch
+            {
+                LegacyModelDocument legacy => _nativePresenter?.IsCurrent(legacy, snapshot, request) == true,
+                Slfx77.Multitool.Core.Models.ModelDocument shared => _nativePresenter?.IsCurrent(shared, snapshot, request) == true,
+                _ => false
+            };
+            if (_nativeFailureReporter is null || !currentNative ||
+                !IsCurrentPreparation(result, entry, revision, snapshot, token)) return;
+            _nativeFailureReporter = null;
+            WritePreviewDiagnostic(failure);
+            status.ReportFailure(nameof(ModelsTab), failure);
+        }, snapshot?.AcquireLease());
     }
 
     /// <summary>Reacquires the exact still-current source when an inactive pane later resumes its prepared fallback.</summary>
@@ -1914,8 +1921,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         long browserCameraRevision, CancellationToken token)
     {
         if (!IsCurrentPreparation(result, entry, revision, snapshot, token)) return;
-        await using var lease = snapshot?.AcquireLease();
-        await ShowPreparedBrowserAsync(result, entry, path, revision, snapshot, propagateFailure, status, token, browserCameraRevision);
+        await _auxiliarySourceCleanup.RunOwnedAsync(async () =>
+        {
+            await ShowPreparedBrowserAsync(result, entry, path, revision, snapshot, propagateFailure, status, token, browserCameraRevision);
+        }, snapshot?.AcquireLease());
     }
 
     /// <summary>Restores browser presentation without restarting animation and publishes fallback only while its source and active pane remain current.</summary>

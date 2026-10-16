@@ -143,94 +143,125 @@ public sealed partial class ModelsTab
         }
 
         var root = Workflow.Workspace.Folder;
-        await using var lease = _modelRoot is not null ? _folder?.AcquireCurrent() : null;
-        if (_modelRoot is not null && (lease is null || root is null || lease.Snapshot.CancellationToken != _modelSourceCancellation)) return;
-        await using var independent = lease is null ? new FolderAssetSource(Path.GetDirectoryName(path)!) : null;
-        var source = lease?.Snapshot.Source ?? independent!;
-        var physicalRoot = lease is null ? Path.GetDirectoryName(path)! : root!;
-        var input = ModelWorkflow.CreateFileInput(source, physicalRoot, path);
-        IReadOnlyDictionary<string, string>? readerOptions = selected.Source is ModelSource.Granny1 or ModelSource.Granny2
-            ? GrannyConversionSelection.CapturePhysicalSelection(physicalRoot, ownAnimation, animation) : null;
-        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(
-            lease?.Snapshot.CancellationToken ?? CancellationToken.None);
-        _sourceCheckCancellation = cancellation;
-        var revision = ++_sourceCheckRevision;
-        ModelInfoResult? result = null;
-        ModelInfoPresentation? presentation = null;
+        var lease = _modelRoot is not null ? _folder?.AcquireCurrent() : null;
+        if (_modelRoot is not null && lease is null) return;
+        var independent = lease is null ? new FolderAssetSource(Path.GetDirectoryName(path)!) : null;
+        var inputOwner = new ModelExportInputOwner((IAsyncDisposable?)lease ?? independent!);
+        var sourceRetirement = _auxiliarySourceCleanup.Own(inputOwner)!;
+        var revision = _sourceCheckRevision;
         Exception? failure = null;
+        OperationCanceledException? canceledPresentationFailure = null;
         try
         {
-            SourceCheckResultView.Clear();
-            RefreshSourceCheckControls();
-            UiText.Bind(SourceCheckStatus, TextBlock.TextProperty, "Models.SourceChecks.Running", Path.GetFileName(path));
-            var token = cancellation.Token;
-            var request = mode switch
-            {
-                "validate" => ModelWorkflow.CreateValidationRequest(input, units, ordinal, readerOptions, token),
-                "fidelity" => ModelWorkflow.CreateFidelityRequest(input, writerOptions!, units, ordinal, readerOptions, token),
-                _ => ModelWorkflow.CreateInspectionRequest(input, units, ordinal, readerOptions, token)
-            };
-            var domain = new InspectionDomain(source, lease?.Snapshot.Generation ?? 0, selected,
-                typeof(ModelInfoResult), typeof(ModelEntry), 0);
-            await Task.Run(async () =>
-            {
-                result = await ModelWorkflow.InfoAsync(request, token).ConfigureAwait(false);
-                Exception? presentationFailure = null;
-                try { presentation = new ModelInfoPresentation(result, domain, token); }
-                catch (Exception error) { presentationFailure = error; }
-                try { await ModelWorkflow.RetireReturnedResourcesAsync(result).ConfigureAwait(false); }
-                catch (Exception error) when (presentationFailure is not null)
-                {
-                    throw new AggregateException(presentationFailure, error);
-                }
-                if (presentationFailure is not null)
-                    System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(presentationFailure).Throw();
-            }, token);
-        }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
-        {
-            // Cancellation status is published below after input retirement completes.
-        }
-        catch (Exception error) { failure = error; }
-        finally
-        {
-            if (ReferenceEquals(_sourceCheckCancellation, cancellation))
-            {
-                _sourceCheckCancellation = null;
-            }
+            if (_modelRoot is not null && (lease is null || root is null || lease.Snapshot.CancellationToken != _modelSourceCancellation)) return;
+            var source = lease?.Snapshot.Source ?? independent!;
+            var physicalRoot = lease is null ? Path.GetDirectoryName(path)! : root!;
+            var input = ModelWorkflow.CreateFileInput(source, physicalRoot, path);
+            IReadOnlyDictionary<string, string>? readerOptions = selected.Source is ModelSource.Granny1 or ModelSource.Granny2
+                ? GrannyConversionSelection.CapturePhysicalSelection(physicalRoot, ownAnimation, animation) : null;
+            using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(
+                lease?.Snapshot.CancellationToken ?? CancellationToken.None);
+            _sourceCheckCancellation = cancellation;
+            revision = ++_sourceCheckRevision;
+            ModelInfoResult? result = null;
+            ModelInfoPresentation? presentation = null;
             try
             {
-                var current = !_disposed && revision == _sourceCheckRevision && ReferenceEquals(SelectedRow, selected) &&
-                    (lease is null || _folder?.IsCurrent(lease.Snapshot) == true);
-                if (current)
-                {
-                    if (!cancellation.IsCancellationRequested && presentation is not null)
-                    {
-                        try
-                        {
-                            SourceCheckResultView.SetPresentation(presentation,
-                                lease?.Snapshot.CancellationToken ?? CancellationToken.None);
-                        }
-                        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
-                        {
-                            // Source revocation is expected; obsolete metadata must not be published.
-                        }
-                        catch (Exception error)
-                        {
-                            failure = failure is null ? error : new AggregateException(failure, error);
-                        }
-                    }
-                    var statusKey = "Models.SourceChecks.Completed";
-                    if (failure is not null) statusKey = "Models.SourceChecks.Failed";
-                    else if (cancellation.IsCancellationRequested || result?.Status == ModelInfoStatus.Canceled)
-                        statusKey = "Models.SourceChecks.Canceled";
-                    else if (result?.ExitCode != 0) statusKey = "Models.SourceChecks.CompletedWithIssues";
-                    UiText.Bind(SourceCheckStatus, TextBlock.TextProperty, statusKey);
-                }
+                SourceCheckResultView.Clear();
                 RefreshSourceCheckControls();
+                UiText.Bind(SourceCheckStatus, TextBlock.TextProperty, "Models.SourceChecks.Running", Path.GetFileName(path));
+                var token = cancellation.Token;
+                var request = mode switch
+                {
+                    "validate" => ModelWorkflow.CreateValidationRequest(input, units, ordinal, readerOptions, token),
+                    "fidelity" => ModelWorkflow.CreateFidelityRequest(input, writerOptions!, units, ordinal, readerOptions, token),
+                    _ => ModelWorkflow.CreateInspectionRequest(input, units, ordinal, readerOptions, token)
+                };
+                var domain = new InspectionDomain(source, lease?.Snapshot.Generation ?? 0, selected,
+                    typeof(ModelInfoResult), typeof(ModelEntry), 0);
+                await Task.Run(async () =>
+                {
+                    result = await ModelWorkflow.InfoAsync(request, token).ConfigureAwait(false);
+                    inputOwner.Capture(result);
+                    presentation = new ModelInfoPresentation(result, domain, token);
+                }, token);
             }
-            catch (Exception error) { failure = failure is null ? error : new AggregateException(failure, error); }
-            if (failure is not null) retainFailure(failure);
+            catch (OperationCanceledException error) when (cancellation.IsCancellationRequested)
+            {
+                // Cancellation status is published below after the assessment stops using its inputs.
+                if (result is not null) canceledPresentationFailure = error;
+            }
+            catch (Exception error) { failure = error; }
+            finally
+            {
+                if (ReferenceEquals(_sourceCheckCancellation, cancellation))
+                {
+                    _sourceCheckCancellation = null;
+                }
+                try
+                {
+                    var current = !_disposed && revision == _sourceCheckRevision && ReferenceEquals(SelectedRow, selected) &&
+                        (lease is null || _folder?.IsCurrent(lease.Snapshot) == true);
+                    if (current)
+                    {
+                        if (!cancellation.IsCancellationRequested && presentation is not null)
+                        {
+                            try
+                            {
+                                SourceCheckResultView.SetPresentation(presentation,
+                                    lease?.Snapshot.CancellationToken ?? CancellationToken.None);
+                            }
+                            catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+                            {
+                                // Source revocation is expected; obsolete metadata must not be published.
+                            }
+                            catch (Exception error)
+                            {
+                                failure = failure is null ? error : new AggregateException(failure, error);
+                            }
+                        }
+                        var statusKey = "Models.SourceChecks.Completed";
+                        if (failure is not null) statusKey = "Models.SourceChecks.Failed";
+                        else if (cancellation.IsCancellationRequested || result?.Status == ModelInfoStatus.Canceled)
+                            statusKey = "Models.SourceChecks.Canceled";
+                        else if (result?.ExitCode != 0) statusKey = "Models.SourceChecks.CompletedWithIssues";
+                        UiText.Bind(SourceCheckStatus, TextBlock.TextProperty, statusKey);
+                    }
+                    RefreshSourceCheckControls();
+                }
+                catch (Exception error) { failure = failure is null ? error : new AggregateException(failure, error); }
+                if (failure is not null) retainFailure(failure);
+            }
+        }
+        catch (Exception error)
+        {
+            failure = failure is null ? error : new AggregateException(failure, error);
+            retainFailure(failure);
+        }
+        finally
+        {
+            // The same group retains a failed reader, cache and original source for an explicit cleanup retry.
+            // Keep the source alive until the current-selection publication above has finished.
+            try { await sourceRetirement.DisposeAsync(); }
+            catch (Exception cleanupFailure)
+            {
+                if (canceledPresentationFailure is not null)
+                {
+                    failure = failure is null ? canceledPresentationFailure : new AggregateException(canceledPresentationFailure, failure);
+                }
+                try
+                {
+                    var current = !_disposed && revision == _sourceCheckRevision && ReferenceEquals(SelectedRow, selected) &&
+                        (lease is null || _folder?.IsCurrent(lease.Snapshot) == true);
+                    if (current) UiText.Bind(SourceCheckStatus, TextBlock.TextProperty, "Models.SourceChecks.Failed");
+                }
+                catch (Exception presentationFailure)
+                {
+                    cleanupFailure = new AggregateException(cleanupFailure, presentationFailure);
+                }
+                failure = failure is null ? cleanupFailure : new AggregateException(failure, cleanupFailure);
+                retainFailure(failure);
+            }
         }
     }
 }

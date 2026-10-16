@@ -82,46 +82,49 @@ public sealed partial class LevelsTab
         try
         {
             if (_levelExport is not { } export) return;
-            await using var lease = _folder?.AcquireCurrent();
-            if (lease is null || !CanExportLevelSource(lease.Snapshot, revision)) return;
-            var snapshot = lease.Snapshot;
-            status = WindowWorkflowContext.CaptureStatus(status, () => CanExportLevelSource(snapshot, revision));
-            var options = _layerChoices.ApplyTo(new LevelAssemblyOptions
+            var lease = _folder?.AcquireCurrent();
+            await _auxiliarySourceCleanup.RunOwnedAsync(async () =>
             {
-                StoryProgress = SelectedStoryProgress
-            });
-            var overwrite = OverwriteExportBox.IsChecked == true;
-            var preserveScene = PreserveSceneExportBox.IsChecked == true;
-            var stem = LevelExportStem(selected);
-            var path = selected.Path;
-            var scenario = selected.Scenario;
-            int? shapeId = selected.Kind == ContainerKind.Prop ? selected.ShapeId : null;
-            var shapeOrdinal = selected.ShapeOrdinal;
-            var name = selected.DisplayName;
-            var folder = await ExportDestination.CaptureAsync(Workflow.Window.PickFolderAsync,
-                () => CanExportLevelSource(snapshot, revision));
-            if (folder is null || !CanExportLevelSource(snapshot, revision)) return;
-            LevelExportSummary? assembled = null;
-            var request = new LevelExportRequest(path, scenario, options, folder, stem,
-                shapeId, shapeOrdinal, overwrite) { PreserveScene = preserveScene, Assembled = summary => assembled = summary };
-            var captions = new ExportStatusText<LevelExportRequest, LevelExportResult>(
-                _ => DocumentText.Resource("Levels.Export.Running", name),
-                _ => DocumentText.Resource("Levels.Export.Running", name),
-                (result, _) => LevelExportTerminal(result));
-            ExportResult.Clear();
-            var presentation = await export.RunAsync(
-                new SequentialOperationRequest<LevelExportRequest, LevelExportResult>([request]), captions,
-                cancellationToken: snapshot.CancellationToken);
-            if (CanExportLevelSource(snapshot, revision))
-            {
-                var results = presentation.Operation.Results;
-                var completed = results.Count > 0 ? results[^1].Result : null;
-                ExportResult.SetDocument(CreateLevelExportDetails(snapshot, request, completed?.Summary ?? assembled,
-                    completed?.OutputPath, completed?.Triangles, presentation.Operation.ExecutionFailure,
-                    presentation.Operation.CancellationRequested), sourceCancellation: snapshot.CancellationToken);
-                PublishLevelExportStatus(status, presentation.Operation);
-            }
-            presentation.ThrowIfUnreportedFailure();
+                if (lease is null || !CanExportLevelSource(lease.Snapshot, revision)) return;
+                var snapshot = lease.Snapshot;
+                status = WindowWorkflowContext.CaptureStatus(status, () => CanExportLevelSource(snapshot, revision));
+                var options = _layerChoices.ApplyTo(new LevelAssemblyOptions
+                {
+                    StoryProgress = SelectedStoryProgress
+                });
+                var overwrite = OverwriteExportBox.IsChecked == true;
+                var preserveScene = PreserveSceneExportBox.IsChecked == true;
+                var stem = LevelExportStem(selected);
+                var path = selected.Path;
+                var scenario = selected.Scenario;
+                int? shapeId = selected.Kind == ContainerKind.Prop ? selected.ShapeId : null;
+                var shapeOrdinal = selected.ShapeOrdinal;
+                var name = selected.DisplayName;
+                var folder = await ExportDestination.CaptureAsync(Workflow.Window.PickFolderAsync,
+                    () => CanExportLevelSource(snapshot, revision));
+                if (folder is null || !CanExportLevelSource(snapshot, revision)) return;
+                LevelExportSummary? assembled = null;
+                var request = new LevelExportRequest(path, scenario, options, folder, stem,
+                    shapeId, shapeOrdinal, overwrite) { PreserveScene = preserveScene, Assembled = summary => assembled = summary };
+                var captions = new ExportStatusText<LevelExportRequest, LevelExportResult>(
+                    _ => DocumentText.Resource("Levels.Export.Running", name),
+                    _ => DocumentText.Resource("Levels.Export.Running", name),
+                    (result, _) => LevelExportTerminal(result));
+                ExportResult.Clear();
+                var presentation = await export.RunAsync(
+                    new SequentialOperationRequest<LevelExportRequest, LevelExportResult>([request]), captions,
+                    cancellationToken: snapshot.CancellationToken);
+                if (CanExportLevelSource(snapshot, revision))
+                {
+                    var results = presentation.Operation.Results;
+                    var completed = results.Count > 0 ? results[^1].Result : null;
+                    ExportResult.SetDocument(CreateLevelExportDetails(snapshot, request, completed?.Summary ?? assembled,
+                        completed?.OutputPath, completed?.Triangles, presentation.Operation.ExecutionFailure,
+                        presentation.Operation.CancellationRequested), sourceCancellation: snapshot.CancellationToken);
+                    PublishLevelExportStatus(status, presentation.Operation);
+                }
+                presentation.ThrowIfUnreportedFailure();
+            }, lease);
         }
         catch (OperationCanceledException) { /* Original source or explicit export cancellation. */ }
         catch (Exception error) when (!_disposed)

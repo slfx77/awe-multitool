@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: 0BSD
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Models.Export;
+using Slfx77.Multitool.Core.Models.Inspection;
 using Slfx77.Multitool.Core.Models.Inspection.Dump;
 using Slfx77.Multitool.Media.Blender.Operations;
 
 namespace AweMultitool.Core.Operations;
 
 /// <summary>Keeps failed model readers ahead of their original source prerequisites until explicit retirement succeeds.</summary>
-/// <remarks>The existing export job drains all users before disposal. This adapter creates no jobs or retry loop.</remarks>
+/// <remarks>Existing export jobs and source checks drain their users before disposal. This adapter creates no jobs or retry loop.</remarks>
 internal sealed class ModelExportInputOwner : IAsyncDisposable
 {
     private readonly Lock _gate = new();
@@ -45,6 +46,14 @@ internal sealed class ModelExportInputOwner : IAsyncDisposable
     /// <summary>Retains failed JSON readers before status checks abort staged publication.</summary>
     /// <param name="result">The original dump result; capturing its handles does not change its failure or publication eligibility.</param>
     internal void Capture(ModelDumpResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        CaptureReturnedResources(result.UnretiredInput, result.UnretiredCache);
+    }
+
+    /// <summary>Retains failed inspection readers before metadata presentation or original source retirement.</summary>
+    /// <param name="result">The original inspection result, including independent processing and cleanup diagnostics.</param>
+    internal void Capture(ModelInfoResult result)
     {
         ArgumentNullException.ThrowIfNull(result);
         CaptureReturnedResources(result.UnretiredInput, result.UnretiredCache);

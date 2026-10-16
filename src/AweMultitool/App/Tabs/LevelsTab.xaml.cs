@@ -699,24 +699,27 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         if (_disposed) return;
         var entry = SelectedLevel;
         UpdateLayerAvailability(entry);
-        await using var lease = _folder?.AcquireCurrent();
-        if (lease is null || lease.Snapshot.CancellationToken != _catalogSourceCancellation) return;
-        var token = lease.Snapshot.CancellationToken;
-        var gates = entry is { Kind: ContainerKind.Level, Scenario: { } scenario }
-            ? await Task.Run(() => LevelAssembler.StoryGates(scenario, token), token)
-            : [];
-        token.ThrowIfCancellationRequested();
-        if (_disposed || !ReferenceEquals(SelectedLevel, entry) || !_folder!.IsCurrent(lease.Snapshot)) return;
-        _refillingStory = true;
-        try
+        var lease = _folder?.AcquireCurrent();
+        await _auxiliarySourceCleanup.RunOwnedAsync(async () =>
         {
-            StoryCombo.Items.Clear();
-            StoryCombo.Items.Add(CreateStoryOption(null));
-            foreach (var gate in gates) StoryCombo.Items.Add(CreateStoryOption(gate));
-            StoryCombo.SelectedIndex = 0;
-            StoryCombo.IsEnabled = StoryCombo.Items.Count > 1;
-        }
-        finally { _refillingStory = false; }
+            if (lease is null || lease.Snapshot.CancellationToken != _catalogSourceCancellation) return;
+            var token = lease.Snapshot.CancellationToken;
+            var gates = entry is { Kind: ContainerKind.Level, Scenario: { } scenario }
+                ? await Task.Run(() => LevelAssembler.StoryGates(scenario, token), token)
+                : [];
+            token.ThrowIfCancellationRequested();
+            if (_disposed || !ReferenceEquals(SelectedLevel, entry) || !_folder!.IsCurrent(lease.Snapshot)) return;
+            _refillingStory = true;
+            try
+            {
+                StoryCombo.Items.Clear();
+                StoryCombo.Items.Add(CreateStoryOption(null));
+                foreach (var gate in gates) StoryCombo.Items.Add(CreateStoryOption(gate));
+                StoryCombo.SelectedIndex = 0;
+                StoryCombo.IsEnabled = StoryCombo.Items.Count > 1;
+            }
+            finally { _refillingStory = false; }
+        }, lease);
     }
 
     /// <summary>Offers only the layer controls that affect the selected kind of entry.</summary>
@@ -1026,38 +1029,42 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     /// <param name="scenarioName">An explicitly selected scenario when several populations share a container.</param>
     /// <returns>The same preview adoption used by ordinary selection.</returns>
     /// <exception cref="InvalidOperationException">The entry is absent or ambiguous.</exception>
+    /// <exception cref="AggregateException">Parity setup and source retirement both fail.</exception>
     internal async Task OpenParitySourceAsync(string path, LevelAssemblyOptions options, int? shapeId, string? scenarioName)
     {
         EnsureFolderBinding();
-        await using var lease = _folder!.AcquireCurrent() ?? throw new InvalidOperationException("Open the Levels source first.");
-        await _folder.EnsureLoadedAsync(lease.Snapshot);
-        lease.Snapshot.CancellationToken.ThrowIfCancellationRequested();
-        var candidates = _levels.Where(entry => StringComparer.OrdinalIgnoreCase.Equals(entry.Path, path) &&
-            (shapeId is { } id ? entry.Kind == ContainerKind.Prop && entry.ShapeId == id : entry.Kind != ContainerKind.Prop) &&
-            (scenarioName is null || StringComparer.OrdinalIgnoreCase.Equals(entry.Scenario?.EntityStem, scenarioName))).ToArray();
-        if (candidates.Length != 1) throw new InvalidOperationException("Select one exact Levels entry; ambiguous containers require --scenario.");
-        var selected = candidates[0];
-        _selectingLevel = true;
-        try
+        var lease = _folder!.AcquireCurrent() ?? throw new InvalidOperationException("Open the Levels source first.");
+        await _auxiliarySourceCleanup.RunOwnedAsync(async () =>
         {
-            SearchToolbar.Query = string.Empty;
-            _levelTypes.SelectAll(true);
-            ApplyLevelFilter();
-            SelectedLevel = selected;
-            await TrackPreview(_ => RefillStoryPickerAsync());
+            await _folder.EnsureLoadedAsync(lease.Snapshot);
             lease.Snapshot.CancellationToken.ThrowIfCancellationRequested();
-            if (_disposed || !ReferenceEquals(SelectedLevel, selected) || !_folder.IsCurrent(lease.Snapshot)) return;
-            _layerChoices.SetSelection(options);
-            if (options.StoryProgress is { } story)
+            var candidates = _levels.Where(entry => StringComparer.OrdinalIgnoreCase.Equals(entry.Path, path) &&
+                (shapeId is { } id ? entry.Kind == ContainerKind.Prop && entry.ShapeId == id : entry.Kind != ContainerKind.Prop) &&
+                (scenarioName is null || StringComparer.OrdinalIgnoreCase.Equals(entry.Scenario?.EntityStem, scenarioName))).ToArray();
+            if (candidates.Length != 1) throw new InvalidOperationException("Select one exact Levels entry; ambiguous containers require --scenario.");
+            var selected = candidates[0];
+            _selectingLevel = true;
+            try
             {
-                var item = StoryCombo.Items.OfType<ComboBoxItem>().FirstOrDefault(value => value.Tag is int gate && gate == story);
-                if (item is null) { item = CreateStoryOption(story); StoryCombo.Items.Add(item); }
-                StoryCombo.SelectedItem = item;
-                StoryCombo.IsEnabled = true;
+                SearchToolbar.Query = string.Empty;
+                _levelTypes.SelectAll(true);
+                ApplyLevelFilter();
+                SelectedLevel = selected;
+                await TrackPreview(_ => RefillStoryPickerAsync());
+                lease.Snapshot.CancellationToken.ThrowIfCancellationRequested();
+                if (_disposed || !ReferenceEquals(SelectedLevel, selected) || !_folder.IsCurrent(lease.Snapshot)) return;
+                _layerChoices.SetSelection(options);
+                if (options.StoryProgress is { } story)
+                {
+                    var item = StoryCombo.Items.OfType<ComboBoxItem>().FirstOrDefault(value => value.Tag is int gate && gate == story);
+                    if (item is null) { item = CreateStoryOption(story); StoryCombo.Items.Add(item); }
+                    StoryCombo.SelectedItem = item;
+                    StoryCombo.IsEnabled = true;
+                }
             }
-        }
-        finally { _selectingLevel = false; }
-        await ShowSelectedAsync(preserveCamera: false, propagateFailure: true);
+            finally { _selectingLevel = false; }
+            await ShowSelectedAsync(preserveCamera: false, propagateFailure: true);
+        }, lease);
     }
 
     /// <summary>Source-selection switches that make a copied headless capture reproduce this view.</summary>

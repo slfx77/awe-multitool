@@ -289,6 +289,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="animateOwnAnimation">Explicitly selects this Granny file's own clips.</param>
     /// <param name="animationPath">Explicit Granny 2 clip; never inferred from nearby files.</param>
     /// <param name="shapeId">The explicitly selected OMT shape chunk; containers are not combined into one prop.</param>
+    /// <exception cref="AggregateException">Parity setup and source retirement both fail.</exception>
     internal async Task OpenParitySourceAsync(string path, bool animateOwnAnimation = false, string? animationPath = null,
         int? shapeId = null)
     {
@@ -299,47 +300,50 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             return;
         }
         EnsureFolderBinding();
-        await using var lease = _folder!.AcquireCurrent() ?? throw new InvalidOperationException("Open the parity source's folder first.");
-        await _folder.EnsureLoadedAsync(lease.Snapshot);
-        lease.Snapshot.CancellationToken.ThrowIfCancellationRequested();
-        if (_disposed || !_folder.IsCurrent(lease.Snapshot)) return;
-        if (_modelSourceCancellation != lease.Snapshot.CancellationToken)
-            throw new InvalidOperationException("The parity source's catalog did not load.");
-        ModelEntry? entry;
-        if (omt)
+        var lease = _folder!.AcquireCurrent() ?? throw new InvalidOperationException("Open the parity source's folder first.");
+        await _auxiliarySourceCleanup.RunOwnedAsync(async () =>
         {
-            var container = _all.OfType<ContainerEntry>().FirstOrDefault(candidate =>
-                StringComparer.OrdinalIgnoreCase.Equals(candidate.Path, path)) ??
-                throw new InvalidOperationException("The explicit OMT container is absent from its loaded catalog.");
-            entry = LoadChildren(container).SingleOrDefault(model => model.ChunkId == shapeId) ??
-                throw new InvalidOperationException("The explicit OMT shape is absent from its container.");
-            container.IsExpanded = true;
-        }
-        else
-        {
-            entry = _all.OfType<ModelEntry>().FirstOrDefault(model =>
-                model.Source == ModelSource.Ase && StringComparer.OrdinalIgnoreCase.Equals(model.Path, path));
-            if (entry is null)
+            await _folder.EnsureLoadedAsync(lease.Snapshot);
+            lease.Snapshot.CancellationToken.ThrowIfCancellationRequested();
+            if (_disposed || !_folder.IsCurrent(lease.Snapshot)) return;
+            if (_modelSourceCancellation != lease.Snapshot.CancellationToken)
+                throw new InvalidOperationException("The parity source's catalog did not load.");
+            ModelEntry? entry;
+            if (omt)
             {
-                entry = new ModelEntry
-                {
-                    Path = path, Source = ModelSource.Ase, DisplayName = Path.GetFileNameWithoutExtension(path), IsChild = false,
-                    Summary = ""
-                };
-                _all.Add(entry);
-                RefreshModelTypes();
-                InitializeModelChecks(_modelSourceCancellation);
+                var container = _all.OfType<ContainerEntry>().FirstOrDefault(candidate =>
+                    StringComparer.OrdinalIgnoreCase.Equals(candidate.Path, path)) ??
+                    throw new InvalidOperationException("The explicit OMT container is absent from its loaded catalog.");
+                entry = LoadChildren(container).SingleOrDefault(model => model.ChunkId == shapeId) ??
+                    throw new InvalidOperationException("The explicit OMT shape is absent from its container.");
+                container.IsExpanded = true;
             }
-        }
-        SearchToolbar.Query = "";
-        _modelTypes.SetSelected(entry.Source.ToString(), true);
-        ApplyFilter();
-        _selectingModelSource = true;
-        try { SelectedRow = entry; PopulateAnimations(); }
-        finally { _selectingModelSource = false; }
-        if (!ReferenceEquals(SelectedRow, entry))
-            throw new InvalidOperationException("The parity source could not be selected after its catalog loaded.");
-        await ShowSelectedAsync(propagateFailure: true);
+            else
+            {
+                entry = _all.OfType<ModelEntry>().FirstOrDefault(model =>
+                    model.Source == ModelSource.Ase && StringComparer.OrdinalIgnoreCase.Equals(model.Path, path));
+                if (entry is null)
+                {
+                    entry = new ModelEntry
+                    {
+                        Path = path, Source = ModelSource.Ase, DisplayName = Path.GetFileNameWithoutExtension(path), IsChild = false,
+                        Summary = ""
+                    };
+                    _all.Add(entry);
+                    RefreshModelTypes();
+                    InitializeModelChecks(_modelSourceCancellation);
+                }
+            }
+            SearchToolbar.Query = "";
+            _modelTypes.SetSelected(entry.Source.ToString(), true);
+            ApplyFilter();
+            _selectingModelSource = true;
+            try { SelectedRow = entry; PopulateAnimations(); }
+            finally { _selectingModelSource = false; }
+            if (!ReferenceEquals(SelectedRow, entry))
+                throw new InvalidOperationException("The parity source could not be selected after its catalog loaded.");
+            await ShowSelectedAsync(propagateFailure: true);
+        }, lease);
     }
 
     /// <summary>Stops both preview backends on departure and activates only the visible browser backend before resuming deferred loading.</summary>

@@ -1,4 +1,6 @@
+using System.Runtime.ExceptionServices;
 using AweMultitool.Core.Browsing;
+using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.WinUI.Workflows;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Models;
@@ -59,7 +61,9 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     private bool _disposed;
     private SharedFolderBinding? _folder;
     private IWindowWorkflowServices? _catalogStatus;
-    private CancellationTokenSource? _previewCts;
+    private readonly LatestOnlyJob _previewJobs = new(1);
+    private long _previewRevision;
+    private long _activePreviewRevision;
     private CancellationToken _catalogSourceCancellation;
     private readonly HashSet<Task> _pendingPreviews = [];
     private readonly List<Exception> _diagnosticFailures = [];
@@ -171,13 +175,14 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Captures the exact preview request without acquiring a new source or cancellation owner.</summary>
-    /// <param name="owner">The admitted preview cancellation owner.</param>
+    /// <param name="revision">The admitted request revision, or zero when presentation has no owner.</param>
+    /// <param name="cancellationToken">The shared retained selection lifetime when preparation has started.</param>
     /// <returns>A publisher invalidated by source, selection or request replacement.</returns>
-    private IWindowWorkflowServices CapturePreviewStatus(CancellationTokenSource? owner)
+    private IWindowWorkflowServices CapturePreviewStatus(long revision, CancellationToken cancellationToken)
     {
         var status = CaptureSelectionStatus();
-        return WindowWorkflowContext.CaptureStatus(status, () => !_disposed && owner is not null &&
-            ReferenceEquals(Volatile.Read(ref _previewCts), owner) && !owner.IsCancellationRequested);
+        return WindowWorkflowContext.CaptureStatus(status, () => !_disposed && revision != 0 &&
+            Volatile.Read(ref _activePreviewRevision) == revision && !cancellationToken.IsCancellationRequested);
     }
 
     /// <summary>Creates this pane's source binding once, including explicit startup before its first loaded event.</summary>
@@ -266,15 +271,14 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     /// <summary>Cancels the admitted selection and revokes its deferred fallback before any cleanup can yield.</summary>
     private void CancelPreview()
     {
-        var previous = Interlocked.Exchange(ref _previewCts, null);
+        Interlocked.Exchange(ref _activePreviewRevision, 0);
         _nativeFailureHandler = null;
         _resumeBrowserPreview = null;
         _presentedEntry = null;
         _recompositionCamera = null;
         ++_browserLoadSerial;
         _browserLoading = false;
-        try { previous?.Cancel(); }
-        finally { previous?.Dispose(); }
+        _previewJobs.Cancel();
     }
 
     /// <summary>Retires both backends without initializing the browser or allocating an interchange payload.</summary>
@@ -339,6 +343,9 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         catch (Exception failure) { failures.Add(failure); }
         CollectCleanupFailure(() => _levelExport?.Cancel(), failures);
         CollectCleanupFailure(CancelPreview, failures);
+        Task previewRetirement = Task.CompletedTask;
+        try { previewRetirement = _previewJobs.DisposeAsync().AsTask(); }
+        catch (Exception failure) { failures.Add(failure); }
         var actions = Task.WhenAll(exportActions, destinationActions);
         await actions.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         if (actions.Exception is { } actionFailures) failures.AddRange(actionFailures.InnerExceptions);
@@ -363,6 +370,9 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         CollectCleanupFailure(SourceDetails.Dispose, failures);
         CollectCleanupFailure(ExportResult.Dispose, failures);
         CollectCleanupFailure(Workspace.Dispose, failures);
+        await previewRetirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        if (previewRetirement.Exception is { } previewFailures) failures.AddRange(previewFailures.InnerExceptions);
+        else if (previewRetirement.IsCanceled) failures.Add(new TaskCanceledException(previewRetirement));
         try { await RetireFolderSourceAsync(); }
         catch (Exception failure) { failures.Add(failure); }
         if (_nativePresenter is not null)
@@ -578,7 +588,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
             if (_constructed && !_disposed && !Workflow.IsClosing && !_selectingLevel && SelectedLevel is not null)
             {
                 var preview = ShowSelectedAsync(preserveCamera: true);
-                status = CapturePreviewStatus(Volatile.Read(ref _previewCts));
+                status = CapturePreviewStatus(Volatile.Read(ref _activePreviewRevision), _catalogSourceCancellation);
                 await preview;
             }
         }
@@ -615,7 +625,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         try
         {
             var preview = ShowSelectedAsync(preserveCamera: false);
-            previewStatus = CapturePreviewStatus(Volatile.Read(ref _previewCts));
+            previewStatus = CapturePreviewStatus(Volatile.Read(ref _activePreviewRevision), _catalogSourceCancellation);
             await preview;
         }
         catch (OperationCanceledException) { /* Replaced source or selection. */ }
@@ -635,7 +645,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
             if (_constructed && !_refillingStory && !_selectingLevel && SelectedLevel is not null)
             {
                 var preview = ShowSelectedAsync(preserveCamera: true);
-                status = CapturePreviewStatus(Volatile.Read(ref _previewCts));
+                status = CapturePreviewStatus(Volatile.Read(ref _activePreviewRevision), _catalogSourceCancellation);
                 await preview;
             }
         }
@@ -709,7 +719,8 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     /// <param name="preserveCamera">Whether this is a layer/story recomposition.</param>
     /// <param name="propagateFailure">Whether invalid fixture input must fail startup.</param>
     /// <param name="completion">This operation's lifetime, awaited before reporting a late native failure.</param>
-    /// <returns>Completion after the selected viewer has adopted the prepared data.</returns>
+    /// <returns>Completion after the selected viewer has adopted the prepared data and the preparation lease has retired.</returns>
+    /// <remarks>The source lease spans queued admission; Shared retains selection cancellation after adoption.</remarks>
     private async Task ShowSelectedCoreAsync(bool preserveCamera, bool propagateFailure, Task completion)
     {
         if (_disposed) return;
@@ -726,105 +737,122 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         var retainedCamera = preserveCamera ? _nativePresenter?.CaptureCameraState() ?? _recompositionCamera : null;
         _recompositionCamera = retainedCamera;
         var preserveBrowserCamera = preserveCamera && ModelViewer.Visibility == Visibility.Visible;
-        var cts = CancellationTokenSource.CreateLinkedTokenSource(snapshot.CancellationToken);
-        var token = cts.Token;
-        var previous = Interlocked.Exchange(ref _previewCts, cts);
-        var status = CapturePreviewStatus(cts);
-        _nativeFailureHandler = null;
-        _resumeBrowserPreview = null;
-        ++_browserLoadSerial;
-        _browserLoading = false;
-        var clear = preserveCamera ? Task.CompletedTask : ClearPreviewAsync();
-        if (previous is not null)
-        {
-            await previous.CancelAsync();
-            previous.Dispose();
-        }
-        await Task.WhenAll(clear, _clearingPreview);
-        if (!IsCurrent(entry, cts, snapshot, token)) return;
         var options = _layerChoices.ApplyTo(new LevelAssemblyOptions
         {
             StoryProgress = SelectedStoryProgress
         });
-        ModelViewer.SetError(null);
-        ModelViewer.SetLoading(true);
-        ModelViewer.SetInfoResource("Viewer.ConvertingModel", entry.DisplayName);
-        try
+        var revision = Interlocked.Increment(ref _previewRevision);
+        Interlocked.Exchange(ref _activePreviewRevision, revision);
+        _nativeFailureHandler = null;
+        _resumeBrowserPreview = null;
+        ++_browserLoadSerial;
+        _browserLoading = false;
+        ExceptionDispatchInfo? explicitFailure = null;
+        CancellationToken admittedToken = default;
+        var preparationStarted = false;
+        await _previewJobs.RunRetainedOnContextAsync(async token =>
         {
-            var result = await Task.Run(() => LevelPreviewBuilder.PrepareComposed(entry.Path, entry.Scenario,
-                entry.Kind == ContainerKind.Prop ? entry.ShapeId : null, options, entry.ShapeOrdinal, token), token);
-            if (!IsCurrent(entry, cts, snapshot, token)) return;
-            var preparation = result.Preparation;
-            ModelViewer.SetLoading(false);
-            ModelViewer.CaptureSource = entry.Path;
-            var captureOptions = CaptureOptionsFor(entry, options);
-            ModelViewer.CaptureOptions = captureOptions;
-            if (_nativePresenter is not null)
+            preparationStarted = true;
+            admittedToken = token;
+            try
             {
-                _nativeFailureHandler = (document, failedSource, request, failure) =>
-                    HandleNativeFailureAsync(document, failedSource, request, failure, preparation,
-                        entry, cts, snapshot, status, completion, token);
-                NativeLevelHost.Visibility = Visibility.Visible;
-                ModelViewer.Visibility = Visibility.Collapsed;
-                await ModelViewer.SetPresentationActiveAsync(false);
-                if (!IsCurrent(entry, cts, snapshot, token)) return;
-                _nativePresenter.SetPresentationActive(_presentationActive);
-                var mapCoordinates = entry is { Kind: ContainerKind.Level, Scenario: { } scenario }
-                    ? LevelMapCoordinates.Create(scenario)
-                    : null;
-                var captureCommand = new NativeCaptureCommand(entry.Path, captureOptions);
-                var adopted = preparation.SharedScene is { } scene
-                    ? await _nativePresenter.TryShowAsync(scene, snapshot, preserveCamera,
-                        (float)WalkEyeHeight, retainedCamera, captureCommand, mapCoordinates, result.Timeline, result.Composition, token)
-                    : await _nativePresenter.TryShowAsync(preparation.Document!, snapshot, preserveCamera,
-                        (float)WalkEyeHeight, retainedCamera, captureCommand, mapCoordinates, token);
-                if (adopted)
+                var status = CapturePreviewStatus(revision, token);
+                var clear = preserveCamera ? Task.CompletedTask : ClearPreviewAsync();
+                await Task.WhenAll(clear, _clearingPreview);
+                if (!IsCurrent(entry, revision, snapshot, token)) return;
+                ModelViewer.SetError(null);
+                ModelViewer.SetLoading(true);
+                ModelViewer.SetInfoResource("Viewer.ConvertingModel", entry.DisplayName);
+                try
                 {
-                    if (!IsCurrent(entry, cts, snapshot, token)) return;
-                    _presentedEntry = entry;
-                    PublishLoaded(status, entry, result);
-                    return;
-                }
-                if (!IsCurrent(entry, cts, snapshot, token)) return;
-                _nativeFailureHandler = null;
-                if (_nativePresenter.ImportedUnsupportedReason is null)
-                    throw new InvalidDataException("The native renderer could not prepare the model. See diagnostics for the native failure.");
-                await _nativePresenter.ClearAsync();
-            }
-            else
-            {
-                throw new NotSupportedException("The native renderer is unavailable for this level preview.");
-            }
-            if (!IsCurrent(entry, cts, snapshot, token)) return;
-            await ShowBrowserPreparedAsync(preparation, result, entry, cts, snapshot, status,
-                preserveBrowserCamera, propagateFailure, token);
-        }
-        catch (OperationCanceledException) when (!propagateFailure) { /* Replaced source or selection. */ }
-        catch (Exception exception) when (exception is InvalidDataException or NotSupportedException or IOException)
-        {
-            if (IsCurrent(entry, cts, snapshot, token))
-            {
-                _nativeFailureHandler = null;
-                if (_nativePresenter is not null) await _nativePresenter.ClearAsync();
-                if (IsCurrent(entry, cts, snapshot, token))
-                {
-                    NativeLevelHost.Visibility = Visibility.Collapsed;
-                    ModelViewer.Visibility = Visibility.Visible;
+                    var result = await Task.Run(() => LevelPreviewBuilder.PrepareComposed(entry.Path, entry.Scenario,
+                        entry.Kind == ContainerKind.Prop ? entry.ShapeId : null, options, entry.ShapeOrdinal, token), token);
+                    if (!IsCurrent(entry, revision, snapshot, token)) return;
+                    var preparation = result.Preparation;
                     ModelViewer.SetLoading(false);
-                    ModelViewer.SetError($"{entry.DisplayName}: {exception.Message}");
+                    ModelViewer.CaptureSource = entry.Path;
+                    var captureOptions = CaptureOptionsFor(entry, options);
+                    ModelViewer.CaptureOptions = captureOptions;
+                    if (_nativePresenter is not null)
+                    {
+                        _nativeFailureHandler = (document, failedSource, request, failure) =>
+                            HandleNativeFailureAsync(document, failedSource, request, failure, preparation,
+                                entry, revision, snapshot, status, completion, token);
+                        NativeLevelHost.Visibility = Visibility.Visible;
+                        ModelViewer.Visibility = Visibility.Collapsed;
+                        await ModelViewer.SetPresentationActiveAsync(false);
+                        if (!IsCurrent(entry, revision, snapshot, token)) return;
+                        _nativePresenter.SetPresentationActive(_presentationActive);
+                        var mapCoordinates = entry is { Kind: ContainerKind.Level, Scenario: { } scenario }
+                            ? LevelMapCoordinates.Create(scenario)
+                            : null;
+                        var captureCommand = new NativeCaptureCommand(entry.Path, captureOptions);
+                        var adopted = preparation.SharedScene is { } scene
+                            ? await _nativePresenter.TryShowAsync(scene, snapshot, preserveCamera,
+                                (float)WalkEyeHeight, retainedCamera, captureCommand, mapCoordinates, result.Timeline, result.Composition, token)
+                            : await _nativePresenter.TryShowAsync(preparation.Document!, snapshot, preserveCamera,
+                                (float)WalkEyeHeight, retainedCamera, captureCommand, mapCoordinates, token);
+                        if (adopted)
+                        {
+                            if (!IsCurrent(entry, revision, snapshot, token)) return;
+                            _presentedEntry = entry;
+                            PublishLoaded(status, entry, result);
+                            return;
+                        }
+                        if (!IsCurrent(entry, revision, snapshot, token)) return;
+                        _nativeFailureHandler = null;
+                        if (_nativePresenter.ImportedUnsupportedReason is null)
+                            throw new InvalidDataException("The native renderer could not prepare the model. See diagnostics for the native failure.");
+                        await _nativePresenter.ClearAsync();
+                    }
+                    else
+                    {
+                        throw new NotSupportedException("The native renderer is unavailable for this level preview.");
+                    }
+                    if (!IsCurrent(entry, revision, snapshot, token)) return;
+                    await ShowBrowserPreparedAsync(preparation, result, entry, revision, snapshot, status,
+                        preserveBrowserCamera, propagateFailure, token);
+                }
+                catch (OperationCanceledException) when (!propagateFailure) { /* Replaced source or selection. */ }
+                catch (Exception exception) when (exception is InvalidDataException or NotSupportedException or IOException)
+                {
+                    if (IsCurrent(entry, revision, snapshot, token))
+                    {
+                        _nativeFailureHandler = null;
+                        if (_nativePresenter is not null) await _nativePresenter.ClearAsync();
+                        if (IsCurrent(entry, revision, snapshot, token))
+                        {
+                            NativeLevelHost.Visibility = Visibility.Collapsed;
+                            ModelViewer.Visibility = Visibility.Visible;
+                            ModelViewer.SetLoading(false);
+                            ModelViewer.SetError($"{entry.DisplayName}: {exception.Message}");
+                        }
+                    }
+                    if (propagateFailure) throw;
                 }
             }
-            if (propagateFailure) throw;
-        }
+            catch (Exception failure) when (propagateFailure)
+            {
+                // Explicit startup retains its original outcome when Shared suppresses an obsolete action.
+                explicitFailure = ExceptionDispatchInfo.Capture(failure);
+                throw;
+            }
+        }, sourceLifetime: snapshot.CancellationToken);
+        if (!propagateFailure) return;
+        explicitFailure?.Throw();
+        snapshot.CancellationToken.ThrowIfCancellationRequested();
+        admittedToken.ThrowIfCancellationRequested();
+        if (!preparationStarted || !IsCurrent(entry, revision, snapshot, admittedToken))
+            throw new OperationCanceledException("The requested level preview was superseded.", new CancellationToken(true));
     }
 
     /// <summary>Checks the exact row, request and source before asynchronous work can publish.</summary>
-    /// <param name="entry">The original row.</param><param name="owner">Its original cancellation owner.</param>
-    /// <param name="snapshot">The retained original source.</param><param name="token">The captured linked token.</param>
+    /// <param name="entry">The original row.</param><param name="revision">Its original request revision.</param>
+    /// <param name="snapshot">The retained original source.</param><param name="token">The shared retained selection token.</param>
     /// <returns>Whether this operation still owns presentation authority.</returns>
-    private bool IsCurrent(LevelEntry entry, CancellationTokenSource owner, BrowserSnapshot snapshot, CancellationToken token) =>
+    private bool IsCurrent(LevelEntry entry, long revision, BrowserSnapshot snapshot, CancellationToken token) =>
         !_disposed && !token.IsCancellationRequested && ReferenceEquals(SelectedLevel, entry) &&
-        ReferenceEquals(Volatile.Read(ref _previewCts), owner) && _folder?.IsCurrent(snapshot) == true;
+        Volatile.Read(ref _activePreviewRevision) == revision && _folder?.IsCurrent(snapshot) == true;
 
     /// <summary>Observes one current native failure without changing the selected rendering backend.</summary>
     /// <param name="document">The adopted model identity.</param><param name="snapshot">Its source.</param>
@@ -832,7 +860,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     private void OnNativePresentationFailed(object document, BrowserSnapshot? snapshot, long request, Exception failure)
     {
         if (_disposed || _nativeFailureHandler is not { } handler) return;
-        var status = CapturePreviewStatus(Volatile.Read(ref _previewCts));
+        var status = CapturePreviewStatus(Volatile.Read(ref _activePreviewRevision), snapshot?.CancellationToken ?? CancellationToken.None);
         ObserveDeferred(TrackPreview(_ => handler(document, snapshot, request, failure)), status);
     }
 
@@ -841,12 +869,12 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     /// <param name="request">The exact native request.</param><param name="failure">The original diagnostic.</param>
     /// <param name="preparation">The existing prepared data; geometry is not decoded again.</param>
     /// <param name="entry">The original row.</param>
-    /// <param name="owner">The original selection owner.</param><param name="snapshot">The original source.</param>
+    /// <param name="owner">The original selection revision.</param><param name="snapshot">The original source.</param>
     /// <param name="status">The captured publisher.</param><param name="initialCompletion">The initial tracked adoption.</param>
     /// <param name="token">The selection lifetime.</param><returns>Completion after current-request reporting and source cleanup.</returns>
     private async Task HandleNativeFailureAsync(object document, BrowserSnapshot? failedSource, long request,
         Exception failure, ModelPreviewPreparation preparation, LevelEntry entry,
-        CancellationTokenSource owner, BrowserSnapshot snapshot, IWindowWorkflowServices status,
+        long owner, BrowserSnapshot snapshot, IWindowWorkflowServices status,
         Task initialCompletion, CancellationToken token)
     {
         if (!ReferenceEquals(failedSource, snapshot) ||
@@ -873,13 +901,13 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
 
     /// <summary>Defers browser serialization while hidden and retains the same prepared output when navigation resumes.</summary>
     /// <param name="preparation">Owned normalized data and lazy GLB output.</param><param name="result">Assembly diagnostics.</param>
-    /// <param name="entry">The original row.</param><param name="owner">The selection owner.</param>
+    /// <param name="entry">The original row.</param><param name="owner">The selection revision.</param>
     /// <param name="snapshot">The caller-retained source.</param><param name="status">The captured publisher.</param>
     /// <param name="preserveCamera">Retains this same browser scene's view when recomposing layers.</param>
     /// <param name="propagateFailure">Whether empty fixture geometry fails startup.</param>
     /// <param name="token">The selection lifetime.</param><returns>Completed adoption or inactive deferral.</returns>
     private async Task ShowBrowserPreparedAsync(ModelPreviewPreparation preparation, LevelPreviewResult result,
-        LevelEntry entry, CancellationTokenSource owner, BrowserSnapshot snapshot, IWindowWorkflowServices status,
+        LevelEntry entry, long owner, BrowserSnapshot snapshot, IWindowWorkflowServices status,
         bool preserveCamera, bool propagateFailure, CancellationToken token)
     {
         if (!IsCurrent(entry, owner, snapshot, token)) return;
@@ -920,12 +948,12 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
 
     /// <summary>Reacquires the exact current source when navigation resumes a deferred browser fallback.</summary>
     /// <param name="preparation">The retained prepared output.</param><param name="result">Its diagnostics.</param>
-    /// <param name="entry">The original row.</param><param name="owner">The original selection owner.</param>
+    /// <param name="entry">The original row.</param><param name="owner">The original selection revision.</param>
     /// <param name="snapshot">The original source.</param><param name="status">The original publisher.</param>
     /// <param name="preserveCamera">Same-scene camera policy.</param><param name="propagateFailure">Explicit startup failure policy.</param>
     /// <param name="token">The captured lifetime.</param><returns>The resumed load and lease cleanup.</returns>
     private async Task ResumeBrowserPreparedAsync(ModelPreviewPreparation preparation, LevelPreviewResult result,
-        LevelEntry entry, CancellationTokenSource owner, BrowserSnapshot snapshot, IWindowWorkflowServices status,
+        LevelEntry entry, long owner, BrowserSnapshot snapshot, IWindowWorkflowServices status,
         bool preserveCamera, bool propagateFailure, CancellationToken token)
     {
         if (!IsCurrent(entry, owner, snapshot, token)) return;

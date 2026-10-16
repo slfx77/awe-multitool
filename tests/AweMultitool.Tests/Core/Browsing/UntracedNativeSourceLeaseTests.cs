@@ -6,7 +6,7 @@ namespace AweMultitool.Tests.Core.Browsing;
 /// <summary>Exercises ordinary native lease retirement without opening a developer trace.</summary>
 public sealed class UntracedNativeSourceLeaseTests
 {
-    /// <summary>A replaced source remains owned until the sole native release finishes, including a failed release.</summary>
+    /// <summary>A replaced source shares active cleanup and retains failed cleanup for an explicit retry.</summary>
     /// <param name="failRelease">Whether the actual source owner reports an asynchronous disposal failure.</param>
     [Theory]
     [InlineData(false)]
@@ -50,8 +50,21 @@ public sealed class UntracedNativeSourceLeaseTests
                 Assert.Same(failure, repeated);
             }
 
-            Assert.Same(first, owner.DisposeAsync().AsTask());
-            Assert.Equal(1, source.DisposalCalls);
+            if (failure is null)
+            {
+                var repeatedRelease = owner.DisposeAsync();
+                var repeatedTask = repeatedRelease.AsTask();
+                Assert.Same(first, repeatedTask);
+                Assert.Equal(1, source.DisposalCalls);
+            }
+            else
+            {
+                var retry = owner.DisposeAsync().AsTask();
+                Assert.NotSame(first, retry);
+                var repeated = await Assert.ThrowsAsync<IOException>(() => retry.WaitAsync(TimeSpan.FromSeconds(10), token));
+                Assert.Same(failure, repeated);
+                Assert.Equal(2, source.DisposalCalls);
+            }
         }
         finally
         {

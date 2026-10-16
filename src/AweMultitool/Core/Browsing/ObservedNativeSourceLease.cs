@@ -3,7 +3,7 @@ using Slfx77.Multitool.Core.Browsing;
 
 namespace AweMultitool.Core.Browsing;
 
-/// <summary>Connects the existing application trace to the shared one-time browser-lease retirement.</summary>
+/// <summary>Connects the existing application trace to shared browser-lease retirement and cleanup retry.</summary>
 internal sealed class ObservedNativeSourceLease : IAsyncDisposable
 {
     private readonly ObservedBrowserLease _owner;
@@ -14,7 +14,7 @@ internal sealed class ObservedNativeSourceLease : IAsyncDisposable
     internal ObservedNativeSourceLease(BrowserLease lease, ViewerParityTrace? trace = null) =>
         _owner = new ObservedBrowserLease(lease, trace is null ? null : trace.Record);
 
-    /// <summary>Returns the sole shared release task, preserving repeated-call and failure behavior.</summary>
-    /// <returns>The exact observed lease retirement.</returns>
+    /// <summary>Joins active or successful shared retirement, or explicitly retries failed cleanup.</summary>
+    /// <returns>The shared cleanup attempt, retaining original failures and single reference release.</returns>
     public ValueTask DisposeAsync() => _owner.DisposeAsync();
 }

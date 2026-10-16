@@ -189,8 +189,6 @@ public sealed partial class ModelsTab
     /// <returns>Completion after Shared conversion and returned-resource retirement, including partial outcomes.</returns>
     private async Task ConvertCheckedSourcesAsync(IWindowWorkflowServices status)
     {
-        BrowserLease? lease = null;
-        FolderAssetSource? independent = null;
         ModelExportInputOwner? inputOwner = null;
         try
         {
@@ -213,12 +211,11 @@ public sealed partial class ModelsTab
             var physicalRoot = snapshot is null ? Path.GetDirectoryName(Path.GetFullPath(selected[0].Path))!
                 : Workflow.Workspace.Folder;
             if (physicalRoot is null) return;
-            lease = snapshot?.AcquireLease();
-            independent = lease is null ? new FolderAssetSource(physicalRoot) : null;
+            var lease = snapshot?.AcquireLease();
+            var independent = lease is null ? new FolderAssetSource(physicalRoot) : null;
+            inputOwner = new ModelExportInputOwner((IAsyncDisposable?)lease ?? independent!);
             var source = new CheckedModelConversionSource(lease?.Snapshot.Source ?? independent!);
-            inputOwner = new ModelExportInputOwner(source, (IAsyncDisposable?)lease ?? independent!);
-            lease = null;
-            independent = null;
+            inputOwner = new ModelExportInputOwner(source, inputOwner);
             var inputs = await Task.Run(() => CheckedModelConversion.Capture(source, physicalRoot, selected,
                 catalogCancellation), catalogCancellation);
             if (catalogCancellation.IsCancellationRequested ||
@@ -260,12 +257,7 @@ public sealed partial class ModelsTab
         catch (Exception error) when (!_disposed) { Report(error, status); }
         finally
         {
-            try { if (inputOwner is not null) await RetireModelInputOwnerAsync(inputOwner); }
-            finally
-            {
-                try { if (independent is not null) await independent.DisposeAsync(); }
-                finally { if (lease is not null) await lease.DisposeAsync(); }
-            }
+            if (inputOwner is not null) await RetireModelInputOwnerAsync(inputOwner);
         }
     }
 
@@ -274,16 +266,24 @@ public sealed partial class ModelsTab
     /// <returns>Completion after the captured requests finish or fail individually and their source lease retires.</returns>
     private async Task ExportCheckedModelsAsync(IWindowWorkflowServices status)
     {
+        ModelExportInputOwner? inputOwner = null;
         try
         {
             if (!HasCurrentModelChecks) return;
-            await using var lease = _modelCheckSnapshot?.AcquireLease();
+            var lease = _modelCheckSnapshot?.AcquireLease();
+            if (lease is not null) inputOwner = new ModelExportInputOwner(lease);
             var requests = _modelChecks!.CaptureSelected();
             if (requests.Count == 0) return;
             var root = _modelRoot;
-            await ExportModelsAsync(requests, root, status);
+            var transferred = inputOwner;
+            inputOwner = null;
+            await ExportModelsAsync(requests, root, status, transferred);
         }
         catch (OperationCanceledException) when (!HasCurrentModelChecks) { if (!_disposed) ResetModelChecks(); }
         catch (Exception error) when (!_disposed) { Report(error, status); }
+        finally
+        {
+            if (inputOwner is not null) await RetireModelInputOwnerAsync(inputOwner);
+        }
     }
 }

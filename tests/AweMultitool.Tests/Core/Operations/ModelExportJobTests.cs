@@ -164,6 +164,92 @@ public sealed class ModelExportJobTests
         Assert.Equal(2, Directory.GetFiles(outputRoot, "*", SearchOption.AllDirectories).Length);
     }
 
+    /// <summary>Real batch outputs and item failures survive final source cleanup failure without replaying conversion during retry.</summary>
+    /// <returns>Completion after the actual shared job returns its failed owner and explicit source-only cleanup succeeds.</returns>
+    [Fact]
+    public async Task BatchSourceCleanupFailureRetainsResultsAndRetriesWithoutReplayingExports()
+    {
+        using var fixture = new ModelExportTestDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var sourceRoot = Path.Combine(fixture.Root, "sources");
+        var outputRoot = Path.Combine(fixture.Root, "export");
+        var bytes = ModelBytes();
+        string[] directories = ["first", "broken", "last"];
+        var sources = directories.Select(directory => Path.Combine(sourceRoot, directory, "model.glb")).ToArray();
+        for (var index = 0; index < sources.Length; index++)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(sources[index])!);
+            await File.WriteAllBytesAsync(sources[index], index == 1 ? new byte[] { 1, 2, 3 } : bytes, token);
+        }
+        var completedItems = 0;
+        var sourceCleanupAttempts = 0;
+        var cleanupFailure = new IOException("Original batch source cleanup failed.");
+        var inputOwner = new ModelExportInputOwner(new ArchiveImagePreviewTestOwner(() =>
+        {
+            Assert.Equal(3, completedItems);
+            if (++sourceCleanupAttempts == 1)
+            {
+                throw cleanupFailure;
+            }
+        }));
+        var failures = new List<(string RelativePath, Exception Error)>();
+        var requests = sources.Select(sourcePath =>
+        {
+            var relative = Path.GetRelativePath(sourceRoot, sourcePath);
+            var destination = GrannyExportLayout.ModelPath(outputRoot, relative);
+            var source = new ModelPreviewRequest(ModelSource.Glb, sourcePath, "model", PrepareNativeGlb: false);
+            return new ModelExportJobRequest(new ModelExportRequest(source, sourceRoot,
+                    Path.GetDirectoryName(destination)!, Path.GetFileNameWithoutExtension(destination)),
+                error => failures.Add((relative, error)));
+        }).ToArray();
+        await using var job = new OwnedSequentialJob<ModelExportJobRequest, bool>(new ModelExportJobOperation());
+
+        var result = await job.RunAsync(new SequentialOperationRequest<ModelExportJobRequest, bool>(requests,
+            completed: _ => completedItems++), inputOwner, token);
+
+        Assert.Equal(OperationJobOutcome.Faulted, result.Outcome);
+        Assert.Null(result.ExecutionFailure);
+        Assert.Null(result.CancellationFailure);
+        Assert.Same(cleanupFailure, result.CleanupFailure);
+        Assert.Same(inputOwner, result.FailedInputOwner);
+        Assert.Equal<bool>([true, false, true], result.Results.Select(item => item.Result));
+        Assert.Equal(sources, result.Results.Select(item => item.Input.Export!.Source!.Path));
+        Assert.Equal(3, completedItems);
+        Assert.Equal(1, sourceCleanupAttempts);
+        var itemFailure = Assert.Single(failures);
+        Assert.Equal(Path.Combine("broken", "model.glb"), itemFailure.RelativePath);
+        Assert.IsType<InvalidDataException>(itemFailure.Error);
+        var firstOutput = Path.Combine(outputRoot, "first", "model.glb");
+        var lastOutput = Path.Combine(outputRoot, "last", "model.glb");
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(firstOutput, token));
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(lastOutput, token));
+        Assert.False(File.Exists(Path.Combine(outputRoot, "broken", "model.glb")));
+        Assert.Equal(2, Directory.GetFiles(outputRoot, "*", SearchOption.AllDirectories).Length);
+        await job.DisposeAsync();
+        Assert.Equal(1, sourceCleanupAttempts);
+
+        // Removing only this fixture's known files makes any conversion replay observable.
+        foreach (var source in sources)
+        {
+            File.Delete(source);
+        }
+        File.Delete(firstOutput);
+        File.Delete(lastOutput);
+        var retained = Assert.IsType<ModelExportInputOwner>(result.FailedInputOwner);
+
+        await retained.DisposeAsync();
+        await retained.DisposeAsync();
+
+        Assert.Equal(2, sourceCleanupAttempts);
+        Assert.Equal(3, completedItems);
+        Assert.Single(failures);
+        Assert.Same(itemFailure.Error, failures[0].Error);
+        Assert.Empty(Directory.GetFiles(outputRoot, "*", SearchOption.AllDirectories));
+        Assert.All(sources, static source => Assert.False(File.Exists(source)));
+        Assert.Same(cleanupFailure, result.CleanupFailure);
+        Assert.Equal<bool>([true, false, true], result.Results.Select(item => item.Result));
+    }
+
     /// <summary>Cancellation propagates from the item adapter and stops later jobs without classifying it as a failed asset.</summary>
     /// <returns>Completion after pre-cancellation and cancellation following a confirmed write settle.</returns>
     [Fact]

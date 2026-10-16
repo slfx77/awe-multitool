@@ -1,9 +1,11 @@
 using System.Text;
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using AweMultitool.Core.Formats.Mesh.Sources;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 using Slfx77.Multitool.WinUI.Images;
@@ -28,6 +30,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
     private readonly SemaphoreSlim _gate = new(1, 1);
     private volatile bool _stopping;
     private bool _disposed;
+    private MediaInputOwner? _failedAcquisition;
 
     /// <summary>Retains source identity and the common cache without acquiring a lease, scanning files or creating a graphics device.</summary>
     /// <param name="root">The installed source root used by the existing game texture resolvers.</param>
@@ -55,8 +58,9 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
 
     /// <summary>Stops new preparations, drains active capture and releases the shared native producer.</summary>
     /// <returns>Completion after native retirement, including any preserved cleanup failure.</returns>
-    /// <remarks>No source lease is owned outside a capture factory. The caller releases its retained
-    /// snapshot only after the shared loader and this source have both completed retirement.</remarks>
+    /// <remarks>Leases are acquired only inside the invoked capture factory. A failed acquisition retains
+    /// its exact ordered input for cleanup. The caller releases its snapshot only after the shared loader
+    /// and this source have both completed retirement.</remarks>
     public async ValueTask DisposeAsync()
     {
         _stopping = true;
@@ -66,6 +70,11 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
         {
             if (_disposed) return;
             await _producer.DisposeAsync().ConfigureAwait(false);
+            if (_failedAcquisition is { } input)
+            {
+                await input.DisposeAsync().ConfigureAwait(false);
+                _failedAcquisition = null;
+            }
             _disposed = true;
         }
         finally { _gate.Release(); }
@@ -146,21 +155,27 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
     private async Task<NativeSceneInput> AcquireAsync(ModelDocument scene, int sceneIndex, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        BrowserLease? lease = null;
+        MediaInputOwner? inputOwner = null;
         try
         {
-            lease = _snapshot?.AcquireLease();
+            var lease = _snapshot?.AcquireLease();
+            if (lease is not null) inputOwner = new MediaInputOwner(lease);
             token.ThrowIfCancellationRequested();
-            return new NativeSceneInput(scene, sceneIndex, lease);
+            return new NativeSceneInput(scene, sceneIndex, inputOwner);
         }
         catch (Exception failure)
         {
-            if (lease is not null)
+            if (inputOwner is not null)
             {
-                try { await lease.DisposeAsync().ConfigureAwait(false); }
-                catch (Exception cleanup) { throw new AggregateException("Model thumbnail acquisition and source cleanup both failed.", failure, cleanup); }
+                try { await inputOwner.DisposeAsync().ConfigureAwait(false); }
+                catch (Exception cleanup)
+                {
+                    _stopping = true;
+                    _failedAcquisition = inputOwner;
+                    throw new ModelSourceRetirementException("Model thumbnail acquisition and source cleanup both failed.",
+                        inputOwner, cleanup, failure);
+                }
             }
-            token.ThrowIfCancellationRequested();
             throw;
         }
     }

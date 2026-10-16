@@ -28,6 +28,7 @@ using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Lifetime;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Settings;
 using Slfx77.Multitool.WinUI.Browsing;
@@ -51,6 +52,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private ApplicationThumbnailCache? _thumbnailCache;
     private ThumbnailLoader<ModelPreviewRequest>? _thumbnailSession;
     private Task _thumbnailRetirement = Task.CompletedTask;
+    private readonly RetainedAsyncDisposal _thumbnailCleanup = new();
     private long _thumbnailSerial;
     private DisplayLanguage? _thumbnailLanguage;
 
@@ -389,10 +391,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
     /// <summary>Whether catalog loads, preparation inputs and independent source-lease cleanup have completely retired.</summary>
     internal bool FolderSourceRetired => !_previewJobs.HasRetainedInputs &&
-        !_auxiliarySourceCleanup.HasPending && _folder?.IsRetired != false;
+        !_auxiliarySourceCleanup.HasPending && !_thumbnailCleanup.HasPending && _folder?.IsRetired != false;
 
-    /// <summary>Explicitly retries retained preparation, independent source leases and catalog cleanup without replaying native teardown.</summary>
-    /// <returns>Completion after all three independent owner groups have received their cleanup attempt.</returns>
+    /// <summary>Explicitly retries retained preparation, auxiliary leases, thumbnails and catalog cleanup without replaying native teardown.</summary>
+    /// <returns>Completion after all four independent owner groups have received their cleanup attempt.</returns>
     /// <exception cref="Exception">One original cleanup fails, or an aggregate preserves all independent failures.</exception>
     internal async ValueTask RetireFolderSourceAsync()
     {
@@ -400,6 +402,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         try { await _previewJobs.RetryRetainedInputCleanupAsync(); }
         catch (Exception failure) { failures.Add(failure); }
         try { await _auxiliarySourceCleanup.RetryFailedAsync(); }
+        catch (Exception failure) { failures.Add(failure); }
+        try { await RetryModelThumbnailRetirementAsync(); }
         catch (Exception failure) { failures.Add(failure); }
         try
         {
@@ -1074,16 +1078,16 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     {
         await retirement;
         if (_disposed || serial != _thumbnailSerial || token.IsCancellationRequested) return;
+        if (_thumbnailCleanup.HasPending)
+            throw new InvalidOperationException("Model thumbnail cleanup must finish before starting another session.");
         BrowserLease? lease = null;
         ModelThumbnailSource? producer = null;
         ThumbnailLoader<ModelPreviewRequest>? loader = null;
+        Exception? preparationFailure = null;
         try
         {
-            if (_modelRoot is not null)
-            {
-                lease = _folder?.AcquireCurrent();
-                if (lease is null || lease.Snapshot.CancellationToken != token) return;
-            }
+            lease = _modelRoot is not null ? _folder?.AcquireCurrent() : null;
+            if (_modelRoot is not null && (lease is null || lease.Snapshot.CancellationToken != token)) return;
             var scale = XamlRoot is { RasterizationScale: > 0 } xaml ? xaml.RasterizationScale : 1;
             producer = new ModelThumbnailSource(root, _thumbnailCache, lease?.Snapshot);
             loader = new ThumbnailLoader<ModelPreviewRequest>(DispatcherQueue,
@@ -1099,12 +1103,22 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 foreach (var tile in VisibleModelTiles)
                     if (tile.IsRealized && tile.CanRequestThumbnail) _thumbnailSession.Request(tile);
         }
+        catch (Exception failure)
+        {
+            preparationFailure = failure;
+            throw;
+        }
         finally
         {
-            if (loader is not null) await loader.DisposeAsync();
-            // These remain application-owned only if shared loader construction did not complete.
-            try { if (producer is not null) await producer.DisposeAsync(); }
-            finally { if (lease is not null) await lease.DisposeAsync(); }
+            // Loader construction transfers both owners only on success. Otherwise the producer
+            // must retire before its source, including when construction or preparation also fails.
+            IAsyncDisposable? unadopted = loader;
+            if (unadopted is null && producer is not null)
+                unadopted = lease is null ? producer : new MediaInputOwner(producer, lease);
+            else unadopted ??= lease;
+            if (unadopted is not null)
+                await _thumbnailCleanup.RunOwnedAsync(() => preparationFailure is null
+                    ? Task.CompletedTask : Task.FromException(preparationFailure), unadopted);
         }
     }
 
@@ -1113,8 +1127,41 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private Task RetireModelThumbnails()
     {
         var previous = Interlocked.Exchange(ref _thumbnailSession, null);
-        if (previous is not null) _thumbnailRetirement = Task.WhenAll(_thumbnailRetirement, previous.DisposeAsync().AsTask());
+        if (previous is not null)
+        {
+            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _thumbnailRetirement = Task.WhenAll(_thumbnailRetirement, completion.Task);
+            _ = CompleteModelThumbnailRetirementAsync(previous, completion);
+        }
         return _thumbnailRetirement;
+    }
+
+    /// <summary>Retires a detached loader after its completion marker is visible to reentrant source changes.</summary>
+    /// <param name="loader">The original loader owning worker, native producer and source cleanup in that order.</param>
+    /// <param name="completion">The marker retained by all callers of the current retirement generation.</param>
+    /// <returns>Completion after the cleanup outcome has been recorded without losing the failed loader.</returns>
+    private async Task CompleteModelThumbnailRetirementAsync(ThumbnailLoader<ModelPreviewRequest> loader,
+        TaskCompletionSource completion)
+    {
+        try
+        {
+            await _thumbnailCleanup.RunOwnedAsync(static () => Task.CompletedTask, loader);
+            completion.TrySetResult();
+        }
+        catch (OperationCanceledException failure) { completion.TrySetCanceled(failure.CancellationToken); }
+        catch (Exception failure) { completion.TrySetException(failure); }
+    }
+
+    /// <summary>Retries only failed thumbnail cleanup and unblocks later generations after every retained owner succeeds.</summary>
+    /// <returns>Completion after the captured retirement drains and failed dependencies receive one explicit retry.</returns>
+    /// <remarks>Original callers retain their failed task. A newer or still-active retirement is never cleared.</remarks>
+    private async Task RetryModelThumbnailRetirementAsync()
+    {
+        var previous = _thumbnailRetirement;
+        await previous.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        await _thumbnailCleanup.RetryFailedAsync();
+        if (!_thumbnailCleanup.HasPending && ReferenceEquals(previous, _thumbnailRetirement))
+            _thumbnailRetirement = Task.CompletedTask;
     }
 
     /// <summary>Invalidates only the selected tile when its immutable source recipe changes.</summary>
@@ -2146,8 +2193,6 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     {
         var revision = _exportRequestRevision;
         var dump = kind == SourceExportKind.Json;
-        BrowserLease? lease = null;
-        FolderAssetSource? independent = null;
         ModelExportInputOwner? inputOwner = null;
         try
         {
@@ -2173,16 +2218,15 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 return;
             }
             var root = Workflow.Workspace.Folder;
-            lease = _modelRoot is not null ? _folder?.AcquireCurrent() : null;
+            var lease = _modelRoot is not null ? _folder?.AcquireCurrent() : null;
+            if (lease is not null) inputOwner = new ModelExportInputOwner(lease);
             if (_modelRoot is not null && (lease is null || root is null ||
                 lease.Snapshot.CancellationToken != _modelSourceCancellation)) return;
-            independent = lease is null ? new FolderAssetSource(Path.GetDirectoryName(selectedPath)!) : null;
+            var independent = lease is null ? new FolderAssetSource(Path.GetDirectoryName(selectedPath)!) : null;
+            if (independent is not null) inputOwner = new ModelExportInputOwner(independent);
             var source = lease?.Snapshot.Source ?? independent!;
             var physicalRoot = lease is null ? Path.GetDirectoryName(selectedPath)! : root!;
             var input = ModelWorkflow.CreateFileInput(source, physicalRoot, selectedPath);
-            inputOwner = new ModelExportInputOwner((IAsyncDisposable?)lease ?? independent!);
-            lease = null;
-            independent = null;
             IReadOnlyDictionary<string, string>? readerOptions = null;
             if (selected.Source is ModelSource.Granny1 or ModelSource.Granny2)
             {
@@ -2285,12 +2329,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         catch (Exception error) when (!_disposed) { Report(error, status); }
         finally
         {
-            try { if (inputOwner is not null) await RetireModelInputOwnerAsync(inputOwner); }
-            finally
-            {
-                try { if (independent is not null) await independent.DisposeAsync(); }
-                finally { if (lease is not null) await lease.DisposeAsync(); }
-            }
+            if (inputOwner is not null) await RetireModelInputOwnerAsync(inputOwner);
         }
     }
 
@@ -2435,18 +2474,26 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="status">Independent pane authority captured before the export picker; source replacement does not cancel the export.</param>
     private async Task ExportAllAsync(IWindowWorkflowServices status)
     {
+        ModelExportInputOwner? inputOwner = null;
         try
         {
-            await using var sourceLease = _modelRoot is not null ? _folder?.AcquireCurrent() : null;
+            var sourceLease = _modelRoot is not null ? _folder?.AcquireCurrent() : null;
+            if (sourceLease is not null) inputOwner = new ModelExportInputOwner(sourceLease);
             if (_modelRoot is not null && (sourceLease is null ||
                 sourceLease.Snapshot.CancellationToken != _modelSourceCancellation)) return;
             var models = _all.OfType<ModelEntry>().Select(CaptureBatchModel).ToArray();
             var modelRoot = _modelRoot;
-            await ExportModelsAsync(models, modelRoot, status);
+            var transferred = inputOwner;
+            inputOwner = null;
+            await ExportModelsAsync(models, modelRoot, status, transferred);
         }
         catch (Exception ex) when (!_disposed)
         {
             Report(ex, status);
+        }
+        finally
+        {
+            if (inputOwner is not null) await RetireModelInputOwnerAsync(inputOwner);
         }
     }
 
@@ -2454,43 +2501,52 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="models">Exact source requests captured before the destination picker, including OMT directory ordinals.</param>
     /// <param name="modelRoot">The captured installed-game root, or null for an independent file.</param>
     /// <param name="status">The source-independent export authority supplied by the calling workflow.</param>
+    /// <param name="inputOwner">Transferred original source ownership, retained through planning and final job retirement.</param>
     /// <returns>Completion after source preparation, successful writes and individual failures retire.</returns>
-    /// <remarks>The caller retains the existing source lease throughout this operation.</remarks>
     private async Task ExportModelsAsync(IReadOnlyList<ModelPreviewRequest> models, string? modelRoot,
-        IWindowWorkflowServices status)
+        IWindowWorkflowServices status, ModelExportInputOwner? inputOwner)
     {
-        var revision = _exportRequestRevision;
-        var reportSource = Workflow.Workspace.Session.Current;
-        var sourceCancellation = _modelSourceCancellation;
-        var folder = await PickFolderAsync();
-        if (folder is null)
+        try
         {
-            return;
-        }
+            var revision = _exportRequestRevision;
+            var reportSource = Workflow.Workspace.Session.Current;
+            var sourceCancellation = _modelSourceCancellation;
+            var folder = await PickFolderAsync();
+            if (folder is null)
+            {
+                return;
+            }
 
-        var failures = new List<Exception>();
-        using var report = new StringWriter(CultureInfo.InvariantCulture);
-        var sourceContext = new ModelExportSourceContext(modelRoot);
-        var requests = ModelBatchExportLayout.Plan(models, modelRoot, folder).Select(plan =>
-        {
-            var request = new ModelExportRequest(plan.Source, modelRoot, Path.GetDirectoryName(plan.TargetPath)!,
-                Path.GetFileNameWithoutExtension(plan.TargetPath), sourceContext);
-            return new ModelExportJobRequest(request, failure => failures.Add(
-                new IOException($"Export failed for '{plan.RelativeSourcePath}': {failure.Message}", failure)),
-                completed: result => WriteModelExportReport(report, result));
-        }).ToArray();
-        if (CanPublishModelExportReport(revision, reportSource, sourceCancellation)) SourceConversionReport.Text = string.Empty;
-        try { await RunModelExportAsync(requests); }
+            var failures = new List<Exception>();
+            using var report = new StringWriter(CultureInfo.InvariantCulture);
+            var sourceContext = new ModelExportSourceContext(modelRoot);
+            var requests = ModelBatchExportLayout.Plan(models, modelRoot, folder).Select(plan =>
+            {
+                var request = new ModelExportRequest(plan.Source, modelRoot, Path.GetDirectoryName(plan.TargetPath)!,
+                    Path.GetFileNameWithoutExtension(plan.TargetPath), sourceContext);
+                return new ModelExportJobRequest(request, failure => failures.Add(
+                    new IOException($"Export failed for '{plan.RelativeSourcePath}': {failure.Message}", failure)),
+                    completed: result => WriteModelExportReport(report, result));
+            }).ToArray();
+            if (CanPublishModelExportReport(revision, reportSource, sourceCancellation)) SourceConversionReport.Text = string.Empty;
+            var transferred = inputOwner;
+            inputOwner = null;
+            try { await RunModelExportAsync(requests, inputOwner: transferred); }
+            finally
+            {
+                // Worker observations are complete before the native status service is used.
+                if (CanPublishModelExportReport(revision, reportSource, sourceCancellation)) SourceConversionReport.Text = report.ToString();
+                foreach (var failure in failures) Report(failure, status);
+            }
+        }
         finally
         {
-            // Worker observations are complete before the native status service is used.
-            if (CanPublishModelExportReport(revision, reportSource, sourceCancellation)) SourceConversionReport.Text = report.ToString();
-            foreach (var failure in failures) Report(failure, status);
+            if (inputOwner is not null) await RetireModelInputOwnerAsync(inputOwner);
         }
     }
 
     /// <summary>Admits captured model exports to the existing shared progress, cancellation and retirement owner.</summary>
-    /// <param name="requests">The ordered input snapshot, whose caller retains any source lease through this await.</param>
+    /// <param name="requests">The ordered immutable input snapshot retained by the admitted job.</param>
     /// <param name="statusText">Optional workflow-specific status captions.</param>
     /// <param name="inputOwner">Transferred original source ownership, including readers returned after failed release.</param>
     /// <returns>Completion after all admitted work retires and unexpected processing or presentation failures are observed.</returns>

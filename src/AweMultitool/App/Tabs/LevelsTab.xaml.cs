@@ -296,12 +296,34 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         return Task.WhenAll(ModelViewer.ClearAsync(), _nativePresenter?.ClearAsync() ?? Task.CompletedTask);
     }
 
-    /// <summary>Whether this pane's catalog loads and their retained source cleanup have retired.</summary>
-    internal bool FolderSourceRetired => _folder?.IsRetired != false;
+    /// <summary>Whether catalog ownership and all queued, active or failed preparation inputs have retired.</summary>
+    internal bool FolderSourceRetired => _folder?.IsRetired != false && !_previewJobs.HasRetainedInputs;
 
-    /// <summary>Drains catalog ownership independently of this pane's one-time native teardown.</summary>
-    /// <returns>A shared drain or a retry of unfinished final-lease cleanup.</returns>
-    internal ValueTask RetireFolderSourceAsync() => _folder?.DisposeAsync() ?? ValueTask.CompletedTask;
+    /// <summary>Explicitly retries retained preparation inputs and catalog cleanup without repeating native teardown.</summary>
+    /// <returns>Completion after both independent owner groups have received their cleanup attempt.</returns>
+    /// <exception cref="Exception">One original cleanup fails, or an aggregate preserves both independent failures.</exception>
+    internal async ValueTask RetireFolderSourceAsync()
+    {
+        List<Exception> failures = [];
+        try { await _previewJobs.RetryRetainedInputCleanupAsync(); }
+        catch (Exception failure) { failures.Add(failure); }
+        try
+        {
+            if (_folder is { } folder)
+            {
+                await folder.DisposeAsync();
+            }
+        }
+        catch (Exception failure) { failures.Add(failure); }
+        if (failures.Count == 1)
+        {
+            ExceptionDispatchInfo.Capture(failures[0]).Throw();
+        }
+        if (failures.Count > 1)
+        {
+            throw new AggregateException("Levels source cleanup remains incomplete.", failures);
+        }
+    }
 
     /// <summary>Publishes asynchronous retirement once so shutdown drains preparation before releasing native owners.</summary>
     /// <returns>The same complete retirement for repeated calls.</returns>
@@ -330,7 +352,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         catch (Exception error) { completion.TrySetException(error); }
     }
 
-    /// <summary>Unsubscribes sources, cancels requests and drains all work before retiring either viewer.</summary>
+    /// <summary>Drains preparation once before retiring catalogs and viewers, retaining failed inputs for explicit source cleanup.</summary>
     /// <returns>Completion of ordered retirement; independent cleanup failures are aggregated.</returns>
     private async Task DisposeCoreAsync()
     {
@@ -373,7 +395,13 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         await previewRetirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         if (previewRetirement.Exception is { } previewFailures) failures.AddRange(previewFailures.InnerExceptions);
         else if (previewRetirement.IsCanceled) failures.Add(new TaskCanceledException(previewRetirement));
-        try { await RetireFolderSourceAsync(); }
+        try
+        {
+            if (_folder is { } folder)
+            {
+                await folder.DisposeAsync();
+            }
+        }
         catch (Exception failure) { failures.Add(failure); }
         if (_nativePresenter is not null)
         {
@@ -719,8 +747,9 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     /// <param name="preserveCamera">Whether this is a layer/story recomposition.</param>
     /// <param name="propagateFailure">Whether invalid fixture input must fail startup.</param>
     /// <param name="completion">This operation's lifetime, awaited before reporting a late native failure.</param>
-    /// <returns>Completion after the selected viewer has adopted the prepared data and the preparation lease has retired.</returns>
-    /// <remarks>The source lease spans queued admission; Shared retains selection cancellation after adoption.</remarks>
+    /// <returns>Completion after viewer adoption and the preparation input's first cleanup attempt.</returns>
+    /// <remarks>Shared owns the source lease across queued admission and retains failed cleanup for explicit retry.
+    /// Selection cancellation remains retained after adoption; the native presenter acquires its separate source lease.</remarks>
     private async Task ShowSelectedCoreAsync(bool preserveCamera, bool propagateFailure, Task completion)
     {
         if (_disposed) return;
@@ -730,9 +759,12 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
             await ClearPreviewAsync();
             return;
         }
-        await using var lease = _folder?.AcquireCurrent();
-        if (lease is null || lease.Snapshot.CancellationToken != _catalogSourceCancellation) return;
-        var snapshot = lease.Snapshot;
+        var snapshot = Workflow.Workspace.Session.Current;
+        if (snapshot is null || _folder?.IsCurrent(snapshot) != true ||
+            snapshot.CancellationToken != _catalogSourceCancellation || snapshot.CancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
         preserveCamera &= ReferenceEquals(_presentedEntry, entry);
         var retainedCamera = preserveCamera ? _nativePresenter?.CaptureCameraState() ?? _recompositionCamera : null;
         _recompositionCamera = retainedCamera;
@@ -747,11 +779,21 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         _resumeBrowserPreview = null;
         ++_browserLoadSerial;
         _browserLoading = false;
+        if (!IsCurrent(entry, revision, snapshot, snapshot.CancellationToken) ||
+            snapshot.CancellationToken != _catalogSourceCancellation)
+        {
+            return;
+        }
         ExceptionDispatchInfo? explicitFailure = null;
         CancellationToken admittedToken = default;
         var preparationStarted = false;
-        await _previewJobs.RunRetainedOnContextAsync(async token =>
+        await _previewJobs.RunOwnedRetainedOnContextAsync(async token =>
         {
+            if (!IsCurrent(entry, revision, snapshot, token) ||
+                snapshot.CancellationToken != _catalogSourceCancellation)
+            {
+                return;
+            }
             preparationStarted = true;
             admittedToken = token;
             try
@@ -837,7 +879,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
                 explicitFailure = ExceptionDispatchInfo.Capture(failure);
                 throw;
             }
-        }, sourceLifetime: snapshot.CancellationToken);
+        }, snapshot.AcquireLease(), snapshot.CancellationToken);
         if (!propagateFailure) return;
         explicitFailure?.Throw();
         snapshot.CancellationToken.ThrowIfCancellationRequested();

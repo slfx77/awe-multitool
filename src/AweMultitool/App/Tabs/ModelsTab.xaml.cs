@@ -385,16 +385,38 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         finally { _selectingModelSource = selecting; }
     }
 
-    /// <summary>Whether this pane's catalog loads and their retained source cleanup have retired.</summary>
-    internal bool FolderSourceRetired => _folder?.IsRetired != false;
+    /// <summary>Whether catalog loads and scheduler-owned preparation inputs have completely retired.</summary>
+    internal bool FolderSourceRetired => !_previewJobs.HasRetainedInputs && _folder?.IsRetired != false;
 
-    /// <summary>Drains catalog ownership independently of this pane's one-time native teardown.</summary>
-    /// <returns>A shared drain or a retry of unfinished final-lease cleanup.</returns>
-    internal ValueTask RetireFolderSourceAsync() => _folder?.DisposeAsync() ?? ValueTask.CompletedTask;
+    /// <summary>Explicitly retries retained preparation inputs and catalog cleanup without replaying native teardown.</summary>
+    /// <returns>Completion after both independent owner groups have received their cleanup attempt.</returns>
+    /// <exception cref="Exception">One original cleanup fails, or an aggregate preserves both independent failures.</exception>
+    internal async ValueTask RetireFolderSourceAsync()
+    {
+        List<Exception> failures = [];
+        try { await _previewJobs.RetryRetainedInputCleanupAsync(); }
+        catch (Exception failure) { failures.Add(failure); }
+        try
+        {
+            if (_folder is { } folder)
+            {
+                await folder.DisposeAsync();
+            }
+        }
+        catch (Exception failure) { failures.Add(failure); }
+        if (failures.Count == 1)
+        {
+            ExceptionDispatchInfo.Capture(failures[0]).Throw();
+        }
+        if (failures.Count > 1)
+        {
+            throw new AggregateException("Models source cleanup remains incomplete.", failures);
+        }
+    }
 
     /// <summary>Publishes shutdown before callbacks can reenter and drains conversion while the window remains mounted.</summary>
-    /// <returns>The shared shutdown task; after failure, an explicit later call retries only retained model inputs
-    /// while preserving the original shutdown diagnostic.</returns>
+    /// <returns>The shared shutdown task; after failure, an explicit later call retries retained export inputs
+    /// while preserving the original shutdown diagnostic. Preparation inputs use the separate source-cleanup retry.</returns>
     public ValueTask DisposeAsync()
     {
         if (_disposeTask is { IsFaulted: true } failed && _failedModelInputOwner is not null)
@@ -473,7 +495,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         if (previewRetirement.Exception is { } previewFailures) failures.AddRange(previewFailures.InnerExceptions);
         else if (previewRetirement.IsCanceled) failures.Add(new TaskCanceledException(previewRetirement));
         Task folderRetirement;
-        try { folderRetirement = RetireFolderSourceAsync().AsTask(); }
+        try { folderRetirement = _folder?.DisposeAsync().AsTask() ?? Task.CompletedTask; }
         catch (Exception exception) { folderRetirement = Task.FromException(exception); }
         var scanRetirement = _scanJob.DisposeAsync().AsTask();
         ResetPresentedCamera();
@@ -763,6 +785,13 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <returns>Viewer retirement, or completed work when only prepared output is invalidated.</returns>
     private Task ClearPreviewAndExportAsync(bool preserveCamera = false)
     {
+        InvalidatePreviewAndExport();
+        return ClearPreviewPresentationAsync(preserveCamera);
+    }
+
+    /// <summary>Revokes prepared exports and deferred callbacks before selection admission can yield or reenter.</summary>
+    private void InvalidatePreviewAndExport()
+    {
         _lastPreparation = null;
         _lastDetailsRequest = null;
         _lastDocument = null;
@@ -773,6 +802,13 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         SetExportEnabled(false);
         ModelViewer.CaptureSource = null;
         ModelViewer.CaptureOptions = null;
+    }
+
+    /// <summary>Clears backend presentation only while its caller retains the original preparation input.</summary>
+    /// <param name="preserveCamera">Retains the same-model viewport while resetting its presentation messages.</param>
+    /// <returns>Complete browser/native clear, or completed work for same-model recomposition.</returns>
+    private Task ClearPreviewPresentationAsync(bool preserveCamera)
+    {
         ModelViewer.SetLoading(false);
         ModelViewer.SetError(null);
         ModelViewer.SetInfo("");
@@ -1376,7 +1412,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <summary>Tracks actual conversion tasks so native window shutdown can drain their source leases.</summary>
     /// <param name="propagateFailure">Only the initial developer-route fixture rethrows load failures to ordered startup cleanup.</param>
     /// <param name="preserveCamera">Retains the view only when an option recomposes the same model and source generation.</param>
-    /// <returns>The complete presentation operation, including source-lease release.</returns>
+    /// <returns>The complete presentation operation, including Shared-owned input cleanup.</returns>
     private Task ShowSelectedAsync(bool propagateFailure = false, bool preserveCamera = false)
     {
         return TrackPreview(completion => ShowSelectedCoreAsync(propagateFailure, preserveCamera, completion));
@@ -1468,7 +1504,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="propagateFailure">Whether invalid or unreadable fixture data must fail developer-route startup after resetting preview output.</param>
     /// <param name="preserveCamera">Whether this request recomposes an already presented model's animation or collision options.</param>
     /// <param name="completion">The original tracked outcome awaited by late native failure reporting.</param>
-    /// <returns>Preparation and current-request publication, including the retained source lifetime.</returns>
+    /// <returns>Preparation and current-request publication, including Shared-owned input cleanup and retained failed cleanup.</returns>
     private async Task ShowSelectedCoreAsync(bool propagateFailure, bool preserveCamera, Task completion)
     {
         if (_disposed) return;
@@ -1483,10 +1519,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         }
 
         var modelRoot = _modelRoot;
-        await using var sourceLease = modelRoot is not null ? _folder?.AcquireCurrent() : null;
-        if (modelRoot is not null && (sourceLease is null ||
-            sourceLease.Snapshot.CancellationToken != _modelSourceCancellation)) return;
-        var sourceSnapshot = sourceLease?.Snapshot;
+        var sourceSnapshot = modelRoot is not null ? Workflow.Workspace.Session.Current : null;
+        if (modelRoot is not null && (sourceSnapshot is null || _folder?.IsCurrent(sourceSnapshot) != true ||
+            sourceSnapshot.CancellationToken != _modelSourceCancellation)) return;
+        var sourceLifetime = sourceSnapshot?.CancellationToken ?? CancellationToken.None;
         preserveCamera &= ReferenceEquals(_presentedEntry, entry) &&
             ReferenceEquals(_presentedSnapshot, sourceSnapshot) &&
             (sourceSnapshot is null || (!sourceSnapshot.CancellationToken.IsCancellationRequested &&
@@ -1571,24 +1607,27 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
         var revision = Interlocked.Increment(ref _previewRevision);
         Interlocked.Exchange(ref _activePreviewRevision, revision);
-        // Revoke old exports and deferred callbacks before queueing their replacement.
-        var clearTask = ClearPreviewAndExportAsync(preserveCamera);
+        // Revoke old exports before obtaining the unique input transferred directly into Shared.
+        InvalidatePreviewAndExport();
+        Task clearTask = Task.CompletedTask;
         ExceptionDispatchInfo? explicitFailure = null;
         OperationCanceledException? clearCancellation = null;
         CancellationToken admittedToken = default;
         var preparationStarted = false;
         Task preparation = Task.CompletedTask;
-        if (Volatile.Read(ref _activePreviewRevision) == revision)
+        if (IsCurrentPreviewRequest(entry, revision, sourceSnapshot, sourceLifetime))
         {
             try
             {
-                preparation = _previewJobs.RunRetainedOnContextAsync(async token =>
+                preparation = _previewJobs.RunOwnedRetainedOnContextAsync(async token =>
                 {
-                    preparationStarted = true;
-                    admittedToken = token;
                     try
                     {
+                        if (!IsCurrentPreviewRequest(entry, revision, sourceSnapshot, token)) return;
+                        preparationStarted = true;
+                        admittedToken = token;
                         var status = CapturePreviewStatus(revision, token);
+                        clearTask = ClearPreviewPresentationAsync(preserveCamera);
                         try { await clearTask; }
                         catch (OperationCanceledException failure)
                         {
@@ -1747,14 +1786,16 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                         explicitFailure = ExceptionDispatchInfo.Capture(failure);
                         throw;
                     }
-                }, sourceLifetime: sourceSnapshot?.CancellationToken ?? CancellationToken.None);
+                }, inputOwner: sourceSnapshot?.AcquireLease(), sourceLifetime: sourceLifetime);
             }
             catch (Exception failure)
             {
-                // A rejected admission still borrows the input until the already-started clear has retired.
+                // Argument evaluation can fail before any lease exists; valid fresh inputs transfer even on closed admission.
                 preparation = Task.FromException(failure);
             }
         }
+        // The callback may be queued: join it before observing the clear task that it published.
+        await preparation.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         Task[] completed = [preparation, clearTask];
         await Task.WhenAll(completed).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         var failures = new List<Exception>();
@@ -1764,6 +1805,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             if (task.Exception is { } failed)
             {
                 failures.AddRange(failed.InnerExceptions.Where(observed.Add));
+                observed.UnionWith(failed.Flatten().InnerExceptions);
             }
             else if (ReferenceEquals(task, clearTask) && task.IsCanceled && clearCancellation is not null)
             {
@@ -1804,6 +1846,18 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             snapshot?.CancellationToken ?? CancellationToken.None);
     }
 
+    /// <summary>Checks request authority before queued work can clear a viewport or publish selection state.</summary>
+    /// <param name="entry">The exact selected row captured before admission.</param>
+    /// <param name="revision">The published selection request revision.</param>
+    /// <param name="snapshot">The original folder snapshot, or null for an independent standalone model.</param>
+    /// <param name="token">The captured source lifetime before admission, or retained selection lifetime afterward.</param>
+    /// <returns>Whether the row and its original catalog still own this request.</returns>
+    private bool IsCurrentPreviewRequest(ModelEntry entry, long revision, BrowserSnapshot? snapshot, CancellationToken token) =>
+        !_disposed && !token.IsCancellationRequested && revision != 0 &&
+        Volatile.Read(ref _activePreviewRevision) == revision && ReferenceEquals(SelectedRow, entry) &&
+        (snapshot is null ? _modelRoot is null :
+            _folder?.IsCurrent(snapshot) == true && snapshot.CancellationToken == _modelSourceCancellation);
+
     /// <summary>Checks source, selected row, preparation and cancellation identity before any deferred publication.</summary>
     /// <param name="result">Captured prepared model.</param><param name="entry">Captured selected row.</param>
     /// <param name="revision">Exact selection request revision.</param>
@@ -1812,9 +1866,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <returns>Whether this preparation still belongs to the current live selection.</returns>
     private bool IsCurrentPreparation(ModelPreviewPreparation result, ModelEntry entry, long revision,
         BrowserSnapshot? snapshot, CancellationToken token) =>
-        !_disposed && !token.IsCancellationRequested && Volatile.Read(ref _activePreviewRevision) == revision &&
-        ReferenceEquals(_lastPreparation, result) && ReferenceEquals(SelectedRow, entry) &&
-        (snapshot is null || (_folder?.IsCurrent(snapshot) == true && snapshot.CancellationToken == _modelSourceCancellation));
+        IsCurrentPreviewRequest(entry, revision, snapshot, token) && ReferenceEquals(_lastPreparation, result);
 
     /// <summary>Reports an exact current native failure after adoption without retiring its owner or starting another backend.</summary>
     /// <param name="result">Already prepared model, reused without parsing.</param><param name="entry">Original selected row.</param>

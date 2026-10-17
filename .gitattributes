@@ -1,0 +1,2 @@
+# Preserve exact upstream notice bytes and their catalog hashes.
+LICENSES/nuget/** -text

@@ -1,5 +1,10 @@
 # Third-party notices
 
+Versioned NuGet license and notice texts are provided under `LICENSES/nuget/`.
+`LICENSES/nuget/NOTICE-SOURCES.json` records their package versions, origins and
+content hashes. Referenced Shared notices remain readable under `notices/`;
+their terms and provenance remain separate from the owned application license.
+
 ## Shared model writers
 
 The pinned `Multitool.Shared` source supplies the GLB writer and optional Blender

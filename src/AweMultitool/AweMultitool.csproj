@@ -52,8 +52,7 @@
                       AdditionalProperties="TargetFramework=net10.0;TargetFrameworks=;RuntimeIdentifier=;RuntimeIdentifiers=;SelfContained=false;PublishSingleFile=false"
                       GlobalPropertiesToRemove="TargetFramework;TargetFrameworks;RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishSingleFile" />
     <PackageReference Include="SharpGLTF.Toolkit" />
-    <!-- ImageSharp 4 requires a renewable build-time key for direct dependencies, including OSS.
-         Stay on the advisory-free v3 line until the project accepts that CI/contributor burden. -->
+    <!-- ImageSharp supplies portable image decoding and encoding. -->
     <PackageReference Include="SixLabors.ImageSharp" />
     <PackageReference Include="System.CommandLine" />
     <PackageReference Include="Spectre.Console" />
@@ -82,6 +81,30 @@
           CopyToPublishDirectory="PreserveNewest"
           ExcludeFromSingleFile="true" />
   </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\LICENSE" Link="LICENSE"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest"
+          ExcludeFromSingleFile="true" />
+    <None Include="..\..\LICENSES\nuget\**\*"
+          Link="LICENSES\nuget\%(RecursiveDir)%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest"
+          ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
+  <!-- Referenced libraries contribute their own notice items. Keep the resolved
+       notice tree and standalone license files readable beside the executable. -->
+  <Target Name="KeepAweDistributionNoticesExternal" BeforeTargets="_ComputeFilesToBundle"
+          Condition="'$(PublishSingleFile)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Update="@(ResolvedFileToPublish)"
+          Condition="$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').Replace('\', '/').StartsWith('notices/')) Or '%(ResolvedFileToPublish.Filename)' == 'LICENSE' Or '%(ResolvedFileToPublish.Filename)' == 'NOTICE' Or '%(ResolvedFileToPublish.Filename)' == 'THIRD-PARTY-NOTICES'">
+        <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
 
   <!-- Windows GUI packages. WinUI 3 was renamed back to "WinUI" in WindowsAppSDK 2.0. -->
   <ItemGroup Condition="$(TargetFramework.Contains('windows'))">

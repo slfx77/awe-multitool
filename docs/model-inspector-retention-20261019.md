@@ -1,4 +1,37 @@
-# Model inspector retention — actual scroll failure remains
+# Model inspector and gallery retention — partial consumer acceptance
+
+AWE **cfe84f8**, exact Shared **2ab6abe0** (canonical repair **f8d6795d**), now
+preserves List scroll while changing outfit: **100% → 100%**, with unchanged
+viewport and no compensating scroll. Independent export checks and active
+thumbnail selection/outfit also pass. The unchanged eleven-check batch reaches
+**4 passed / 1 failed / 6 unreached**: returning from thumbnails to List resets
+scroll **100% → 0%**. The previous batch never reached that check, so this is not
+a proven newly introduced regression. Whole-batch acceptance remains open.
+
+The current Windows build passes **788 warnings / 0 errors in 4m51.89s**, with
+**16 actual source/PDB bindings**. The three owned ScrollTrace S3358 sites are
+no longer emitted; existing warning debt remains. No portable tests were repeated.
+Default diagnostics were explicitly off. PID8040 closed normally, exit0, absent,
+lease released, no forced termination or cleanup failures.
+
+A separately coordinated, no-build trace run used the identical payload and
+checker. It passes the first two checks, then an active-gallery UIA query fails
+within check3, before any mode-return measurement: **2 passed / 1 failed / 8 unreached**. Its
+73 bounded trace records do not diagnose mode return because that step was not
+reached. PID53184 also closed normally with exit0/absence/released lease and no
+forced termination or cleanup failures. Both original runs are retained; no test
+predicate or tolerance was weakened. Future interaction checks will be batched.
+
+- [List after outfit: scroll retained](../../Multitool.Shared/TestOutput/awe-gallery-provisional-extent-20261019/actual-01/01-list-scroll-retained-after-outfit.png)
+- [Selected outfit in thumbnails](../../Multitool.Shared/TestOutput/awe-gallery-provisional-extent-20261019/actual-01/02-active-gallery-selected-outfit.png)
+- [Default-off actual result](../../Multitool.Shared/TestOutput/awe-gallery-provisional-extent-20261019/actual-01/result.json), [mode-return failure image](../../Multitool.Shared/TestOutput/awe-gallery-provisional-extent-20261019/actual-01/failure-before-restoration.png), and [trace-run result](../../Multitool.Shared/TestOutput/awe-gallery-provisional-extent-20261019/actual-02/result.json)
+- [Current binding](../../Multitool.Shared/TestOutput/awe-gallery-provisional-extent-20261019/source-correspondence.json) and [hashed receipt](validation/model-inspector-retention-20261019.json)
+
+Images show a rear-facing source rest/bind pose, selected outfit4 and five preview
+warnings. They establish no portrait, idle/animation, engine-shading or saved-file
+fidelity. Broader GUI, lifecycle, platform, quality/licensing and release gates stay open.
+
+## Historical inspector and trace evidence
 
 AWE `32cc51a5`, at exact Shared `83e74586`, retains the existing model inspector
 target/workflow across same-model preview cancellation and recipe reload. Actual

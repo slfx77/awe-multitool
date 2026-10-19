@@ -313,5 +313,106 @@
       "Trace": "0e78adaa0005efb30945d63ffbb828f2c050b0fdb48d4b0860db566d7b8ddf98",
       "M6": "0f4244964c18df73f78b65b3db52601f67f7628b5d5fabd8f35e55fd300cf9bb"
     }
+  },
+  "provisionalExtentRepairExecution": {
+    "status": "executed-outfit-scroll-passes-mode-return-remains-open",
+    "accepted": false,
+    "consumerHead": "cfe84f813b68bbade0e662c46d0f34d1515ec91b",
+    "sharedPin": "2ab6abe060849a468f33ccc87c3347dddfb3de4e",
+    "canonicalSharedCommit": "f8d6795d9668ea9912b0e240fbe8a60d0e43cdd7",
+    "freezeSha256": "96083b61f2da93f5bc1a50ddff80979e90eb8d393c798cca241b0b50a1a91817",
+    "windowsBuild": {
+      "warnings": 788,
+      "errors": 0,
+      "sdkElapsedSeconds": 291.89,
+      "sourceBindingCount": 16,
+      "threeOwnedScrollTraceS3358Emitted": false,
+      "globalDiagnosticDebtCleared": false
+    },
+    "defaultOffActual01": {
+      "passed": 4,
+      "failed": 1,
+      "unreached": 6,
+      "failedCheck": "05-list-return-retains-scroll-and-checks",
+      "sameElevenChecksAndPredicates": true,
+      "scriptSha256": "967133c46e63e7c4fe067d27ad6c8af11a3d25f211d1e42e8b6b2fb532516700",
+      "outfitScroll": {
+        "before": 100.0,
+        "after": 100.0,
+        "verticalViewSize": 80.92189500640205,
+        "compensatingScroll": false,
+        "passed": true
+      },
+      "modeReturn": {
+        "before": 100.0,
+        "after": 0.0,
+        "verticalViewSize": 80.92189500640205,
+        "selectedOffscreen": true,
+        "compensatingScroll": false,
+        "passed": false
+      },
+      "cleanupFailures": [],
+      "traceEnabled": false,
+      "traceRecords": 0
+    },
+    "diagnosticActual02": {
+      "samePayloadAndChecker": true,
+      "passed": 2,
+      "failed": 1,
+      "unreached": 8,
+      "failedCheck": "03-export-checks-independent-of-preview",
+      "failure": "Require one visible active gallery with SelectionPattern (0); never use an inactive list peer.",
+      "modeReturnReached": false,
+      "modeCausalityEstablished": false,
+      "traceEnabled": true,
+      "traceRecords": 73,
+      "diagnosticCaptureAccepted": true,
+      "cleanupFailures": [],
+      "limit": "The active-gallery UIA query failed within check3 before mode switching; its action stage is not recorded. This does not establish an export-check invariant or mode-restoration cause."
+    },
+    "normalClosure": [
+      {
+        "appPid": 8040,
+        "startUtcTicks": 639280411180845412,
+        "exitCode": 0,
+        "processAbsent": true,
+        "leaseReleased": true,
+        "forcedTermination": false,
+        "finishedUtc": "2026-10-19T21:12:49.3086851+00:00",
+        "cleanupFailures": []
+      },
+      {
+        "appPid": 53184,
+        "startUtcTicks": 639280415059134233,
+        "exitCode": 0,
+        "processAbsent": true,
+        "leaseReleased": true,
+        "forcedTermination": false,
+        "finishedUtc": "2026-10-19T21:19:21.5069372+00:00",
+        "cleanupFailures": []
+      }
+    ],
+    "portableTestsExecuted": false,
+    "historicalPortableEvidenceRequalified": false,
+    "visualReview": "Root inspected actual List and Gallery PNGs. Rear-facing source rest/bind pose, selected outfit4, five warnings; no idle/portrait, animation, engine-shading or saved-export claim.",
+    "coordination": "Both windows returned before analysis; peer resumes uninterrupted sweep/census/build. Future GUI checks will be batched separately.",
+    "evidenceRoot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-gallery-provisional-extent-20261019",
+    "artifacts": {
+      "qualification-freeze.json": "96083b61f2da93f5bc1a50ddff80979e90eb8d393c798cca241b0b50a1a91817",
+      "windows-build.log.json": "80caa71d738d14175d93180487d340c3225a8613694b2de063973c78efe5ab4b",
+      "windows-build.log": "02e77cc1e230c2b07fd5d09a8fb9c3e85585d90111367557c5538bffe57f0998",
+      "source-correspondence.json": "37c742bfacc4df8b42dca37ef8af364ab0934c06ac5e7c5bd3b09927e3cdc629",
+      "adoption-manifest.json": "7da58ae5f9cb2448b876c2f3cbf5de15149e57895319325ac3908dac6c02b6fb",
+      "check-ui.ps1": "967133c46e63e7c4fe067d27ad6c8af11a3d25f211d1e42e8b6b2fb532516700",
+      "actual-01/result.json": "21252796e5d35193961534d28e88bb9b6e50052ae066d00355a0b2e7d7b47ff1",
+      "actual-01/01-list-scroll-retained-after-outfit.png": "3589da601bbf4f5f5ba7c01c9dffdbfa7a74250bd7d9073e580dc2bfd521f169",
+      "actual-01/02-active-gallery-selected-outfit.png": "e131ab459b3603a80c4990c69837337106cb9954aa64ab044ab173e6a6ae0ca3",
+      "actual-01/failure-before-restoration.png": "fc98d83024ae125e4b983151b92dbb75abacd909cfb043e15ad7e3c7c047b62f",
+      "launch-01/launch-state.json": "6f9f736fe39782af35949c14f5ee81254f18c1181b103fb093532cb4b49f652d",
+      "actual-02/result.json": "c7d723c4af0afafa8887d75fc1ee9016caebcbbe62f806fe44e0f82dd8747555",
+      "launch-02/launch-state.json": "e5015b3509b484b0a2e5b01dbb02cc1fbf6e694143826727612dd6e0318222d5",
+      "launch-02/stderr.log": "384dfc33428d5b66ae43524c6ec2962e761a8a72b7e12887d2201248cf79c1c1"
+    },
+    "limits": "Whole11 acceptance, mode scroll, broader source/cache/lifecycle, fidelity, quality/licensing, platform and release gates remain open. Earlier failures and creation-time candidate fields are historical and preserved."
   }
 }

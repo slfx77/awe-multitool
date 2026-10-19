@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "recordedDate": "2026-10-19",
+  "status": "implemented-lifecycle-actual-scroll-failed",
+  "accepted": false,
+  "implementation": "The model inspector retains its existing occurrence/domain target and workflow across same-model preview recipe cancellation/reload; genuine source/row retirement invalidates those details. Game decoding, rendering and Shared source/pin are unchanged.",
+  "lastExecuted": {
+    "head": "32cc51a56de17431dc70bbb6c021461871f21697",
+    "sharedPin": "83e745869fdad8fd1d5e8aff8cbd789fae3c0882",
+    "freezeSha256": "bca6951419cf6bab349d7f4cd73883e29096c5698da74765523acb75cfa78017",
+    "guardedInputs": 51,
+    "locks": 24,
+    "portableBuild": {
+      "warnings": 15,
+      "errors": 0,
+      "sdkElapsedSeconds": 114.91
+    },
+    "focusedTests": {
+      "cases": 13,
+      "methods": 8,
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0,
+      "newCases": 3,
+      "accepted": true,
+      "scope": "Portable inspector target/identity/details behavior only; not native layout or scroll proof."
+    },
+    "windowsBuild": {
+      "warnings": 44,
+      "errors": 0,
+      "sdkElapsedSeconds": 117.72,
+      "newOwnedDiagnostic": {
+        "rule": "S4275",
+        "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+        "line": 72,
+        "message": "Refactor this setter so that it actually refers to the field '_selectedRow'.",
+        "actionable": true,
+        "waived": false
+      }
+    },
+    "buildPolicy": {
+      "analyzers": "Full",
+      "configuration": "Release",
+      "isolated": true,
+      "maxNodes": 1,
+      "locked": true,
+      "noRestore": true,
+      "physicalAdmissionGiB": 1,
+      "commitHeadroomAdmissionGiB": 4
+    },
+    "actualSourceBinding": {
+      "windowsDocuments": 15,
+      "portableAppOccurrences": 1,
+      "testOccurrences": 1,
+      "deployedAppOccurrences": 1,
+      "totalOccurrences": 18,
+      "pePdbPairs": 7,
+      "testExecutionPayloadMatched": true,
+      "executedModelsTabSha256": "7032d0e46148afd30bbba6495996f8baedde5ee2a0c27eee5ae6708ed8da996a"
+    }
+  },
+  "gui": {
+    "actual01": {
+      "disposition": "harness-input-error-before-outfit-selection",
+      "failure": "Outfit option label differs from the expected original source path.",
+      "rootSuppliedWrongExpectedLabel": "./outfit4_Model.GR2",
+      "productScrollClaim": false,
+      "scrollWitnesses": 0
+    },
+    "actual02": {
+      "disposition": "actual-product-scroll-failure",
+      "passed": 1,
+      "failed": 1,
+      "unreached": 9,
+      "failedCheck": "02-outfit-replacement-retains-list-scroll",
+      "failure": "outfit-replacement-list-scroll changed native vertical scroll position or viewport.",
+      "samePredicatesAndScriptAsActual01": true,
+      "scriptSha256": "93a90880182ffc2a1f4203f89cc25258062260853a5be05e47684fc48dc5f28b",
+      "beforeVerticalPercent": 100.0,
+      "afterVerticalPercent": 91.94630872483222,
+      "beforeVerticalViewSize": 80.92189500640205,
+      "afterVerticalViewSize": 80.92189500640205,
+      "sameSelectedSourceMetadata": true,
+      "selectedModel": "SB_Model",
+      "selectedVisibleBeforeAndAfter": true,
+      "compensatingScroll": false,
+      "cleanupFailures": [],
+      "scope": "Cleanup no longer reports the earlier missing outfit selector; scroll retention is still broken and the other nine checks are unreached."
+    },
+    "visualObservation": {
+      "reviewedBy": "Foundation root session",
+      "artifact": "actual-02/failure-before-restoration.png",
+      "appearance": "Rear-facing bind/rest SB_Model with outfit4 visible",
+      "uiWarnings": 5,
+      "triangles": 1296,
+      "bones": 118,
+      "clips": 0,
+      "limits": "No idle/portrait, engine shading, animation or saved-export fidelity claim."
+    }
+  },
+  "normalClosure": {
+    "appPid": 55404,
+    "startUtcTicks": 639280370985047034,
+    "exitCode": 0,
+    "processAbsent": true,
+    "leaseReleased": true,
+    "forcedTermination": false,
+    "launchLifecycleAccepted": true,
+    "finishedUtc": "2026-10-19T20:07:32.4700554+00:00",
+    "peerWindowReturnedLocal": "2026-10-19 15:07 America/Chicago",
+    "scope": "App launch/normal exit/coordinator release only; not renderer/resource-disposal or GUI acceptance."
+  },
+  "currentSourceFollowup": {
+    "head": "37678553094388cf5c17bf1712ea7abf5b6280bf",
+    "sharedPin": "83e745869fdad8fd1d5e8aff8cbd789fae3c0882",
+    "status": "committed-unbuilt-unexecuted",
+    "changedPaths": {
+      "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs": "deec77291e482b7da48688b11cb6d20a1d47bf82de47fd04c151c85d96e1dc51",
+      "docs/complexity/model-inspector-retention-20261019.json": "ae2144c0cad71552910b7bda519546c5a56cb1b4eb6da8d8dab38c04d4ba14b2"
+    },
+    "change": "Direct backing-field assignment in SelectedRow.set and its source-hashed M6 update target the newly owned S4275; no suppression. Root compared all14 nonsetter callable bodies unchanged.",
+    "qualificationLimit": "No result above qualifies this successor; warning removal and current Windows source/payload correspondence still need verification."
+  },
+  "remaining": [
+    "Actual outfit replacement still moves native scroll; lifecycle implementation has not repaired it.",
+    "Nine actual GUI checks remain unreached; prior gallery failure records remain preserved.",
+    "New S4275 is actionable and unwaived; the committed source repair is not yet built or executed.",
+    "No whole-application, source replacement/shutdown fault injection, physical input/DPI/themes, geometry/material/animation/export, cross-platform publish, global diagnostics/licensing or release acceptance."
+  ],
+  "evidenceRoot": "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-model-inspector-retention-20261019",
+  "artifacts": {
+    "qualification-freeze.json": "bca6951419cf6bab349d7f4cd73883e29096c5698da74765523acb75cfa78017",
+    "portable-build.log.json": "ec17329b71b7f96c06d1c7b5514ed4bf57f74b61c5389126eaf9e7d9ba3ae9bf",
+    "portable-build.log": "13f5d37aacbd518d866f0e04f45ab1b4b5740e1583bb573f3b5da4d2d903b3ee",
+    "case-result.json": "039f62bb087ee38effc7fc4ba3cec243e9cf74f6c75005381faf56ad932919d0",
+    "cases.json": "c5e76101838f0468e535a09bf0ef46676f6820920f173efcc4c1ee836b893715",
+    "windows-build.log.json": "11360c2e799f1c17065d91d6877e050bc60fe836f3a81e4fbfe4dfa414d5cd2c",
+    "windows-build.log": "9a4d1d75c956a0e36d3c14435d04f93923e74bf7c250d17ce5356e6f57300867",
+    "source-correspondence.json": "068c3a5ce441960172fda4ecbe6d12eebacbf93e465800fdad79822ae1d99760",
+    "adoption-manifest.json": "b10099a05d967db0e412b1ca921af8f43459cda208ec7f7a45f4a6c240d57a6c",
+    "actual-01/result.json": "2fe5e5e9abde0d7d0960624af3f695309077640df5e8bb7312475896bb13b0cb",
+    "actual-02/result.json": "371a41c471ff86853aa7d34fd5bf73fc70588c10d303045fae10ef74f45aba31",
+    "actual-02/failure-before-restoration.png": "a92172184af0736080ed5a599dd6030cf13c8c3c36d02dc0c6b8dd7f9ed03e04",
+    "launch-01/launch-state.json": "81597ef8ce04d44733e453d3c9fcd047f26259a2b764bea34fec1d615dcf9c30"
+  },
+  "preparedObservationAdoption": {
+    "sharedPin": "1a2cad4133ab0359ba56ab77ab9e18f811536e1e",
+    "canonicalSourceCommit": "a0a7baa8f0b12278d1e72a3a4ed38a65672a715c",
+    "compatibilityBase": "83e745869fdad8fd1d5e8aff8cbd789fae3c0882",
+    "canonicalBlobCount": 3,
+    "executed": false,
+    "scrollRepairClaimed": false,
+    "rawConsumerSourceMatchesCanonical": true,
+    "initialUnadoptedAttempt": "7b9756c87; source-only EOL mismatch recorded; no SDK/GUI execution",
+    "inputScope": "Only two WinUI C# files and their callable review; portable source/test bytes unchanged."
+  }
+}

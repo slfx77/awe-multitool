@@ -1212,7 +1212,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         next.RefreshMetadata(ThumbnailStrings);
         _tiles[entry] = next;
         BindModelCheck(next);
-        ApplyFilter();
+        ModelGallery.PublishPreservingView(ApplyFilter);
     }
 
     /// <summary>Changes source visibility without changing the selected model's preview or export preparation.</summary>

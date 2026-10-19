@@ -1,0 +1,56 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "AweMultitool",
+  "createdUtc": "2026-10-19T18:59:13.180236+00:00",
+  "baseCommit": "7dbcec497c96e5e695a70e1efcd8080dde6c9ba7",
+  "scope": "One thin immutable Models recipe-refresh adapter; no pin, renderer, source ownership or selected model policy change.",
+  "status": "SOURCE REVIEW ONLY; no SDK, build, test, GUI, commit or pin activity by review author",
+  "callableCount": 1,
+  "inputDefinitions": {
+    "N": "Visible/source occurrences; generated probe count 240.",
+    "A": "Old references in collection notification.",
+    "R": "Realized tiles/containers.",
+    "G": "Groups.",
+    "L": "Observed leaves.",
+    "T": "Items in rebuilt memberships.",
+    "F": "Examined field characters.",
+    "V": "Native visual-tree nodes visited before item templates.",
+    "D": "Depth of native traversal.",
+    "K": "Bounded literal actions/checks.",
+    "E_native": "External WinUI layout/dispatch/selection/interop costs.",
+    "T_publication": "Borrowed synchronous callback/observer work.",
+    "S_publication": "Borrowed callback storage."
+  },
+  "methodology": {
+    "selection": "Manually selected changed/new methods and all six new authored lambdas. Lexical brace ranges are not compiler discovery. Raw BOM-free UTF-8/EOL bytes, zero-based offsets, inclusive lines. Brace bodies include braces; expression/lambda bodies include arrow. Nested rows overlap parent rows and must not be summed.",
+    "qualification": "Actual root qualification and deliberate AWE Shared adoption remain separate; unchanged actual AWE11 acceptance is open. Source changes invalidate affected rows."
+  },
+  "sourceFiles": [
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "sourceSha256": "0513701f7ed464c78fb54c4204d0b354274c34b775af49338ed36c9121f952fc",
+      "byteLength": 174176
+    }
+  ],
+  "reviews": [
+    {
+      "path": "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs",
+      "callable": "RefreshModelThumbnail",
+      "kind": "method",
+      "componentChange": "new or changed authored callable",
+      "line": 1207,
+      "endLine": 1216,
+      "sourceSha256": "0513701f7ed464c78fb54c4204d0b354274c34b775af49338ed36c9121f952fc",
+      "callableSha256": "b2a7b9edb491726511014789954054ae7d1bbaff95280e3fb9c256ec33352936",
+      "callableByteOffset": 66546,
+      "callableByteLength": 481,
+      "bodySha256": "457c529463b58b318b22473995ccc9d0c30d55c23518d139581bf684d2fdd943",
+      "bodyByteOffset": 66637,
+      "bodyByteLength": 390,
+      "time": "Expected O(V + N + F + T_metadata + E_native)",
+      "auxiliarySpace": "O(D + N + S_metadata)",
+      "assumptionsAndExternalCosts": "Existing source recipe, metadata, checks and selected source row remain unchanged. Only ApplyFilter projection/SelectedItem publication is scoped through Shared. Actual source/filter resets outside recipe refresh retain behavior. Requires deliberate corresponding Shared API adoption; current pin remains unchanged.",
+      "status": "source review only; no compilation, probe or consumer acceptance by review author"
+    }
+  ]
+}

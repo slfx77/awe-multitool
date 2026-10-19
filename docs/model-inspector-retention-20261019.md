@@ -28,11 +28,10 @@ saved-export fidelity. PID 55404 closed normally with exit 0, absent process,
 released coordinator lease and no forced termination. The peer window was
 returned at 15:07; lifecycle closure is separate from GUI/resource acceptance.
 
-The subsequent setter/M6 repair is now committed as **`37678553`**, but remains
-**unbuilt and unexecuted**. Its raw source is `deec7729`, review `ae2144c0`;
-root compared all 14 nonsetter callable bodies unchanged. All build/test/GUI
-results above belong to `32cc51a5`, not this successor. Verify the warning repair
-and continue tracing actual scroll behavior before claiming consumer parity.
+The setter/M6 repair was committed as **`37678553`**, raw source `deec7729`,
+review `ae2144c0`; root compared all 14 nonsetter callable bodies unchanged. It
+was unbuilt at the initial report. Results above remain tied to `32cc51a5`; the
+later Windows trace successor below verifies that S4275 was no longer emitted.
 
 - [Corrected actual failure](../../Multitool.Shared/TestOutput/awe-model-inspector-retention-20261019/actual-02/result.json) and [screenshot](../../Multitool.Shared/TestOutput/awe-model-inspector-retention-20261019/actual-02/failure-before-restoration.png)
 - [Input-error attempt](../../Multitool.Shared/TestOutput/awe-model-inspector-retention-20261019/actual-01/result.json), [focused cases](../../Multitool.Shared/TestOutput/awe-model-inspector-retention-20261019/case-result.json) and [source correspondence](../../Multitool.Shared/TestOutput/awe-model-inspector-retention-20261019/source-correspondence.json)
@@ -41,8 +40,36 @@ and continue tracing actual scroll behavior before claiming consumer parity.
 Older gallery failures remain unchanged. Nine GUI checks, broader lifecycle and
 fidelity, platform publishes, quality/licensing and release acceptance stay open.
 
-A subsequent, still unexecuted observation candidate consumes exact Shared
-`1a2cad4133ab0359ba56ab77ab9e18f811536e1e`. Its three canonical blobs add bounded,
-opt-in scroll observations and their review; no scroll repair or portable change
-is claimed. Fresh LF checkout bytes match canonical source. The original initial
-CRLF review and source-only compatibility attempt remain historical.
+The bounded observation successor **AWE `fdf9b15e` / Shared `1a2cad41`**, freeze
+`2fd86458`, has now executed: Full Release Windows passed **791 warnings / 0
+errors in 4m46.38s**, with **16 actual Windows source bindings**. No portable
+cases were rerun; the original 13-case result remains historical. The build no
+longer emitted the setter S4275, but introduced **three actionable, unwaived
+S3358 warnings** in `ThumbnailGallery.ScrollTrace.cs` (line 92, columns 1494,
+1569 and 1872).
+
+The unchanged eleven-check GUI batch again reached **one pass, one failure and
+nine unreached**, with **100% → 91.94630872483222%** scroll, unchanged viewport,
+selected `SB_Model` still visible and zero cleanup failures. The **72 retained
+trace records** identify the cause: sequence 38 captures offset **149** at
+extent/viewport **781/632**; sequence 45 temporarily reports **769/632**, maximum
+**137**. Sequence 47 consumes pending 149; sequence 48 clamps it to **137**,
+clears the pending restore and gets `ChangeView=false`. At sequence 49 the
+extent returns to **781**, maximum **149**, but offset stays **137**. This proves
+the pending restore was consumed against a provisional extent. No Bring record
+or external superseding invalidation appears in the critical **38–48** interval;
+this makes no claim about BringIntoView elsewhere.
+
+Both bounded output drains completed without errors or truncation. PID **33376**
+closed normally with exit 0, absent process, released lease and no forced
+termination; root returned the peer window before analysis. The Shared repair
+is now source checkpoint `f8d6795d`, adopted through exact compatibility pin
+`2ab6abe0` in this application checkpoint. It retains pending targets through
+provisional extent contraction when viewport geometry is unchanged; real resizing
+still permits clamping. It also flattens the three diagnostic ternaries. This
+candidate is **unbuilt and unexecuted**. Diagnosis does **not** establish a repair,
+passing GUI batch, idle/animation, engine or exported-file fidelity.
+The initial CRLF source-only compatibility attempt remains historical.
+
+- [Trace successor actual failure](../../Multitool.Shared/TestOutput/awe-model-inspector-retention-20261019/scroll-observation/actual-01/result.json), [screenshot](../../Multitool.Shared/TestOutput/awe-model-inspector-retention-20261019/scroll-observation/actual-01/failure-before-restoration.png) and [bounded trace](../../Multitool.Shared/TestOutput/awe-model-inspector-retention-20261019/scroll-observation/launch-01/stderr.log)
+- [Current Windows binding](../../Multitool.Shared/TestOutput/awe-model-inspector-retention-20261019/scroll-observation/source-correspondence.json) and [normal closure / output-drain receipt](../../Multitool.Shared/TestOutput/awe-model-inspector-retention-20261019/scroll-observation/launch-01/launch-state.json)

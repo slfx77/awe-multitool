@@ -113,18 +113,19 @@
   "currentSourceFollowup": {
     "head": "37678553094388cf5c17bf1712ea7abf5b6280bf",
     "sharedPin": "83e745869fdad8fd1d5e8aff8cbd789fae3c0882",
-    "status": "committed-unbuilt-unexecuted",
+    "status": "historical-source-checkpoint-subsequently-included-in-trace-successor",
     "changedPaths": {
       "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs": "deec77291e482b7da48688b11cb6d20a1d47bf82de47fd04c151c85d96e1dc51",
       "docs/complexity/model-inspector-retention-20261019.json": "ae2144c0cad71552910b7bda519546c5a56cb1b4eb6da8d8dab38c04d4ba14b2"
     },
     "change": "Direct backing-field assignment in SelectedRow.set and its source-hashed M6 update target the newly owned S4275; no suppression. Root compared all14 nonsetter callable bodies unchanged.",
-    "qualificationLimit": "No result above qualifies this successor; warning removal and current Windows source/payload correspondence still need verification."
+    "qualificationLimit": "The32cc results above do not qualify this checkpoint. In the later fdf9b15e Windows trace successor below, SelectedRow S4275 was no longer emitted; no new portable test execution is claimed.",
+    "statusAtInitialReport": "committed-unbuilt-unexecuted"
   },
   "remaining": [
     "Actual outfit replacement still moves native scroll; lifecycle implementation has not repaired it.",
     "Nine actual GUI checks remain unreached; prior gallery failure records remain preserved.",
-    "New S4275 is actionable and unwaived; the committed source repair is not yet built or executed.",
+    "Three newly emitted trace S3358 warnings are actionable and unwaived; SelectedRow S4275 was no longer emitted in the later Windows build.",
     "No whole-application, source replacement/shutdown fault injection, physical input/DPI/themes, geometry/material/animation/export, cross-platform publish, global diagnostics/licensing or release acceptance."
   ],
   "evidenceRoot": "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-model-inspector-retention-20261019",
@@ -148,10 +149,169 @@
     "canonicalSourceCommit": "a0a7baa8f0b12278d1e72a3a4ed38a65672a715c",
     "compatibilityBase": "83e745869fdad8fd1d5e8aff8cbd789fae3c0882",
     "canonicalBlobCount": 3,
-    "executed": false,
+    "executed": true,
     "scrollRepairClaimed": false,
     "rawConsumerSourceMatchesCanonical": true,
     "initialUnadoptedAttempt": "7b9756c87; source-only EOL mismatch recorded; no SDK/GUI execution",
-    "inputScope": "Only two WinUI C# files and their callable review; portable source/test bytes unchanged."
+    "inputScope": "Only two WinUI C# files and their callable review; portable source/test bytes unchanged.",
+    "statusAtInitialReport": "prepared-unexecuted",
+    "qualification": "Later Windows/actual GUI/trace evidence is recorded in traceSuccessor; no scroll repair or passing GUI batch is claimed."
+  },
+  "lastExecutedScope": "Historical32cc lifecycle qualification; retained unchanged. The later executed Windows/trace successor is recorded separately below.",
+  "traceSuccessor": {
+    "status": "executed-cause-observed-actual-scroll-still-failed",
+    "accepted": false,
+    "head": "fdf9b15ef58056d0bf2b8e4ea3ecdcc666b38212",
+    "sharedPin": "1a2cad4133ab0359ba56ab77ab9e18f811536e1e",
+    "freezeSha256": "2fd864585d402877fea097e43541f9b45509c6fde3d9c4d69050e6359c5fbb6c",
+    "windowsBuild": {
+      "warnings": 791,
+      "errors": 0,
+      "sdkElapsedSeconds": 286.38,
+      "sourceBindingCount": 16,
+      "actualPePdbPairs": 4,
+      "newOwnedDiagnostics": [
+        {
+          "rule": "S3358",
+          "path": "src/Slfx77.Multitool.WinUI/Browsing/ThumbnailGallery.ScrollTrace.cs",
+          "line": 92,
+          "column": 1494,
+          "actionable": true,
+          "waived": false
+        },
+        {
+          "rule": "S3358",
+          "path": "src/Slfx77.Multitool.WinUI/Browsing/ThumbnailGallery.ScrollTrace.cs",
+          "line": 92,
+          "column": 1569,
+          "actionable": true,
+          "waived": false
+        },
+        {
+          "rule": "S3358",
+          "path": "src/Slfx77.Multitool.WinUI/Browsing/ThumbnailGallery.ScrollTrace.cs",
+          "line": 92,
+          "column": 1872,
+          "actionable": true,
+          "waived": false
+        }
+      ],
+      "selectedRowS4275Emitted": false
+    },
+    "portableTests": {
+      "executed": false,
+      "historicalHead": "32cc51a56de17431dc70bbb6c021461871f21697",
+      "historicalCases": 13,
+      "currentConsumerTestProof": false
+    },
+    "actual01": {
+      "passed": 1,
+      "failed": 1,
+      "unreached": 9,
+      "failedCheck": "02-outfit-replacement-retains-list-scroll",
+      "sameElevenChecksAndPredicates": true,
+      "scriptSha256": "967133c46e63e7c4fe067d27ad6c8af11a3d25f211d1e42e8b6b2fb532516700",
+      "beforeVerticalPercent": 100.0,
+      "afterVerticalPercent": 91.94630872483222,
+      "beforeVerticalViewSize": 80.92189500640205,
+      "afterVerticalViewSize": 80.92189500640205,
+      "selectedModel": "SB_Model",
+      "selectedVisibleBeforeAndAfter": true,
+      "sameSelectedSourceMetadata": true,
+      "compensatingScroll": false,
+      "cleanupFailures": []
+    },
+    "trace": {
+      "records": 72,
+      "captureAccepted": true,
+      "captureErrors": [],
+      "truncated": false,
+      "drainsCompleted": true,
+      "sequence38": {
+        "stage": "scope-enter",
+        "capturedOffset": 149,
+        "extentHeight": 781,
+        "viewportHeight": 632,
+        "scrollableHeight": 149
+      },
+      "sequence45": {
+        "stage": "native-view-changed",
+        "offset": 137,
+        "extentHeight": 769,
+        "viewportHeight": 632,
+        "scrollableHeight": 137,
+        "pendingVertical": 149
+      },
+      "sequence47": {
+        "stage": "restore-invalidated",
+        "reason": "OnLayoutUpdated",
+        "consumesPendingOffset": 149
+      },
+      "sequence48": {
+        "stage": "restore-change-view",
+        "requestedOffset": 149,
+        "clampedOffset": 137,
+        "changeViewResult": false,
+        "pendingVerticalCleared": true
+      },
+      "sequence49": {
+        "stage": "scope-enter",
+        "offset": 137,
+        "extentHeight": 781,
+        "viewportHeight": 632,
+        "scrollableHeight": 149
+      },
+      "conclusion": "The actual trace proves restoration consumed the149offset against a provisional137maximum before extent recovered, leaving137/149=91.94630872483222%. The pending restore was cleared too early.",
+      "criticalInterval": {
+        "firstSequence": 38,
+        "lastSequence": 48,
+        "bringRecordObserved": false,
+        "externalSupersedingRestoreInvalidationObserved": false,
+        "limit": "Only this captured critical interval; no claim that BringIntoView never occurs elsewhere."
+      }
+    },
+    "normalClosure": {
+      "appPid": 33376,
+      "startUtcTicks": 639280393393101815,
+      "exitCode": 0,
+      "processAbsent": true,
+      "leaseReleased": true,
+      "forcedTermination": false,
+      "launchLifecycleAccepted": true,
+      "finishedUtc": "2026-10-19T20:43:04.7691789+00:00"
+    },
+    "coordination": "Root returned the peer workload/desktop window before trace analysis; no additional native execution is part of this document update.",
+    "repairStatus": "Shared source-only repair is being implemented separately; this trace is diagnosis, not repair qualification or a passing GUI batch.",
+    "limits": "Nine GUI checks remain unreached. No current portable rerun, idle/portrait, animation, engine shading, saved-export fidelity, physical input/DPI/themes, platform publish or release acceptance.",
+    "evidenceRoot": "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-model-inspector-retention-20261019/scroll-observation",
+    "artifacts": {
+      "qualification-freeze.json": "2fd864585d402877fea097e43541f9b45509c6fde3d9c4d69050e6359c5fbb6c",
+      "windows-build.log.json": "31bc77c2c9622dee996135de440f31b5821f26323205603fc3d8a5db6feb366e",
+      "windows-build.log": "497b7a163fb46cce11b3d5b19493518994eb7fb12caba36ffff89040312b77c4",
+      "source-correspondence.json": "dc907af57cfff8b0ef2a3f20d3b350fb2d5a9fc6e2216ea20fb69a640cc3fb92",
+      "adoption-manifest.json": "794a3dc5f1aedf8b654ba3f0578b6a4dd5e24bc5cd4df9ad188edc2284c61aa2",
+      "check-ui.ps1": "967133c46e63e7c4fe067d27ad6c8af11a3d25f211d1e42e8b6b2fb532516700",
+      "actual-01/result.json": "c7acc35de7676c9ebf6f4810e3506e48f3f38978d405e00412b1be754475edbb",
+      "actual-01/failure-before-restoration.png": "8b114a24d076d8d9687d322005aabde251f5fa44e7556780dee5409f88f9c351",
+      "launch-01/launch-state.json": "005bb9fca76f59490c38b264882891638f8f95166cf4748eda3914e6a29de8b2",
+      "launch-01/stdout.log": "fa5eab49a7f4443bac114b79fdd8932f10eeb8f7749808214bf4283f53ef57c2",
+      "launch-01/stderr.log": "8d80917b79df59d7d3a57f2ad1dafb9a379c3f5165677c655a1e24340b2c94d2"
+    }
+  },
+  "provisionalExtentRepairCandidate": {
+    "canonicalSharedCommit": "f8d6795d9668ea9912b0e240fbe8a60d0e43cdd7",
+    "exactSharedPin": "2ab6abe060849a468f33ccc87c3347dddfb3de4e",
+    "parentSharedPin": "1a2cad4133ab0359ba56ab77ab9e18f811536e1e",
+    "status": "source-checkpoint-only",
+    "windowsBuildExecuted": false,
+    "actual11Executed": false,
+    "diagnosticRepairVerified": false,
+    "consumerSourceHandEdited": false,
+    "scope": "Exactly the two canonical Gallery source blobs and scoped M6; existing cancellation and geometry-changing viewport clamping remain. Fixed row geometry is a publication precondition. No new owner, timer or forced layout.",
+    "rawSourceSha256": {
+      "Gallery": "63fa257ad0817c33e6df4873d0cad10921479f766a40b29b629bb965d789802f",
+      "Trace": "0e78adaa0005efb30945d63ffbb828f2c050b0fdb48d4b0860db566d7b8ddf98",
+      "M6": "0f4244964c18df73f78b65b3db52601f67f7628b5d5fabd8f35e55fd300cf9bb"
+    }
   }
 }

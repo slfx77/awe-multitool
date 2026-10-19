@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Runtime.ExceptionServices;
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using AweMultitool.Core.Formats.Mesh.Sources;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Presentation;
@@ -137,6 +138,7 @@ internal static class NativeCapture
     /// <param name="overwrite">Whether successful output may replace an existing file.</param>
     /// <param name="cancellationToken">Cancellation observed through native rendering and output.</param>
     /// <returns>Completion after every native owner retires and the PNG commits.</returns>
+    /// <exception cref="ModelSourceRetirementException">Native cleanup is incomplete; retain its exact owner ahead of the original source until an explicit retry succeeds.</exception>
     private static async Task CaptureAsync(ModelDocument scene, int sceneIndex, NativeSceneCaptureRequest request,
         string outputPath, bool overwrite, CancellationToken cancellationToken)
     {
@@ -155,8 +157,9 @@ internal static class NativeCapture
         try { await capture.DisposeAsync().ConfigureAwait(false); }
         catch (Exception cleanupFailure)
         {
-            if (captureFailure is null) throw;
-            throw new AggregateException("Native capture and owner retirement both failed.", captureFailure, cleanupFailure);
+            // The caller must retain the render owner ahead of any original source while GPU retirement is uncertain.
+            throw new ModelSourceRetirementException(captureFailure is null ? cleanupFailure.Message :
+                "Native capture and owner retirement both failed.", capture, cleanupFailure, captureFailure);
         }
         if (captureFailure is not null) ExceptionDispatchInfo.Capture(captureFailure).Throw();
 

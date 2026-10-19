@@ -129,6 +129,19 @@
                             </StackPanel>
 
 
+                            <StackPanel x:Name="OutfitSection" Spacing="4" Visibility="Collapsed">
+                                <ComboBox x:Name="OutfitCombo"
+                                          MinWidth="0"
+                                          HorizontalAlignment="Stretch"
+                                          AutomationProperties.AutomationId="Models.Outfit.Selection"
+                                          SelectionChanged="Outfit_SelectionChanged"
+                                          loc:UiText.Resources="Header=Models.Outfit.Label;ToolTip=Models.Outfit.Help;AutomationName=Models.Outfit.Label" />
+                                <TextBlock x:Name="OutfitNote" Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                           TextWrapping="Wrap"
+                                           loc:UiText.Resources="Text=Models.Outfit.Note" />
+                            </StackPanel>
+
                             <CheckBox x:Name="CollisionCheckBox"
 
                                       MinWidth="0"

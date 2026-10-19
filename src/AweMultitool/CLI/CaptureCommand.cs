@@ -2,6 +2,8 @@ using System.Buffers.Binary;
 using System.CommandLine;
 using System.CommandLine.Parsing;
 using System.Diagnostics.CodeAnalysis;
+using AweMultitool.Core.CommandLine;
+using AweMultitool.Core.Operations;
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Level;
@@ -10,6 +12,7 @@ using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Omt;
 using AweMultitool.Core.Formats.Mesh.Sources;
 using AweMultitool.Core.Formats.Omt;
+using Slfx77.Multitool.Core.Models.Sources;
 using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Localization;
@@ -164,6 +167,9 @@ public static class CaptureCommand
         command.Options.Add(portraitOption);
         command.Options.Add(forceOption);
         command.Options.Add(rendererOption);
+        var sourceRootOption = ModelInfoCommand.CreateSourceRootOption();
+        command.Options.Add(sourceRootOption);
+        var outfitOptions = new BfbbOutfitCommandOptions(command);
         Option[] viewOverrides = [cameraX, cameraY, cameraZ, yawOption, pitchOption, fovOption,
             widthOption, heightOption, animationTimeOption];
         command.Validators.Add(result =>
@@ -215,6 +221,8 @@ public static class CaptureCommand
                 parseResult.GetValue(rendererOption)!,
                 parseResult.GetValue(viewStateOption),
                 parseResult.GetValue(portraitOption),
+                outfitOptions.Capture(parseResult),
+                parseResult.GetValue(sourceRootOption),
                 cancellationToken));
         });
 
@@ -278,7 +286,8 @@ public static class CaptureCommand
         double? cameraX, double? cameraY, double? cameraZ,
         double yaw, double pitch, double fov,
         int width, int height, CaptureLayers layers, CaptureAnimation animation,
-        bool force, string renderer, SceneCaptureState? viewState, bool portrait, CancellationToken cancellationToken)
+        bool force, string renderer, SceneCaptureState? viewState, bool portrait,
+        IReadOnlyDictionary<string, string> outfitOptions, string? sourceRoot, CancellationToken cancellationToken)
     {
         if (ValidateRequest(
                 input, output, cameraX, cameraY, cameraZ, yaw, pitch, fov,
@@ -287,7 +296,12 @@ public static class CaptureCommand
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(requestError)}");
             return 1;
         }
-        renderer = ResolveRenderer(renderer, viewState, portrait);
+        if (ValidateOutfitRequest(input, renderer, sourceRoot, outfitOptions) is { } outfitError)
+        {
+            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(outfitError)}");
+            return 1;
+        }
+        renderer = outfitOptions.Count == 0 ? ResolveRenderer(renderer, viewState, portrait) : NativeRenderer;
 
 #if !WINDOWS_GUI
         _ = input;
@@ -304,6 +318,8 @@ public static class CaptureCommand
         _ = animation;
         _ = force;
         _ = renderer;
+        _ = outfitOptions;
+        _ = sourceRoot;
         _ = cancellationToken;
         AnsiConsole.MarkupLine("[red]Error:[/] capture renders through Direct3D 12 or WebView2 and needs the Windows build.");
         return 2;
@@ -312,6 +328,28 @@ public static class CaptureCommand
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] Not found: {Markup.Escape(input)}");
             return 1;
+        }
+
+        if (outfitOptions.Count != 0)
+        {
+            try
+            {
+                var readerOptions = CaptureReaderOptions(animation, outfitOptions, input, sourceRoot);
+                return BfbbModelCapture.RunAsync(input, sourceRoot, readerOptions, (prepared, token) =>
+                {
+                    var selected = new CaptureSource(null, null, false,
+                        $"{Path.GetFileName(input)}: {prepared.Triangles:N0} triangles",
+                        SharedScene: prepared.SharedScene, Prepared: prepared);
+                    return Task.FromResult(ExecutePreparedCapture(selected, output, cameraX, cameraY, cameraZ,
+                        yaw, pitch, fov, width, height, animation, force, NativeRenderer, viewState, portrait,
+                        retainInputFailures: true, token));
+                }, cancellationToken).GetAwaiter().GetResult();
+            }
+            catch (Exception failure) when (failure is not OperationCanceledException)
+            {
+                Console.Error.WriteLine($"Capture failed: {failure}");
+                return 1;
+            }
         }
 
         CaptureSource source;
@@ -328,6 +366,31 @@ public static class CaptureCommand
             return 1;
         }
 
+        return ExecutePreparedCapture(source, output, cameraX, cameraY, cameraZ, yaw, pitch, fov,
+            width, height, animation, force, renderer, viewState, portrait, retainInputFailures: false, cancellationToken);
+#endif
+    }
+
+#if WINDOWS_GUI
+    /// <summary>Runs existing capture admission, camera, native rendering and ordinary web fallback over one prepared source.</summary>
+    /// <param name="source">The prepared content; its caller retains every source prerequisite until this method returns.</param>
+    /// <param name="output">The validated PNG destination.</param>
+    /// <param name="cameraX">Optional camera X component.</param><param name="cameraY">Optional camera Y component.</param>
+    /// <param name="cameraZ">Optional camera Z component.</param><param name="yaw">Yaw in degrees.</param>
+    /// <param name="pitch">Pitch in degrees.</param><param name="fov">Vertical field of view in degrees.</param>
+    /// <param name="width">Existing output width.</param><param name="height">Existing output height.</param>
+    /// <param name="animation">The original selected animation and absolute sample time.</param>
+    /// <param name="force">Whether the PNG may be replaced.</param><param name="renderer">The already committed renderer.</param>
+    /// <param name="viewState">The original copied native viewport state, or null for camera options.</param>
+    /// <param name="portrait">Whether the existing gallery portrait framing is requested.</param>
+    /// <param name="retainInputFailures">Whether typed failed native retirement must reach the caller's source-last owner before reporting.</param>
+    /// <param name="cancellationToken">Cancels rendering/output; native owner retirement remains part of the awaited operation.</param>
+    /// <returns>The existing capture exit result; an explicit native renderer never falls back through GLB.</returns>
+    private static int ExecutePreparedCapture(CaptureSource source, string output,
+        double? cameraX, double? cameraY, double? cameraZ, double yaw, double pitch, double fov,
+        int width, int height, CaptureAnimation animation, bool force, string renderer,
+        SceneCaptureState? viewState, bool portrait, bool retainInputFailures, CancellationToken cancellationToken)
+    {
         if (source.Error is { } sourceError)
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(sourceError)}");
@@ -376,7 +439,7 @@ public static class CaptureCommand
                     else
                         capture = NativeCapture.RunAsync(scene!, viewState, output, force, cancellationToken);
                     capture.GetAwaiter().GetResult();
-                }, output, Console.Out, Console.Error);
+                }, output, Console.Out, Console.Error, retainInputFailures);
             }
         }
 
@@ -397,8 +460,8 @@ public static class CaptureCommand
 
         return HeadlessCapture.Run(
             glb, source.IsLevel, pose, width, height, output, animation.TimeSeconds, force);
-#endif
     }
+#endif
 
     /// <summary>Applies source and GPU material admission before capture acquires an owner or opens output.</summary>
     /// <param name="document">The legacy assembled level or compatibility source, when present.</param>
@@ -454,8 +517,10 @@ public static class CaptureCommand
     /// <param name="standardOutput">The successful capture message destination.</param>
     /// <param name="standardError">The failure message destination.</param>
     /// <returns>Zero on success, or one for an observed render, output or cleanup failure.</returns>
+    /// <param name="retainInputFailures">When true, transfers typed unfinished native retirement to the caller's existing source owner.</param>
     /// <exception cref="OperationCanceledException">The capture was canceled.</exception>
-    internal static int ExecuteNativeCapture(Action capture, string output, TextWriter standardOutput, TextWriter standardError)
+    internal static int ExecuteNativeCapture(Action capture, string output, TextWriter standardOutput, TextWriter standardError,
+        bool retainInputFailures = false)
     {
         try
         {
@@ -463,7 +528,8 @@ public static class CaptureCommand
             standardOutput.WriteLine($"Captured {Path.GetFullPath(output)}");
             return 0;
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (exception is not OperationCanceledException &&
+                                           (!retainInputFailures || exception is not ModelSourceRetirementException))
         {
             standardError.WriteLine($"Capture failed: {exception}");
             return 1;
@@ -688,6 +754,46 @@ public static class CaptureCommand
         }
 
         return null;
+    }
+
+    /// <summary>Rejects explicit outfit selections that capture cannot faithfully replay before source preparation.</summary>
+    /// <param name="input">The selected source-model path.</param><param name="renderer">The requested backend.</param>
+    /// <param name="sourceRoot">Optional declared companion folder.</param>
+    /// <param name="outfitOptions">Only the captured explicit outfit option family.</param>
+    /// <returns>An actionable error, or null for ordinary capture or supported native loose-folder preparation.</returns>
+    internal static string? ValidateOutfitRequest(string input, string renderer, string? sourceRoot,
+        IReadOnlyDictionary<string, string> outfitOptions)
+    {
+        ArgumentNullException.ThrowIfNull(outfitOptions);
+        if (outfitOptions.Count == 0)
+        {
+            return sourceRoot is null ? null : "--source-root requires --bfbb-outfit-source for capture.";
+        }
+        if (sourceRoot is not null && string.IsNullOrWhiteSpace(sourceRoot))
+        {
+            return "--source-root requires a nonblank folder path.";
+        }
+        if (BfbbModelCapture.ValidateSelection(input, outfitOptions) is { } error) { return error; }
+        return renderer == WebRenderer
+            ? "An explicit BFBB outfit requires native rendering; --renderer web cannot replay this appearance."
+            : null;
+    }
+
+    /// <summary>Uses the existing GUI physical-animation policy with the same declared source folder as capture.</summary>
+    /// <param name="animation">Existing --animate/--animation selections; ordinary capture validation runs first.</param>
+    /// <param name="outfitOptions">The exact source-relative outfit selection, copied without normalization.</param>
+    /// <param name="input">The physical base model, resolved from the current directory.</param>
+    /// <param name="sourceRoot">The optional explicit folder boundary, never an inferred common ancestor.</param>
+    /// <returns>A bounded immutable reader-option snapshot for the registered model preview.</returns>
+    /// <exception cref="ArgumentException">An external clip lies outside the retained source or choices conflict.</exception>
+    internal static IReadOnlyDictionary<string, string> CaptureReaderOptions(CaptureAnimation animation,
+        IReadOnlyDictionary<string, string> outfitOptions, string input, string? sourceRoot)
+    {
+        var root = sourceRoot ?? Path.GetDirectoryName(Path.GetFullPath(input))!;
+        var options = new Dictionary<string, string>(GrannyConversionSelection.CapturePhysicalSelection(
+            root, animation.AnimateOwn, animation.AnimationPath), StringComparer.Ordinal);
+        foreach (var pair in outfitOptions) { options.Add(pair.Key, pair.Value); }
+        return ModelOptionBag.Copy(options);
     }
 
     private static bool SamePath(string left, string right)

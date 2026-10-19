@@ -1,0 +1,126 @@
+{
+  "schema": "multitool.component-evidence/v1",
+  "component": "BFBB explicit outfits and native capture",
+  "recordedUtc": "2026-10-19T11:32:10.670581+00:00",
+  "qualifiedFromBaseline": "d755a64a3a2ea2e890a46bb26cd8e5fc9b6e2010",
+  "sharedPin": "d1f72e69cf918c698cc04397ad0aff0d132af9e4",
+  "freezeSha256": "730039a5e17dd1a722a3546de7d5be26fd908235677887ea107a912578d1d5b9",
+  "evidenceDirectory": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-bfbb-appearance-binding-20261019\\qualification\\qualification-r7",
+  "builds": {
+    "portable": {
+      "warnings": 15,
+      "errors": 0,
+      "ownedSourceDiagnostics": 0,
+      "elapsed": "00:01:30.47",
+      "receiptSha256": "cccea3e86ca6f22d417afcc897b8eeaf7cf2203c5cbe90e9924516dbab7609d6",
+      "logSha256": "0a896555e4a5d64e57cb4110b23c00c535e23cca04b0d5041d6834b04313bb0d"
+    },
+    "windows": {
+      "warnings": 43,
+      "errors": 0,
+      "ownedSourceDiagnostics": 0,
+      "elapsed": "00:01:57.22",
+      "receiptSha256": "00e195bd9a2be1f390a7a74d7dab751bfe2308581383a22ee2b22272f4bba099",
+      "logSha256": "c45b5ffae98d4a765d9d2a48a09c1daa2af8e95b3e6e7cbfb0a8ba021c674dc2"
+    }
+  },
+  "tests": {
+    "total": 189,
+    "passed": 189,
+    "failed": 0,
+    "skipped": 0,
+    "receiptSha256": "803c6c507ae2db554610144a92835fd46905e17075cca7877417aee9ba01f84f",
+    "payloadIdentityMatched": true
+  },
+  "sourceCorrespondence": {
+    "documents": 32,
+    "occurrences": 66,
+    "includesWindowsNativeCapture": true,
+    "receiptSha256": "106d921e4f41dcfe979e0e8f0ef510087c9568836cc7bd105dd37fbc5fe6f3a3"
+  },
+  "qualifiedComponentSources": {
+    "src/AweMultitool/App/Tabs/ModelsTab.SourceChecks.cs": "601a21bb45adf3f6a1573634d06cf2a0dfb7e20bf8a72baa35bac976dadbd15d",
+    "src/AweMultitool/App/Tabs/ModelsTab.xaml": "e9b1dffbd603377e701cddae8837bb60c1824ed07583d613df2a73e73a54eff3",
+    "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs": "0adf32d9bd7376d982ff0b660c64dea98094be048416eae950b3b072055b3a95",
+    "src/AweMultitool/CLI/GrannyModelCommandOptions.cs": "ba02a4573660264b6b2fa2cb21ac27ef73b29c82b3074cce6b3fee2ce5eb6797",
+    "src/AweMultitool/Core/Formats/Granny/BfbbOutfitAppearance.cs": "9e4ad81a5c5f6017dd539e3cdcb35b4f288929d022a6e1cd40b53300cab49bf9",
+    "src/AweMultitool/Core/Formats/Granny/BfbbOutfitGraph.cs": "c7f40b43c6c420de0cf785506c2be3a4004759d89f33b74079d9b3355261d5d2",
+    "src/AweMultitool/Core/Formats/Mesh/Sources/AseModelReadCache.cs": "1e2c554f48d1a3eed163ee48230db0dc4f673094be1357ea45350d7cb420747d",
+    "src/AweMultitool/Core/Formats/Mesh/Sources/BfbbOutfitCoverage.cs": "f86e860dddd658ed44c603452d70e6dbe8d9be9c0a2be6d8a3414116ea88b9dd",
+    "src/AweMultitool/Core/Formats/Mesh/Sources/BfbbOutfitModelSource.cs": "a1d3e3c722607a55942a1e36feca85ecae337b6eb22920f1e395cf56e5e7dbff",
+    "src/AweMultitool/Core/Formats/Mesh/Sources/Gr2ModelSourceReader.cs": "8d7d9bdf7b9c896cf14962775333d147fbf618e18f69136f5fc90ca959e4d6af",
+    "src/AweMultitool/Core/Formats/Mesh/Sources/GrannyModelSourceOptions.cs": "439c4e6edbe5612d170ff5e3621e5d1da02da93dff786289dc7e384ec88aae91",
+    "src/AweMultitool/Core/Formats/Mesh/Sources/GrnModelSourceReader.cs": "22723b8350203ac133aaf4cea05e815c3d3aa04c0f9ad5cc898b7cf088544017",
+    "src/AweMultitool/Core/Formats/Mesh/Sources/ModelWorkflow.cs": "44f0432a91d164c9d7b45940d742f9d00a0fefe319a0a9cb53d4f487538ad7e7",
+    "src/AweMultitool/Core/Operations/ArchiveModelPreviewOperation.cs": "d7b3373e38c518bcc7ed7a4a1dca6bedaf760638b98744da51f99ae5dc5a94db",
+    "src/AweMultitool/Core/Operations/ArchiveModelPreviewRequest.cs": "fa1ab5e9c244080a174f070790d8d556614cecdae7ad6486f21bafae42a6a3d0",
+    "src/AweMultitool/Core/Operations/ArchiveModelThumbnailOperation.cs": "fd667eed3292ae91fabd00b974d495097ebf6f87682276f9216c944c415f991c",
+    "src/AweMultitool/Resources/en-US.json": "46125c4a865da9a03a234d9d8bb27aaffe04ec2253a88197f0d5d9d67e5d2897",
+    "tests/AweMultitool.Tests/CLI/BfbbOutfitCommandOptionsTests.cs": "81487a49c952319aa97df96facf98af19eefe7ba1edf061e2a4f115fbf9345b4",
+    "tests/AweMultitool.Tests/Core/Formats/Granny/BfbbOutfitAppearanceTests.cs": "96b0626017e76a4defbb539ae259a6923da3c939cf1d2c48ff85fb0ed78341de",
+    "tests/AweMultitool.Tests/Core/Formats/Granny/BfbbOutfitGraphTests.cs": "63da555b5334115d660a95eef58c330a189a0ad0037598aa7c16888a835420dd",
+    "tests/AweMultitool.Tests/Core/Formats/Mesh/Sources/BfbbOutfitCoverageTests.cs": "72cccfed64d4874bdeff2fb29d622a379bafa63f406c497de074d01b7bd7a798",
+    "tests/AweMultitool.Tests/Core/Formats/Mesh/Sources/BfbbOutfitModelSourceTests.cs": "c546e0346133b5456931a8c0630cdf7be94393bd4e4d06219e60e1398074e4e0",
+    "tests/AweMultitool.Tests/Core/Formats/Mesh/Sources/BfbbOutfitOperationTests.cs": "75512d9a0447f95a29c55cd7a4f66edfaa79e85490d77d59038d08f3dead8903",
+    "tests/AweMultitool.Tests/Core/Formats/Mesh/Sources/BfbbOutfitTestSource.cs": "a4a8a720a764b95fdc2eca99dd85670eaf985fd0f29c530fc35c558f4f43d75b",
+    "tests/AweMultitool.Tests/Core/Formats/Mesh/Sources/BfbbOutfitTestStream.cs": "82a5be383d0cb31e621ca18efad6af5ea96d2ceb7f7841e135371db21760c6c8",
+    "tests/AweMultitool.Tests/Core/Operations/ArchiveBfbbOutfitPreviewTests.cs": "256a02e3f9cfaa81cd58daeca3369cbc6ee49a949415cd003df7055aeffea185",
+    "tests/AweMultitool.Tests/Core/Operations/ArchiveBfbbPreviewStream.cs": "f7562d4a1a7334f80778f5c45beea66985985152818100851f804a3b03265828",
+    "src/AweMultitool/Core/CommandLine/NativeCaptureCommand.cs": "ce5d68a94694e5845dbd10c264051efb3e3aee045e497cca98c6d61305cfcfc1",
+    "src/AweMultitool/CLI/CaptureCommand.cs": "e2632b9b4cb8b1063f82df932f7bd745b6f61bb72399f9ce628ba34938fc366b",
+    "src/AweMultitool/CLI/BfbbOutfitCommandOptions.cs": "76d9403d1ad158602092980800c4886be61f17b432ba0fb61942d843245146e0",
+    "src/AweMultitool/Core/CommandLine/BfbbModelCapture.cs": "af0299bc309cc579f3647334f197f3815647c8c1608e51cfc57c332583a828e7",
+    "src/AweMultitool/App/Controls/ModelViewerControl.xaml.cs": "694e4af28e1af0521f2bd3709d50af57cf9fc5fe600309ad1bf60ee64029b7df",
+    "src/AweMultitool/App/NativeCapture.cs": "8a50e521e930f161f984ac1ecb6fef4a74d4cee7728a4282c3b38d2fe6de1a58",
+    "tests/AweMultitool.Tests/CLI/BfbbCaptureOptionsTests.cs": "11f29e789dda1b14c13194e2df1b9ed970a86d87f49bb5d37b4f9aebad03dfc2"
+  },
+  "nativeCapture": {
+    "receiptSha256": "58f0730de890f8f5ab1e5a7408fe45e63e30c994fa7c99281835c2eb3fbe57f3",
+    "sameExplicitCamera": true,
+    "pose": "source rest, no animation selection",
+    "accepted": true,
+    "ownersRetired": true,
+    "leaseReleased": true,
+    "samples": [
+      {
+        "name": "base",
+        "processId": 30000,
+        "exitCode": 0,
+        "processAbsent": true,
+        "outputTasksSettled": true,
+        "outputBytes": 45953,
+        "outputSha256": "03a13a0542712713c6345b3238727e065996ef36deb41eb3866bdee3a52ecfee"
+      },
+      {
+        "name": "outfit4",
+        "processId": 58832,
+        "exitCode": 0,
+        "processAbsent": true,
+        "outputTasksSettled": true,
+        "outputBytes": 56164,
+        "outputSha256": "a96953feb2b71496b85c525afdd681a9e8c49529dc927b3972e27a8fe9342d38"
+      }
+    ]
+  },
+  "callableReviews": {
+    "binding": {
+      "path": "docs/complexity/bfbb-outfit-binding.json",
+      "sha256": "26f0a775b46e35d4550181dee8f7a0e4790bb3366fc38b708546c13279ed320e",
+      "callables": 25
+    },
+    "capture": {
+      "path": "docs/complexity/bfbb-native-capture-addendum.json",
+      "sha256": "907d85a21264bfe917d711168565034c5ee0559a46868c41bfd5fd24602747cb",
+      "callables": 27
+    },
+    "scope": "Changed runtime bodies only; not complete repository or test callable coverage."
+  },
+  "remaining": [
+    "Actual native selector and copied-command GUI replay",
+    "Selected-outfit gallery thumbnails",
+    "Startup/default outfit and alias inference",
+    "Real animated deformation and independent engine comparison",
+    "Saved GLB/Blender appearance and animation validation",
+    "Broader quality, platform publish and release gates"
+  ]
+}

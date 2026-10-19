@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: 0BSD
 using AweMultitool.Core.Browsing;
+using AweMultitool.Core.Formats.Mesh.Sources;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Models.Sources;
 
 namespace AweMultitool.Core.Operations;
 
@@ -24,9 +26,11 @@ internal sealed class ArchiveModelPreviewRequest
     /// <param name="readerOptions">Explicit reader choices, including Granny animation selection; no clip is inferred.</param>
     /// <param name="omtDirectoryOrdinal">An embedded OMT shape's original all-entry ordinal; null permits only a sole shape.</param>
     /// <param name="expectedOmtDirectoryFingerprint">The optional captured directory hash, checked before preparing a selected shape.</param>
+    /// <param name="readLifetime">Caller-retained read lifetime, required for an explicit outfit; unfinished readers remain reachable even when preparation throws.</param>
     internal ArchiveModelPreviewRequest(AssetBrowserCatalog source, AssetReference reference,
         bool includeCollision = false, IReadOnlyDictionary<string, string>? readerOptions = null,
-        int? omtDirectoryOrdinal = null, string? expectedOmtDirectoryFingerprint = null)
+        int? omtDirectoryOrdinal = null, string? expectedOmtDirectoryFingerprint = null,
+        ModelReadLifetime? readLifetime = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(reference);
@@ -34,6 +38,11 @@ internal sealed class ArchiveModelPreviewRequest
         Reference = reference;
         IncludeCollision = includeCollision;
         ReaderOptions = ModelOptionBag.Copy(readerOptions);
+        ReadLifetime = readLifetime;
+        if (ReaderOptions.ContainsKey(GrannyModelSourceOptions.BfbbOutfitSourceOption) && readLifetime is null)
+        {
+            throw new ArgumentException("Explicit outfit preview requires a caller-retained read lifetime.", nameof(readLifetime));
+        }
         if (omtDirectoryOrdinal is < 0) throw new ArgumentOutOfRangeException(nameof(omtDirectoryOrdinal));
         if (expectedOmtDirectoryFingerprint is not null &&
             (expectedOmtDirectoryFingerprint.Length != 64 || expectedOmtDirectoryFingerprint.Any(static value => !Uri.IsHexDigit(value))))
@@ -50,6 +59,8 @@ internal sealed class ArchiveModelPreviewRequest
     internal bool IncludeCollision { get; }
     /// <summary>Immutable bounded reader options captured before worker execution.</summary>
     internal IReadOnlyDictionary<string, string> ReaderOptions { get; }
+    /// <summary>The caller-reachable reader and cache state; failed retirement requires retaining the original source lease.</summary>
+    internal ModelReadLifetime? ReadLifetime { get; }
     /// <summary>The exact all-entry position inside the selected OMT container, independent of names and signed IDs.</summary>
     internal int? OmtDirectoryOrdinal { get; }
     /// <summary>The captured byte-exact directory identity required before preparing the selected occurrence.</summary>

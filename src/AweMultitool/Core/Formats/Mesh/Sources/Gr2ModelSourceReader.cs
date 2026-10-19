@@ -40,6 +40,7 @@ public sealed class Gr2ModelSourceReader : IModelSourceReader, IModelSourceForma
     public ModelReadResult Read(ModelSourceItem item, ModelReadContext context, CancellationToken cancellationToken)
     {
         var units = GrannyModelSourceRead.Validate(item, context, cancellationToken);
+        BfbbOutfitModelSource.ValidateOptions(context);
         var own = GrannyModelSourceOptions.OwnAnimation(context);
         var bytes = GrannyModelSourceRead.ReadBytes(context.Input, cancellationToken);
         var source = GrannyModelSourceRead.ParseGr2(bytes, item.Reference.Path, cancellationToken);
@@ -73,7 +74,8 @@ public sealed class Gr2ModelSourceReader : IModelSourceReader, IModelSourceForma
         var animationStates = animation is null ? null : Gr2AppearanceMetadata.Capture(source, animation,
             item.Reference.ToString(), animationItem!.Reference.ToString(), cancellationToken)
             .Skip(1 + source.File.Container.Sections.Count);
-        return GrannyModelSourceRead.Complete(FormatId, document, bytes, census, context, units, textures,
+        var completed = GrannyModelSourceRead.Complete(FormatId, document, bytes, census, context, units, textures,
             animationItem, animationBytes, animationStates, cancellationToken, selection);
+        return BfbbOutfitModelSource.Apply(completed, context, cancellationToken);
     }
 }

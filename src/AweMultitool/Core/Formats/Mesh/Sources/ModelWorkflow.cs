@@ -97,10 +97,8 @@ public static class ModelWorkflow
         CancellationToken cancellationToken = default)
     {
         var appOptions = Options(sourceMetersPerUnit, omtShapeOrdinal, readerOptions);
-        var externalAnimation = appOptions.ContainsKey(GrannyModelSourceOptions.AnimationSourceOption);
         return new(new ModelOutputRequest(inputs, output, options, reportPath, cancellationToken),
-            _ => new AseModelReadCache(), item => EstimateMemory(item, externalAnimation ||
-                item.ReaderOptions.ContainsKey(GrannyModelSourceOptions.AnimationSourceOption)), appOptions: appOptions,
+            _ => new AseModelReadCache(), item => EstimateMemory(item, appOptions), appOptions: appOptions,
             reportStream: reportStream);
     }
 
@@ -119,8 +117,7 @@ public static class ModelWorkflow
         ArgumentNullException.ThrowIfNull(input);
         cancellationToken.ThrowIfCancellationRequested();
         var appOptions = Options(sourceMetersPerUnit, omtShapeOrdinal, readerOptions);
-        var externalAnimation = appOptions.ContainsKey(GrannyModelSourceOptions.AnimationSourceOption);
-        return new(input, _ => new AseModelReadCache(), item => EstimateMemory(item, externalAnimation),
+        return new(input, _ => new AseModelReadCache(), item => EstimateMemory(item, appOptions),
             appOptions: appOptions);
     }
 
@@ -141,8 +138,7 @@ public static class ModelWorkflow
         ArgumentNullException.ThrowIfNull(output);
         cancellationToken.ThrowIfCancellationRequested();
         var appOptions = Options(sourceMetersPerUnit, omtShapeOrdinal, readerOptions);
-        var externalAnimation = appOptions.ContainsKey(GrannyModelSourceOptions.AnimationSourceOption);
-        return new(input, output, _ => new AseModelReadCache(), item => EstimateMemory(item, externalAnimation),
+        return new(input, output, _ => new AseModelReadCache(), item => EstimateMemory(item, appOptions),
             includeNative, appOptions: appOptions);
     }
 
@@ -162,8 +158,7 @@ public static class ModelWorkflow
         ArgumentNullException.ThrowIfNull(input);
         cancellationToken.ThrowIfCancellationRequested();
         var appOptions = Options(sourceMetersPerUnit, omtShapeOrdinal, readerOptions);
-        var externalAnimation = appOptions.ContainsKey(GrannyModelSourceOptions.AnimationSourceOption);
-        return new(input, _ => new AseModelReadCache(), item => EstimateMemory(item, externalAnimation),
+        return new(input, _ => new AseModelReadCache(), item => EstimateMemory(item, appOptions),
             writers: Array.Empty<ModelConvertOptions>(), appOptions: appOptions);
     }
 
@@ -184,8 +179,7 @@ public static class ModelWorkflow
         ArgumentNullException.ThrowIfNull(options);
         cancellationToken.ThrowIfCancellationRequested();
         var appOptions = Options(sourceMetersPerUnit, omtShapeOrdinal, readerOptions);
-        var externalAnimation = appOptions.ContainsKey(GrannyModelSourceOptions.AnimationSourceOption);
-        return new(input, _ => new AseModelReadCache(), item => EstimateMemory(item, externalAnimation),
+        return new(input, _ => new AseModelReadCache(), item => EstimateMemory(item, appOptions),
             writers: [options], appOptions: appOptions, resolveFidelity: true);
     }
 
@@ -330,8 +324,7 @@ public static class ModelWorkflow
         if (sourceMetersPerUnit is null)
             throw new ArgumentException("Package preparation requires explicit source meters per unit.", nameof(sourceMetersPerUnit));
         var appOptions = Options(sourceMetersPerUnit, omtShapeOrdinal, readerOptions);
-        var externalAnimation = appOptions.ContainsKey(GrannyModelSourceOptions.AnimationSourceOption);
-        return new(input, Path.GetFullPath(output), _ => new AseModelReadCache(), item => EstimateMemory(item, externalAnimation),
+        return new(input, Path.GetFullPath(output), _ => new AseModelReadCache(), item => EstimateMemory(item, appOptions),
             options, appOptions: appOptions);
     }
 
@@ -588,20 +581,34 @@ public static class ModelWorkflow
 
     /// <summary>Conservatively estimates every registered reader under the default rest-pose, no-external-animation selection.</summary>
     /// <remarks>Conversion requests add the separate companion allowance only when an external animation was captured.</remarks>
-    public static ModelMemoryEstimate EstimateMemory(ModelInputItem item) => EstimateMemory(item, externalAnimation: false);
+    public static ModelMemoryEstimate EstimateMemory(ModelInputItem item) => EstimateMemory(item, null);
 
-    /// <summary>Accounts for every content-recognized format independently of the input extension and captured animation choice.</summary>
-    private static ModelMemoryEstimate EstimateMemory(ModelInputItem item, bool externalAnimation) => new(
-        item.Source.Entry.Length ?? GrannyModelLoader.MaximumSourceBytes,
-        AseModelDocumentBuilder.MaximumGeometryBytes + 2L * AseModelReadCache.MaximumCompanionBytes + 512L * 1024 * 1024 +
-            Math.Max(8L * AseModelDonorResolver.MaximumScannedBytes,
-                GrannyModelSourceRead.MaximumExpandedBytes + 512L * 1024 * 1024) +
-            (externalAnimation ? 8L * GrannyModelLoader.MaximumSourceBytes : 0),
-        "8x original source size (512 MiB if unknown), 512 MiB retained geometry, 2x 128 MiB encoded companions, " +
-        "512 MiB writer/image workspace, plus the larger of ASE's 8x128 MiB donor scan or Granny's 512 MiB expanded sections and 512 MiB external decoded pixels. " +
-        "The formats are mutually exclusive and content recognition, not the extension, selects the reader. " +
-        (externalAnimation ? "Explicit external animation reserves another 8x512 MiB for its encoded, expanded and retained state. " : "No external animation was selected. ") +
-        "These are admission estimates, not hard process-memory limits; Shared physical reserves still apply.");
+    /// <summary>Accounts for content recognition and the exact captured per-request/per-input companion choices.</summary>
+    /// <param name="item">The borrowed original input with immutable item options.</param>
+    /// <param name="options">Captured operation choices, or null for the unchanged public default.</param>
+    /// <returns>The existing estimate plus an independent explicit-outfit transient allowance when selected.</returns>
+    /// <remarks>An outfit reserves its own 8x512 MiB encoded/expanded/geometry/native working allowance and
+    /// 2x128 MiB companion allowance. Base external-animation admission remains independent and additive.
+    /// These are conservative operation reservations, not a new decoder or an absolute process-memory limit.</remarks>
+    private static ModelMemoryEstimate EstimateMemory(ModelInputItem item, Dictionary<string, string>? options)
+    {
+        var externalAnimation = options?.ContainsKey(GrannyModelSourceOptions.AnimationSourceOption) == true ||
+            item.ReaderOptions.ContainsKey(GrannyModelSourceOptions.AnimationSourceOption);
+        var outfit = options?.ContainsKey(GrannyModelSourceOptions.BfbbOutfitSourceOption) == true ||
+            item.ReaderOptions.ContainsKey(GrannyModelSourceOptions.BfbbOutfitSourceOption);
+        var outfitAllowance = outfit ? 8L * GrannyModelLoader.MaximumSourceBytes + 2L * AseModelReadCache.MaximumCompanionBytes : 0;
+        return new ModelMemoryEstimate(item.Source.Entry.Length ?? GrannyModelLoader.MaximumSourceBytes,
+            AseModelDocumentBuilder.MaximumGeometryBytes + 2L * AseModelReadCache.MaximumCompanionBytes + 512L * 1024 * 1024 +
+                Math.Max(8L * AseModelDonorResolver.MaximumScannedBytes,
+                    GrannyModelSourceRead.MaximumExpandedBytes + 512L * 1024 * 1024) +
+                (externalAnimation ? 8L * GrannyModelLoader.MaximumSourceBytes : 0) + outfitAllowance,
+            "8x original source size (512 MiB if unknown), 512 MiB retained geometry, 2x 128 MiB encoded companions, " +
+            "512 MiB writer/image workspace, plus the larger of ASE's 8x128 MiB donor scan or Granny's 512 MiB expanded sections and 512 MiB external decoded pixels. " +
+            "The formats are mutually exclusive and content recognition, not the extension, selects the reader. " +
+            (externalAnimation ? "Explicit external animation reserves another 8x512 MiB for its encoded, expanded and retained state. " : "No external animation was selected. ") +
+            (outfit ? "The explicit outfit independently reserves another 8x512 MiB plus 2x128 MiB for its encoded/expanded model, owned geometry/native state and companion/image working storage. " : string.Empty) +
+            "These are admission estimates, not hard process-memory limits; Shared physical reserves still apply.");
+    }
 
     /// <summary>Retries returned synchronous-reader resources before retiring the convenience method's folder source.</summary>
     /// <remarks>No background decoder work exists in these source readers. Shared results retain any original cleanup failure.</remarks>

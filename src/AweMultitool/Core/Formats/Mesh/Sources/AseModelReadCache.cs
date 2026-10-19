@@ -13,6 +13,7 @@ public sealed class AseModelReadCache : IModelReadCacheScope
     private readonly Dictionary<AssetReference, SceneImage> _images = [];
     private long _retainedBytes;
     private bool _disposed;
+    private ModelReadLifetime? _companionRead;
 
     /// <summary>Returns a previously owned encoded image or copies one bounded borrowed companion stream.</summary>
     internal SceneImage ReadImage(ModelSourceItem item, SceneImageOrigin origin, CancellationToken cancellationToken)
@@ -33,12 +34,31 @@ public sealed class AseModelReadCache : IModelReadCacheScope
         return image;
     }
 
-    /// <summary>Releases this scope's encoded-image references after all synchronous reader work has stopped.</summary>
-    public ValueTask DisposeAsync()
+    /// <summary>Registers one outfit read under this existing operation cache without acquiring a source owner.</summary>
+    /// <returns>A fresh lifetime whose failed handles remain reachable until parent-cache retirement succeeds.</returns>
+    /// <exception cref="InvalidOperationException">This read already registered its explicit outfit lifetime.</exception>
+    internal ModelReadLifetime CreateCompanionRead()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_companionRead is not null)
+            throw new InvalidOperationException("This model read already owns an explicit outfit companion lifetime.");
+        return _companionRead = new ModelReadLifetime();
+    }
+
+    /// <summary>Retires the explicit companion before releasing the operation's cache; failed handles remain retryable.</summary>
+    /// <remarks>Dispose may be called again after an ordinary failure. The existing outer model-read lifetime retains
+    /// this cache and the source lease, recording the cleanup failure independently of the original read failure.</remarks>
+    public async ValueTask DisposeAsync()
     {
         _disposed = true;
         _images.Clear();
         _retainedBytes = 0;
-        return ValueTask.CompletedTask;
+        if (_companionRead is { } companion)
+        {
+            await companion.RetireAsync().ConfigureAwait(false);
+            if (companion.UnretiredInput is not null || companion.UnretiredCache is not null)
+                throw new IOException("Explicit outfit companion retirement remains pending: " + companion.CleanupFailure);
+            _companionRead = null;
+        }
     }
 }

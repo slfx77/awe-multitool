@@ -3,6 +3,7 @@ using System.Text.Json;
 using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using AweMultitool.Core.Formats.Mesh.Sources;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Media.IO;
@@ -37,6 +38,12 @@ internal sealed class ArchiveModelThumbnailOperation : IExecutableOperation<Arch
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (request.ReaderOptions.ContainsKey(GrannyModelSourceOptions.BfbbOutfitSourceOption) ||
+            request.ReaderOptions.ContainsKey(GrannyModelSourceOptions.BfbbOutfitOccurrenceOption))
+        {
+            throw new NotSupportedException("Source-default thumbnails do not yet support an explicitly composed BFBB outfit. Use the selected model preview.");
+        }
         return Task.Run(() => PrepareAsync(request, cancellationToken), cancellationToken);
     }
 

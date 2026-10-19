@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using AweMultitool.Core.CommandLine;
+using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Level;
@@ -23,6 +24,7 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Models.Export;
+using Slfx77.Multitool.Core.Models.Sources;
 using Slfx77.Multitool.WinUI.Workflows;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 using Slfx77.Multitool.Core.Caching;
@@ -130,6 +132,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private long _activePreviewRevision;
     private GameTextureLibrary? _textures;
     private bool _updatingAnimations;
+    private bool _updatingOutfits;
+    private bool _sourceOwnedPreviewStarted;
+    private AssetBrowserCatalog? _outfitCatalog;
+    private readonly Dictionary<ModelEntry, ModelEntry> _outfitSelections = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<Task> _pendingPreviews = [];
     private CancellationToken _modelSourceCancellation;
     private NativeModelPresenter? _nativePresenter;
@@ -791,6 +797,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         ++_thumbnailSerial;
         var thumbnails = RetireModelThumbnails();
         _all = [];
+        _outfitSelections.Clear();
+        _outfitCatalog = null;
         RefreshModelTypes();
         _textures = null;
         _grannyTextures = null;
@@ -1412,6 +1420,85 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             : Visibility.Collapsed;
         UiText.Bind(AnimationNote, TextBlock.TextProperty, "Models.Animation.ChooseNote");
         AnimationNote.Visibility = showGranny ? Visibility.Visible : Visibility.Collapsed;
+        PopulateOutfits();
+    }
+
+    /// <summary>Offers existing retained Granny 2 rows without inferring which outfit a script would select.</summary>
+    /// <remarks>Selections are scoped to the current source and base row. Language updates use retained native bindings.</remarks>
+    private void PopulateOutfits()
+    {
+        _updatingOutfits = true;
+        try
+        {
+            OutfitCombo.Items.Clear();
+            var none = new ComboBoxItem();
+            UiText.Bind(none, ContentControl.ContentProperty, "Models.Outfit.None");
+            UiText.Bind(none, AutomationProperties.NameProperty, "Models.Outfit.None");
+            AutomationProperties.SetAutomationId(none, "Models.Outfit.None");
+            OutfitCombo.Items.Add(none);
+            OutfitCombo.SelectedItem = none;
+            var entry = SelectedRow as ModelEntry;
+            var available = entry?.Source == ModelSource.Granny2 && _modelRoot is not null;
+            OutfitSection.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
+            if (!available) { return; }
+            _outfitSelections.TryGetValue(entry!, out var selected);
+            UiText.Bind(OutfitNote, TextBlock.TextProperty, selected is null ? "Models.Outfit.Note" : "Models.Outfit.CaptureNote");
+            foreach (var candidate in _all.OfType<ModelEntry>())
+            {
+                if (candidate.Source != ModelSource.Granny2 || ReferenceEquals(candidate, entry)) { continue; }
+                var label = Path.GetRelativePath(_modelRoot!, candidate.Path);
+                var item = new ComboBoxItem { Content = label, Tag = candidate };
+                AutomationProperties.SetName(item, label);
+                AutomationProperties.SetAutomationId(item,
+                    "Models.Outfit.Option." + OutfitCombo.Items.Count.ToString(CultureInfo.InvariantCulture));
+                OutfitCombo.Items.Add(item);
+                if (ReferenceEquals(candidate, selected)) { OutfitCombo.SelectedItem = item; }
+            }
+        }
+        finally { _updatingOutfits = false; }
+    }
+
+    /// <summary>Recomposes one explicitly chosen outfit through the same retained-source operation used by conversion.</summary>
+    /// <param name="sender">The native outfit selector.</param><param name="e">The keyboard or pointer selection change.</param>
+    private async void Outfit_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_updatingOutfits || _selectingModelSource || _disposed || SelectedRow is not ModelEntry entry) { return; }
+        IWindowWorkflowServices? status = null;
+        try
+        {
+            if ((OutfitCombo.SelectedItem as ComboBoxItem)?.Tag is ModelEntry outfit)
+            {
+                _outfitSelections[entry] = outfit;
+            }
+            else { _outfitSelections.Remove(entry); }
+            UiText.Bind(OutfitNote, TextBlock.TextProperty, _outfitSelections.ContainsKey(entry)
+                ? "Models.Outfit.CaptureNote" : "Models.Outfit.Note");
+            var preview = ShowSelectedAsync(preserveCamera: true);
+            status = CapturePreviewStatus(Volatile.Read(ref _activePreviewRevision), _modelSourceCancellation);
+            await preview;
+        }
+        catch (Exception failure) { Report(failure, status); }
+    }
+
+    /// <summary>Captures the current explicit outfit as a path within the already retained folder, alongside independent animation choices.</summary>
+    /// <param name="physicalRoot">The original source root, never an artist-machine or new source authority.</param>
+    /// <param name="ownAnimation">The existing explicit own-animation selection.</param>
+    /// <param name="animationPath">The existing explicitly selected same-source clip, or null.</param>
+    /// <param name="outfit">An existing source row explicitly selected in the contextual control, or null.</param>
+    /// <returns>A copied immutable option bag shared by preview and selected source operations.</returns>
+    private static IReadOnlyDictionary<string, string> CaptureModelReaderOptions(string physicalRoot,
+        bool ownAnimation, string? animationPath, ModelEntry? outfit)
+    {
+        var animation = GrannyConversionSelection.CapturePhysicalSelection(physicalRoot, ownAnimation, animationPath);
+        if (outfit is null) { return animation; }
+        var relative = AssetPath.Normalize(Path.GetRelativePath(Path.GetFullPath(physicalRoot), Path.GetFullPath(outfit.Path)));
+        if (relative.Length == 0) { throw new ArgumentException("The outfit must identify one file in the retained source.", nameof(outfit)); }
+        var options = new Dictionary<string, string>(animation, StringComparer.Ordinal)
+        {
+            [GrannyModelSourceOptions.BfbbOutfitSourceOption] = "./" + relative
+        };
+        // Folder sources have one exact path occurrence; the reader rejects any ambiguous companion projection.
+        return new ReadOnlyDictionary<string, string>(options);
     }
 
     /// <summary>Adds one localized native option while preserving the selector's index-based animation identity.</summary>
@@ -1662,6 +1749,13 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             ? entry.ExplicitAnimationPath
             : null;
 
+        var outfit = entry.Source == ModelSource.Granny2 && modelRoot is not null &&
+                     _outfitSelections.TryGetValue(entry, out var chosenOutfit) ? chosenOutfit : null;
+        var readerOptions = outfit is null ? null : CaptureModelReaderOptions(modelRoot!, animateOwnAnimation, animationPath, outfit);
+        var readLifetime = outfit is null ? null : new ModelReadLifetime();
+        var cachedOutfitCatalog = ReferenceEquals(_outfitCatalog?.Source, sourceSnapshot?.Source) ? _outfitCatalog : null;
+        AssetBrowserCatalog? preparedOutfitCatalog = null;
+
         var presentationRequest = new ModelPreviewRequest(entry.Source, path, entry.DisplayName,
             entry.ChunkId, includeCollision, animateOwnAnimation, animationPath, OmtDirectoryOrdinal: entry.OmtDirectoryOrdinal,
             IsCharacter: entry.CharacterBinding is not null);
@@ -1718,6 +1812,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             captureOptions = null;
         }
 
+        if (outfit is not null)
+            captureOptions = NativeCaptureCommand.AppendOutfitOptions(captureOptions, modelRoot!, readerOptions!);
+        var nativeCapture = new NativeCaptureCommand(captureSource, captureOptions);
+
         var revision = Interlocked.Increment(ref _previewRevision);
         Interlocked.Exchange(ref _activePreviewRevision, revision);
         // Revoke old exports before obtaining the unique input transferred directly into Shared.
@@ -1732,174 +1830,204 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         {
             try
             {
-                preparation = _previewJobs.RunOwnedRetainedOnContextAsync(async token =>
+                if (_sourceOwnedPreviewStarted || outfit is not null)
                 {
-                    try
+                    _sourceOwnedPreviewStarted = true;
+                    await _previewJobs.CancelAndDrainAsync();
+                    if (_previewJobs.HasRetainedInputs)
+                        throw new IOException("The previous model reader must finish retirement before another appearance can be prepared.");
+                }
+                if (IsCurrentPreviewRequest(entry, revision, sourceSnapshot, sourceLifetime))
+                {
+                    var previewOwner = sourceSnapshot is null ? new ModelExportInputOwner()
+                        : new ModelExportInputOwner(sourceSnapshot.AcquireLease());
+                    preparation = _previewJobs.RunOwnedRetainedOnContextAsync(async token =>
                     {
-                        if (!IsCurrentPreviewRequest(entry, revision, sourceSnapshot, token)) return;
-                        preparationStarted = true;
-                        admittedToken = token;
-                        var status = CapturePreviewStatus(revision, token);
-                        clearTask = ClearPreviewPresentationAsync(preserveCamera);
-                        try { await clearTask; }
-                        catch (OperationCanceledException failure)
-                        {
-                            clearCancellation = failure;
-                            throw;
-                        }
-                        if (token.IsCancellationRequested || Volatile.Read(ref _activePreviewRevision) != revision ||
-                            !ReferenceEquals(SelectedRow, entry)) return;
-                        DetailsPane.UseSharedCatalog = false;
-                        DetailsPane.SetDocument(new StructuredDocument(DetailsDomain(entry), entry.PresentationLabel),
-                            sourceCancellation: token);
-                        ModelViewer.SetLoading(true);
-                        ModelViewer.SetInfoResource("Viewer.ConvertingModel", entry.DisplayName);
-                        RefreshModelThumbnail(entry, presentationRequest);
-                        if (token.IsCancellationRequested || Volatile.Read(ref _activePreviewRevision) != revision) return;
-                        _lastStem = stem;
-                        _lastTextureRelativeSource = textureRelativeSource;
                         try
                         {
-                            var result = await Task.Run(
-                                () => Prepare(
-                                    entry,
-                                    path,
-                                    includeCollision,
-                                    textures,
-                                    grannyTextures,
-                                    companions,
-                                    animateOwnAnimation,
-                                    animationPath, cancellationToken: token),
-                                token);
-
+                            if (!IsCurrentPreviewRequest(entry, revision, sourceSnapshot, token)) return;
+                            preparationStarted = true;
+                            admittedToken = token;
+                            var status = CapturePreviewStatus(revision, token);
+                            clearTask = ClearPreviewPresentationAsync(preserveCamera);
+                            try { await clearTask; }
+                            catch (OperationCanceledException failure)
+                            {
+                                clearCancellation = failure;
+                                throw;
+                            }
                             if (token.IsCancellationRequested || Volatile.Read(ref _activePreviewRevision) != revision ||
-                                !ReferenceEquals(SelectedRow, entry) ||
-                                (sourceSnapshot is not null && (_folder?.IsCurrent(sourceSnapshot) != true ||
-                                    sourceSnapshot.CancellationToken != _modelSourceCancellation))) return;
-
-                            ModelViewer.SetLoading(false);
+                                !ReferenceEquals(SelectedRow, entry)) return;
+                            DetailsPane.UseSharedCatalog = false;
+                            DetailsPane.SetDocument(new StructuredDocument(DetailsDomain(entry), entry.PresentationLabel),
+                                sourceCancellation: token);
+                            ModelViewer.SetLoading(true);
+                            ModelViewer.SetInfoResource("Viewer.ConvertingModel", entry.DisplayName);
+                            RefreshModelThumbnail(entry, presentationRequest);
                             if (token.IsCancellationRequested || Volatile.Read(ref _activePreviewRevision) != revision) return;
-                            _lastPreparation = result;
-                            _lastDetailsRequest = presentationRequest;
-                            _lastDocument = result.Document;
-                            SetExportEnabled(result.HasContent);
-                            if (!IsCurrentPreparation(result, entry, revision, sourceSnapshot, token)) return;
-                            UpdateDetails(entry, path, result, token);
-                            if (!IsCurrentPreparation(result, entry, revision, sourceSnapshot, token)) return;
-
-                            ModelViewer.CaptureSource = captureSource;
-                            ModelViewer.CaptureOptions = captureOptions;
-                            if (_nativePresenter is null && (result.SharedScene is not null || result.Document is not null))
-                                throw new InvalidDataException("The native model renderer is unavailable.");
-                            if (result.SharedScene is { } importedScene && _nativePresenter is not null)
+                            _lastStem = stem;
+                            _lastTextureRelativeSource = textureRelativeSource;
+                            try
                             {
-                                _nativeFailureReporter = (failedDocument, failedSource, request, failure) =>
-                                    ReportNativeFailureAsync(result, entry, revision, sourceSnapshot,
-                                        failedDocument, failedSource, request, failure, status, completion, token);
-                                NativeModelHost.Visibility = Visibility.Visible;
-                                ModelViewer.Visibility = Visibility.Collapsed;
-                                await ModelViewer.SetPresentationActiveAsync(false);
-                                if (!IsCurrentPreparation(result, entry, revision, sourceSnapshot, token)) return;
-                                var adopted = await _nativePresenter.TryShowAsync(importedScene, sourceSnapshot,
-                                    preserveCamera: retainedCamera is not null, eyeHeight: null, retainedCamera,
-                                    new NativeCaptureCommand(captureSource, captureOptions), mapCoordinates: null,
-                                    result.AnimationTimeline, token);
-                                token.ThrowIfCancellationRequested();
-                                if (!IsCurrentPreparation(result, entry, revision, sourceSnapshot, token)) return;
-                                if (adopted)
+                                var result = outfit is null
+                                    ? await Task.Run(() => Prepare(entry, path, includeCollision, textures,
+                                        grannyTextures, companions, animateOwnAnimation, animationPath, cancellationToken: token), token)
+                                    : await Task.Run(async () =>
+                                    {
+                                        if (sourceSnapshot?.Source is not FolderAssetSource folderSource)
+                                            throw new InvalidOperationException("An explicit outfit requires the retained folder source.");
+                                        var catalog = cachedOutfitCatalog ??
+                                            await AssetBrowserCatalog.CreateFolderAsync(folderSource, token).ConfigureAwait(false);
+                                        preparedOutfitCatalog = catalog;
+                                        var selectedInput = ModelWorkflow.CreateFileInput(folderSource, modelRoot!, path);
+                                        return await AweOperations.PrepareArchiveModelPreviewAsync(
+                                            new ArchiveModelPreviewRequest(catalog, selectedInput.Source.Reference,
+                                                readerOptions: readerOptions, readLifetime: readLifetime), token).ConfigureAwait(false);
+                                    }, token);
+
+                                if (token.IsCancellationRequested || Volatile.Read(ref _activePreviewRevision) != revision ||
+                                    !ReferenceEquals(SelectedRow, entry) ||
+                                    (sourceSnapshot is not null && (_folder?.IsCurrent(sourceSnapshot) != true ||
+                                        sourceSnapshot.CancellationToken != _modelSourceCancellation))) return;
+
+                                if (preparedOutfitCatalog is not null && ReferenceEquals(preparedOutfitCatalog.Source, sourceSnapshot?.Source))
                                 {
-                                    RememberPresentedCamera(entry, sourceSnapshot, native: true);
-                                    await ModelViewer.ClearAsync();
+                                    _outfitCatalog = preparedOutfitCatalog;
+                                }
+                                ModelViewer.SetLoading(false);
+                                if (token.IsCancellationRequested || Volatile.Read(ref _activePreviewRevision) != revision) return;
+                                _lastPreparation = result;
+                                _lastDetailsRequest = presentationRequest;
+                                _lastDocument = result.Document;
+                                SetExportEnabled(result.HasContent);
+                                if (!IsCurrentPreparation(result, entry, revision, sourceSnapshot, token)) return;
+                                UpdateDetails(entry, path, result, token);
+                                if (!IsCurrentPreparation(result, entry, revision, sourceSnapshot, token)) return;
+
+                                ModelViewer.CaptureSource = outfit is null ? captureSource : null;
+                                ModelViewer.CaptureOptions = outfit is null ? captureOptions : null;
+                                if (_nativePresenter is null && (result.SharedScene is not null || result.Document is not null))
+                                    throw new InvalidDataException("The native model renderer is unavailable.");
+                                if (result.SharedScene is { } importedScene && _nativePresenter is not null)
+                                {
+                                    _nativeFailureReporter = (failedDocument, failedSource, request, failure) =>
+                                        ReportNativeFailureAsync(result, entry, revision, sourceSnapshot,
+                                            failedDocument, failedSource, request, failure, status, completion, token);
+                                    NativeModelHost.Visibility = Visibility.Visible;
+                                    ModelViewer.Visibility = Visibility.Collapsed;
+                                    await ModelViewer.SetPresentationActiveAsync(false);
                                     if (!IsCurrentPreparation(result, entry, revision, sourceSnapshot, token)) return;
-                                    _nativePresenter.SetPresentationActive(_presentationActive && Visibility == Visibility.Visible);
-                                    status.SetStatusResource("NativeModels.Loaded", entry.DisplayName);
+                                    var adopted = await _nativePresenter.TryShowAsync(importedScene, sourceSnapshot,
+                                        preserveCamera: retainedCamera is not null, eyeHeight: null, retainedCamera,
+                                        nativeCapture, mapCoordinates: null,
+                                        result.AnimationTimeline, token);
+                                    token.ThrowIfCancellationRequested();
+                                    if (!IsCurrentPreparation(result, entry, revision, sourceSnapshot, token)) return;
+                                    if (adopted)
+                                    {
+                                        RememberPresentedCamera(entry, sourceSnapshot, native: true);
+                                        await ModelViewer.ClearAsync();
+                                        if (!IsCurrentPreparation(result, entry, revision, sourceSnapshot, token)) return;
+                                        _nativePresenter.SetPresentationActive(_presentationActive && Visibility == Visibility.Visible);
+                                        status.SetStatusResource("NativeModels.Loaded", entry.DisplayName);
+                                        return;
+                                    }
+                                    // A real native resource failure is not a capability fallback and must remain visible.
+                                    if (_nativePresenter.ImportedUnsupportedReason is not { } unsupported)
+                                        throw new InvalidDataException("The native renderer could not prepare the shared model. See diagnostics for the native failure.");
+                                    if (entry.Source == ModelSource.Granny2 && animateOwnAnimation)
+                                        throw new NotSupportedException(string.Format(CultureInfo.CurrentCulture,
+                                            Workflow.Window.Localization.Language.Catalog.GetString("NativeModels.OwnGranny2Unsupported"), unsupported));
+                                    _parityTrace?.Record("native-fallback", new { reason = unsupported, source = result.SourceGlbSha256.IsEmpty ? "shared-model-admission" : "glb-admission" });
+                                    await ShowPreparedBrowserAsync(result, entry, path, revision, sourceSnapshot, propagateFailure, status, token, browserCameraRevision);
                                     return;
                                 }
-                                // A real native resource failure is not a capability fallback and must remain visible.
-                                if (_nativePresenter.ImportedUnsupportedReason is not { } unsupported)
-                                    throw new InvalidDataException("The native renderer could not prepare the shared model. See diagnostics for the native failure.");
-                                if (entry.Source == ModelSource.Granny2 && animateOwnAnimation)
-                                    throw new NotSupportedException(string.Format(CultureInfo.CurrentCulture,
-                                        Workflow.Window.Localization.Language.Catalog.GetString("NativeModels.OwnGranny2Unsupported"), unsupported));
-                                _parityTrace?.Record("native-fallback", new { reason = unsupported, source = result.SourceGlbSha256.IsEmpty ? "shared-model-admission" : "glb-admission" });
-                                await ShowPreparedBrowserAsync(result, entry, path, revision, sourceSnapshot, propagateFailure, status, token, browserCameraRevision);
-                                return;
-                            }
-                            if (_nativePresenter is not null && result.Document is { } nativeDocument)
-                            {
-                                var snapshot = sourceSnapshot;
-                                _nativeFailureReporter = (failedDocument, failedSource, request, failure) =>
-                                    ReportNativeFailureAsync(result, entry, revision, snapshot,
-                                        failedDocument, failedSource, request, failure, status, completion, token);
-                                NativeModelHost.Visibility = Visibility.Visible;
-                                ModelViewer.Visibility = Visibility.Collapsed;
-                                await ModelViewer.SetPresentationActiveAsync(false);
-                                if (!IsCurrentPreparation(result, entry, revision, snapshot, token)) return;
-                                var adopted = await _nativePresenter.TryShowAsync(nativeDocument, snapshot,
-                                    preserveCamera: retainedCamera is not null, eyeHeight: null, retainedCamera,
-                                    new NativeCaptureCommand(captureSource, captureOptions), token);
-                                token.ThrowIfCancellationRequested();
-                                if (!IsCurrentPreparation(result, entry, revision, snapshot, token)) return;
-                                if (adopted)
+                                if (_nativePresenter is not null && result.Document is { } nativeDocument)
                                 {
-                                    RememberPresentedCamera(entry, sourceSnapshot, native: true);
-                                    await ModelViewer.ClearAsync();
+                                    var snapshot = sourceSnapshot;
+                                    _nativeFailureReporter = (failedDocument, failedSource, request, failure) =>
+                                        ReportNativeFailureAsync(result, entry, revision, snapshot,
+                                            failedDocument, failedSource, request, failure, status, completion, token);
+                                    NativeModelHost.Visibility = Visibility.Visible;
+                                    ModelViewer.Visibility = Visibility.Collapsed;
+                                    await ModelViewer.SetPresentationActiveAsync(false);
                                     if (!IsCurrentPreparation(result, entry, revision, snapshot, token)) return;
-                                    _nativePresenter.SetPresentationActive(_presentationActive && Visibility == Visibility.Visible);
-                                    status.SetStatusResource("NativeModels.Loaded", entry.DisplayName);
+                                    var adopted = await _nativePresenter.TryShowAsync(nativeDocument, snapshot,
+                                        preserveCamera: retainedCamera is not null, eyeHeight: null, retainedCamera,
+                                        nativeCapture, token);
+                                    token.ThrowIfCancellationRequested();
+                                    if (!IsCurrentPreparation(result, entry, revision, snapshot, token)) return;
+                                    if (adopted)
+                                    {
+                                        RememberPresentedCamera(entry, sourceSnapshot, native: true);
+                                        await ModelViewer.ClearAsync();
+                                        if (!IsCurrentPreparation(result, entry, revision, snapshot, token)) return;
+                                        _nativePresenter.SetPresentationActive(_presentationActive && Visibility == Visibility.Visible);
+                                        status.SetStatusResource("NativeModels.Loaded", entry.DisplayName);
+                                        return;
+                                    }
+                                    if (_nativePresenter.ImportedUnsupportedReason is not { } unsupported)
+                                        throw new InvalidDataException("The native renderer could not prepare the model. See diagnostics for the native failure.");
+                                    _parityTrace?.Record("native-fallback", new { reason = unsupported, source = "legacy-model-admission" });
+                                }
+                                _nativeFailureReporter = null;
+                                await ShowPreparedBrowserAsync(result, entry, path, revision, sourceSnapshot, propagateFailure, status, token, browserCameraRevision);
+                            }
+                            catch (OperationCanceledException exception)
+                            {
+                                // Actual source/selection cancellation remains an ordinary interactive outcome.
+                                // An unrelated cancellation cannot silently count as a loaded initial fixture.
+                                if (propagateFailure && !token.IsCancellationRequested &&
+                                    Volatile.Read(ref _activePreviewRevision) == revision)
+                                    throw new InvalidOperationException("The initial native fixture load canceled without source or selection cancellation.", exception);
+                                if (propagateFailure) throw;
+                            }
+                            catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or
+                                                           IOException or UnauthorizedAccessException)
+                            {
+                                if (token.IsCancellationRequested ||
+                                    Volatile.Read(ref _activePreviewRevision) != revision)
+                                {
+                                    if (propagateFailure) throw;
                                     return;
                                 }
-                                if (_nativePresenter.ImportedUnsupportedReason is not { } unsupported)
-                                    throw new InvalidDataException("The native renderer could not prepare the model. See diagnostics for the native failure.");
-                                _parityTrace?.Record("native-fallback", new { reason = unsupported, source = "legacy-model-admission" });
-                            }
-                            _nativeFailureReporter = null;
-                            await ShowPreparedBrowserAsync(result, entry, path, revision, sourceSnapshot, propagateFailure, status, token, browserCameraRevision);
-                        }
-                        catch (OperationCanceledException exception)
-                        {
-                            // Actual source/selection cancellation remains an ordinary interactive outcome.
-                            // An unrelated cancellation cannot silently count as a loaded initial fixture.
-                            if (propagateFailure && !token.IsCancellationRequested &&
-                                Volatile.Read(ref _activePreviewRevision) == revision)
-                                throw new InvalidOperationException("The initial native fixture load canceled without source or selection cancellation.", exception);
-                            if (propagateFailure) throw;
-                        }
-                        catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or
-                                                       IOException or UnauthorizedAccessException)
-                        {
-                            if (token.IsCancellationRequested ||
-                                Volatile.Read(ref _activePreviewRevision) != revision)
-                            {
-                                if (propagateFailure) throw;
-                                return;
-                            }
 
-                            ModelViewer.SetLoading(false);
-                            ResetPresentedCamera();
-                            _nativeFailureReporter = null;
-                            _resumeBrowserPreview = null;
-                            NativeModelHost.Visibility = Visibility.Collapsed;
-                            ModelViewer.Visibility = Visibility.Visible;
-                            ModelViewer.SetError($"{entry.DisplayName}: {ex.Message}");
-                            ModelViewer.SetInfo("");
-                            // A native renderer failure does not invalidate an already imported GLB's original export bytes.
-                            _lastPreparation = entry.Source == ModelSource.Glb ? _lastPreparation : null;
-                            _lastDocument = null;
-                            ModelViewer.CaptureSource = null;
-                            ModelViewer.CaptureOptions = null;
-                            SetExportEnabled(_lastPreparation?.HasContent == true);
-                            await Task.WhenAll(ModelViewer.ClearAsync(), _nativePresenter?.ClearAsync() ?? Task.CompletedTask);
-                            if (propagateFailure) throw;
+                                ModelViewer.SetLoading(false);
+                                ResetPresentedCamera();
+                                _nativeFailureReporter = null;
+                                _resumeBrowserPreview = null;
+                                NativeModelHost.Visibility = Visibility.Collapsed;
+                                ModelViewer.Visibility = Visibility.Visible;
+                                ModelViewer.SetError($"{entry.DisplayName}: {ex.Message}");
+                                ModelViewer.SetInfo("");
+                                // A native renderer failure does not invalidate an already imported GLB's original export bytes.
+                                _lastPreparation = entry.Source == ModelSource.Glb ? _lastPreparation : null;
+                                _lastDocument = null;
+                                ModelViewer.CaptureSource = null;
+                                ModelViewer.CaptureOptions = null;
+                                SetExportEnabled(_lastPreparation?.HasContent == true);
+                                await Task.WhenAll(ModelViewer.ClearAsync(), _nativePresenter?.ClearAsync() ?? Task.CompletedTask);
+                                if (propagateFailure) throw;
+                            }
                         }
-                    }
-                    catch (Exception failure) when (propagateFailure)
-                    {
-                        // Explicit startup retains its original outcome when Shared suppresses an obsolete action.
-                        explicitFailure = ExceptionDispatchInfo.Capture(failure);
-                        throw;
-                    }
-                }, inputOwner: sourceSnapshot?.AcquireLease(), sourceLifetime: sourceLifetime);
+                        catch (Exception failure) when (propagateFailure)
+                        {
+                            // Explicit startup retains its original outcome when Shared suppresses an obsolete action.
+                            explicitFailure = ExceptionDispatchInfo.Capture(failure);
+                            throw;
+                        }
+                        finally
+                        {
+                            if (readLifetime is not null)
+                            {
+                                var resources = new List<IAsyncDisposable>(2);
+                                if (readLifetime.UnretiredInput is { } input) resources.Add(input);
+                                if (readLifetime.UnretiredCache is { } cache) resources.Add(cache);
+                                previewOwner.CaptureReturnedResources(resources);
+                            }
+                        }
+                    }, inputOwner: previewOwner, sourceLifetime: sourceLifetime);
+                }
             }
             catch (Exception failure)
             {
@@ -2266,6 +2394,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                                animationChoice == "Models.Animation.Own";
             var animationPath = selected.Source is ModelSource.Granny1 or ModelSource.Granny2 &&
                                 animationChoice == "Models.Animation.Clip" ? selected.ExplicitAnimationPath : null;
+            var outfit = selected.Source == ModelSource.Granny2 && _outfitSelections.TryGetValue(selected, out var chosenOutfit)
+                ? chosenOutfit : null;
             var options = dump ? null : SourceConversionOptions.CaptureOptions();
             if (kind == SourceExportKind.BlenderPackage)
                 options = new ModelConvertOptions("blend", options!.Scale, options.Overwrite, options.Layers);
@@ -2291,7 +2421,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             IReadOnlyDictionary<string, string>? readerOptions = null;
             if (selected.Source is ModelSource.Granny1 or ModelSource.Granny2)
             {
-                try { readerOptions = GrannyConversionSelection.CapturePhysicalSelection(physicalRoot, ownAnimation, animationPath); }
+                try { readerOptions = CaptureModelReaderOptions(physicalRoot, ownAnimation, animationPath, outfit); }
                 catch (ArgumentException)
                 {
                     status.SetStatusResource("Models.SourceConversion.AnimationOutsideSource", animationPath, physicalRoot);

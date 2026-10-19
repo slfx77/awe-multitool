@@ -393,6 +393,58 @@ geometry/rig/animation continuity, bounds and cancellation. Current-source build
 test execution remain pending; the corpus measurements above describe earlier
 verified paths and do not establish acceptance for this inspection addition.
 
+## Explicit BFBB outfit selection
+
+The native Models pane has an explicit BFBB outfit selector for a retained Granny
+2 model source. Portable and Windows builds and 189 focused cases pass; actual
+selector interaction remains open. The same-camera native capture comparison
+shows the selected outfit on the original base in its source rest pose.
+Its choice flows through shared preview, inspection and selected-source exports;
+no default outfit, script choice or neighboring model is selected automatically.
+Clearing the choice restores the standalone base. Base and outfit remain separate
+original source assets rather than replacing either input.
+
+The common binders for `mesh info`, `dump`, `validate`, `fidelity`, `convert` and
+`package` accept `--bfbb-outfit-source` and `--bfbb-outfit-occurrence`. A path with
+a separator is relative to the retained source root; `./outfit.gr2` selects an
+exact root-level file. A bare name uses the existing companion resolver, not an
+arbitrary filesystem lookup. Missing or ambiguous choices fail explicitly; use
+the exact occurrence token to distinguish duplicate archive paths. An occurrence
+requires an outfit source, and the outfit cannot be the base occurrence. These
+options are rejected for other model formats.
+
+For example, with illustrative paths inside a retained folder:
+
+```text
+AweMultitool mesh info game/models/actor.gr2 --source-root game --bfbb-outfit-source ./outfits/authored.gr2 --json
+AweMultitool mesh convert game/models/actor.gr2 output.glb --source-root game --bfbb-outfit-source ./outfits/authored.gr2 --source-meters-per-unit <meters-per-source-unit>
+```
+
+Replace the unit placeholder with a finite positive value established for the
+input; this example makes no claim about the game's physical units. Inspection
+does not require it. Animation selection remains independent: the base's explicit
+own or external animation drives the composed rig, while independent outfit clips
+are unsupported.
+
+The implementation reuses retained source ownership, cancellation, bounded read
+caches and child-reader retirement. Failed retirement retains the owner for an
+explicit retry. Base coverage remains unchanged; outfit coverage and original
+source evidence stay independently recorded in the composed document. Appearance
+identity includes structured source, path and occurrence fields for both inputs.
+The retained native comparison verifies one real explicit outfit in its source
+rest pose. It does not establish original-engine animation or writer fidelity.
+
+The supported binding subset rejects ambiguous bone aliases, engine bone-zero
+fallback and rigid attachments whose inherited presentation cannot be preserved.
+Default-outfit inference is absent. Source-default thumbnails do not become outfit
+portraits; explicit-outfit thumbnail requests are rejected. Copied native capture
+recipes retain the selected source root, outfit and animation choices. The
+`capture` route accepts explicit outfits with the native renderer and retains
+source inputs through render retirement; web capture and loose-file occurrence
+tokens are rejected explicitly. Actual selector interaction, copied-command GUI
+replay, animated deformation and saved GLB/Blender validation remain open. See the
+[component evidence](../bfbb-outfit-and-native-capture-20261019.md).
+
 ## Remaining boundary
 
 Full-matrix scale/shear is lossless through the renderer-neutral IR, GLB sidecar, bundled viewer, and

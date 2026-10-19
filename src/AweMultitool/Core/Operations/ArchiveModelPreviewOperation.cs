@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 using System.Globalization;
+using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Formats.Archives;
@@ -11,14 +12,22 @@ using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Models.Export;
 using Slfx77.Multitool.Core.Models.Sources;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Media.Processing.Models;
 
 namespace AweMultitool.Core.Operations;
 
 /// <summary>Prepares models through existing application readers and appearance builders over exact catalog reads.</summary>
 internal sealed class ArchiveModelPreviewOperation : IExecutableOperation<ArchiveModelPreviewRequest, ModelPreviewPreparation>
 {
+    private readonly ModelMemoryGate? _memoryGate;
+
+    /// <summary>Uses the existing platform gate for explicit outfit preparation, or a supplied observer for focused admission checks.</summary>
+    /// <param name="memoryGate">Optional existing Shared gate; null creates the platform observer only when an outfit is selected.</param>
+    internal ArchiveModelPreviewOperation(ModelMemoryGate? memoryGate = null) => _memoryGate = memoryGate;
+
     /// <summary>Reads the selected model and required companions on a worker without extracting the containing folder or archive.</summary>
     /// <param name="request">The borrowed source, exact occurrence and applicable model options.</param>
     /// <param name="cancellationToken">The caller's source and selection lifetime, checked throughout companion reads.</param>
@@ -34,18 +43,25 @@ internal sealed class ArchiveModelPreviewOperation : IExecutableOperation<Archiv
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Source);
         ArgumentNullException.ThrowIfNull(request.Reference);
-        return Task.Run(() => PrepareAsync(request, cancellationToken), cancellationToken);
+        var gate = request.ReaderOptions.ContainsKey(GrannyModelSourceOptions.BfbbOutfitSourceOption)
+            ? _memoryGate ?? ModelProcessMemoryObserver.CreateGate() : null;
+        return Task.Run(() => PrepareAsync(request, cancellationToken, memoryGate: gate), cancellationToken);
     }
 
     /// <summary>Probes the exact selected bytes and keeps all companion resolution inside one borrowed catalog projection.</summary>
     /// <param name="request">Captured original identity and format choices.</param>
     /// <param name="token">The caller's source and selected-preview lifetime.</param>
     /// <param name="observeRead">Optional stream ownership wrapper recording the exact primary and companion reads.</param>
+    /// <param name="memoryGate">Optional admission/monitoring gate spanning the owned read and its initial retirement; it is not a transferable reservation.</param>
     /// <returns>Owned scene preparation with original record identity and explicit source interpretation diagnostics.</returns>
     internal static async Task<ModelPreviewPreparation> PrepareAsync(ArchiveModelPreviewRequest request, CancellationToken token,
-        Func<AssetReference, Stream, Stream>? observeRead = null)
+        Func<AssetReference, Stream, Stream>? observeRead = null, ModelMemoryGate? memoryGate = null)
     {
         token.ThrowIfCancellationRequested();
+        if (request.ReaderOptions.ContainsKey(GrannyModelSourceOptions.BfbbOutfitSourceOption))
+        {
+            memoryGate ??= ModelProcessMemoryObserver.CreateGate();
+        }
         var selected = request.Source.GetEntry(request.Reference);
         if (request.Source.Source is OmtAssetSource omt)
         {
@@ -84,11 +100,26 @@ internal sealed class ArchiveModelPreviewOperation : IExecutableOperation<Archiv
         }
         else if (reader is GrnModelSourceReader or Gr2ModelSourceReader)
         {
-            await using var cache = new AseModelReadCache();
-            await using var input = await item.OpenReadAsync(token).ConfigureAwait(false);
-            var context = new ModelReadContext(item, input, cache, appOptions: request.ReaderOptions,
-                purpose: ModelReadPurpose.Preview);
-            scene = reader.Read(item, context, token).Document;
+            if (memoryGate is null)
+            {
+                scene = await ReadGrannyAsync(request, item, reader, token).ConfigureAwait(false);
+            }
+            else
+            {
+                var mapped = (request.Source.IsFolder
+                    ? ModelInputItem.DirectoryFile(item, request.Source.SourcePath, selected.OriginalPath, true)
+                    : ModelInputItem.ContainerEntry(item, request.Source.SourcePath, selected.OriginalPath, true))
+                    .WithReaderOptions(request.ReaderOptions);
+                var run = await memoryGate.RunAsync(ModelWorkflow.EstimateMemory(mapped),
+                    readToken => ReadGrannyAsync(request, item, reader, readToken), token).ConfigureAwait(false);
+                if (run.Failure is { } failure) { ExceptionDispatchInfo.Capture(failure).Throw(); }
+                token.ThrowIfCancellationRequested();
+                if (run.MemoryPressure || !run.Admitted)
+                {
+                    throw new IOException("The selected model appearance could not retain the existing memory admission reserve.");
+                }
+                scene = run.Result ?? throw new OperationCanceledException("Model appearance preparation stopped before completion.", token);
+            }
         }
         else throw new NotSupportedException("The selected model reader does not provide Files appearance preparation.");
         token.ThrowIfCancellationRequested();
@@ -111,6 +142,35 @@ internal sealed class ArchiveModelPreviewOperation : IExecutableOperation<Archiv
             foreach (var track in animation.MatrixTracks) frames = Math.Max(frames, track.Times.Count);
         }
         return ModelPreviewPreparation.FromScene(identified, frames, token);
+    }
+
+    /// <summary>Reads the exact model and explicit companions while retaining any failed cleanup on the captured request.</summary>
+    /// <param name="request">The immutable choices and caller-reachable lifetime; callers retain the source until its remaining handles retire.</param>
+    /// <param name="item">The exact retained catalog projection.</param>
+    /// <param name="reader">The already probed Granny reader.</param>
+    /// <param name="token">Selection, source and optional memory-monitor cancellation.</param>
+    /// <returns>Owned normalized data after the initial ordered input/cache retirement succeeds.</returns>
+    /// <remarks>A read failure is never replaced by an ordinary cleanup failure. The request exposes pending handles for explicit retry.</remarks>
+    private static async Task<ModelDocument> ReadGrannyAsync(ArchiveModelPreviewRequest request, ModelSourceItem item,
+        IModelSourceReader reader, CancellationToken token)
+    {
+        var lifetime = request.ReadLifetime ?? new ModelReadLifetime();
+        ModelReadResult read;
+        try
+        {
+            read = await lifetime.ReadAsync(item, reader, static () => new AseModelReadCache(),
+                static _ => true, ModelNativeDetail.Metadata, request.ReaderOptions, null, ModelReadPurpose.Preview, token)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            await lifetime.RetireAsync().ConfigureAwait(false);
+        }
+        if (lifetime.UnretiredInput is not null || lifetime.UnretiredCache is not null)
+        {
+            throw new IOException("Model preview input retirement failed: " + lifetime.CleanupFailure);
+        }
+        return read.Document;
     }
 
     /// <summary>Prepares one exact embedded shape with the same appearance rules as a standalone OMT source.</summary>

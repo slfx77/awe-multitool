@@ -608,11 +608,13 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     /// <param name="pose">The legacy page pose message; it carries no load identity, so stale pose provenance remains unverified.</param>
     private void CopyPoseToClipboard(JsonElement pose)
     {
+        // An unavailable or retired source has no replayable command, including native-only appearances.
+        var source = CaptureSource;
+        if (string.IsNullOrWhiteSpace(source)) return;
         var status = _loadStatus;
         var inv = CultureInfo.InvariantCulture;
         double Value(string name) => pose.TryGetProperty(name, out var p) ? p.GetDouble() : 0;
 
-        var source = string.IsNullOrEmpty(CaptureSource) ? "<input>" : CaptureSource;
         var sourceOptions = string.IsNullOrWhiteSpace(CaptureOptions)
             ? string.Empty
             : " " + CaptureOptions.Trim();

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: 0BSD
 using System.CommandLine;
+using System.Collections.ObjectModel;
 using AweMultitool.Core.Operations;
 
 namespace AweMultitool.CLI;
 
-/// <summary>Registers and captures the same explicit Granny animation choices for model inspection and conversion.</summary>
+/// <summary>Registers explicit Granny animation and BFBB outfit choices for the existing model workflows.</summary>
 internal sealed class GrannyModelCommandOptions
 {
     /// <summary>An omitted choice remains distinct from an explicitly requested bind pose.</summary>
@@ -28,6 +29,8 @@ internal sealed class GrannyModelCommandOptions
         Arity = ArgumentArity.ExactlyOne
     };
 
+    private readonly BfbbOutfitCommandOptions _outfit;
+
     /// <summary>Adds the options and usage validation to one model command.</summary>
     /// <param name="command">The inspection or conversion command that owns these option instances.</param>
     internal GrannyModelCommandOptions(Command command)
@@ -48,12 +51,20 @@ internal sealed class GrannyModelCommandOptions
             if (occurrenceResult is { Implicit: false } && sourceResult is not { Implicit: false })
                 result.AddError("--granny-animation-occurrence requires --granny-animation-source.");
         });
+        _outfit = new BfbbOutfitCommandOptions(command);
     }
 
-    /// <summary>Snapshots accepted options without choosing a clip, changing its identity or opening a source.</summary>
+    /// <summary>Snapshots accepted choices without choosing an appearance, normalizing identity or opening a source.</summary>
     /// <param name="parse">A successful parse of the command owning these options.</param>
     /// <returns>Immutable reader choices with omitted and explicit false values preserved.</returns>
-    internal IReadOnlyDictionary<string, string> Capture(ParseResult parse) =>
-        GrannyConversionSelection.CaptureOptions(parse.GetValue(_ownAnimation), parse.GetValue(_animationSource),
+    internal IReadOnlyDictionary<string, string> Capture(ParseResult parse)
+    {
+        var animation = GrannyConversionSelection.CaptureOptions(parse.GetValue(_ownAnimation), parse.GetValue(_animationSource),
             parse.GetValue(_animationOccurrence));
+        var outfit = _outfit.Capture(parse);
+        if (outfit.Count == 0) return animation;
+        var options = new Dictionary<string, string>(animation, StringComparer.Ordinal);
+        foreach (var pair in outfit) { options.Add(pair.Key, pair.Value); }
+        return new ReadOnlyDictionary<string, string>(options);
+    }
 }

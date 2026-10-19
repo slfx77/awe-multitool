@@ -123,6 +123,8 @@ public sealed partial class ModelsTab
                            animationChoice == "Models.Animation.Own";
         var animation = selected.Source is ModelSource.Granny1 or ModelSource.Granny2 &&
             animationChoice == "Models.Animation.Clip" ? selected.ExplicitAnimationPath : null;
+        var outfit = selected.Source == ModelSource.Granny2 && _outfitSelections.TryGetValue(selected, out var chosenOutfit)
+            ? chosenOutfit : null;
         double? units = double.IsNaN(SourceCheckUnits.Value) ? null : SourceCheckUnits.Value;
         if (units is { } value && (!double.IsFinite(value) || value <= 0) || mode == "fidelity" && units is null)
         {
@@ -158,7 +160,7 @@ public sealed partial class ModelsTab
             var physicalRoot = lease is null ? Path.GetDirectoryName(path)! : root!;
             var input = ModelWorkflow.CreateFileInput(source, physicalRoot, path);
             IReadOnlyDictionary<string, string>? readerOptions = selected.Source is ModelSource.Granny1 or ModelSource.Granny2
-                ? GrannyConversionSelection.CapturePhysicalSelection(physicalRoot, ownAnimation, animation) : null;
+                ? CaptureModelReaderOptions(physicalRoot, ownAnimation, animation, outfit) : null;
             using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(
                 lease?.Snapshot.CancellationToken ?? CancellationToken.None);
             _sourceCheckCancellation = cancellation;

@@ -38,6 +38,7 @@ public sealed class GrnModelSourceReader : IModelSourceReader, IModelSourceForma
     public ModelReadResult Read(ModelSourceItem item, ModelReadContext context, CancellationToken cancellationToken)
     {
         var units = GrannyModelSourceRead.Validate(item, context, cancellationToken);
+        BfbbOutfitModelSource.RejectForOtherFormat(context);
         var own = GrannyModelSourceOptions.OwnAnimation(context);
         var bytes = GrannyModelSourceRead.ReadBytes(context.Input, cancellationToken);
         var census = GrannyModelSourceRead.CensusGrn(bytes, cancellationToken);

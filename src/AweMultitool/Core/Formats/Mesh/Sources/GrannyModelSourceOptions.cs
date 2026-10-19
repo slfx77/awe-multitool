@@ -13,6 +13,10 @@ public static class GrannyModelSourceOptions
     public const string AnimationSourceOption = "granny-animation-source";
     /// <summary>Optional exact companion occurrence, required to disambiguate repeated archive paths.</summary>
     public const string AnimationOccurrenceOption = "granny-animation-occurrence";
+    /// <summary>One explicitly selected BFBB outfit inside the retained source; omission preserves the standalone model.</summary>
+    public const string BfbbOutfitSourceOption = "bfbb-outfit-source";
+    /// <summary>Exact occurrence token disambiguating repeated outfit paths in a retained archive/source.</summary>
+    public const string BfbbOutfitOccurrenceOption = "bfbb-outfit-occurrence";
 
     /// <summary>Validates mutually exclusive selection without reading a model or guessing a neighboring animation.</summary>
     internal static bool OwnAnimation(ModelReadContext context)
@@ -31,29 +35,40 @@ public static class GrannyModelSourceOptions
     /// <summary>Resolves an explicit animation through the caller's retained sources and preserves occurrence identity.</summary>
     /// <returns>The unique borrowed input, or null when no animation was requested.</returns>
     /// <exception cref="InvalidDataException">The explicit selection is missing or ambiguous.</exception>
-    internal static ModelSourceItem? ResolveAnimation(ModelReadContext context, CancellationToken cancellationToken)
+    internal static ModelSourceItem? ResolveAnimation(ModelReadContext context, CancellationToken cancellationToken) =>
+        ResolveCompanion(context, AnimationSourceOption, AnimationOccurrenceOption, "Granny animation", cancellationToken);
+
+    /// <summary>Uses the existing bounded exact-occurrence selection for a declared Granny companion role.</summary>
+    /// <param name="context">Borrowed retained source and resolver; no physical path authority is added.</param>
+    /// <param name="sourceOption">The existing immutable source-relative choice key.</param>
+    /// <param name="occurrenceOption">The optional exact occurrence key for repeated paths.</param>
+    /// <param name="label">The concrete role used in bounded resolution failures.</param>
+    /// <param name="cancellationToken">Cancellation propagated to retained-source enumeration.</param>
+    /// <returns>The selected borrowed item, or null when the source option is absent.</returns>
+    internal static ModelSourceItem? ResolveCompanion(ModelReadContext context, string sourceOption,
+        string occurrenceOption, string label, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!context.AppOptions.TryGetValue(AnimationSourceOption, out var name)) return null;
+        if (!context.AppOptions.TryGetValue(sourceOption, out var name)) return null;
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        var matches = ResolveAsync(context, name, cancellationToken).AsTask().GetAwaiter().GetResult();
+        var matches = ResolveAsync(context, name, label, cancellationToken).AsTask().GetAwaiter().GetResult();
         cancellationToken.ThrowIfCancellationRequested();
-        if (matches.Count > 256) throw new NotSupportedException("Granny animation selection exceeds 256 matching occurrences.");
-        context.AppOptions.TryGetValue(AnimationOccurrenceOption, out var occurrence);
+        if (matches.Count > 256) throw new NotSupportedException($"{label} selection exceeds 256 matching occurrences.");
+        context.AppOptions.TryGetValue(occurrenceOption, out var occurrence);
         ModelSourceItem? selected = null;
         foreach (var match in matches)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (occurrence is not null && match.Reference.OccurrenceId != occurrence) continue;
             if (selected is not null && selected.Reference != match.Reference)
-                throw new InvalidDataException($"Granny animation '{name}' is ambiguous; supply its exact occurrence.");
+                throw new InvalidDataException($"{label} '{name}' is ambiguous; supply its exact occurrence.");
             selected = match;
         }
-        return selected ?? throw new InvalidDataException($"Granny animation '{name}' was not found in the retained source.");
+        return selected ?? throw new InvalidDataException($"{label} '{name}' was not found in the retained source.");
     }
 
     /// <summary>Resolves exact source-root-relative paths, or delegates bare names to the existing companion policy.</summary>
-    private static async ValueTask<IReadOnlyList<ModelSourceItem>> ResolveAsync(ModelReadContext context, string name, CancellationToken token)
+    private static async ValueTask<IReadOnlyList<ModelSourceItem>> ResolveAsync(ModelReadContext context, string name, string label, CancellationToken token)
     {
         var normalized = AssetPath.Normalize(name);
         if (!name.Contains('/', StringComparison.Ordinal) && !name.Contains('\\', StringComparison.Ordinal))
@@ -65,7 +80,7 @@ public static class GrannyModelSourceOptions
         {
             token.ThrowIfCancellationRequested();
             if (!context.Item.Source.PathComparer.Equals(entry.Reference.Path, normalized)) continue;
-            if (matches.Count == 256) throw new NotSupportedException("Granny animation selection exceeds 256 matching occurrences.");
+            if (matches.Count == 256) throw new NotSupportedException($"{label} selection exceeds 256 matching occurrences.");
             matches.Add(new ModelSourceItem(context.Item.Source, entry));
         }
         return matches;
@@ -74,10 +89,12 @@ public static class GrannyModelSourceOptions
     /// <summary>Rejects Granny-only options on formats whose readers cannot honor the requested animation.</summary>
     internal static void RejectForOtherFormat(ModelReadContext context)
     {
+        BfbbOutfitModelSource.RejectForOtherFormat(context);
         if (context.AppOptions.Keys.Any(IsOption))
             throw new ArgumentException("Granny animation options apply only to Granny model inputs.", nameof(context));
     }
 
     /// <summary>Identifies the complete bounded option family permitted by the application workflow overload.</summary>
-    internal static bool IsOption(string key) => key is OwnAnimationOption or AnimationSourceOption or AnimationOccurrenceOption;
+    internal static bool IsOption(string key) => key is OwnAnimationOption or AnimationSourceOption or AnimationOccurrenceOption or
+        BfbbOutfitSourceOption or BfbbOutfitOccurrenceOption;
 }

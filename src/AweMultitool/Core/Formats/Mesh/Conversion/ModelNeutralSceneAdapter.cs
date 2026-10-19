@@ -197,7 +197,7 @@ internal static class ModelNeutralSceneAdapter
         var candidate = new ModelDocument(SourceFormat(document.SourceKind, legacyRigidExport), document.Name, scenes, nodes, meshes,
             materials, images, samplers, animations, sourceIdentity: document.SourceIdentity, skins: skins,
             extrasJson: DocumentExtras(document, prepareForExport, discloseNativeLimitations, cancellationToken),
-            diagnostics: document.Diagnostics);
+            diagnostics: document.Diagnostics, nativeStates: document.NativeStates);
         if (prepareForExport) candidate = AweExportSceneUnion.Prepare(candidate, document.Scenes.Count == 0, cancellationToken);
         SceneValidation.Validate(candidate, cancellationToken);
         if (requireNativePresentation)

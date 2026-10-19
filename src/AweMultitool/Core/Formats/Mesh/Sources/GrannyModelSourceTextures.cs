@@ -34,6 +34,7 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
     private readonly Dictionary<(AssetReference Reference, int CanvasOrdinal), SceneImage> _inspectedImages = [];
     private IReadOnlyList<CanvasRef>? _siblingCanvases;
     private GrannySiblingTextureSource? _siblingSource;
+    private GrnOmtMaterialCatalog? _materialCatalog;
     private bool _disposed;
     private long _inspectedImageBytes;
     private readonly Dictionary<string, ModelTexture?> _textures = new(StringComparer.OrdinalIgnoreCase);
@@ -44,6 +45,40 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
     private long _decodedBytes;
     internal List<SceneNativeState> NativeStates { get; } = [];
     internal List<SceneDiagnostic> Diagnostics { get; } = [];
+
+    /// <summary>Resolves the exact registered 3DMa through the already retained same-stem sibling occurrence.</summary>
+    /// <param name="registrationName">The unchanged Granny texture __ObjectName registration.</param>
+    /// <returns>The owned material with original source identity, or null for an absent sibling/name.</returns>
+    /// <exception cref="InvalidDataException">The existing sibling occurrence or original material name is ambiguous.</exception>
+    /// <exception cref="NotSupportedException">The selected context is outside the verified material or bounded catalog policy.</exception>
+    /// <remarks>No path is reopened and no new source owner is introduced. The existing sibling holder owns all
+    /// range reads and the complete-container digest; only bounded material data survives its disposal.</remarks>
+    internal GrnOmtMaterialBinding? ResolveMaterial(string registrationName)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(registrationName);
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            var sibling = SiblingContainer();
+            if (sibling is null)
+            {
+                return null;
+            }
+            if (_materialCatalog is null)
+            {
+                var source = SiblingSource(sibling);
+                _materialCatalog = GrnOmtMaterialCatalog.Read(source.Rewind(), sibling.Reference.ToString(),
+                    sibling.Reference, source.Sha256, token);
+            }
+            return _materialCatalog.Resolve(registrationName, token);
+        }
+        catch (Exception failure)
+        {
+            DisposeAfterFailure(failure);
+            throw;
+        }
+    }
 
     /// <summary>Uses an exact sibling canvas, then loose art, then the explicitly allowed single-texture sibling fallback.</summary>
     internal ModelTexture? Resolve(string name)

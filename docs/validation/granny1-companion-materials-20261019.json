@@ -1,0 +1,99 @@
+{
+  "recordedUtc": "2026-10-19T08:35:21.378621+00:00",
+  "applicationParent": "183665c2583c1474d5b13c2de20836968120c399",
+  "sharedPin": "d1f72e69cf918c698cc04397ad0aff0d132af9e4",
+  "canonicalSharedRepair": "646e7c1c776119d25e21364a3ba516288bd77478",
+  "candidateSha256": "0165bc9d578c639321ad37a5c1eaa0c27d5e749e8a1caa7bd3a810ae2dae9d2e",
+  "uiFollowupSha256": "f06229843c34dd091a7396b5cc707eabe4431310be60e22f70d8c51cf8196e40",
+  "sourceFiles": {
+    "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs": "f1bc2762e1af676638137f3899f82341172390ac0fb084601873b235b71b0f13",
+    "src/AweMultitool/Core/Formats/Granny/GrannyModelLoader.cs": "b38db092c48aa03932452ff9070f6c7b7e69abf756d03b8c378e58e863a43a58",
+    "src/AweMultitool/Core/Formats/Granny/GrannyTextureLibrary.cs": "198f7baad6ad4b656a111115b65e9f0236e1f505ef842a3104d1e7e878fbdc3c",
+    "src/AweMultitool/Core/Formats/Granny/GrnCompanionMaterialProjection.cs": "eab55168cb8a0a4819db53f8665cb2565483b32cfe7ee332e1a4453713573592",
+    "src/AweMultitool/Core/Formats/Granny/GrnMaterialInspection.cs": "109b0b41c7ba63690906571ad51d13112819f464a02d0c25edd77792201ec559",
+    "src/AweMultitool/Core/Formats/Granny/GrnMaterialPreparation.cs": "008d1f321de8eb7ccef47b17d6109d865caab2b00ad1f47884072d949e987d03",
+    "src/AweMultitool/Core/Formats/Granny/GrnModelBuilder.cs": "4cbe883bb4c1f24f12aec9e8123a1bfe25b309325f53d2c08719f7ff214336a8",
+    "src/AweMultitool/Core/Formats/Granny/GrnOmtMaterialBinding.cs": "4886a02764621f5c13ea1fc7cb63bdfc9d171ca5ffc2b2359a6c62a60850e003",
+    "src/AweMultitool/Core/Formats/Granny/GrnOmtMaterialCatalog.cs": "3cd44c1a8e25776e81c3fce6f0c22f6323c79675d3fa67a72ae77981d387f492",
+    "src/AweMultitool/Core/Formats/Granny/GrnPreparedModel.cs": "70f14cb4c27929340c06faafeb678f6d84379ad4726883c30d124f785a97521c",
+    "src/AweMultitool/Core/Formats/Granny/GrnTextureSource.cs": "8c14160b6799533a2178c905f85f32861c16bbc49730bebef37de7c07fb0bd68",
+    "src/AweMultitool/Core/Formats/Level/LevelAssembler.cs": "dbe45b103c1b9b7d4bd45313765306e7e988514d2f517cd91ead26649d9af3a3",
+    "src/AweMultitool/Core/Formats/Level/LevelGrannySceneBuilder.cs": "6bfb741e5571327a08f780f7857303da9833c63a0ab6b9576b38adf8d807fca3",
+    "src/AweMultitool/Core/Formats/Mesh/Conversion/LegacyModelDocument.cs": "480a10ffd6d7b4641298617f8e5ae0d967ab5363a976fa2fcf74ff2c818f8374",
+    "src/AweMultitool/Core/Formats/Mesh/Conversion/ModelNeutralSceneAdapter.cs": "f14be3f63875f928b1d29fa5dbb3705882c0742358ef7e58733c90f839638c1c",
+    "src/AweMultitool/Core/Formats/Mesh/Sources/GrannyModelSourceTextures.cs": "1f777ec5da169731102303922699cce1ef42d19f87ce959faebd584f6de2c436",
+    "src/AweMultitool/Core/Formats/Mesh/Sources/GrnModelAppearanceBuilder.cs": "c33ddea1820021db9658893be052606124397c0d8fb5812ba86aaab979f11bef",
+    "src/AweMultitool/Core/Formats/Mesh/Sources/GrnModelSourceReader.cs": "0fba1e0930f5d16caa8718f81f7bdc2060020e8dc8e99f0d43d04105bf5a9eb4",
+    "tests/AweMultitool.Tests/Core/Formats/Granny/GrnCompanionMaterialIntegrationTests.cs": "b7221ce60e4b00fcbf0062538dc672de9a3be6e88a5f58d27274b3fc2db59795",
+    "tests/AweMultitool.Tests/Core/Formats/Granny/GrnCompanionMaterialProjectionTests.cs": "cfc05c857edeae69e507a4ca071d36e2877e12a434f4b01ab75d90273c79808f",
+    "tests/AweMultitool.Tests/Core/Formats/Granny/GrnOmtMaterialCatalogTests.cs": "0a2e98fcd8e23189062461f51cde187b1e4fe3db025e35bdbbd6ecf456c31af0",
+    "tests/AweMultitool.Tests/Core/Formats/Granny/GrnTextureSourceIdentityTests.cs": "bf522e8250df9bb3e4d525fb6a2b5d788d5c99a69b95d270c56d797c66651805",
+    "tests/AweMultitool.Tests/Core/Formats/Level/LevelGrannySceneBuilderTests.cs": "170ed925acf26bff25aa1da9042dd5b9f44e2fb3fa7b1f8476e1dac78c50f9fd",
+    "src/AweMultitool/Core/Formats/Mesh/Conversion/AweExportLimitations.cs": "c584a306bca74d30abe6159658ebdd140e57e3f865423099a707e9cfce1ba1c7"
+  },
+  "locks": {
+    "src/AweMultitool/packages.lock.json": "65e31a6b0c5c486c46f9909c2d6097a3a67acdb2636d036eabdf5c981912322f",
+    "tests/AweMultitool.Tests/packages.lock.json": "cf070845f855088aebe4c7f06a2c8b0ca2576ac8513993efc2706cee4c9aab35",
+    "tools/oracle/Granny2Oracle/packages.lock.json": "2241481b7e74dcdcd600303146b730ecc12cbd8e49aa55755ef95ee499fe229a"
+  },
+  "portableBuild": {
+    "warnings": 549,
+    "errors": 0,
+    "receiptSha256": "fe118beedf23c542f5ff5208588c1f1e4a4d52a9a9ffa68cd5470d99a5399155"
+  },
+  "tests": {
+    "passed": 79,
+    "failed": 0,
+    "skipped": 0,
+    "newCases": 45,
+    "receiptSha256": "c53a3de12795ccd508eebd461f655d935a4c6fb9335a60bf3c04fc6c007025e1",
+    "repeatedForUiOnlyChange": false
+  },
+  "windowsFollowup": {
+    "warnings": 43,
+    "errors": 0,
+    "seconds": 126.71,
+    "receiptSha256": "e6f461633dbef3fef87147c98752f994d2e5bcc20a8dd5d1596b8304dd37944b"
+  },
+  "binding": {
+    "occurrences": 58,
+    "receiptSha256": "704faf1e056085a3fdcc3d51826431d36e3d22c8e09f86e287134a3899f4a661",
+    "pastExecutedSharedCoreIdentityRecorded": false
+  },
+  "windowsPayload": {
+    "AweMultitool.exe": "1d5731a956e1685b906d9e678a7f85d38d2b3aa53d957dfb33ff2efc74ac3035",
+    "AweMultitool.dll": "ff7f778b417cb1bac365a8fa1a5afe2d3ee5b0c10a27b130f5f18d8e80236f08",
+    "AweMultitool.pdb": "d12c63f6acf2bac28843f3399382659f7d78d596ccc96da7831d67d1df9fb7d6",
+    "Slfx77.Multitool.Core.dll": "6ba94b7a55affaea85de7af22f48d3fb9e1d9767850687ed666c0c112caa6a70",
+    "Slfx77.Multitool.Media.dll": "0e4843bbf66a3a75afc47e6005b06722829441a2f78799576f655e569a064e4e",
+    "Slfx77.Multitool.WinUI.dll": "7f2c354eced70e92d3ee2ee1649fb74611dca380a50ee36c01407ca81b2c85ec",
+    "Slfx77.Multitool.WinUI.Direct3D12.dll": "15a723092b4794a5c52cc2282878a507ad89f1aeda9051775d246ad0c52bc976"
+  },
+  "limits": [
+    "UI interaction remains pending despite source review and successful Windows compile.",
+    "Material registration/lighting switch only; full engine lighting/color/canvas/raster parity remains open.",
+    "Native capture and converted-file fidelity have separate acceptance.",
+    "Original failed77/79 run is retained; those assertions pass unchanged."
+  ],
+  "scope": "Exact Granny 1 companion material registration/lighting projection, bounded loose/archive lookup, export disclosure and model-admission lifecycle.",
+  "qualificationReceiptSha256": "dc32e118de4f70bb4a6df73478399f756e5882a3dfa6ac1e08f85a349eeb6a10",
+  "nativeCapture": {
+    "receiptSha256": "0e82615735afa99fdd930b63158316405a8d51162c9ee926d2e9ed1f8a447496",
+    "imageSha256": "f775871c7097fe3ac7c394e15077f88ebf52155c5bd1544cbaae72b342a8b6cc",
+    "bytes": 84118,
+    "width": 800,
+    "height": 600,
+    "triangles": 1264,
+    "animationSeconds": 0.5,
+    "startedUtc": "2026-10-19T08:33:24.5908308Z",
+    "finishedUtc": "2026-10-19T08:33:31.3214740Z",
+    "exitCode": 0,
+    "processAbsent": true,
+    "outputTasksSettled": true,
+    "leaseReleased": true,
+    "payloadMatchesQualification": true,
+    "visualReview": "Root inspected current and historical same-camera source renders; change is subtle. No engine shader/raster parity or converted-file fidelity claim."
+  },
+  "evidenceDirectory": "Multitool.Shared/TestOutput/awe-eom-material-bridge-20261019",
+  "uiReview": "Independent source review accepted folder-admission ownership; Windows-only successor compiles and binds. Runtime interaction remains pending."
+}

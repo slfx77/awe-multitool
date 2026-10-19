@@ -1398,8 +1398,10 @@ public static class LevelAssembler
 
                 if (composition is not null)
                 {
+                    _grannyTextures.ResetMaterialContext();
                     var prepared = LevelGrannySceneBuilder.Build(grn, path, Path.GetFileNameWithoutExtension(fileName),
-                        name => _grannyTextures.Resolve(path, name, cancellationToken), cancellationToken);
+                        name => _grannyTextures.Resolve(path, name, cancellationToken), cancellationToken,
+                        name => _grannyTextures.ResolveMaterial(path, name, cancellationToken));
                     if (prepared.Warning is { } warning) Warn(warning);
                     return prepared.Scene is null ? null : new MeshTemplate([], null, 0, prepared.Scene);
                 }

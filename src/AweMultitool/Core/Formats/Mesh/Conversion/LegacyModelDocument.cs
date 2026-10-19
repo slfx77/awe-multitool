@@ -35,6 +35,9 @@ public sealed class LegacyModelDocument
     /// <summary>Source-content warnings retained by native previews without rejecting usable geometry or animation.</summary>
     public List<SceneDiagnostic> Diagnostics { get; } = [];
 
+    /// <summary>Owned source declarations retained by compatibility conversion without retaining readers or source streams.</summary>
+    public List<SceneNativeState> NativeStates { get; } = [];
+
     public List<ModelScene> Scenes { get; } = [];
 
     public List<ModelNode> Nodes { get; } = [];

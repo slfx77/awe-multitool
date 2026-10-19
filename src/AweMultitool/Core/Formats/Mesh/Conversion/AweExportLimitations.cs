@@ -32,7 +32,7 @@ internal static class AweExportLimitations
         foreach (var limitation in limitations)
         {
             token.ThrowIfCancellationRequested();
-            entries.Add(limitation);
+            entries.Add((JsonNode?)JsonValue.Create(limitation));
         }
         var record = new JsonObject
         {

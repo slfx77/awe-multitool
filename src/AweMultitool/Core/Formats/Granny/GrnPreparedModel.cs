@@ -70,6 +70,8 @@ internal sealed class GrnPreparedModel
             Name = Name, SourceKind = ModelSourceKind.Granny1, SourceIdentity = SourceIdentity,
             AnimationSourceIdentity = AnimationSourceIdentity
         };
+        document.Diagnostics.AddRange(Materials.Diagnostics);
+        document.NativeStates.AddRange(Materials.NativeStates);
         foreach (var node in Skeleton.Nodes)
         {
             cancellationToken.ThrowIfCancellationRequested();

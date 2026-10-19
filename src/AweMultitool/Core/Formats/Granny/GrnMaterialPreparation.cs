@@ -5,7 +5,7 @@ using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Core.Formats.Granny;
 
-/// <summary>Prepares existing Granny 1 texture-slot and unlit material behavior without a model document.</summary>
+/// <summary>Prepares Granny 1 texture slots and optional exact companion lighting without a model document.</summary>
 /// <remarks>External texture resolution remains synchronous and borrowed; cancellation is checked around it.
 /// The retained encoded-byte budget does not bound allocations made inside an external resolver.</remarks>
 internal sealed class GrnMaterialPreparation
@@ -21,8 +21,10 @@ internal sealed class GrnMaterialPreparation
     /// <param name="samplers">Per-textured-material sampling, initially repeating until geometry determines wrap.</param>
     /// <param name="sourceImages">Optional owned encoded inspection candidates; null selects prepared conversion.</param>
     /// <param name="nativeStates">Optional original material and texture-slot mappings.</param>
+    /// <param name="diagnostics">Optional explicit companion and projection limitations.</param>
     private GrnMaterialPreparation(SceneMaterial[] materials, ModelTexture[] textures, SceneSampler[] samplers,
-        IReadOnlyList<SceneImage>? sourceImages = null, IReadOnlyList<SceneNativeState>? nativeStates = null)
+        IReadOnlyList<SceneImage>? sourceImages = null, IReadOnlyList<SceneNativeState>? nativeStates = null,
+        IReadOnlyList<SceneDiagnostic>? diagnostics = null)
     {
         Materials = materials;
         Textures = textures;
@@ -31,6 +33,7 @@ internal sealed class GrnMaterialPreparation
         _repeatTextures = Enumerable.Repeat(true, materials.Length).ToArray();
         SourceImages = sourceImages;
         NativeStates = nativeStates ?? Array.Empty<SceneNativeState>();
+        Diagnostics = diagnostics ?? Array.Empty<SceneDiagnostic>();
     }
 
     /// <summary>Gets ordinary surfaces using the existing factors and texture-only alpha policy.</summary>
@@ -46,6 +49,8 @@ internal sealed class GrnMaterialPreparation
     internal IReadOnlyList<SceneImage>? SourceImages { get; }
     /// <summary>Gets source slot and candidate mappings, separate from resolved texture bindings.</summary>
     internal IReadOnlyList<SceneNativeState> NativeStates { get; }
+    /// <summary>Gets explicit companion-resolution and compatibility-projection limitations.</summary>
+    internal IReadOnlyList<SceneDiagnostic> Diagnostics { get; }
     /// <summary>Gets whether the preparation deliberately retains unresolved texture interpretation.</summary>
     internal bool IsInspection => SourceImages is not null;
 
@@ -135,6 +140,91 @@ internal sealed class GrnMaterialPreparation
         }
         cancellationToken.ThrowIfCancellationRequested();
         return new GrnMaterialPreparation([.. preparedMaterials], [.. preparedTextures], [.. samplers]);
+    }
+
+    /// <summary>Projects proven companion lighting declarations before completing the existing UV policy.</summary>
+    /// <param name="sources">Original material slots in this preparation's order.</param>
+    /// <param name="textures">Original texture slots retaining independent registration names.</param>
+    /// <param name="resolveMaterial">Optional borrowed exact-name resolver, invoked synchronously and never retained.</param>
+    /// <param name="token">Cancels before and after callbacks and before publishing the derived preparation.</param>
+    /// <returns>This instance when no resolver exists, otherwise a preparation owning copied material evidence.</returns>
+    /// <exception cref="InvalidOperationException">The original UV policy is already complete.</exception>
+    /// <exception cref="InvalidDataException">Source slots or returned named bindings contradict this preparation.</exception>
+    /// <exception cref="NotSupportedException">Combined native-state bytes or JSON characters exceed their separate 16 MiB limits.</exception>
+    /// <remarks>The JSON character budget includes existing inspection mappings; the raw-byte budget includes all existing native rows.</remarks>
+    internal GrnMaterialPreparation WithCompanionMaterials(IReadOnlyList<GrnMaterialSource> sources,
+        IReadOnlyList<GrnTextureSource> textures, Func<string, GrnOmtMaterialBinding?>? resolveMaterial,
+        CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+        ArgumentNullException.ThrowIfNull(textures);
+        token.ThrowIfCancellationRequested();
+        if (resolveMaterial is null)
+        {
+            return this;
+        }
+        if (_completed)
+        {
+            throw new InvalidOperationException("Granny material wrap policy is already complete.");
+        }
+        if (sources.Count != Materials.Count)
+        {
+            throw new InvalidDataException("Granny companion projection requires the original material-slot count.");
+        }
+        var materials = Materials.ToArray();
+        var states = NativeStates.ToList();
+        var diagnostics = Diagnostics.ToList();
+        const long maximumNativeExtent = 16L * 1024 * 1024;
+        long retainedBytes = NativeStates.Sum(static state => (long)state.RawByteLength);
+        long retainedCharacters = NativeStates.Sum(static state => (long)state.PayloadJson.Length);
+        if (retainedBytes > maximumNativeExtent || retainedCharacters > maximumNativeExtent)
+        {
+            throw new NotSupportedException("Existing Granny native state exceeds the 16 MiB raw-byte or JSON-character limit.");
+        }
+        for (var index = 0; index < sources.Count; index++)
+        {
+            token.ThrowIfCancellationRequested();
+            var slot = sources[index].TextureSlot;
+            if (slot is { } value && (uint)value >= (uint)textures.Count)
+            {
+                throw new InvalidDataException("A Granny material references an absent original texture slot.");
+            }
+            var name = slot is { } textureIndex ? textures[textureIndex].RegistrationName : null;
+            if (name is null)
+            {
+                diagnostics.Add(GrnCompanionMaterialProjection.Diagnostic("registration-missing",
+                    "No original Granny registration name identifies a companion material. Existing unlit compatibility presentation is retained; authored lighting remains unknown."));
+                continue;
+            }
+            var binding = resolveMaterial(name);
+            token.ThrowIfCancellationRequested();
+            if (binding is null)
+            {
+                diagnostics.Add(GrnCompanionMaterialProjection.Diagnostic("binding-missing",
+                    "The exact Granny registration name has no resolved companion material. Existing compatibility presentation is retained without inferring authored lighting."));
+                continue;
+            }
+            if (!string.Equals(name, binding.Material.Name, StringComparison.Ordinal))
+            {
+                throw new InvalidDataException("The companion resolver returned a different material registration name.");
+            }
+            if (binding.OriginalBytes.Length > maximumNativeExtent - retainedBytes)
+            {
+                throw new NotSupportedException("Granny companion native material copies exceed the 16 MiB aggregate limit.");
+            }
+            retainedBytes += binding.OriginalBytes.Length;
+            var state = GrnCompanionMaterialProjection.Capture(binding, name, index);
+            if (state.PayloadJson.Length > maximumNativeExtent - retainedCharacters)
+            {
+                throw new NotSupportedException("Granny companion native-state JSON exceeds the 16 MiB character limit.");
+            }
+            retainedCharacters += state.PayloadJson.Length;
+            states.Add(state);
+            materials[index] = GrnCompanionMaterialProjection.Project(materials[index], binding, diagnostics);
+        }
+        token.ThrowIfCancellationRequested();
+        return new GrnMaterialPreparation(materials, Textures.ToArray(), (SceneSampler[])_samplers.Clone(),
+            SourceImages, states.AsReadOnly(), diagnostics.AsReadOnly());
     }
 
     /// <summary>Applies the shared existing UV-bound wrap policy once after all geometry is prepared.</summary>

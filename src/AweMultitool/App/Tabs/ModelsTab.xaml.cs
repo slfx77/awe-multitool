@@ -109,6 +109,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private static readonly string[] Gr2AnimationFileExtensions = [".gr2"];
     private readonly LatestOnlyJob _scanJob = new();
     private object _catalogStatusRequest = new();
+    // A direct-file admission retains the old catalog during metadata validation.
+    private object? _catalogAdmissionRequest;
     private IWindowWorkflowServices? _catalogStatus;
     private List<ListRow> _all = [];
     private AseDirectoryCatalog? _companions;
@@ -605,96 +607,117 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         }
     }
 
-    /// <summary>Opens one independent prepared model through the same picker and diagnostic-route workflow.</summary>
+    /// <summary>Inspects one independent model off-thread under the existing latest-only catalog owner, then adopts its preview.</summary>
     /// <param name="filePath">An explicit Granny or GLB file; the owning Explore source remains independent.</param>
     /// <param name="animateOwnAnimation">Whether this Granny source's own clips were explicitly requested.</param>
     /// <param name="animationPath">An explicitly selected Granny 2 clip, never guessed from adjacent files.</param>
     /// <param name="propagateFailure">Whether a failed initial presentation must fail the diagnostic route.</param>
-    /// <returns>Completion after the latest admitted selection has prepared and adopted its preview.</returns>
+    /// <returns>Completion after inspection, catalog retirement and latest-result preview adoption, or superseding cancellation.</returns>
+    /// <remarks>Metadata and option validation finish before clearing the preceding catalog. Replacement and shutdown
+    /// cancel inspection without borrowing the Explore source or retaining the short-lived scan token for playback.</remarks>
     private async Task OpenModelFileAsync(string filePath, bool animateOwnAnimation = false,
         string? animationPath = null, bool propagateFailure = false)
     {
         var status = Workflow.CaptureStatus(() => !_disposed);
-        ModelEntry entry;
-        if (Path.GetExtension(filePath).Equals(".glb", StringComparison.OrdinalIgnoreCase))
-        {
-            entry = new ModelEntry
-            {
-                Path = filePath,
-                DisplayName = Path.GetFileNameWithoutExtension(filePath),
-                Source = ModelSource.Glb,
-                IsChild = false,
-                Summary = "glTF binary"
-            };
-        }
-        else
-        {
-            var info = GrannyModelLoader.Inspect(filePath, CancellationToken.None);
-            if (!info.HasModel)
-            {
-                throw new InvalidDataException($"{Path.GetFileName(filePath)} does not contain a renderable model.");
-            }
-
-            // Direct-file admission is independent of the previous preview and Explore source.
-            var character = info.IsGranny2 ? null : GamClassTable.FindVerifiedIdleForModel(filePath,
-                cancellationToken: CancellationToken.None);
-            entry = new ModelEntry
-            {
-                Path = filePath,
-                DisplayName = Path.GetFileNameWithoutExtension(filePath),
-                CharacterBinding = character,
-                EngineClass = character?.Class,
-                Source = info.IsGranny2 ? ModelSource.Granny2 : ModelSource.Granny1,
-                HasOwnAnimation = info.HasOwnAnimation,
-                IsChild = false,
-                Summary = GrannySummary(info)
-            };
-        }
-
-        if (animateOwnAnimation && (entry.Source is not (ModelSource.Granny1 or ModelSource.Granny2) ||
-                                    !entry.HasOwnAnimation || animationPath is not null))
-            throw new ArgumentException("Own animation requires a Granny model with self-contained clips.");
-        if (animationPath is not null && entry.Source is not (ModelSource.Granny1 or ModelSource.Granny2))
-            throw new ArgumentException("An explicit animation file requires a Granny model.");
-        entry.ExplicitAnimationPath = animationPath;
+        ModelEntry? entry = null;
         var selected = false;
+        var request = new object();
 
-        // Admission precedes preview cleanup so a later folder or direct-file request wins,
-        // even when the old viewer's asynchronous clear finishes last.
+        // Admission precedes inspection and preview cleanup so a later folder or direct-file request wins,
+        // even when an obsolete metadata read or the old viewer's asynchronous clear finishes last.
         // _scanJob owns cancellation; direct files are independent of Explore and preview lifetimes.
-        await _scanJob.RunOnContextAsync(async _ =>
+        _catalogAdmissionRequest = request;
+        try
         {
-            var request = new object();
-            _catalogStatusRequest = request;
-            status = Workflow.CaptureStatus(() => !_disposed && ReferenceEquals(_catalogStatusRequest, request));
-            _catalogStatus = status;
-            _modelSourceCancellation = default;
-            await ResetCatalogue();
-            return entry;
-        }, current =>
-        {
-            if (_disposed || Workflow.IsClosing) return;
-            _all = [current];
-            RefreshModelTypes();
-            InitializeModelChecks(CancellationToken.None);
-            BeginModelThumbnails(Path.GetDirectoryName(current.Path)!, CancellationToken.None);
-            FolderText.Text = filePath;
-            FolderText.Visibility = Visibility.Visible;
-            SearchToolbar.Query = "";
-            ApplyFilter();
-            RefreshExportAvailability();
-            _selectingModelSource = true;
-            try
+            await _scanJob.RunOnContextAsync(async token =>
             {
-                SelectedRow = current;
-                PopulateAnimations(selectExplicit: animationPath is not null);
-                if (animateOwnAnimation) AnimationCombo.SelectedIndex = 1;
-            }
-            finally { _selectingModelSource = false; }
-            selected = true;
-            status.SetStatusResource("Status.ModelsTabxaml.2", Path.GetFileName(filePath));
-        }, CancellationToken.None);
-        if (selected && !_disposed && !Workflow.IsClosing && ReferenceEquals(SelectedRow, entry))
+                _catalogStatusRequest = request;
+                status = Workflow.CaptureStatus(() => !_disposed && ReferenceEquals(_catalogStatusRequest, request));
+                _catalogStatus = status;
+                var prepared = await Task.Run(() =>
+                {
+                    token.ThrowIfCancellationRequested();
+                    ModelEntry candidate;
+                    if (Path.GetExtension(filePath).Equals(".glb", StringComparison.OrdinalIgnoreCase))
+                    {
+                        candidate = new ModelEntry
+                        {
+                            Path = filePath,
+                            DisplayName = Path.GetFileNameWithoutExtension(filePath),
+                            Source = ModelSource.Glb,
+                            IsChild = false,
+                            Summary = "glTF binary"
+                        };
+                    }
+                    else
+                    {
+                        var info = GrannyModelLoader.Inspect(filePath, token);
+                        if (!info.HasModel)
+                        {
+                            throw new InvalidDataException($"{Path.GetFileName(filePath)} does not contain a renderable model.");
+                        }
+
+                        // Direct-file admission is independent of the previous preview and Explore source.
+                        var character = info.IsGranny2 ? null : GamClassTable.FindVerifiedIdleForModel(filePath,
+                            cancellationToken: token);
+                        candidate = new ModelEntry
+                        {
+                            Path = filePath,
+                            DisplayName = Path.GetFileNameWithoutExtension(filePath),
+                            CharacterBinding = character,
+                            EngineClass = character?.Class,
+                            Source = info.IsGranny2 ? ModelSource.Granny2 : ModelSource.Granny1,
+                            HasOwnAnimation = info.HasOwnAnimation,
+                            IsChild = false,
+                            Summary = GrannySummary(info)
+                        };
+                    }
+
+                    if (animateOwnAnimation && (candidate.Source is not (ModelSource.Granny1 or ModelSource.Granny2) ||
+                                                !candidate.HasOwnAnimation || animationPath is not null))
+                        throw new ArgumentException("Own animation requires a Granny model with self-contained clips.");
+                    if (animationPath is not null && candidate.Source is not (ModelSource.Granny1 or ModelSource.Granny2))
+                        throw new ArgumentException("An explicit animation file requires a Granny model.");
+                    candidate.ExplicitAnimationPath = animationPath;
+                    token.ThrowIfCancellationRequested();
+                    return candidate;
+                }, token);
+                token.ThrowIfCancellationRequested();
+                _modelSourceCancellation = default;
+                await ResetCatalogue();
+                token.ThrowIfCancellationRequested();
+                return prepared;
+            }, current =>
+            {
+                if (_disposed || Workflow.IsClosing) return;
+                _all = [current];
+                RefreshModelTypes();
+                InitializeModelChecks(CancellationToken.None);
+                BeginModelThumbnails(Path.GetDirectoryName(current.Path)!, CancellationToken.None);
+                FolderText.Text = filePath;
+                FolderText.Visibility = Visibility.Visible;
+                SearchToolbar.Query = "";
+                ApplyFilter();
+                RefreshExportAvailability();
+                _selectingModelSource = true;
+                try
+                {
+                    SelectedRow = current;
+                    PopulateAnimations(selectExplicit: animationPath is not null);
+                    if (animateOwnAnimation) AnimationCombo.SelectedIndex = 1;
+                }
+                finally { _selectingModelSource = false; }
+                entry = current;
+                selected = true;
+                status.SetStatusResource("Status.ModelsTabxaml.2", Path.GetFileName(filePath));
+            }, CancellationToken.None);
+        }
+        finally
+        {
+            if (ReferenceEquals(_catalogAdmissionRequest, request)) _catalogAdmissionRequest = null;
+        }
+        if (selected && !_disposed && !Workflow.IsClosing && ReferenceEquals(_catalogStatusRequest, request) &&
+            ReferenceEquals(SelectedRow, entry))
             await ShowSelectedAsync(propagateFailure);
     }
 
@@ -708,6 +731,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private async Task LoadModelsAsync(string root, IWindowWorkflowServices status, CancellationToken cancellationToken)
     {
         var request = new object();
+        // Folder admission supersedes a direct-file request even while its canceled parser drains.
+        // A later direct-file admission keeps its own identity and cannot be cleared by that predecessor.
+        _catalogAdmissionRequest = null;
         _catalogStatusRequest = request;
         status = WindowWorkflowContext.CaptureStatus(status, () => !_disposed && ReferenceEquals(_catalogStatusRequest, request));
         _catalogStatus = status;
@@ -1404,8 +1430,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         AnimationCombo.Items.Add(item);
     }
 
-    /// <summary>Refreshes the selected model and keeps any failure attached to the admitted request.</summary>
-    /// <param name="sender">The selection or preview option control.</param><param name="e">The native control event.</param>
+    /// <summary>Inspects an explicitly chosen clip off-thread without replacing the current clip until validation succeeds.</summary>
+    /// <param name="sender">The explicit animation picker command.</param><param name="e">The native activation event.</param>
+    /// <remarks>The native picker remains outside scan retirement because this window API has no cancellation overload.
+    /// Returned paths use the existing catalog job; source, row, option and catalog replacement reject obsolete results.</remarks>
     private async void ChooseAnimation_Click(object sender, RoutedEventArgs e)
     {
         IWindowWorkflowServices? status = null;
@@ -1416,21 +1444,35 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 return;
             }
 
-            status = CaptureSelectionStatus();
+            var catalog = _catalogStatusRequest;
+            var sourceCancellation = _modelSourceCancellation;
+            var revision = Volatile.Read(ref _activePreviewRevision);
+            // Issue a new choice identity without changing the active preview or canceling a catalog scan.
+            var pickerRevision = Interlocked.Increment(ref _previewRevision);
+            status = WindowWorkflowContext.CaptureStatus(CaptureSelectionStatus(),
+                () => IsCurrentAnimationSelection(entry, catalog, revision, pickerRevision, sourceCancellation));
+            if (!IsCurrentAnimationSelection(entry, catalog, revision, pickerRevision, sourceCancellation)) return;
             var filePath = await Workflow.Window.PickFileAsync(entry.Source == ModelSource.Granny1
                 ? GrnAnimationFileExtensions : Gr2AnimationFileExtensions);
-            if (filePath is null || _disposed || Workflow.IsClosing || !ReferenceEquals(SelectedRow, entry))
-            {
-                return;
-            }
+            if (filePath is null || !IsCurrentAnimationSelection(entry, catalog, revision, pickerRevision, sourceCancellation)) return;
 
-            if (GrannyModelLoader.Inspect(filePath, CancellationToken.None).IsGranny2 != (entry.Source == ModelSource.Granny2))
+            string? acceptedPath = null;
+            await _scanJob.RunAsync(token =>
             {
-                throw new InvalidDataException("The animation must use the same Granny generation as the selected model.");
-            }
+                var info = GrannyModelLoader.Inspect(filePath, token);
+                if (info.IsGranny2 != (entry.Source == ModelSource.Granny2))
+                    throw new InvalidDataException("The animation must use the same Granny generation as the selected model.");
+                return filePath;
+            }, current =>
+            {
+                if (!IsCurrentAnimationSelection(entry, catalog, revision, pickerRevision, sourceCancellation)) return;
+                entry.ExplicitAnimationPath = current;
+                PopulateAnimations(selectExplicit: true);
+                acceptedPath = current;
+            }, sourceCancellation);
+            if (acceptedPath is null || !IsCurrentAnimationSelection(entry, catalog, revision, pickerRevision, sourceCancellation) ||
+                entry.ExplicitAnimationPath != acceptedPath) return;
 
-            entry.ExplicitAnimationPath = filePath;
-            PopulateAnimations(selectExplicit: true);
             var preview = ShowSelectedAsync(preserveCamera: true);
             status = CapturePreviewStatus(Volatile.Read(ref _activePreviewRevision), _modelSourceCancellation);
             await preview;
@@ -1440,6 +1482,21 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             Report(ex, status);
         }
     }
+
+    /// <summary>Rejects animation metadata after a newer catalog, selection, option or source becomes authoritative.</summary>
+    /// <param name="entry">The exact model selected when its native picker opened.</param>
+    /// <param name="catalog">The catalog authority captured before yielding to the picker or worker.</param>
+    /// <param name="revision">The preview revision, including changes away from and back to the same model.</param>
+    /// <param name="pickerRevision">The command revision that invalidates earlier still-open native pickers.</param>
+    /// <param name="sourceCancellation">The original folder lifetime, or the independent direct-file default.</param>
+    /// <returns>Whether the original selection still owns animation publication and failure reporting.</returns>
+    private bool IsCurrentAnimationSelection(ModelEntry entry, object? catalog, long revision, long pickerRevision,
+        CancellationToken sourceCancellation) => !_disposed && !Workflow.IsClosing &&
+        _catalogAdmissionRequest is null &&
+        Volatile.Read(ref _previewRevision) == pickerRevision && ReferenceEquals(SelectedRow, entry) &&
+        ReferenceEquals(_catalogStatusRequest, catalog) &&
+        Volatile.Read(ref _activePreviewRevision) == revision && _modelSourceCancellation == sourceCancellation &&
+        !sourceCancellation.IsCancellationRequested;
 
     /// <summary>Refreshes the selected model and keeps any failure attached to the admitted request.</summary>
     /// <param name="sender">The selection or preview option control.</param><param name="e">The native control event.</param>

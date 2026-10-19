@@ -83,12 +83,13 @@ public static class GrannyModelLoader
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
         cancellationToken.ThrowIfCancellationRequested();
         textureLibrary ??= new GrannyTextureLibrary(FindInstallRoot(modelPath, cancellationToken), content);
+        textureLibrary.ResetMaterialContext();
         return LoadCore(modelPath, animateOwnAnimation, animationPath, content,
             (model, animation) => AweMultitool.Core.Formats.Mesh.Sources.GrnModelAppearanceBuilder.Prepare(model, animation,
                 Path.GetFileNameWithoutExtension(modelPath),
                 textureName => textureLibrary.Resolve(modelPath, textureName, cancellationToken), animateOwnAnimation,
                 Path.GetFullPath(modelPath), animationPath is null ? null : Path.GetFullPath(animationPath),
-                cancellationToken),
+                cancellationToken, materialName => textureLibrary.ResolveMaterial(modelPath, materialName, cancellationToken)),
             (model, animation) => AweMultitool.Core.Formats.Mesh.Sources.Gr2ModelAppearanceBuilder.Prepare(model, animation,
                 Path.GetFileNameWithoutExtension(modelPath),
                 textureName => textureLibrary.Resolve(modelPath, textureName, false, cancellationToken),
@@ -229,14 +230,13 @@ public static class GrannyModelLoader
         GrannyTextureLibrary textures, bool animate, string? animationPath, CancellationToken cancellationToken,
         bool includeSourceIdentity = true)
     {
+        textures.ResetMaterialContext();
         var sourceIdentity = includeSourceIdentity ? Path.GetFullPath(path) : null;
-        if (animation is null)
-            return GrnModelBuilder.Build(model, Path.GetFileNameWithoutExtension(path),
-                name => textures.Resolve(path, name, cancellationToken), animate, sourceIdentity: sourceIdentity);
-        var animationSourceIdentity = includeSourceIdentity ? Path.GetFullPath(animationPath!) : null;
-        return GrnModelBuilder.Build(model, animation, Path.GetFileNameWithoutExtension(path),
-            name => textures.Resolve(path, name, cancellationToken), sourceIdentity: sourceIdentity,
-            animationSourceIdentity: animationSourceIdentity);
+        var animationSourceIdentity = includeSourceIdentity && animation is not null ? Path.GetFullPath(animationPath!) : null;
+        return GrnModelBuilder.PrepareModel(model, Path.GetFileNameWithoutExtension(path),
+            name => textures.Resolve(path, name, cancellationToken), animation is null && animate, sourceIdentity,
+            animation, animationSourceIdentity,
+            materialName => textures.ResolveMaterial(path, materialName, cancellationToken), cancellationToken)?.ToLegacyDocument(cancellationToken);
     }
 
     /// <summary>Preserves Granny 2 composition and texture fallback for both legacy and preview callers.</summary>

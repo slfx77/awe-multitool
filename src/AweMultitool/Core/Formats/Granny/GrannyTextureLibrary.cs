@@ -21,6 +21,13 @@ public sealed class GrannyTextureLibrary
     private readonly string _installRoot;
     private Dictionary<string, ImmutableArray<string>>? _loose;
     private readonly SourceReadFingerprint? _content;
+    private readonly Lock _materialGate = new();
+    private GrnOmtMaterialCatalog? _materialCatalog;
+    private string? _materialModelPath;
+    private string? _materialSiblingPath;
+    private long _materialSiblingLength;
+    private long _materialSiblingWriteTicks;
+    private long _materialSiblingCreationTicks;
 
     /// <summary>Creates a source-art resolver whose optional fingerprint observes all bytes consumed by this instance.</summary>
     /// <param name="installRoot">The installed game root used for existing companion precedence.</param>
@@ -30,6 +37,119 @@ public sealed class GrannyTextureLibrary
         ArgumentNullException.ThrowIfNull(installRoot);
         _content = content;
         _installRoot = installRoot;
+    }
+
+    /// <summary>Starts a model read without carrying a prior request's material values across same-path source replacement.</summary>
+    /// <remarks>The library's existing image index remains reusable. Within a read, all materials share one bounded
+    /// catalog; each later model read rereads its actual directory and material payload even if file timestamps match.</remarks>
+    internal void ResetMaterialContext()
+    {
+        lock (_materialGate)
+        {
+            _materialCatalog = null;
+            _materialModelPath = null;
+            _materialSiblingPath = null;
+        }
+    }
+
+    /// <summary>Resolves one exact registered material from the model's actual same-directory, same-stem OMT.</summary>
+    /// <param name="modelPath">The original model path, never an artist-machine texture filename.</param>
+    /// <param name="registrationName">The unchanged Granny texture __ObjectName registration.</param>
+    /// <param name="cancellationToken">Cancels sibling enumeration, directory parsing and bounded payload reads.</param>
+    /// <returns>The owned exact material, or null when this model has no sibling or matching registration.</returns>
+    /// <exception cref="InvalidDataException">Sibling or material names are ambiguous or a material is malformed.</exception>
+    /// <exception cref="NotSupportedException">The exact material context exceeds its source or retention admission.</exception>
+    /// <remarks>Only one current model catalog is cached. Full paths plus length and write/creation times invalidate
+    /// ordinary replacements during one read. Model loaders reset this context before each request, so cached values
+    /// do not survive same-path replacements which preserve timestamps. Fingerprinted resolvers retain actual reads.</remarks>
+    internal GrnOmtMaterialBinding? ResolveMaterial(string modelPath, string registrationName,
+        CancellationToken cancellationToken)
+    {
+        lock (_materialGate)
+        {
+            return ResolveMaterialCore(modelPath, registrationName, cancellationToken);
+        }
+    }
+
+    /// <summary>Captures one material catalog while replacement requests cannot clear or mix its cached identity fields.</summary>
+    /// <param name="modelPath">The original model whose same-stem sibling is eligible.</param>
+    /// <param name="registrationName">The unchanged original registration identity.</param>
+    /// <param name="cancellationToken">Cancels source work after the serialized catalog boundary is entered.</param>
+    /// <returns>The exact owned binding, or null for absent context or name.</returns>
+    private GrnOmtMaterialBinding? ResolveMaterialCore(string modelPath, string registrationName,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
+        ArgumentNullException.ThrowIfNull(registrationName);
+        CheckCancellation(cancellationToken);
+        var fullModelPath = Path.GetFullPath(modelPath);
+        var sibling = MaterialSiblingOmt(fullModelPath, cancellationToken);
+        if (sibling is null)
+        {
+            _materialCatalog = null;
+            return null;
+        }
+        var info = new FileInfo(sibling);
+        info.Refresh();
+        var length = info.Length;
+        var writeTicks = info.LastWriteTimeUtc.Ticks;
+        var creationTicks = info.CreationTimeUtc.Ticks;
+        if (_materialCatalog is not null && _materialModelPath == fullModelPath && _materialSiblingPath == sibling &&
+            _materialSiblingLength == length && _materialSiblingWriteTicks == writeTicks &&
+            _materialSiblingCreationTicks == creationTicks)
+        {
+            return _materialCatalog.Resolve(registrationName, cancellationToken);
+        }
+        _materialCatalog = null;
+        using var source = new FileStream(sibling, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var observed = _content?.ObserveReads(sibling + "\0granny-material-catalog", source, source.Length,
+            leaveOpen: true);
+        var catalog = GrnOmtMaterialCatalog.Read(observed ?? (Stream)source, sibling, null, null, cancellationToken);
+        info.Refresh();
+        if (!info.Exists || info.Length != length || info.LastWriteTimeUtc.Ticks != writeTicks ||
+            info.CreationTimeUtc.Ticks != creationTicks || source.Length != length)
+        {
+            throw new IOException("The sibling OMT material source changed during preparation.");
+        }
+        CheckCancellation(cancellationToken);
+        _materialModelPath = fullModelPath;
+        _materialSiblingPath = sibling;
+        _materialSiblingLength = length;
+        _materialSiblingWriteTicks = writeTicks;
+        _materialSiblingCreationTicks = creationTicks;
+        _materialCatalog = catalog;
+        return catalog.Resolve(registrationName, cancellationToken);
+    }
+
+    /// <summary>Finds the exact sibling filename while refusing multiple filesystem occurrences.</summary>
+    /// <param name="modelPath">The full original model path.</param>
+    /// <param name="cancellationToken">Cancels before and during enumeration.</param>
+    /// <returns>The original sibling path, or null when absent; image fallback policy is unchanged.</returns>
+    private static string? MaterialSiblingOmt(string modelPath, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var directory = Path.GetDirectoryName(modelPath);
+        if (directory is null || !Directory.Exists(directory))
+        {
+            return null;
+        }
+        var wanted = Path.GetFileNameWithoutExtension(modelPath) + ".omt";
+        string? selected = null;
+        foreach (var file in Directory.EnumerateFiles(directory))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!string.Equals(Path.GetFileName(file), wanted, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+            if (selected is not null && selected != file)
+            {
+                throw new InvalidDataException($"Sibling material container '{wanted}' is ambiguous across filesystem occurrences.");
+            }
+            selected = file;
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return selected;
     }
 
     /// <summary>The texture a model names, resolved to art on disc, or null when it is not found.</summary>

@@ -118,6 +118,7 @@ public static class GrnModelBuilder
     /// <param name="sourceIdentity">The model's exact caller-supplied identity.</param>
     /// <param name="animation">An optional borrowed external clip.</param>
     /// <param name="animationSourceIdentity">The explicit external clip identity.</param>
+    /// <param name="resolveMaterial">Optional borrowed resolver for exact Granny registration names in the model's OMT companion.</param>
     /// <param name="cancellationToken">Cancels preparation and large derived buffer work.</param>
     /// <returns>Owned geometry, materials, binds and channels, or null under existing missing-model rules.</returns>
     /// <exception cref="NotSupportedException">Derived preparation exceeds an explicit entry or memory limit.</exception>
@@ -125,9 +126,10 @@ public static class GrnModelBuilder
     /// <exception cref="OperationCanceledException">Preparation is canceled before publication.</exception>
     internal static GrnPreparedModel? PrepareModel(GrannyFile grn, string name,
         Func<string, ModelTexture?>? resolveTexture = null, bool animate = false, string? sourceIdentity = null,
-        GrannyFile? animation = null, string? animationSourceIdentity = null, CancellationToken cancellationToken = default)
+        GrannyFile? animation = null, string? animationSourceIdentity = null, Func<string, GrnOmtMaterialBinding?>? resolveMaterial = null,
+        CancellationToken cancellationToken = default)
         => PrepareModelCore(grn, name, resolveTexture, null, false, animate, sourceIdentity,
-            animation, animationSourceIdentity, cancellationToken);
+            animation, animationSourceIdentity, resolveMaterial, cancellationToken);
 
     /// <summary>Prepares geometry and animation while retaining encoded texture candidates without decoding pixels.</summary>
     /// <param name="grn">Borrowed parsed model, not retained.</param>
@@ -137,6 +139,7 @@ public static class GrnModelBuilder
     /// <param name="sourceIdentity">Exact model identity for source provenance.</param>
     /// <param name="animation">Optional explicitly selected clip.</param>
     /// <param name="animationSourceIdentity">Exact selected clip identity.</param>
+    /// <param name="resolveMaterial">Optional borrowed exact-name OMT material resolver; no image decoding is requested by it.</param>
     /// <param name="cancellationToken">Cancels source traversal, copying and publication.</param>
     /// <returns>Owned inspection preparation, or null under existing missing-model rules.</returns>
     /// <exception cref="NotSupportedException">The existing geometry or inspection retention budget is exceeded.</exception>
@@ -144,9 +147,10 @@ public static class GrnModelBuilder
     /// <exception cref="OperationCanceledException">Preparation is canceled.</exception>
     internal static GrnPreparedModel? InspectModel(GrannyFile grn, string name,
         Func<string, IReadOnlyList<SceneImage>>? resolveTexture = null, bool animate = false, string? sourceIdentity = null,
-        GrannyFile? animation = null, string? animationSourceIdentity = null, CancellationToken cancellationToken = default)
+        GrannyFile? animation = null, string? animationSourceIdentity = null, Func<string, GrnOmtMaterialBinding?>? resolveMaterial = null,
+        CancellationToken cancellationToken = default)
         => PrepareModelCore(grn, name, null, resolveTexture, true, animate, sourceIdentity,
-            animation, animationSourceIdentity, cancellationToken);
+            animation, animationSourceIdentity, resolveMaterial, cancellationToken);
 
     /// <summary>Shares table joining, geometry, rig and animation preparation across conversion and inspection.</summary>
     /// <param name="grn">Borrowed model tables.</param><param name="name">Presentation label.</param>
@@ -155,12 +159,14 @@ public static class GrnModelBuilder
     /// <param name="inspection">Whether to leave texture selection and alpha interpretation unresolved.</param>
     /// <param name="animate">Self-animation selection.</param><param name="sourceIdentity">Exact model identity.</param>
     /// <param name="animation">Explicit clip source.</param><param name="animationSourceIdentity">Exact clip identity.</param>
+    /// <param name="resolveMaterial">The per-model exact registration-name resolver, used only during preparation.</param>
     /// <param name="cancellationToken">Cancels preparation and owned buffer publication.</param>
     /// <returns>Owned source-independent preparation, or null when drawable model data is absent.</returns>
     private static GrnPreparedModel? PrepareModelCore(GrannyFile grn, string name,
         Func<string, ModelTexture?>? resolveTexture, Func<string, IReadOnlyList<SceneImage>>? inspectTexture,
         bool inspection, bool animate, string? sourceIdentity, GrannyFile? animation,
-        string? animationSourceIdentity, CancellationToken cancellationToken)
+        string? animationSourceIdentity, Func<string, GrnOmtMaterialBinding?>? resolveMaterial,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(grn);
         cancellationToken.ThrowIfCancellationRequested();
@@ -173,6 +179,7 @@ public static class GrnModelBuilder
         var materials = inspection
             ? GrnMaterialInspection.Prepare(sources.Materials, sources.Textures, inspectTexture, sourceIdentity, cancellationToken)
             : GrnMaterialPreparation.Prepare(sources.Materials, sources.Textures, resolveTexture, cancellationToken);
+        materials = materials.WithCompanionMaterials(sources.Materials, sources.Textures, resolveMaterial, cancellationToken);
         var geometry = new GrnGeometryPreparation[sources.Meshes.Length];
         long geometryBytes = 0;
         for (var index = 0; index < sources.Meshes.Length; index++)
@@ -382,7 +389,7 @@ public static class GrnModelBuilder
         return true;
     }
 
-    /// <summary>Retains texture slot order, embedded candidates and optional original filenames.</summary>
+    /// <summary>Retains texture slots, embedded candidates and independent original registration names and filenames.</summary>
     /// <param name="body">The borrowed parsed model section.</param>
     /// <param name="textures">Borrowed texture records and independently decoded names on success.</param>
     /// <param name="cancellationToken">Cancels texture traversal.</param>
@@ -424,13 +431,15 @@ public static class GrnModelBuilder
             var textureIndex = textureIndices[slot];
             var references = DescendantIndices(body, textureIndex, MetadataReference);
             string? fileName = null;
+            string? registrationName = null;
             if (hasMetadata && references.Length == 1 && body.Records[references[0]].Payload.Length >= 4)
             {
                 var objectId = LittleEndian.U32(body.Records[references[0]].Payload.Span, 0);
                 if (objectId > 0 && objectId <= (uint)metadataObjects.Length)
                 {
-                    fileName = ReadMetadataString(
-                        body, metadataObjects[(int)objectId - 1], strings, "__FileName");
+                    var objectIndex = metadataObjects[(int)objectId - 1];
+                    fileName = ReadMetadataString(body, objectIndex, strings, "__FileName");
+                    registrationName = ReadMetadataString(body, objectIndex, strings, "__ObjectName");
                 }
             }
 
@@ -438,7 +447,10 @@ public static class GrnModelBuilder
                 string.IsNullOrWhiteSpace(fileName) ? null : fileName,
                 DescendantIndices(body, textureIndex, TexturePixels)
                     .Select(index => body.Records[index])
-                    .ToArray());
+                    .ToArray())
+            {
+                RegistrationName = registrationName
+            };
         }
 
         return true;

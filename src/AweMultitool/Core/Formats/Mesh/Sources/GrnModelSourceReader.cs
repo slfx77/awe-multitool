@@ -63,13 +63,13 @@ public sealed class GrnModelSourceReader : IModelSourceReader, IModelSourceForma
         ModelDocument? document;
         if (context.Purpose == ModelReadPurpose.Inspection)
             document = GrnModelAppearanceBuilder.Inspect(source, animation, name, textures.Inspect, own,
-                item.Reference.ToString(), animationItem?.Reference.ToString(), cancellationToken);
+                item.Reference.ToString(), animationItem?.Reference.ToString(), cancellationToken: cancellationToken, resolveMaterial: textures.ResolveMaterial);
         else if (animation is null)
             document = GrnModelAppearanceBuilder.Build(source, name, textures.Resolve, own,
-                item.Reference.ToString(), cancellationToken);
+                item.Reference.ToString(), cancellationToken: cancellationToken, resolveMaterial: textures.ResolveMaterial);
         else
             document = GrnModelAppearanceBuilder.Build(source, animation, name, textures.Resolve, item.Reference.ToString(),
-                animationItem!.Reference.ToString(), cancellationToken);
+                animationItem!.Reference.ToString(), cancellationToken: cancellationToken, resolveMaterial: textures.ResolveMaterial);
         if (document is null)
             throw new InvalidDataException("The Granny 1 source has no complete supported model geometry; animation-only inputs require an explicit model.");
         if ((own || animation is not null) && document.Animations.Count == 0)

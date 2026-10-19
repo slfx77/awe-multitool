@@ -16,6 +16,7 @@ internal static class LevelGrannySceneBuilder
     /// <param name="displayName">The body's presentation label, independent of source identity.</param>
     /// <param name="resolveTexture">The existing model texture resolver, never retained by the completed scene.</param>
     /// <param name="cancellationToken">Cancels evidence reads, bounded clip reads, preparation and publication.</param>
+    /// <param name="resolveMaterial">Optional borrowed resolver for the body's exact OMT material registrations.</param>
     /// <returns>An owned scene and an explicit rest-pose warning when a verified automatic idle is unusable.
     /// Missing or ambiguous registration retains the rest pose without selecting a guessed clip.</returns>
     /// <remarks>The source clip's complete channels and timing feed the caller's existing simultaneous timeline.
@@ -25,7 +26,8 @@ internal static class LevelGrannySceneBuilder
     /// <exception cref="InvalidDataException">The body cannot be prepared even without automatic animation.</exception>
     /// <exception cref="NotSupportedException">The body's native representation or retention budget is unsupported.</exception>
     internal static (ModelDocument? Scene, string? Warning) Build(GrannyFile model, string modelPath,
-        string displayName, Func<string, ModelTexture?>? resolveTexture, CancellationToken cancellationToken)
+        string displayName, Func<string, ModelTexture?>? resolveTexture, CancellationToken cancellationToken,
+        Func<string, GrnOmtMaterialBinding?>? resolveMaterial = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
@@ -47,7 +49,7 @@ internal static class LevelGrannySceneBuilder
                 var animation = GrannyFile.Parse(bytes, Path.GetFileName(animationPath));
                 cancellationToken.ThrowIfCancellationRequested();
                 var scene = GrnModelAppearanceBuilder.Build(model, animation, displayName, resolveTexture,
-                    identity, animationPath, cancellationToken);
+                    identity, animationPath, resolveMaterial: resolveMaterial, cancellationToken: cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (scene is not null && !scene.Animations.Any(static clip =>
                         clip.TransformTracks.Count > 0 || clip.MatrixTracks.Count > 0))
@@ -63,7 +65,7 @@ internal static class LevelGrannySceneBuilder
             }
         }
         var rest = GrnModelAppearanceBuilder.Build(model, displayName, resolveTexture, sourceIdentity: identity,
-            cancellationToken: cancellationToken);
+            cancellationToken: cancellationToken, resolveMaterial: resolveMaterial);
         cancellationToken.ThrowIfCancellationRequested();
         return (rest, warning);
     }

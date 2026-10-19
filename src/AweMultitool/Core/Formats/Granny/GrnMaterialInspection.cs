@@ -76,6 +76,7 @@ internal static class GrnMaterialInspection
             AddState(states, new SceneElementRef(SceneElementKind.Document), "awt.grn.texture-slot", new JsonObject
             {
                 ["slot"] = slot, ["originalFileName"] = texture.FileName,
+                ["registrationName"] = texture.RegistrationName,
                 ["candidateOrder"] = "embedded-then-external",
                 ["selection"] = "unresolved", ["missingCandidates"] = candidates.Count == 0,
                 ["candidates"] = candidates

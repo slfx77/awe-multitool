@@ -14,7 +14,7 @@ namespace AweMultitool.Core.Formats.Mesh.Sources;
 /// The native scene preserves full bindings; the retained browser receives its existing explicit projection only on demand.</remarks>
 internal static class GrnModelAppearanceBuilder
 {
-    internal const string Profile = "awt-grn-appearance-v2";
+    internal const string Profile = "awt-grn-appearance-v3";
     private static readonly Quaternion YUpRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2);
 
     /// <summary>Builds source-independent native appearance with an optional self-contained animation.</summary>
@@ -23,13 +23,15 @@ internal static class GrnModelAppearanceBuilder
     /// <param name="resolveTexture">Existing external-art resolution; embedded pixels remain authoritative.</param>
     /// <param name="animate">Whether the model's own animation is requested.</param>
     /// <param name="sourceIdentity">Exact model identity, independent of its display name.</param>
+    /// <param name="resolveMaterial">Optional exact-name OMT companion material resolver, borrowed for preparation.</param>
     /// <param name="cancellationToken">Cancels preparation, copying and validation.</param>
     /// <returns>The complete Shared appearance, or null when no drawable model exists.</returns>
     /// <exception cref="NotSupportedException">An existing native limitation or retention budget is exceeded.</exception>
     internal static ModelDocument? Build(GrannyFile grn, string name,
         Func<string, ModelTexture?>? resolveTexture = null, bool animate = false,
-        string? sourceIdentity = null, CancellationToken cancellationToken = default) =>
-        BuildCore(grn, null, name, resolveTexture, animate, sourceIdentity, null, cancellationToken);
+        string? sourceIdentity = null, Func<string, GrnOmtMaterialBinding?>? resolveMaterial = null,
+        CancellationToken cancellationToken = default) =>
+        BuildCore(grn, null, name, resolveTexture, animate, sourceIdentity, null, resolveMaterial, cancellationToken);
 
     /// <summary>Builds exact native appearance with one explicitly selected Granny 1 animation.</summary>
     /// <param name="grn">The geometry, materials and authored skeleton source.</param>
@@ -38,16 +40,18 @@ internal static class GrnModelAppearanceBuilder
     /// <param name="resolveTexture">Existing model-art resolver.</param>
     /// <param name="sourceIdentity">Exact model identity.</param>
     /// <param name="animationSourceIdentity">Exact selected animation identity.</param>
+    /// <param name="resolveMaterial">Optional exact-name OMT companion material resolver, independent of the animation.</param>
     /// <param name="cancellationToken">Cancels preparation and publication.</param>
     /// <returns>The complete appearance, or null when model geometry is absent.</returns>
     /// <exception cref="NotSupportedException">The native representation or retention budget is unsupported.</exception>
     internal static ModelDocument? Build(GrannyFile grn, GrannyFile animation, string name,
         Func<string, ModelTexture?>? resolveTexture = null, string? sourceIdentity = null,
-        string? animationSourceIdentity = null, CancellationToken cancellationToken = default)
+        string? animationSourceIdentity = null, Func<string, GrnOmtMaterialBinding?>? resolveMaterial = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(animation);
         return BuildCore(grn, animation, name, resolveTexture, false, sourceIdentity,
-            animationSourceIdentity, cancellationToken);
+            animationSourceIdentity, resolveMaterial, cancellationToken);
     }
 
     /// <summary>Retains complete geometry, rig and selected animation with encoded material candidates instead of decoded pixels.</summary>
@@ -58,26 +62,39 @@ internal static class GrnModelAppearanceBuilder
     /// <param name="animate">Whether to use the model's own animation when no separate clip is supplied.</param>
     /// <param name="sourceIdentity">The exact model occurrence.</param>
     /// <param name="animationSourceIdentity">The exact separate animation occurrence.</param>
+    /// <param name="resolveMaterial">Optional exact-name OMT companion resolver; materials remain subject to inspection preparation.</param>
     /// <param name="cancellationToken">Cancels preparation and source-state copying.</param>
     /// <returns>A structurally valid inspection document, or null when drawable geometry is absent.</returns>
     /// <exception cref="NotSupportedException">The source exceeds preparation limits or contains unsupported native animation.</exception>
     internal static ModelDocument? Inspect(GrannyFile grn, GrannyFile? animation, string name,
         Func<string, IReadOnlyList<SceneImage>> resolveTextures, bool animate, string? sourceIdentity,
-        string? animationSourceIdentity, CancellationToken cancellationToken)
+        string? animationSourceIdentity, CancellationToken cancellationToken,
+        Func<string, GrnOmtMaterialBinding?>? resolveMaterial = null)
     {
         var parts = GrnModelBuilder.InspectModel(grn, name, resolveTextures, animate, sourceIdentity,
-            animation, animationSourceIdentity, cancellationToken);
+            animation, animationSourceIdentity, resolveMaterial, cancellationToken);
         return parts is null ? null : Compose(parts, Capture(grn, animation, sourceIdentity,
             animationSourceIdentity, cancellationToken), cancellationToken);
     }
 
     /// <summary>Uses the single game preparation and captures exact parsed records before source retirement.</summary>
+    /// <param name="grn">Borrowed parsed model geometry, rig and material records.</param>
+    /// <param name="animation">Optional explicitly selected same-generation clip.</param>
+    /// <param name="name">The model presentation label.</param>
+    /// <param name="resolveTexture">Borrowed prepared-image fallback used only during preparation.</param>
+    /// <param name="animate">Whether the model's own animation is requested without an external clip.</param>
+    /// <param name="sourceIdentity">The exact model occurrence.</param>
+    /// <param name="animationSourceIdentity">The optional separate animation occurrence.</param>
+    /// <param name="resolveMaterial">Borrowed exact-registration OMT companion resolver.</param>
+    /// <param name="cancellationToken">Cancels preparation, copying and validation.</param>
+    /// <returns>The complete owned scene, or null when supported model geometry is absent.</returns>
     private static ModelDocument? BuildCore(GrannyFile grn, GrannyFile? animation, string name,
         Func<string, ModelTexture?>? resolveTexture, bool animate, string? sourceIdentity,
-        string? animationSourceIdentity, CancellationToken cancellationToken)
+        string? animationSourceIdentity, Func<string, GrnOmtMaterialBinding?>? resolveMaterial,
+        CancellationToken cancellationToken)
     {
         var parts = GrnModelBuilder.PrepareModel(grn, name, resolveTexture, animate, sourceIdentity,
-            animation, animationSourceIdentity, cancellationToken);
+            animation, animationSourceIdentity, resolveMaterial, cancellationToken);
         return parts is null ? null : Compose(parts, Capture(grn, animation, sourceIdentity,
             animationSourceIdentity, cancellationToken), cancellationToken);
     }
@@ -90,14 +107,16 @@ internal static class GrnModelAppearanceBuilder
     /// <param name="animate">Whether the model's own clip is selected.</param>
     /// <param name="sourceIdentity">Exact model identity.</param>
     /// <param name="animationSourceIdentity">Exact external clip identity.</param>
+    /// <param name="resolveMaterial">Optional exact-name OMT companion resolver, released before preview publication.</param>
     /// <param name="cancellationToken">Cancels parsing boundaries, construction and publication.</param>
     /// <returns>Owned preview content; unsupported native curves retain their existing explicit legacy fallback.</returns>
     internal static ModelPreviewPreparation? Prepare(GrannyFile grn, GrannyFile? animation, string name,
         Func<string, ModelTexture?>? resolveTexture, bool animate, string? sourceIdentity,
-        string? animationSourceIdentity, CancellationToken cancellationToken)
+        string? animationSourceIdentity, CancellationToken cancellationToken,
+        Func<string, GrnOmtMaterialBinding?>? resolveMaterial = null)
     {
         var parts = GrnModelBuilder.PrepareModel(grn, name, resolveTexture, animate, sourceIdentity,
-            animation, animationSourceIdentity, cancellationToken);
+            animation, animationSourceIdentity, resolveMaterial, cancellationToken);
         if (parts is null) return null;
         var frames = FrameCount(parts);
         if (parts.Animation.SrtLimitations.Count > 0 ||
@@ -211,8 +230,8 @@ internal static class GrnModelAppearanceBuilder
                 normalizedByReader: true, provenance: SceneValueProvenance.ReverseEngineered,
                 evidence: "Prepared presentation retains source-local geometry and exact skin binds under the existing skeleton Z-up to Y-up parent rotation. Physical source units remain unknown."),
             nativeStates: nativeStates.Concat(parts.Materials.NativeStates), extrasJson: extras.ToJsonString(), diagnostics:
-            [new SceneDiagnostic("awt.grn.derived-appearance", DocumentText.Raw(
-                "Prepared appearance preserves existing skin palettes, authored scale/shear, selected animation and texture-slot rules. Parsed source records remain separate from derived presentation; encoded file layout is not reconstructed."))]);
+            parts.Materials.Diagnostics.Append(new SceneDiagnostic("awt.grn.derived-appearance", DocumentText.Raw(
+                "Prepared appearance preserves existing skin palettes, authored scale/shear, selected animation and texture-slot rules. Parsed source records remain separate from derived presentation; encoded file layout is not reconstructed."))));
         if (parts.Materials.IsInspection) SceneValidation.ValidateStructure(result, cancellationToken);
         else SceneValidation.Validate(result, cancellationToken);
         return result;

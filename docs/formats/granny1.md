@@ -204,7 +204,8 @@ Material lookup follows format references rather than the first image-looking st
 ```text
 0d03.word1 - 1 -> direct 0304/0301 texture
 0301 / 0f04    -> direct 0f03/0f00 metadata object
-__FileName     -> 0f01/0f02 property -> 0200 string pool
+__ObjectName   -> 0f01/0f02 property -> 0200 string pool: runtime material registration
+__FileName     -> 0f01/0f02 property -> 0200 string pool: independent artist image filename
 ```
 
 The `0200` pool is a count, byte length, and zero-based sequence of NUL-terminated CP1252 strings.
@@ -221,6 +222,69 @@ The managed BIKi decoder covers the bounded profile found here rather than prete
 general video player. The corpus has two raw records and 233 BIKi records (166 unique streams); see
 [granny1-binki.md](granny1-binki.md) for the exact profile, differential gate, safety limits, and
 LGPL provenance.
+
+### Employee of the Month material registration
+
+The original game loads the same stem as both `.grn` and `.omt`. Granny's texture
+registration returns `__ObjectName` separately from `__FileName`; the game looks
+up that exact registration in the companion database's named `3DMa` entries and
+uses the returned material when drawing. A filename stem, canvas name or largest
+image is not a substitute for this material identity.
+
+The application adapter resolves only the model's exact same-directory
+OMT occurrence. Original duplicate names or duplicate sibling occurrences are
+ambiguous errors. Missing bindings remain explicit. Its admitted context is
+`0MF2`, revision-one material types zero through two, with at most 4,096 materials,
+1 MiB per payload and 16 MiB aggregate catalog admission. Preparation separately
+limits copied native material bytes and native JSON characters to 16 MiB each.
+Original fields, payload, range, chunk ID, directory ordinal and payload digest
+survive source retirement; archive context also retains its measured container digest.
+
+The proven lighting switch is type zero unlit, type one lit, and type two controlled
+by its separate `Shaded` flag. `Gouraud` governs interpolation and does not replace
+`Shaded`. For `SB_Model.grn`, registration `sponge` joins `SB_Model.omt` material
+`sponge`, whose authored Gouraud and Shaded values are both one. Normals do not
+establish these declarations.
+
+The adapter applies that switch to the existing native and compatibility material
+surface. Image selection, base color, opacity, sampling and culling retain their
+prior compatibility policy, with explicit diagnostics. The engine's RGB16 lighting
+kernel has separate base and specular outputs, fixed-point products/clamps and a
+sine-table specular response. Limited Lambert presentation does not reproduce that
+kernel; actual scene lights, downstream raster combination and shading-error bounds
+remain unfinished. This does not establish full game rendering or export parity.
+
+The material adapter's 45 new synthetic cases pass within the unchanged 79-case
+focused cohort. Source candidate `0165bc9d` passes portable and Windows builds
+(549 and 254 existing warnings, respectively; zero errors and zero diagnostics in
+the changed files). It adopts the three-file Shared range-cancellation repair at
+`d1f72e69`; canonical Shared contains that repair at `646e7c1c`. All 58 selected
+source/PDB occurrences match, including current Shared range-stream deployment.
+The test receipt records application and test payload identities; it does not
+record the Shared Core hash from the already completed test process.
+
+The UI-only folder-admission correction passes its Windows follow-up (43 existing
+warnings, zero errors) and the updated 58-occurrence source/PDB binding. It does
+not change the tested portable material code; native picker/replacement/shutdown
+interaction remains open.
+
+The production native capture of `SB_Model.grn` with `SB_idle1.grn` at 0.5 seconds
+passes using the historical 800-by-600 camera. Its 1264-triangle image has SHA-256
+`f775871c7097fe3ac7c394e15077f88ebf52155c5bd1544cbaae72b342a8b6cc`.
+Visual inspection finds a subtle appearance change. This is a current partial
+lighting-switch projection beside a historical render, not an original-engine
+comparison or a controlled isolation of every change since that render.
+Full shading and converted-file fidelity remain open. The scoped
+[qualification receipt](../validation/granny1-companion-materials-20261019.json)
+records source, build, test, deployment and capture identities separately.
+
+Static evidence is tied to the retained EOM Windows binaries:
+
+| Input | SHA-256 | Relevant preferred-image addresses |
+| --- | --- | --- |
+| `granny.dll` | `d1b4b5912c7e32d354157a0d510a6af0728e7e3e7665bd637e5387d884c9f4dc` | `0x1002BECD`, `0x1002BEE7`, `0x10015C70`, `0x10015C7B`: independent registration and filename |
+| `sb2.exe` | `726d7eac5af42d47fb4737e1178264d01795f638bd20db69c772422df7c85120` | `0x403848–0x403884`: same-stem sources; `0x403E63–0x403EBB`: material lookup |
+| `OMT.dll` | `1eb51abe5662068425acc31b916822beef14ed06bf4dc2d3aae07b05eb73d78b` | `0x10035213`: Shaded branch; `0x1003523E–0x1003577F`: lit RGB16 kernel |
 
 ## Product paths and verification
 

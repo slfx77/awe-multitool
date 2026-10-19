@@ -94,7 +94,7 @@ public sealed class LevelGrannySceneBuilderTests(TestPaths paths)
                 GrannyModelLoader.MaximumSourceBytes, cancellationToken: token), Path.GetFileName(clipPath));
             var textures = new GrannyTextureLibrary(build.InstalledDir);
             var expected = Assert.IsType<ModelDocument>(GrnModelAppearanceBuilder.Build(model, animation, actor,
-                name => textures.Resolve(modelPath, name), Path.GetFullPath(modelPath), Path.GetFullPath(clipPath), token));
+                name => textures.Resolve(modelPath, name), Path.GetFullPath(modelPath), Path.GetFullPath(clipPath), cancellationToken: token));
             var (scene, warning) = LevelGrannySceneBuilder.Build(model, modelPath, actor,
                 name => textures.Resolve(modelPath, name), token);
             Assert.Null(warning);

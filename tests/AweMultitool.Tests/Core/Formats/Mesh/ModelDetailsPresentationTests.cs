@@ -174,6 +174,56 @@ public sealed class ModelDetailsPresentationTests
         Assert.NotEqual(unsupported.Note.Resolve(Strings()), unsupported.Note.Resolve(Strings(pseudo: true)));
     }
 
+    /// <summary>Changed appearance and clip facts retain the caller's exact occurrence without retaining old values.</summary>
+    [Fact]
+    public void SameOccurrenceRetainsIdentityWhenRecipeFactsChange()
+    {
+        var prepared = Preparation(textured: true);
+        var domain = Domain(prepared);
+        var target = new InspectionTarget(domain, 0);
+        var request = new ModelPreviewRequest(ModelSource.Granny2, "absent/body.gr2", "body");
+        var before = ModelDetailsPresentation.Create(domain, request, prepared, target: target);
+        var changed = Preparation(animationSource: "resolved/next.grn", textured: true, frames: 3);
+        var after = ModelDetailsPresentation.Create(domain,
+            request with { AnimationPath = "absent/next.grn", BfbbOutfitSource = "./outfit4_Model.GR2" }, changed,
+            target: target);
+
+        Assert.Same(domain, before.Domain);
+        Assert.Same(domain, after.Domain);
+        Assert.Same(target, before.Target);
+        Assert.Same(target, after.Target);
+        Assert.Equal("Bind pose", Values(before.Facts)["Animation"]);
+        Assert.Equal("next.grn", Values(after.Facts)["Animation"]);
+        Assert.Equal("7", Values(before.Facts)["Frames"]);
+        Assert.Equal("3", Values(after.Facts)["Frames"]);
+    }
+
+    /// <summary>Equal source fields or occurrence ordinals cannot smuggle an old binding into a new document.</summary>
+    /// <param name="generation">Either identical source fields in a fresh binding or the next source generation.</param>
+    [Theory]
+    [InlineData(3L)]
+    [InlineData(4L)]
+    public void OtherBindingWithSameOccurrenceCannotBeUsedAsDetailsTarget(long generation)
+    {
+        var prepared = Preparation();
+        var original = Domain(prepared);
+        var target = new InspectionTarget(original, 0);
+        var next = new InspectionDomain(original.SourceIdentity, generation, original.CatalogIdentity,
+            original.ProviderIdentity, original.GranularityIdentity, 1);
+        var request = new ModelPreviewRequest(ModelSource.Granny2, "absent/body.gr2", "body");
+
+        var error = Assert.Throws<ArgumentException>(() =>
+            ModelDetailsPresentation.Create(next, request, prepared, target: target));
+        Assert.Equal("target", error.ParamName);
+        var currentTarget = new InspectionTarget(next, 0);
+        var document = ModelDetailsPresentation.Create(next, request, prepared, target: currentTarget);
+        Assert.Same(next, document.Domain);
+        Assert.Same(currentTarget, document.Target);
+        Assert.NotEqual(target, currentTarget);
+        Assert.Equal(original.SourceIdentity, next.SourceIdentity);
+        Assert.Equal("body", document.Title.Resolve(Strings()));
+    }
+
     /// <summary>Creates existing model metadata with an exporter that must never be invoked by presentation.</summary>
     /// <param name="animationSource">Optional actual prepared clip identity.</param>
     /// <param name="textured">Whether two prepared textures are present.</param>

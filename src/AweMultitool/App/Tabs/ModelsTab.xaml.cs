@@ -50,6 +50,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private readonly BrowserFilterController<ModelThumbnailTile> _modelFilter;
     private readonly Dictionary<ListRow, ModelThumbnailTile> _tiles = new(ReferenceEqualityComparer.Instance);
     private ListRow? _selectedRow;
+    private InspectionTarget? _modelDetailsTarget;
     private bool _updatingModelProjection;
     private ApplicationThumbnailCache? _thumbnailCache;
     private ThumbnailLoader<ModelPreviewRequest>? _thumbnailSession;
@@ -70,9 +71,26 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         get => _selectedRow;
         set
         {
-            _selectedRow = value;
+            SetSelectedRowReference(value);
             ModelList.SelectedItem = value is not null && VisibleModelTiles.Contains(GetThumbnailTile(value)) ? GetThumbnailTile(value) : null;
         }
+    }
+
+    /// <summary>Revokes details when the actual source row changes, independently of native tile replacement.</summary>
+    /// <param name="value">The admitted original row, or null when selection retires.</param>
+    private void SetSelectedRowReference(ListRow? value)
+    {
+        if (ReferenceEquals(_selectedRow, value)) return;
+        _selectedRow = value;
+        ClearModelDetails();
+    }
+
+    /// <summary>Revokes the details occurrence and native workflow binding without changing source ownership.</summary>
+    private void ClearModelDetails()
+    {
+        _modelDetailsTarget = null;
+        DetailsPane.Clear();
+        DetailsPane.UseSharedCatalog = false;
     }
 
     /// <summary>Resolves thumbnail captions through the owning window's current shared language.</summary>
@@ -509,6 +527,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         if (_nativePresenter is not null) _nativePresenter.SharedPresentationFailed -= OnSharedNativePresentationFailed;
         Loaded -= OnLoaded;
         Workspace.Dispose();
+        _modelDetailsTarget = null;
         DetailsPane.Dispose();
         SourceCheckResultView.Failed -= SourceCheckPresentationFailed;
         SourceCheckResultView.Dispose();
@@ -810,8 +829,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         ExportAllButton.IsEnabled = false;
         var clearTask = ClearPreviewAndExportAsync();
 
-        DetailsPane.Clear();
-        DetailsPane.UseSharedCatalog = false;
+        ClearModelDetails();
         PopulateAnimations();
         return Task.WhenAll(clearTask, thumbnails);
     }
@@ -1283,8 +1301,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     {
         if (_updatingModelProjection || _modelFilter.IsUpdating || _disposed) return;
         var selected = (ModelList.SelectedItem as ModelThumbnailTile)?.Row;
-        if (_selectingModelSource) { _selectedRow = selected; return; }
-        if (selected is not ContainerEntry) _selectedRow = selected;
+        if (_selectingModelSource) { SetSelectedRowReference(selected); return; }
+        if (selected is not ContainerEntry) SetSelectedRowReference(selected);
         IWindowWorkflowServices? status = null;
         try
         {
@@ -1712,8 +1730,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         if (SelectedRow is not ModelEntry entry)
         {
             CancelPreview();
-            DetailsPane.Clear();
-            DetailsPane.UseSharedCatalog = false;
+            ClearModelDetails();
             await ClearPreviewAndExportAsync();
             return;
         }
@@ -1723,6 +1740,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         if (modelRoot is not null && (sourceSnapshot is null || _folder?.IsCurrent(sourceSnapshot) != true ||
             sourceSnapshot.CancellationToken != _modelSourceCancellation)) return;
         var sourceLifetime = sourceSnapshot?.CancellationToken ?? CancellationToken.None;
+        var detailsTarget = GetModelDetailsTarget(entry, sourceSnapshot);
         preserveCamera &= ReferenceEquals(_presentedEntry, entry) &&
             ReferenceEquals(_presentedSnapshot, sourceSnapshot) &&
             (sourceSnapshot is null || (!sourceSnapshot.CancellationToken.IsCancellationRequested &&
@@ -1861,8 +1879,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                             if (token.IsCancellationRequested || Volatile.Read(ref _activePreviewRevision) != revision ||
                                 !ReferenceEquals(SelectedRow, entry)) return;
                             DetailsPane.UseSharedCatalog = false;
-                            DetailsPane.SetDocument(new StructuredDocument(DetailsDomain(entry), entry.PresentationLabel),
-                                sourceCancellation: token);
+                            DetailsPane.SetDocument(new StructuredDocument(detailsTarget.Domain, entry.PresentationLabel,
+                                target: detailsTarget), preserveView: true, sourceCancellation: sourceLifetime);
                             ModelViewer.SetLoading(true);
                             ModelViewer.SetInfoResource("Viewer.ConvertingModel", entry.DisplayName);
                             RefreshModelThumbnail(entry, presentationRequest);
@@ -1903,7 +1921,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                                 _lastDocument = result.Document;
                                 SetExportEnabled(result.HasContent);
                                 if (!IsCurrentPreparation(result, entry, revision, sourceSnapshot, token)) return;
-                                UpdateDetails(entry, path, result, token);
+                                UpdateDetails(entry, path, result, sourceSnapshot);
                                 if (!IsCurrentPreparation(result, entry, revision, sourceSnapshot, token)) return;
 
                                 ModelViewer.CaptureSource = outfit is null ? captureSource : null;
@@ -2187,7 +2205,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         NativeModelHost.Visibility = Visibility.Collapsed;
         ModelViewer.Visibility = Visibility.Visible;
         SetExportEnabled(glb is not null);
-        UpdateDetails(entry, path, result, token);
+        UpdateDetails(entry, path, result, snapshot);
         if (glb is null)
         {
             var reason = $"{entry.DisplayName} has no drawable geometry.";
@@ -2237,16 +2255,17 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// </summary>
     /// <param name="entry">Selected model identity.</param><param name="path">Selected model or ASE clip path.</param>
     /// <param name="result">Prepared data and available triangle metadata, independent of GLB availability.</param>
-    /// <param name="cancellationToken">The exact retained selection lifetime used by inspector actions.</param>
-    private void UpdateDetails(ModelEntry entry, string path, ModelPreviewPreparation result, CancellationToken cancellationToken)
+    /// <param name="snapshot">The exact captured source generation; null for an admitted standalone model.</param>
+    private void UpdateDetails(ModelEntry entry, string path, ModelPreviewPreparation result, BrowserSnapshot? snapshot)
     {
         var request = _lastDetailsRequest ?? new ModelPreviewRequest(entry.Source, path, entry.DisplayName, entry.ChunkId, OmtDirectoryOrdinal: entry.OmtDirectoryOrdinal);
         var unsupported = result.NativeUnsupportedReason ??
             (ReferenceEquals(_lastPreparation, result) ? _nativePresenter?.ImportedUnsupportedReason : null);
+        var target = GetModelDetailsTarget(entry, snapshot);
         DetailsPane.UseSharedCatalog = false;
-        DetailsPane.SetDocument(ModelDetailsPresentation.Create(DetailsDomain(entry), request, result,
-            entry.EngineClass, entry.CharacterBinding, unsupported),
-            sourceCancellation: cancellationToken);
+        DetailsPane.SetDocument(ModelDetailsPresentation.Create(target.Domain, request, result,
+            entry.EngineClass, entry.CharacterBinding, unsupported, target), preserveView: true,
+            sourceCancellation: snapshot?.CancellationToken ?? CancellationToken.None);
     }
 
     /// <summary>Opens the picked original node record in the existing inspector without changing camera, playback or asset selection.</summary>
@@ -2262,11 +2281,23 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         Workspace.InspectorPanel.SetCollapsed(false);
     }
 
-    /// <summary>Creates a detail-only binding for an exact row occurrence without inventing navigable model targets.</summary>
+    /// <summary>Retains one detail-only occurrence across recipe changes within the same source generation.</summary>
     /// <param name="entry">The retained row from the current catalog or independent file opening.</param>
-    /// <returns>A new immutable detail binding; the existing preview cancellation owns its lifetime.</returns>
-    private static InspectionDomain DetailsDomain(ModelEntry entry) =>
-        new(entry, 0, new object(), typeof(ModelDetailsPresentation), typeof(ModelEntry), 0);
+    /// <param name="snapshot">The exact admitted source snapshot, or null for a standalone row.</param>
+    /// <returns>A borrowed presentation marker with no source lease or navigation callback.</returns>
+    private InspectionTarget GetModelDetailsTarget(ModelEntry entry, BrowserSnapshot? snapshot)
+    {
+        object sourceIdentity = snapshot is null ? entry : snapshot.Source;
+        var generation = snapshot?.Generation ?? 0;
+        if (_modelDetailsTarget is { } current && ReferenceEquals(current.Domain.SourceIdentity, sourceIdentity) &&
+            current.Domain.SourceGeneration == generation && ReferenceEquals(current.Domain.CatalogIdentity, entry))
+        {
+            return current;
+        }
+        var domain = new InspectionDomain(sourceIdentity, generation, entry,
+            typeof(ModelDetailsPresentation), typeof(ModelEntry), 1);
+        return _modelDetailsTarget = new InspectionTarget(domain, 0);
+    }
 
     /// <summary>Enables prepared exports independently of the original source conversion controls.</summary>
     /// <param name="enabled">Whether the current prepared preview supports the existing export path.</param>

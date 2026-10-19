@@ -15,10 +15,12 @@ internal static class ModelDetailsPresentation
     /// <param name="engineClass">An existing engine class association, or null when unknown.</param>
     /// <param name="character">Optional verified character registration supplied by the application adapter.</param>
     /// <param name="nativeUnsupportedReason">An additional native GLB renderer limitation when import itself succeeded.</param>
+    /// <param name="target">Optional exact model occurrence retained by the caller across recipe changes.</param>
     /// <returns>Immutable, live-localizable details borrowing only the supplied inspection identity.</returns>
+    /// <exception cref="ArgumentException">The target belongs to another domain.</exception>
     internal static StructuredDocument Create(InspectionDomain domain, ModelPreviewRequest request,
         ModelPreviewPreparation result, string? engineClass = null, GamAnimationBinding? character = null,
-        string? nativeUnsupportedReason = null)
+        string? nativeUnsupportedReason = null, InspectionTarget? target = null)
     {
         ArgumentNullException.ThrowIfNull(domain);
         ArgumentNullException.ThrowIfNull(request);
@@ -82,7 +84,7 @@ internal static class ModelDetailsPresentation
             properties.Add(Fact("ExecutableSha256", DocumentText.Raw(verified.ExecutableSha256)));
         }
         var title = verified is null ? DocumentText.Raw(request.DisplayName) : CharacterLabel.Select(nativeId: verified.Code);
-        return new StructuredDocument(domain, title, facts: facts, properties: properties,
+        return new StructuredDocument(domain, title, target: target, facts: facts, properties: properties,
             note: Note(request, result, associatedClass, nativeUnsupportedReason));
     }
 

@@ -71,7 +71,11 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         get => _selectedRow;
         set
         {
-            SetSelectedRowReference(value);
+            if (!ReferenceEquals(_selectedRow, value))
+            {
+                _selectedRow = value;
+                ClearModelDetails();
+            }
             ModelList.SelectedItem = value is not null && VisibleModelTiles.Contains(GetThumbnailTile(value)) ? GetThumbnailTile(value) : null;
         }
     }

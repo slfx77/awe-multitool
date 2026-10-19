@@ -1,10 +1,15 @@
+using System.Runtime.ExceptionServices;
 using System.Text;
+using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Sources;
+using AweMultitool.Core.Operations;
+using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Models.Sources;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
@@ -31,6 +36,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
     private volatile bool _stopping;
     private bool _disposed;
     private MediaInputOwner? _failedAcquisition;
+    private AssetBrowserCatalog? _outfitCatalog;
 
     /// <summary>Retains source identity and the common cache without acquiring a lease, scanning files or creating a graphics device.</summary>
     /// <param name="root">The installed source root used by the existing game texture resolvers.</param>
@@ -98,7 +104,16 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
         {
             ObjectDisposedException.ThrowIf(_stopping, this);
             token.ThrowIfCancellationRequested();
-            var prepared = ModelPreviewBuilder.PrepareThumbnail(request, _snapshot is null ? null : _root, token);
+            ArchiveModelPreviewRequest? sourceRequest = null;
+            ModelThumbnailPreparation prepared;
+            if (request.BfbbOutfitSource is not null || request.BfbbOutfitOccurrence is not null)
+            {
+                (sourceRequest, prepared) = await PrepareOutfitThumbnailAsync(request, token).ConfigureAwait(false);
+            }
+            else
+            {
+                prepared = ModelPreviewBuilder.PrepareThumbnail(request, _snapshot is null ? null : _root, token);
+            }
             var scene = Admit(prepared.Model, out var sceneIndex, out var reason, token);
             if (scene is null)
             {
@@ -108,7 +123,8 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
                 if (reason is not null) messages = messages.Prepend(DocumentText.Raw(reason));
                 return new ThumbnailContent(null, messages);
             }
-            var key = CreateKey(request, prepared, sceneIndex, pixels);
+            var key = sourceRequest is null ? CreateKey(request, prepared, sceneIndex, pixels)
+                : ArchiveModelThumbnailIdentity.Create(sourceRequest, prepared, sceneIndex, pixels);
             var portrait = ModelPortraitBinding.TryCreate(scene, token);
             if (prepared.Animation is { } animation && (animation.ClipCount != scene.Animations.Count ||
                 (uint)animation.ClipIndex >= (uint)scene.Animations.Count || scene.Animations[animation.ClipIndex].Name != animation.Name))
@@ -121,6 +137,82 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
                 .Concat(scene.Diagnostics.Select(static diagnostic => diagnostic.Message)));
         }
         finally { _gate.Release(); }
+    }
+
+    /// <summary>Prepares one selected outfit through the registered reader while borrowing this worker's exact source generation.</summary>
+    /// <param name="request">Immutable source-relative outfit and explicit animation choices from the selected tile.</param>
+    /// <param name="token">The worker token linked to the retained browser snapshot.</param>
+    /// <returns>The exact operation request and owned preparation used together for native cache identity.</returns>
+    /// <exception cref="NotSupportedException">The selection lacks the retained Granny 2 folder context.</exception>
+    /// <exception cref="ModelSourceRetirementException">Unfinished reader/cache owners remain on this producer ahead of its loader's source lease.</exception>
+    /// <remarks>The existing operation applies ModelWorkflow memory admission and observes every primary and companion read.
+    /// It does not transfer an admission reservation to capture. A failed retirement stops new work until disposal succeeds.</remarks>
+    private async Task<(ArchiveModelPreviewRequest Request, ModelThumbnailPreparation Prepared)> PrepareOutfitThumbnailAsync(
+        ModelPreviewRequest request, CancellationToken token)
+    {
+        if (request.Source != ModelSource.Granny2 || _snapshot?.Source is not FolderAssetSource folder)
+        {
+            throw new NotSupportedException("Explicit outfit thumbnails require the retained Granny 2 folder source.");
+        }
+        var catalog = _outfitCatalog;
+        if (catalog is null)
+        {
+            catalog = await AssetBrowserCatalog.CreateFolderAsync(folder, token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            _outfitCatalog = catalog;
+        }
+        if (!ReferenceEquals(catalog.Source, folder))
+        {
+            throw new InvalidOperationException("The outfit thumbnail catalog belongs to a different source generation.");
+        }
+        var options = new Dictionary<string, string>(
+            GrannyConversionSelection.CapturePhysicalSelection(_root, request.AnimateOwnAnimation, request.AnimationPath),
+            StringComparer.Ordinal);
+        if (request.BfbbOutfitSource is { } outfit)
+        {
+            options.Add(GrannyModelSourceOptions.BfbbOutfitSourceOption, outfit);
+        }
+        if (request.BfbbOutfitOccurrence is { } occurrence)
+        {
+            options.Add(GrannyModelSourceOptions.BfbbOutfitOccurrenceOption, occurrence);
+        }
+        var selected = ModelWorkflow.CreateFileInput(folder, _root, request.Path);
+        var lifetime = new ModelReadLifetime();
+        var sourceRequest = new ArchiveModelPreviewRequest(catalog, selected.Source.Reference,
+            includeCollision: request.IncludeCollision, readerOptions: options, readLifetime: lifetime);
+        Exception? preparationFailure = null;
+        ModelThumbnailPreparation? prepared = null;
+        try
+        {
+            prepared = await AweOperations.PrepareArchiveModelThumbnailAsync(sourceRequest, token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+        }
+        catch (Exception failure)
+        {
+            preparationFailure = failure;
+        }
+        var resources = new List<IAsyncDisposable>(2);
+        if (lifetime.UnretiredInput is { } input) { resources.Add(input); }
+        if (lifetime.UnretiredCache is { } cache) { resources.Add(cache); }
+        if (resources.Count > 0)
+        {
+            var owner = new MediaInputOwner([.. resources]);
+            _failedAcquisition = owner;
+            try
+            {
+                await owner.DisposeAsync().ConfigureAwait(false);
+                _failedAcquisition = null;
+            }
+            catch (Exception cleanup)
+            {
+                _stopping = true;
+                throw new ModelSourceRetirementException("Explicit outfit thumbnail inputs could not be retired.",
+                    owner, cleanup, preparationFailure);
+            }
+        }
+        if (preparationFailure is not null) { ExceptionDispatchInfo.Capture(preparationFailure).Throw(); }
+        if (prepared is null) { throw new InvalidOperationException("Explicit outfit thumbnail preparation returned no result."); }
+        return (sourceRequest, prepared with { IsCharacter = request.IsCharacter });
     }
 
     /// <summary>Uses the same complete model and imported-GLB capability admission as the real native Models preview.</summary>

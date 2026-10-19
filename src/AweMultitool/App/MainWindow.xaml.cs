@@ -711,15 +711,17 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     /// <summary>Distinguishes remaining source ownership from previously reported operation or teardown failures.</summary>
     private bool SourceOwnersRetired => Workspace.IsRetired && AudioTabContent.FolderSourceRetired &&
         Gen4TabContent.FolderSourceRetired && LevelsTabContent.FolderSourceRetired && ModelsTabContent.FolderSourceRetired &&
-        ScenesTabContent.FolderSourceRetired && TexturesTabContent.FolderSourceRetired && ScriptsTabContent.FolderSourceRetired;
+        ScenesTabContent.FolderSourceRetired && TexturesTabContent.FolderSourceRetired && ScriptsTabContent.FolderSourceRetired &&
+        RecoveryTabContent.SourceOwnersRetired;
 
-    /// <summary>Retries only retained catalog and session cleanup without replaying cached pane or native teardown.</summary>
+    /// <summary>Retries retained source cleanup and Recovery's deferred audio-only release without replaying permanent teardown.</summary>
     /// <returns>Completion after every source owner is visited, preserving all failures from this retry.</returns>
     private async Task RetrySourceCleanupAsync()
     {
         List<Task> attempts = [];
         foreach (var retire in new Func<ValueTask>[]
         {
+            RecoveryTabContent.DisposeAsync,
             Workspace.DisposeAsync,
             AudioTabContent.RetireFolderSourceAsync,
             Gen4TabContent.RetireFolderSourceAsync,

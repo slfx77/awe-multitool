@@ -112,6 +112,10 @@ internal static class ModelPreviewBuilder
     {
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
+        if (request.BfbbOutfitSource is not null || request.BfbbOutfitOccurrence is not null)
+        {
+            throw new NotSupportedException("Explicit BFBB outfit artwork requires the retained-source thumbnail operation.");
+        }
         var frames = 1;
         var path = request.Path;
         switch (request.Source)

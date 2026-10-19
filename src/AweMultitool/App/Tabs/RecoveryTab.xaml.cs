@@ -24,8 +24,16 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
     private IReadOnlyList<RecoveryAssetRow> _rows = [];
     private RecoveryAssetRow? _selected;
     private Task? _disposeTask;
+    private Task? _disposeRetryTask;
+    private Task? _disposePrerequisites;
+    private bool _disposeContinuationEligible;
+    private bool _disposeFinalReleaseStarted;
     private bool _projecting;
     private bool _disposed;
+
+    /// <summary>Gets whether every source prerequisite retired and the original scan disposal completed successfully.</summary>
+    /// <remarks>Final control cleanup has a separate outcome; stopped admission prevents any new source owners.</remarks>
+    internal bool SourceOwnersRetired => _disposeFinalReleaseStarted && _scanResult is null;
 
     /// <summary>Creates retained native controls without reading a source, writing output or acquiring window services.</summary>
     public RecoveryTab()
@@ -133,8 +141,8 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
             DetailsPane.Clear();
             await RetirePreviewAsync(clear: true);
             await RetireRecoveryThumbnailsAsync();
-            _scanResult = null;
             if (previous is not null) await previous.DisposeAsync();
+            _scanResult = null;
             if (_disposed || _context!.IsClosing) return;
             _export?.ClearPresentation();
             CancelScanButton.Visibility = Visibility.Visible;
@@ -300,56 +308,162 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
     private static bool IsExpectedFailure(Exception error) =>
         error is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or NotSupportedException;
 
-    /// <summary>Stops admission immediately, then cancels and drains jobs before closing retained scan handles.</summary>
-    /// <returns>The same complete retirement task on repeated calls.</returns>
+    /// <summary>Stops admission, drains users and releases sources, with an explicit continuation for audio-only input cleanup.</summary>
+    /// <returns>The active first shutdown or continuation, or the retained terminal outcome when no safe continuation applies.</returns>
+    /// <remarks>The original shutdown task and cause are never replaced. A later call may retry only Shared's retained
+    /// audio input prerequisites after the first attempt settles and all non-audio drains succeeded. Final scan/control
+    /// release runs once; permanent prerequisites, scan-close failures and partial control teardown are never replayed.</remarks>
     public ValueTask DisposeAsync()
     {
-        if (_disposeTask is not null) return new ValueTask(_disposeTask);
+        if (_disposeTask is { } original)
+        {
+            if (!original.IsCompleted || original.IsCompletedSuccessfully)
+            {
+                return new ValueTask(original);
+            }
+            if (_disposeRetryTask is { } active && (!active.IsCompleted || active.IsCompletedSuccessfully))
+            {
+                return new ValueTask(active);
+            }
+            if (_disposeContinuationEligible && !_disposeFinalReleaseStarted &&
+                _disposePrerequisites is { IsCompletedSuccessfully: true } prerequisites &&
+                _previewPermanentRetirement.IsCompletedSuccessfully && _retirementFailures.Count == 0 &&
+                _waveRetirement.IsCompleted &&
+                (_retiringWaveSession is null ? _waveRetirement.IsCompletedSuccessfully :
+                    _waveShutdown is { IsCompleted: true }))
+            {
+                var retry = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                _disposeRetryTask = retry.Task;
+                _ = ContinueDisposeAsync(retry, prerequisites);
+                return new ValueTask(retry.Task);
+            }
+            return new ValueTask(_disposeRetryTask ?? original);
+        }
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _disposeTask = completion.Task;
         _disposed = true;
         _thumbnailScan = null;
-        var actionRetirement = _actions.DisposeAsync().AsTask();
+        Task actionRetirement;
+        try { actionRetirement = _actions.DisposeAsync().AsTask(); }
+        catch (Exception error) { actionRetirement = Task.FromException(error); }
         _ = DisposeCoreAsync(completion, actionRetirement);
         return new ValueTask(_disposeTask);
     }
 
-    /// <summary>Attempts independent cleanup and retains every failure after the active operation has settled.</summary>
-    /// <param name="completion">The retirement marker published before reentrant native callbacks.</param>
-    /// <param name="actionRetirement">Shared's full action drain, admitted before existing scan/export cancellation.</param>
-    /// <returns>Completion once borrowed controls and owned source handles have retired.</returns>
+    /// <summary>Captures actual non-audio prerequisites separately from the current audio retirement outcome.</summary>
+    /// <param name="completion">The first shutdown marker published before callbacks can reenter.</param>
+    /// <param name="actionRetirement">The actual action drain, including synchronous admission failure.</param>
+    /// <returns>Completion after the first attempt or once-only final release; failures retain their source prerequisites.</returns>
     private async Task DisposeCoreAsync(TaskCompletionSource completion, Task actionRetirement)
     {
-        List<Exception> failures = [];
+        List<Exception> admissionFailures = [];
         Task scanRetirement = Task.CompletedTask;
-        Release(() => scanRetirement = _scanPreparation.DisposeAsync().AsTask(), failures);
+        Release(() => scanRetirement = _scanPreparation.DisposeAsync().AsTask(), admissionFailures);
         Task exportRetirement = Task.CompletedTask;
-        Release(() => exportRetirement = _export?.DisposeAsync().AsTask() ?? Task.CompletedTask, failures);
-        Release(() => _previewActivity?.Dispose(), failures);
-        Release(() => _thumbnailActivity?.Dispose(), failures);
+        Release(() => exportRetirement = _export?.DisposeAsync().AsTask() ?? Task.CompletedTask, admissionFailures);
+        Release(() => _previewActivity?.Dispose(), admissionFailures);
+        Release(() => _thumbnailActivity?.Dispose(), admissionFailures);
         Task thumbnailRetirement = Task.CompletedTask;
-        Release(() => thumbnailRetirement = RetireRecoveryThumbnailsAsync(), failures);
-        Release(() => ImagePreview.ChannelConversionFailed -= OnPreviewChannelFailed, failures);
+        Release(() => thumbnailRetirement = RetireRecoveryThumbnailsAsync(), admissionFailures);
+        Release(() => ImagePreview.ChannelConversionFailed -= OnPreviewChannelFailed, admissionFailures);
         Task previewRetirement = Task.CompletedTask;
-        Release(() => previewRetirement = RetirePreviewAsync(clear: true), failures);
-        Release(() => SearchToolbar.SearchChanged -= OnSearchChanged, failures);
-        Release(() => SearchToolbar.SettingsFailed -= OnRecoveryViewSettingsFailed, failures);
-        Release(() => RecoveryGallery.ThumbnailRequested -= OnRecoveryThumbnailRequested, failures);
+        Release(() => previewRetirement = RetirePreviewAsync(clear: true), admissionFailures);
+        Release(() => SearchToolbar.SearchChanged -= OnSearchChanged, admissionFailures);
+        Release(() => SearchToolbar.SettingsFailed -= OnRecoveryViewSettingsFailed, admissionFailures);
+        Release(() => RecoveryGallery.ThumbnailRequested -= OnRecoveryThumbnailRequested, admissionFailures);
         if (_context is { } context)
-            Release(() => context.Window.Localization.Language.Changed -= OnLanguageChanged, failures);
-        var drain = Task.WhenAll(actionRetirement, scanRetirement, exportRetirement, previewRetirement,
-            thumbnailRetirement, _viewSettingsInitialization);
+            Release(() => context.Window.Localization.Language.Changed -= OnLanguageChanged, admissionFailures);
+        var admission = admissionFailures.Count == 0 ? Task.CompletedTask :
+            Task.FromException(new AggregateException("Recovery shutdown admission failed.", admissionFailures));
+        var prerequisites = Task.WhenAll(actionRetirement, scanRetirement, exportRetirement,
+            thumbnailRetirement, _viewSettingsInitialization, admission);
+        _disposePrerequisites = prerequisites;
+        var drain = Task.WhenAll(prerequisites, previewRetirement);
+        List<Exception> failures = [];
         try { await drain; }
         catch (Exception error)
         {
             if (drain.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
             else failures.Add(error);
         }
-        if (thumbnailRetirement.IsCompletedSuccessfully && _scanResult is { } scan)
+        failures.AddRange(_retirementFailures);
+        if (failures.Count > 0 || !prerequisites.IsCompletedSuccessfully ||
+            !_previewPermanentRetirement.IsCompletedSuccessfully || !_waveRetirement.IsCompletedSuccessfully ||
+            _retiringWaveSession is not null)
         {
-            _scanResult = null;
-            try { await scan.DisposeAsync(); }
-            catch (Exception error) { failures.Add(error); }
+            // Eligibility is proven by independent drain states, never by interpreting an aggregate's exception types.
+            _disposeContinuationEligible = prerequisites.IsCompletedSuccessfully &&
+                _previewPermanentRetirement.IsCompletedSuccessfully && _retirementFailures.Count == 0;
+            if (failures.Count == 0)
+            {
+                failures.Add(new InvalidOperationException("Recovery preview inputs remain retained."));
+            }
+            completion.TrySetException(new AggregateException("Recovery workflow prerequisites could not retire.", failures));
+            return;
+        }
+        await CompleteDisposeReleaseAsync(completion);
+    }
+
+    /// <summary>Retries only retained audio cleanup after a settled shutdown with successful non-audio prerequisites.</summary>
+    /// <param name="completion">The continuation marker published before invoking any native or cleanup callback.</param>
+    /// <param name="prerequisites">The exact successful non-audio drain retained from the original shutdown.</param>
+    /// <returns>Completion after a failed retry or the single deferred release; original shutdown failure remains unchanged.</returns>
+    private async Task ContinueDisposeAsync(TaskCompletionSource completion, Task prerequisites)
+    {
+        Task? drain = null;
+        try
+        {
+            var waveRetirement = RetireWavePreviewAsync();
+            _previewRetirement = Task.WhenAll(_previewPermanentRetirement, waveRetirement);
+            drain = Task.WhenAll(prerequisites, _previewRetirement);
+            await drain;
+            if (_retirementFailures.Count > 0)
+            {
+                throw new AggregateException("Recovery retained a permanent reporting failure.", _retirementFailures);
+            }
+            if (_retiringWaveSession is not null)
+            {
+                throw new InvalidOperationException("Recovery audio inputs remain retained.");
+            }
+        }
+        catch (Exception error)
+        {
+            if (drain is null || !prerequisites.IsCompletedSuccessfully ||
+                !_previewPermanentRetirement.IsCompletedSuccessfully || _retirementFailures.Count > 0)
+            {
+                _disposeContinuationEligible = false;
+            }
+            var failures = drain?.Exception?.InnerExceptions;
+            completion.TrySetException(failures is { Count: > 0 }
+                ? new AggregateException("Recovery audio cleanup continuation failed.", failures)
+                : error);
+            return;
+        }
+        await CompleteDisposeReleaseAsync(completion);
+    }
+
+    /// <summary>Releases the original scan and native controls once after every actual prerequisite succeeded.</summary>
+    /// <param name="completion">The active first-shutdown or continuation marker, completed only after this phase settles.</param>
+    /// <returns>Completion after all final releases are attempted; failed scan/control release remains permanent.</returns>
+    private async Task CompleteDisposeReleaseAsync(TaskCompletionSource completion)
+    {
+        _disposeContinuationEligible = false;
+        _disposeFinalReleaseStarted = true;
+        List<Exception> failures = [];
+        if (_scanResult is { } scan)
+        {
+            try
+            {
+                await scan.DisposeAsync();
+                _scanResult = null;
+            }
+            catch (Exception error)
+            {
+                failures.Add(error);
+                failures.AddRange(_retirementFailures);
+                completion.TrySetException(new AggregateException("Recovery scan cleanup failed.", failures));
+                return;
+            }
         }
         try { await SearchToolbar.DisposeAsync(); }
         catch (Exception error) { failures.Add(error); }
@@ -361,8 +475,14 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
         _rows = [];
         _selected = null;
         failures.AddRange(_retirementFailures);
-        if (failures.Count == 0) completion.TrySetResult();
-        else completion.TrySetException(new AggregateException("Recovery workflow cleanup failed.", failures));
+        if (failures.Count == 0)
+        {
+            completion.TrySetResult();
+        }
+        else
+        {
+            completion.TrySetException(new AggregateException("Recovery workflow cleanup failed.", failures));
+        }
     }
 
     /// <summary>Attempts one independent release while retaining its original error for complete retirement.</summary>

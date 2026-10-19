@@ -37,6 +37,8 @@ internal sealed class ArchiveModelTestSource : IArchiveAssetSource
     internal bool Disposed { get; private set; }
     /// <summary>Optional callback after opening a counted stream, used to cancel an admitted source read.</summary>
     internal Action<AssetReference>? OnOpened { get; set; }
+    /// <summary>Optionally wraps the original opened cursor; the returned stream owns that cursor and must preserve its identity.</summary>
+    internal Func<AssetReference, Stream, Stream>? WrapRead { get; set; }
     /// <summary>Whether fixture cursors expose forward-only capability while retaining bounded payload bytes.</summary>
     internal bool ForwardOnly { get; set; }
 
@@ -89,7 +91,7 @@ internal sealed class ArchiveModelTestSource : IArchiveAssetSource
         ActiveStreams++;
         var input = new ArchiveModelTestStream(_payloads[reference], () => ActiveStreams--, !ForwardOnly);
         OnOpened?.Invoke(reference);
-        return ValueTask.FromResult<Stream>(input);
+        return ValueTask.FromResult(WrapRead?.Invoke(reference, input) ?? input);
     }
 
     /// <summary>Retires only future opens; existing streams remain independently owned.</summary>

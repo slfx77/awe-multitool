@@ -163,21 +163,32 @@ public sealed class ArchiveBfbbOutfitPreviewTests
         Assert.Empty(source.Opened);
     }
 
-    /// <summary>Source-default artwork refuses the selected appearance explicitly instead of silently dropping it during idle preparation.</summary>
+    /// <summary>Selected artwork now composes the explicit outfit through its retained lifetime instead of dropping it or refusing all outfits.</summary>
     [Fact]
-    public async Task ThumbnailRefusesExplicitOutfitBeforeAnyRead()
+    public async Task ThumbnailUsesExplicitOutfitAndCallerRetainedLifetime()
     {
         var token = TestContext.Current.CancellationToken;
         await using var source = new ArchiveModelTestSource();
-        var body = source.Add("models", "body.gr2", BfbbOutfitModelSourceTests.ModelBytes());
+        var bytes = BfbbOutfitModelSourceTests.ModelBytes();
+        var body = source.Add("models", "body.gr2", bytes);
+        var outfit = source.Add("outfits", "coat.gr2", bytes);
+        var lifetime = new ModelReadLifetime();
         var request = new ArchiveModelPreviewRequest(AssetBrowserCatalog.FromArchive(source), body.Reference,
-            readerOptions: Options("1"), readLifetime: new ModelReadLifetime());
+            readerOptions: Options("1"), readLifetime: lifetime);
 
-        var failure = await Assert.ThrowsAsync<NotSupportedException>(() =>
-            new ArchiveModelThumbnailOperation().ExecuteAsync(request, token));
+        var result = await new ArchiveModelThumbnailOperation(AmpleGate()).ExecuteAsync(request, token);
 
-        Assert.Contains("explicitly composed BFBB outfit", failure.Message, StringComparison.Ordinal);
-        Assert.Empty(source.Opened);
+        Assert.Equal("awt.bfbb.appearance", result.Model.SharedScene!.SourceFormat);
+        Assert.Equal(2, result.Model.Triangles);
+        Assert.NotNull(result.ContentHash);
+        Assert.Null(result.Animation);
+        Assert.Null(result.IdleBinding);
+        Assert.Contains(body.Reference, source.Opened);
+        Assert.Contains(outfit.Reference, source.Opened);
+        Assert.Equal(0, source.ActiveStreams);
+        Assert.Null(lifetime.UnretiredInput);
+        Assert.Null(lifetime.UnretiredCache);
+        Assert.False(source.Disposed);
     }
 
     /// <summary>Uses the same source-relative selection and projected original occurrence as production preview.</summary>

@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-19T17:25:00.459595+00:00",
+  "component": "AWE selected-outfit thumbnails and Recovery audio-retirement continuation",
+  "baselineHead": "ef9e3e2027aa17d5408502b9fe307dc7c56ce7f7",
+  "sharedPin": "7fac4c6a02e92b754e7f5704b4dc254f781b12f5",
+  "previousRecordedSharedPin": "d1f72e69cf918c698cc04397ad0aff0d132af9e4",
+  "implementation": "Implemented; qualified portable thumbnail paths and compiled/source-bound Recovery continuation. Live GUI acceptance remains open.",
+  "finalFreezeSha256": "a47e1b1eeed98849b7d9a501e56ac26f2f49afc3d0f4f01d333590ce7cd6ec18",
+  "sourceHashes": {
+    "src/AweMultitool/Core/Formats/Mesh/Conversion/ModelPreviewBuilder.cs": "d875e267c9cb4bf0cf7367734d601df868662bbf5866e4a9f5075ed499b4c0ac",
+    "src/AweMultitool/Core/Formats/Mesh/Conversion/ModelPreviewRequest.cs": "e229e35549c00c4429d3b7015c5866d4ed3c168ebbae38826026e093c27ef8a7",
+    "src/AweMultitool/Core/Operations/ArchiveModelThumbnailOperation.cs": "7597c2a968f60815822fb50569f5726f484a368fa661dcbf6d58e76d7df0d479",
+    "src/AweMultitool/App/Helpers/ModelThumbnailSource.cs": "ab3e39ba01f5f18c832cec4c3db6585719f30600812c11b60b04927ac0b4e031",
+    "src/AweMultitool/App/Tabs/ModelsTab.xaml.cs": "632c24e3b278af24804b06a206659c545a61c6ec88dd270e9c203dd0ec83343c",
+    "src/AweMultitool/App/Tabs/RecoveryTab.Audio.cs": "efe0600fde9f78c56fe9164063bb3d3c36159b673ba11036602d151dfe4b22f4",
+    "src/AweMultitool/App/Tabs/RecoveryTab.Preview.cs": "eac3906dd07e456d6b2e0499ecf20c95fe3c1cbb6927c14abfdd2fefea1fe5a8",
+    "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs": "e698ea832dfe694ec9ae5cae573a8af5577d773adcfdbfe51a7a67cf88ed9032",
+    "src/AweMultitool/App/MainWindow.xaml.cs": "674b0d88b80a1685e6fe064693eacd30671710cd936cf3582e22230fccb4715c",
+    "tests/AweMultitool.Tests/Core/Operations/ArchiveBfbbOutfitThumbnailTests.cs": "455180a15fdac7136a207bf75d77d7842711480b75c62363fd60142323e0a4f8",
+    "tests/AweMultitool.Tests/Core/Operations/ArchiveBfbbOutfitPreviewTests.cs": "24e2da807b95df2c668218cf5c6ce2b1480930f86d2ef5fc652a528d6cd62eda",
+    "tests/AweMultitool.Tests/Core/Operations/ArchiveModelTestSource.cs": "1d2f4096538c19e4991d7ad82a37d34109b67bec9f3c4ea54559ac3c2c3b7576"
+  },
+  "evidence": {
+    "TestOutput/awe-outfit-thumbnails-and-recovery-20261019/qualification-r1/qualification-freeze.json": "9362f381cf8cc77e336ecc7de72f167fb216935db564bfdcccf004f2c9e9c42f",
+    "TestOutput/awe-outfit-thumbnails-and-recovery-20261019/qualification-r1/portable-build.log.json": "9d1dd77bacc08a8b1ba193f885724a99195c1a0c1e701bbdf1c51d9ab540fffe",
+    "TestOutput/awe-outfit-thumbnails-and-recovery-20261019/qualification-r1/case-result.json": "af5be09773a55acfcdc6947014872e341299e76838683616cd5e9074c0da6a76",
+    "TestOutput/awe-outfit-thumbnails-and-recovery-20261019/qualification-r1/source-correspondence.json": "f757f5c60788fff5ab170902ae51f6a4d02197c7a6712ab980092982df764aac",
+    "TestOutput/awe-outfit-thumbnails-and-recovery-20261019/qualification-r2/qualification-freeze.json": "a47e1b1eeed98849b7d9a501e56ac26f2f49afc3d0f4f01d333590ce7cd6ec18",
+    "TestOutput/awe-outfit-thumbnails-and-recovery-20261019/qualification-r2/windows-build.log.json": "78ec6ee7fc73a16a475e6e27780e87e6b9508ff665fd52644c6a1bb1826349e5",
+    "TestOutput/awe-outfit-thumbnails-and-recovery-20261019/qualification-r2/source-correspondence.json": "9cdf14ae0d812d3007cea47a8b0e9f643af19022f907ad8e76a5d3a24e5b30af",
+    "TestOutput/awe-outfit-thumbnails-and-recovery-20261019/qualification-r2/bind-source-corrected.ps1": "b8295fbed969201e130650716165bba282a72a2993669fb306c6fedb3663e7bc"
+  },
+  "builds": {
+    "portable": {
+      "warnings": 549,
+      "errors": 0,
+      "seconds": 261.23,
+      "scope": "Full/Release/isolated/node1/locked-no-restore; retained R1 after Windows-only correction"
+    },
+    "windows": {
+      "warnings": 43,
+      "errors": 0,
+      "seconds": 159.93,
+      "scope": "Full/Release/isolated/node1/locked-no-restore; net10.0-windows10.0.26100.0; corrected R2"
+    }
+  },
+  "tests": {
+    "passed": 61,
+    "failed": 0,
+    "skipped": 0,
+    "methods": 41,
+    "seconds": 4.819,
+    "retainedExecution": true,
+    "reason": "The sole correction is a WINDOWS_GUI-only file, excluded from portable app/test compilation; original actual portable/test/Media DLL and PDB bytes still match."
+  },
+  "sourceBinding": {
+    "documents": 13,
+    "occurrences": 21,
+    "freshWindowsDocuments": 10,
+    "actualRetainedTestPayloadsMatch": true,
+    "recoveryRuntimeTested": false
+  },
+  "diagnostics": {
+    "changedAweSourceSites": 0,
+    "r1ActionableSitesFixed": [
+      "ModelThumbnailSource.cs:211 CA2219",
+      "ModelThumbnailSource.cs:211 S1163"
+    ],
+    "unchangedSharedObserverSites": [
+      "SourceReadObservationStream.cs:128 S8949",
+      "SourceReadObservationStream.cs:148 S8949"
+    ],
+    "globalDebtRemains": true
+  },
+  "reviews": {
+    "docs/complexity/bfbb-selected-outfit-thumbnail-addendum.json": "279a799be9364f4f2765faa4301889722ee9e9c0c30743884f8b2d1a402dacaf",
+    "docs/complexity/recovery-media-retirement-20261019.json": "b6eae069b4add5abd16ad38289bbb356e5cf5a32dfa80919834b9a8b9c0ba6c0"
+  },
+  "acceptanceGaps": [
+    "Actual outfit selector, retained checks, gallery/cache appearance and copied-command interaction",
+    "Forced native audio input cleanup failure, retry and final window closure",
+    "Idle/engine shading, animation and saved GLB/Blender appearance fidelity",
+    "Native startup, platform publishes and full application/program release gates"
+  ],
+  "preservation": {
+    "sourceInputs": 42,
+    "lockFiles": 24,
+    "unrelatedSourceIndexPreservedThroughQualification": true,
+    "canonicalSharedImplementation": "4876008d; compatibility7fac4c6a contains the same qualified four Git blobs, built through project references"
+  }
+}

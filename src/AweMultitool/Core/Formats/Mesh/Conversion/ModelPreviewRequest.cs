@@ -11,7 +11,9 @@ namespace AweMultitool.Core.Formats.Mesh.Conversion;
 /// <param name="PrepareNativeGlb">Whether direct GLB bytes also need shared scene import; false preserves raw batch export.</param>
 /// <param name="OmtDirectoryOrdinal">An exact all-entry OMT directory position; null preserves the legacy first-ID selection policy.</param>
 /// <param name="IsCharacter">An explicitly qualified character role for full-model artwork framing; unknown sources remain props.</param>
+/// <param name="BfbbOutfitSource">One explicit source-relative outfit selection, or null; thumbnail preparation must use its retained source catalog.</param>
+/// <param name="BfbbOutfitOccurrence">The optional exact outfit occurrence, retained independently from its authored path.</param>
 public sealed record ModelPreviewRequest(ModelSource Source, string Path, string DisplayName,
     int ChunkId = -1, bool IncludeCollision = false, bool AnimateOwnAnimation = false,
     string? AnimationPath = null, bool PrepareNativeGlb = true, int? OmtDirectoryOrdinal = null,
-    bool IsCharacter = false);
+    bool IsCharacter = false, string? BfbbOutfitSource = null, string? BfbbOutfitOccurrence = null);

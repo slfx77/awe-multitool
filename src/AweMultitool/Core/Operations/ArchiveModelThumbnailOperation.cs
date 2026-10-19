@@ -5,6 +5,7 @@ using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Sources;
 using Slfx77.Multitool.Core.Assets;
+using Slfx77.Multitool.Core.Models.Export;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Media.IO;
 using Slfx77.Multitool.Media.Models.Import;
@@ -14,6 +15,12 @@ namespace AweMultitool.Core.Operations;
 /// <summary>Prepares Files model artwork from exact borrowed source reads without materializing an isolated model file.</summary>
 internal sealed class ArchiveModelThumbnailOperation : IExecutableOperation<ArchiveModelPreviewRequest, ModelThumbnailPreparation>
 {
+    private readonly ModelMemoryGate? _memoryGate;
+
+    /// <summary>Reuses the existing model memory gate for explicit outfit preparation without changing source-default admission.</summary>
+    /// <param name="memoryGate">Optional existing gate; null preserves platform observation for an explicit outfit.</param>
+    internal ArchiveModelThumbnailOperation(ModelMemoryGate? memoryGate = null) => _memoryGate = memoryGate;
+
     /// <summary>Offers bounded model candidates; filenames are scheduling hints, never decoder admission.</summary>
     /// <param name="entry">The exact catalog occurrence being considered for visible artwork.</param>
     /// <returns>Whether the existing Files model or GLB reader should inspect this entry.</returns>
@@ -27,7 +34,7 @@ internal sealed class ArchiveModelThumbnailOperation : IExecutableOperation<Arch
     }
 
     /// <summary>Runs existing model preparation and observes its actual primary and companion reads on one worker.</summary>
-    /// <param name="request">Exact source occurrence and existing Files appearance choices; its lease remains caller-owned.</param>
+    /// <param name="request">Exact source occurrence and captured appearance choices; its lease and any explicit-outfit read lifetime remain caller-owned.</param>
     /// <param name="cancellationToken">Source and artwork lifetime, checked through reads and before publication.</param>
     /// <returns>Owned content with a verified idle, explicit timeline or rest pose and a bounded same-read fingerprint.</returns>
     /// <exception cref="IOException">The source changed length or cannot supply the retained occurrence.</exception>
@@ -39,19 +46,18 @@ internal sealed class ArchiveModelThumbnailOperation : IExecutableOperation<Arch
     {
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
-        if (request.ReaderOptions.ContainsKey(GrannyModelSourceOptions.BfbbOutfitSourceOption) ||
-            request.ReaderOptions.ContainsKey(GrannyModelSourceOptions.BfbbOutfitOccurrenceOption))
-        {
-            throw new NotSupportedException("Source-default thumbnails do not yet support an explicitly composed BFBB outfit. Use the selected model preview.");
-        }
-        return Task.Run(() => PrepareAsync(request, cancellationToken), cancellationToken);
+        var memoryGate = request.ReaderOptions.ContainsKey(GrannyModelSourceOptions.BfbbOutfitSourceOption)
+            ? _memoryGate : null;
+        return Task.Run(() => PrepareAsync(request, memoryGate, cancellationToken), cancellationToken);
     }
 
     /// <summary>Serializes decoder access while retaining stream ownership only until existing preparation finishes.</summary>
     /// <param name="request">The retained source and exact requested occurrence.</param>
+    /// <param name="memoryGate">Optional existing gate forwarded to the registered preview; null retains its default outfit admission.</param>
     /// <param name="token">The complete source and artwork lifetime.</param>
-    /// <returns>Prepared pixels/geometry and a fingerprint of the same consumed bytes, with no retained source cursors.</returns>
-    private static async Task<ModelThumbnailPreparation> PrepareAsync(ArchiveModelPreviewRequest request, CancellationToken token)
+    /// <returns>Owned geometry and its same-read fingerprint after successful reader retirement; failures leave any unfinished handles on the request lifetime.</returns>
+    private static async Task<ModelThumbnailPreparation> PrepareAsync(ArchiveModelPreviewRequest request,
+        ModelMemoryGate? memoryGate, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var entry = request.Source.GetEntry(request.Reference);
@@ -73,7 +79,7 @@ internal sealed class ArchiveModelThumbnailOperation : IExecutableOperation<Arch
                 request.OmtDirectoryOrdinal, request.ExpectedOmtDirectoryFingerprint);
             try
             {
-                model = await ArchiveModelPreviewOperation.PrepareAsync(selected, token, observeRead).ConfigureAwait(false);
+                model = await ArchiveModelPreviewOperation.PrepareAsync(selected, token, observeRead, memoryGate).ConfigureAwait(false);
                 if (idle is not null)
                 {
                     if (model.SharedScene is not { } actor || actor.Animations.Count != 1)
@@ -88,7 +94,7 @@ internal sealed class ArchiveModelThumbnailOperation : IExecutableOperation<Arch
                 token.ThrowIfCancellationRequested();
                 unavailableIdle = idle.AnimationPath;
                 idle = null;
-                model = await ArchiveModelPreviewOperation.PrepareAsync(request, token, observeRead).ConfigureAwait(false);
+                model = await ArchiveModelPreviewOperation.PrepareAsync(request, token, observeRead, memoryGate).ConfigureAwait(false);
             }
         }
         token.ThrowIfCancellationRequested();

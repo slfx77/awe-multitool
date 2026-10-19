@@ -1,0 +1,716 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "AweMultitool",
+  "sourceCommit": "ef9e3e2027aa17d5408502b9fe307dc7c56ce7f7",
+  "createdUtc": "2026-10-19T13:05:24.602299+00:00",
+  "scope": "M6 incremental Recovery input-retirement and MainWindow cleanup integration only; four current source files. No whole-class/repository census.",
+  "reviewStatus": "source-only analytical review; current component UNBUILT; tests/native/GUI retry acceptance UNVERIFIED; no workload run by this review",
+  "hashDefinition": "Exact raw current source bytes/original line endings; zero-based byte offsets/lengths and inclusive lines. Callable starts at authored declaration token and ends at closing brace/semicolon. Body starts at opening brace, =>, or initializer expression. Nested/parent ranges overlap; costs must not be summed.",
+  "sourceFiles": [
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.Audio.cs",
+      "sourceSha256": "efe0600fde9f78c56fe9164063bb3d3c36159b673ba11036602d151dfe4b22f4",
+      "byteLength": 8656
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.Preview.cs",
+      "sourceSha256": "eac3906dd07e456d6b2e0499ecf20c95fe3c1cbb6927c14abfdd2fefea1fe5a8",
+      "byteLength": 9102
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs",
+      "sourceSha256": "e698ea832dfe694ec9ae5cae573a8af5577d773adcfdbfe51a7a67cf88ed9032",
+      "byteLength": 28988
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "sourceSha256": "674b0d88b80a1685e6fe064693eacd30671710cd936cf3582e22230fccb4715c",
+      "byteLength": 43764
+    }
+  ],
+  "inputVariables": {
+    "S": "scan source count",
+    "A": "recovered asset count",
+    "F": "scan failure rows",
+    "B": "selected WAVE encoded bytes copied by existing operation",
+    "E": "error references collected/reported in one attempt, including retained reporting errors",
+    "R": "fixed MainWindow source owner count (9)",
+    "G": "cumulative retained permanent task-combination graph",
+    "T_*": "external admission/IO/job/task/native/control or await latency; not assumed constant/bounded",
+    "M_*": "external owned/decoded/native/control allocation or retained resource cost"
+  },
+  "sharedAssumptions": [
+    "Pane/window callbacks use their existing UI-context lifetime; this patch adds no scheduler or cross-thread locking.",
+    "Each local retirement call adds O(1) task nodes, but retained permanent task/error history may be O(G+E) across repeated selections/failures; no whole-lifetime constant-memory claim.",
+    "Owned input/scan/native resources remain retained until actual prerequisites retire. Native/decoder/stream cleanup latency and resource sizes are external; a pending task is not successful retirement.",
+    "Original failure task/cause is retained; only explicit later owner calls admit input-only retry. Permanent non-audio/scan/final-control failures are not replayed."
+  ],
+  "callableCount": 15,
+  "namedMethodCount": 11,
+  "expressionAccessorCount": 2,
+  "initializerCount": 2,
+  "changedOrNewLambdaCount": 0,
+  "callables": [
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.Audio.cs",
+      "callable": "RecoveryTab._waveRetirement",
+      "kind": "field initializer",
+      "componentChange": "new",
+      "sourceSha256": "efe0600fde9f78c56fe9164063bb3d3c36159b673ba11036602d151dfe4b22f4",
+      "range": {
+        "line": 17,
+        "endLine": 17,
+        "byteOffset": 631,
+        "byteLength": 50,
+        "sha256": "cc98041c78d665738a081c776113ec7bdf11e1b6a3297062d3af073aa0d2af66"
+      },
+      "body": {
+        "byteOffset": 662,
+        "byteLength": 18,
+        "sha256": "b8a01c4b7151658ee21905d62f3a11d9b54edeb69afcf8ea2843f05756b7912f"
+      },
+      "inputSizeVariables": [],
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "References the shared completed task; no session/input work."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.Preview.cs",
+      "callable": "RecoveryTab._previewPermanentRetirement",
+      "kind": "field initializer",
+      "componentChange": "new",
+      "sourceSha256": "eac3906dd07e456d6b2e0499ecf20c95fe3c1cbb6927c14abfdd2fefea1fe5a8",
+      "range": {
+        "line": 15,
+        "endLine": 15,
+        "byteOffset": 507,
+        "byteLength": 62,
+        "sha256": "3060880d5fd0ef94fb38b86a437a2e861132209621420186de0e6ac208e64be0"
+      },
+      "body": {
+        "byteOffset": 550,
+        "byteLength": 18,
+        "sha256": "b8a01c4b7151658ee21905d62f3a11d9b54edeb69afcf8ea2843f05756b7912f"
+      },
+      "inputSizeVariables": [],
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "References the shared completed task; default-initialized owner/state fields have no explicit executable initializer."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.Audio.cs",
+      "callable": "RecoveryTab.PrepareWavePreviewAsync",
+      "kind": "method",
+      "componentChange": "changed",
+      "sourceSha256": "efe0600fde9f78c56fe9164063bb3d3c36159b673ba11036602d151dfe4b22f4",
+      "range": {
+        "line": 26,
+        "endLine": 88,
+        "byteOffset": 1305,
+        "byteLength": 3059,
+        "sha256": "c7514427d615fc4da8558518a691dda63064fe18c2c4c626efea41d4ba9033e7"
+      },
+      "body": {
+        "byteOffset": 1421,
+        "byteLength": 2943,
+        "sha256": "f044d19d025d2353eeb16198812190b991614cb2cf3edbded2241e30565f5ddb"
+      },
+      "inputSizeVariables": [
+        "S",
+        "B",
+        "T_barrier",
+        "T_prepare",
+        "T_media",
+        "T_ui",
+        "M_prepare",
+        "M_media"
+      ],
+      "time": "O(S + T_barrier + B + T_prepare + T_media + T_ui)",
+      "auxiliarySpace": "O(1 + M_prepare + M_media)",
+      "assumptionsAndExternalCosts": "New retained-owner guard is O(1); unchanged CanPreview uses scan.Sources.Contains, O(S). Existing callback copies only the chosen WAVE through the registered operation, then creates native/optional decoded playback and waveform ownership. B/read/decode/native costs are external, not constant-memory or time claims. Unchanged callback is identified below. Await latency can be unbounded; Shared owns cancellation and failed admission."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.Audio.cs",
+      "callable": "RecoveryTab.RetireWavePreviewAsync",
+      "kind": "method",
+      "componentChange": "changed",
+      "sourceSha256": "efe0600fde9f78c56fe9164063bb3d3c36159b673ba11036602d151dfe4b22f4",
+      "range": {
+        "line": 95,
+        "endLine": 133,
+        "byteOffset": 4991,
+        "byteLength": 1826,
+        "sha256": "ab9f554e1fb1000172f9aede75f4d593844b1a17a2fa719f9fb4fca1124c2e12"
+      },
+      "body": {
+        "byteOffset": 5033,
+        "byteLength": 1784,
+        "sha256": "01edda744ba49b90274835b181ce787606ec8090c3d152def569298593a771e9"
+      },
+      "inputSizeVariables": [
+        "T_audio_admit",
+        "T_ui",
+        "M_audio_admit"
+      ],
+      "time": "O(1 + T_audio_admit + T_ui)",
+      "auxiliarySpace": "O(1 + M_audio_admit)",
+      "assumptionsAndExternalCosts": "Publishes an attempt TCS before native/callback reentry. Keeps exact original shutdown and current failed session; running attempts share their marker. Only a later owner call admits retry after original/current tasks settle. Shared DisposeAsync/RetryInputCleanupAsync synchronous admission and Visibility callbacks are external; asynchronous completion belongs to CompleteWaveRetirementAsync. Permanent presentation errors are retained, never reclassified as input debt."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.Audio.cs",
+      "callable": "RecoveryTab.CompleteWaveRetirementAsync",
+      "kind": "method",
+      "componentChange": "new",
+      "sourceSha256": "efe0600fde9f78c56fe9164063bb3d3c36159b673ba11036602d151dfe4b22f4",
+      "range": {
+        "line": 140,
+        "endLine": 157,
+        "byteOffset": 7445,
+        "byteLength": 615,
+        "sha256": "72b51d351fed06b4f07f798c8b80fa63c92a173ef5c571328f24f48b9301ab76"
+      },
+      "body": {
+        "byteOffset": 7582,
+        "byteLength": 478,
+        "sha256": "9ec4e66ea8a0a80114a33cffc2ee4eca190f05c207c3c0ad32655951d4aec749"
+      },
+      "inputSizeVariables": [
+        "T_audio_wait"
+      ],
+      "time": "O(1 + T_audio_wait)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Waits the actual admitted task; clears only the exact owner on success. Cancellation is copied only when the actual task IsCanceled; an OCE on a faulted task stays a fault. Keeps original exception/owner on failure. External session/task retains native/decoder/input resources until its own successful cleanup."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.Preview.cs",
+      "callable": "RecoveryTab.UpdateSelectedPreview",
+      "kind": "method",
+      "componentChange": "changed",
+      "sourceSha256": "eac3906dd07e456d6b2e0499ecf20c95fe3c1cbb6927c14abfdd2fefea1fe5a8",
+      "range": {
+        "line": 29,
+        "endLine": 49,
+        "byteOffset": 1243,
+        "byteLength": 1379,
+        "sha256": "0595eb3e51f71ec7090b2a418f72b70b47cea4fdec087335534750f5cbce8267"
+      },
+      "body": {
+        "byteOffset": 1284,
+        "byteLength": 1338,
+        "sha256": "10096d3b56aaa647c7293db0917ffe0b98ba54f5d13f771d03e0c07e28c6d282"
+      },
+      "inputSizeVariables": [
+        "S",
+        "T_job_admit",
+        "T_audio_admit",
+        "T_shape_admit",
+        "T_ui",
+        "M_admit"
+      ],
+      "time": "O(S + T_job_admit + T_audio_admit + T_shape_admit + T_ui)",
+      "auxiliarySpace": "O(1 + M_admit)",
+      "assumptionsAndExternalCosts": "Separates permanent shape drain from replaceable audio-attempt result before source admission. Fixed branches; unchanged CanPreview scans S sources. Existing preview calls begin asynchronous work; their full lifetime costs are not hidden in this local admission bound. Each call adds a constant number of task-combination nodes; cumulative retained graph G is discussed globally."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.Preview.cs",
+      "callable": "RecoveryTab.RetirePreviewAsync",
+      "kind": "method",
+      "componentChange": "changed",
+      "sourceSha256": "eac3906dd07e456d6b2e0499ecf20c95fe3c1cbb6927c14abfdd2fefea1fe5a8",
+      "range": {
+        "line": 107,
+        "endLine": 136,
+        "byteOffset": 5884,
+        "byteLength": 1369,
+        "sha256": "e84ae4dba735113507648943bc6b2a8cb9c4dc36a8255c460a59fa8093d9d466"
+      },
+      "body": {
+        "byteOffset": 5932,
+        "byteLength": 1321,
+        "sha256": "b9d421771321faccc683119028a3b470d7243bea684ee1e1a068f47a1f826d60"
+      },
+      "inputSizeVariables": [
+        "T_job_admit",
+        "T_audio_admit",
+        "T_shape_admit",
+        "T_ui",
+        "M_admit"
+      ],
+      "time": "O(1 + T_job_admit + T_audio_admit + T_shape_admit + T_ui)",
+      "auxiliarySpace": "O(1 + M_admit)",
+      "assumptionsAndExternalCosts": "Fixed task/event/UI operations rebuild permanent-plus-current-audio barrier. Permanent job/shape/channel/presentation failures remain retained. clear=false retains ready audio; existing Shared NativeMediaPreview presentation activity performs hidden stop/seek-zero. Return is a drain task, not proof of completed cleanup."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs",
+      "callable": "RecoveryTab.SourceOwnersRetired",
+      "kind": "expression accessor",
+      "componentChange": "new",
+      "sourceSha256": "e698ea832dfe694ec9ae5cae573a8af5577d773adcfdbfe51a7a67cf88ed9032",
+      "range": {
+        "line": 36,
+        "endLine": 36,
+        "byteOffset": 1759,
+        "byteLength": 88,
+        "sha256": "6cdbe2856ee182f0e43425fc7e6514ca626cf746ea20013045bc7561a40de560"
+      },
+      "body": {
+        "byteOffset": 1793,
+        "byteLength": 54,
+        "sha256": "6e9ddb77123160a7326571c5a8a43440179b0bcd7014c85336272ecf63483e83"
+      },
+      "inputSizeVariables": [],
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Two local state reads. True only after all actual prerequisites passed and the scan DisposeAsync returned successfully; _disposed forbids new owners. Final control failure is a separate outcome/native-resource gate."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs",
+      "callable": "RecoveryTab.ScanAsync",
+      "kind": "method",
+      "componentChange": "changed",
+      "sourceSha256": "e698ea832dfe694ec9ae5cae573a8af5577d773adcfdbfe51a7a67cf88ed9032",
+      "range": {
+        "line": 132,
+        "endLine": 180,
+        "byteOffset": 7389,
+        "byteLength": 2380,
+        "sha256": "0f0240f531c5ee171a0a075eb62d09ddea25f9e142899bc9aea83053d59a52b8"
+      },
+      "body": {
+        "byteOffset": 7448,
+        "byteLength": 2321,
+        "sha256": "09851d64a73a9433ae89abbcbe9c815cef7152de758aa5ec774511fb571141b4"
+      },
+      "inputSizeVariables": [
+        "S",
+        "A",
+        "F",
+        "T_barrier",
+        "T_scan",
+        "T_rows",
+        "T_ui",
+        "M_scan",
+        "M_rows"
+      ],
+      "time": "O(S + A + F + T_barrier + T_scan + T_rows + T_ui)",
+      "auxiliarySpace": "O(A + F + M_scan + M_rows)",
+      "assumptionsAndExternalCosts": "Change delays clearing _scanResult until old scan disposal succeeds. Awaits both actual preview and thumbnail drains first. Existing registered scan, storage IO, retained source handles, row projection and localized controls are external; rows/aggregate traversals are O(S+A+F). Existing callbacks unchanged. Failed old close leaves exact source reachable and prevents replacement."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs",
+      "callable": "RecoveryTab.DisposeAsync",
+      "kind": "method",
+      "componentChange": "changed",
+      "sourceSha256": "e698ea832dfe694ec9ae5cae573a8af5577d773adcfdbfe51a7a67cf88ed9032",
+      "range": {
+        "line": 316,
+        "endLine": 351,
+        "byteOffset": 18049,
+        "byteLength": 1760,
+        "sha256": "dda4d63a3b1484e60ba83d9a85650f118df4e49ef2e539500c6096096fa5a03c"
+      },
+      "body": {
+        "byteOffset": 18085,
+        "byteLength": 1724,
+        "sha256": "e1fdb62eea8f199260c052516bd0e57ba6ab04347cdf3f92dec86a7f916c75df"
+      },
+      "inputSizeVariables": [
+        "T_action_admit",
+        "M_action_admit"
+      ],
+      "time": "O(1 + T_action_admit)",
+      "auxiliarySpace": "O(1 + M_action_admit)",
+      "assumptionsAndExternalCosts": "Constant task/state tests. Original first marker/cause never replaced; running first/retry calls share pending task. Later explicit retry requires independently successful non-audio/permanent drains and terminal actual audio tasks. Both first/retry markers publish before callbacks. Starts DisposeCore/Continue without synchronously charging their awaited work here; those methods are separate rows."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs",
+      "callable": "RecoveryTab.DisposeCoreAsync",
+      "kind": "method",
+      "componentChange": "changed",
+      "sourceSha256": "e698ea832dfe694ec9ae5cae573a8af5577d773adcfdbfe51a7a67cf88ed9032",
+      "range": {
+        "line": 357,
+        "endLine": 405,
+        "byteOffset": 20290,
+        "byteLength": 3176,
+        "sha256": "37d9cf80dc05f0bf477d2374c14f9ee698a84fa21b54326b40e2d9d93b14603c"
+      },
+      "body": {
+        "byteOffset": 20386,
+        "byteLength": 3080,
+        "sha256": "6e9f29a98ecf592c3fc6e16c6f6b41eef4750fd6f1bade2520e741e511547438"
+      },
+      "inputSizeVariables": [
+        "E",
+        "T_admit",
+        "T_drains",
+        "T_final",
+        "M_admit",
+        "M_drains",
+        "M_final"
+      ],
+      "time": "O(E + T_admit + T_drains + T_final)",
+      "auxiliarySpace": "O(E + M_admit + M_drains + M_final)",
+      "assumptionsAndExternalCosts": "Fixed 11 retained admission callbacks and fixed prerequisite Task.WhenAll set. Copies actual aggregate/reporting error references O(E); original tasks/causes remain. Determines audio-only continuation eligibility from actual prerequisite states, not exception-type matching. Final release runs only on success; its cost is conditional T_final/M_final. No polling/retry loop or timeout introduced."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs",
+      "callable": "RecoveryTab.ContinueDisposeAsync",
+      "kind": "method",
+      "componentChange": "new",
+      "sourceSha256": "e698ea832dfe694ec9ae5cae573a8af5577d773adcfdbfe51a7a67cf88ed9032",
+      "range": {
+        "line": 411,
+        "endLine": 443,
+        "byteOffset": 23978,
+        "byteLength": 1415,
+        "sha256": "4d942772162bb90a9505ce75c8885b2a5bb6979203bb17c2e0fdfa5683198fd5"
+      },
+      "body": {
+        "byteOffset": 24075,
+        "byteLength": 1318,
+        "sha256": "95d6e13a864c6b0e483c37ca2754e32cc37d8da5f860a0db063ef81590a43e37"
+      },
+      "inputSizeVariables": [
+        "E",
+        "T_audio_admit",
+        "T_drains",
+        "T_final",
+        "M_audio_admit",
+        "M_drains",
+        "M_final"
+      ],
+      "time": "O(E + T_audio_admit + T_drains + T_final)",
+      "auxiliarySpace": "O(E + M_audio_admit + M_drains + M_final)",
+      "assumptionsAndExternalCosts": "One owner-requested input-only attempt using Shared retry, then actual successful retained non-audio prerequisites. Copies exception references at most O(E). Permanent admission/reporting/non-audio failures disable replay. Successful retry reaches once-only final phase; no non-audio job/shape/control teardown is restarted."
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs",
+      "callable": "RecoveryTab.CompleteDisposeReleaseAsync",
+      "kind": "method",
+      "componentChange": "new extraction with changed scan-release guard",
+      "sourceSha256": "e698ea832dfe694ec9ae5cae573a8af5577d773adcfdbfe51a7a67cf88ed9032",
+      "range": {
+        "line": 448,
+        "endLine": 486,
+        "byteOffset": 25778,
+        "byteLength": 1372,
+        "sha256": "2d1fe45d3f3af2f9f23a556c5149f0db44eba1a03572299eb1ad94a18281fdb2"
+      },
+      "body": {
+        "byteOffset": 25862,
+        "byteLength": 1288,
+        "sha256": "ec0e59e1bb5dfbbb5af10faf1253f10ad7576c6f98a51401e18854331a9ab58d"
+      },
+      "inputSizeVariables": [
+        "E",
+        "T_scan_close",
+        "T_controls",
+        "M_close",
+        "M_controls"
+      ],
+      "time": "O(E + T_scan_close + T_controls)",
+      "auxiliarySpace": "O(E + M_close + M_controls)",
+      "assumptionsAndExternalCosts": "Sets once-only final-release marker before callbacks. Keeps scan until its disposal succeeds; scan failure stops controls and is never replayed. Retained final tail attempts a fixed set of native/managed controls, clears row references without asserting immediate GC, and copies O(E) errors. Native shutdown/storage/settings/control costs external and may wait indefinitely."
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "MainWindow.SourceOwnersRetired",
+      "kind": "expression accessor",
+      "componentChange": "changed",
+      "sourceSha256": "674b0d88b80a1685e6fe064693eacd30671710cd936cf3582e22230fccb4715c",
+      "range": {
+        "line": 712,
+        "endLine": 715,
+        "byteOffset": 40793,
+        "byteLength": 405,
+        "sha256": "3f51e56953b283932f9287aed50105415c73a1dd25168d742b6ff1f93083a3dd"
+      },
+      "body": {
+        "byteOffset": 40826,
+        "byteLength": 372,
+        "sha256": "0787b560e63f8f025e54be401fec79d73c1ad0d9ad50d63d4bd535d348946e50"
+      },
+      "inputSizeVariables": [],
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Fixed nine source-owner state checks, now including Recovery. Boolean short-circuit order retained. These are existing state getters; no source enumeration/cleanup is started."
+    },
+    {
+      "path": "src/AweMultitool/App/MainWindow.xaml.cs",
+      "callable": "MainWindow.RetrySourceCleanupAsync",
+      "kind": "method",
+      "componentChange": "changed",
+      "sourceSha256": "674b0d88b80a1685e6fe064693eacd30671710cd936cf3582e22230fccb4715c",
+      "range": {
+        "line": 719,
+        "endLine": 742,
+        "byteOffset": 41464,
+        "byteLength": 1108,
+        "sha256": "ab19545352b3390b698f73b7e86d8e40e2c788786d6498378fa42c72b711a6e3"
+      },
+      "body": {
+        "byteOffset": 41514,
+        "byteLength": 1058,
+        "sha256": "fe75e7aeb7badd8c5fe03c377c4bde5ef83768a7eb21151a44861e7287498b7e"
+      },
+      "inputSizeVariables": [
+        "R",
+        "E",
+        "T_owners",
+        "M_owners"
+      ],
+      "time": "O(R + E + T_owners)",
+      "auxiliarySpace": "O(R + E + M_owners)",
+      "assumptionsAndExternalCosts": "R=9 existing owner callbacks with Recovery inserted first. Invokes each once, catches synchronous admissions into actual faulted tasks, and awaits all before propagating aggregate/cancellation. Child operations may progress concurrently; conservative T_owners is summed external owner cost. Does not replay MainWindow DisposeCore/native graphics release; their baseline bodies are unchanged."
+    }
+  ],
+  "retainedNestedCallableCount": 18,
+  "retainedNestedCallables": [
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.Audio.cs",
+      "callable": "PrepareWavePreviewAsync: existing native-input preparation",
+      "sourceSha256": "efe0600fde9f78c56fe9164063bb3d3c36159b673ba11036602d151dfe4b22f4",
+      "range": {
+        "line": 46,
+        "endLine": 75,
+        "byteOffset": 2309,
+        "byteLength": 1545,
+        "sha256": "6c717f954674910057a012bfafb8f034e929096abd12351403ba3114888f735a"
+      },
+      "disposition": "unchanged nested body in changed parent; not included in changed callable count"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs",
+      "callable": "ScanAsync: scan work",
+      "sourceSha256": "e698ea832dfe694ec9ae5cae573a8af5577d773adcfdbfe51a7a67cf88ed9032",
+      "range": {
+        "line": 150,
+        "endLine": 150,
+        "byteOffset": 8204,
+        "byteLength": 54,
+        "sha256": "e7ff13e37b2f1791d747d50f5bc4ca636336ddc0f85cc84d18aaa4c434676695"
+      },
+      "disposition": "unchanged nested body in changed parent; not included in changed callable count"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs",
+      "callable": "ScanAsync: publish scan",
+      "sourceSha256": "e698ea832dfe694ec9ae5cae573a8af5577d773adcfdbfe51a7a67cf88ed9032",
+      "range": {
+        "line": 150,
+        "endLine": 150,
+        "byteOffset": 8260,
+        "byteLength": 30,
+        "sha256": "1aa89338df166de000825863bbb1d7b017d0750c00733bc45b3442c51578319e"
+      },
+      "disposition": "unchanged nested body in changed parent; not included in changed callable count"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs",
+      "callable": "ScanAsync: asset count",
+      "sourceSha256": "e698ea832dfe694ec9ae5cae573a8af5577d773adcfdbfe51a7a67cf88ed9032",
+      "range": {
+        "line": 168,
+        "endLine": 168,
+        "byteOffset": 9265,
+        "byteLength": 29,
+        "sha256": "12108b480e3075d2f5ac0db58bd54ed4712c99eac2ec5d4517c6f2edefadc669"
+      },
+      "disposition": "unchanged nested body in changed parent; not included in changed callable count"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs",
+      "callable": "ScanAsync: duplicate count",
+      "sourceSha256": "e698ea832dfe694ec9ae5cae573a8af5577d773adcfdbfe51a7a67cf88ed9032",
+      "range": {
+        "line": 169,
+        "endLine": 169,
+        "byteOffset": 9377,
+        "byteLength": 31,
+        "sha256": "3b356568a5bf36aab433898573768ca878ddde1fbb539fc48990d7171d602187"
+      },
+      "disposition": "unchanged nested body in changed parent; not included in changed callable count"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs",
+      "callable": "ScanAsync: silent count",
+      "sourceSha256": "e698ea832dfe694ec9ae5cae573a8af5577d773adcfdbfe51a7a67cf88ed9032",
+      "range": {
+        "line": 169,
+        "endLine": 169,
+        "byteOffset": 9430,
+        "byteLength": 28,
+        "sha256": "6b2ee3421fd44c09840929d95a736fdbbe40f31c2af35021f058df5847e2887c"
+      },
+      "disposition": "unchanged nested body in changed parent; not included in changed callable count"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs",
+      "callable": "ScanAsync: orphan byte count",
+      "sourceSha256": "e698ea832dfe694ec9ae5cae573a8af5577d773adcfdbfe51a7a67cf88ed9032",
+      "range": {
+        "line": 170,
+        "endLine": 170,
+        "byteOffset": 9496,
+        "byteLength": 30,
+        "sha256": "18c0d4125c1c795e941418ee6c070d38c8a02312a58913c75de0fa121351bcf5"
+      },
+      "disposition": "unchanged nested body in changed parent; not included in changed callable count"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs",
+      "callable": "DisposeCoreAsync: scan drain",
+      "sourceSha256": "e698ea832dfe694ec9ae5cae573a8af5577d773adcfdbfe51a7a67cf88ed9032",
+      "range": {
+        "line": 361,
+        "endLine": 361,
+        "byteOffset": 20502,
+        "byteLength": 63,
+        "sha256": "0a1e17f9e52ad73524b0d54cb08f91a2778390541efd9880648f0331d680f9d7"
+      },
+      "disposition": "unchanged callback body; only enclosing Release second argument changed to admissionFailures"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs",
+      "callable": "DisposeCoreAsync: export drain",
+      "sourceSha256": "e698ea832dfe694ec9ae5cae573a8af5577d773adcfdbfe51a7a67cf88ed9032",
+      "range": {
+        "line": 363,
+        "endLine": 363,
+        "byteOffset": 20655,
+        "byteLength": 79,
+        "sha256": "132bae72b81ff9022a3b3f6fc1f458c174c2734d816e5a13ec219f5f1fc42142"
+      },
+      "disposition": "unchanged callback body; only enclosing Release second argument changed to admissionFailures"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs",
+      "callable": "DisposeCoreAsync: preview activity",
+      "sourceSha256": "e698ea832dfe694ec9ae5cae573a8af5577d773adcfdbfe51a7a67cf88ed9032",
+      "range": {
+        "line": 364,
+        "endLine": 364,
+        "byteOffset": 20772,
+        "byteLength": 33,
+        "sha256": "db3268af9a70f6f280f4bf6988fbcf5ea443466a7b91c8c02ba9bb4e14db82c4"
+      },
+      "disposition": "unchanged callback body; only enclosing Release second argument changed to admissionFailures"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs",
+      "callable": "DisposeCoreAsync: thumbnail activity",
+      "sourceSha256": "e698ea832dfe694ec9ae5cae573a8af5577d773adcfdbfe51a7a67cf88ed9032",
+      "range": {
+        "line": 365,
+        "endLine": 365,
+        "byteOffset": 20843,
+        "byteLength": 35,
+        "sha256": "e7afe75327641a065987a0802054b4999d2f85af3fe6c71faebbce2902249edb"
+      },
+      "disposition": "unchanged callback body; only enclosing Release second argument changed to admissionFailures"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs",
+      "callable": "DisposeCoreAsync: thumbnail drain",
+      "sourceSha256": "e698ea832dfe694ec9ae5cae573a8af5577d773adcfdbfe51a7a67cf88ed9032",
+      "range": {
+        "line": 367,
+        "endLine": 367,
+        "byteOffset": 20971,
+        "byteLength": 59,
+        "sha256": "75b8be7150828ac91ced1c6758ac9f6b4f78a542f52843eb6d703dbb5daf6165"
+      },
+      "disposition": "unchanged callback body; only enclosing Release second argument changed to admissionFailures"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs",
+      "callable": "DisposeCoreAsync: channel detach",
+      "sourceSha256": "e698ea832dfe694ec9ae5cae573a8af5577d773adcfdbfe51a7a67cf88ed9032",
+      "range": {
+        "line": 368,
+        "endLine": 368,
+        "byteOffset": 21068,
+        "byteLength": 68,
+        "sha256": "a3dfae74c0e05d1263df1b38410744ffabb47bf08b9a8cd2ac3861141fd19e28"
+      },
+      "disposition": "unchanged callback body; only enclosing Release second argument changed to admissionFailures"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs",
+      "callable": "DisposeCoreAsync: preview drain",
+      "sourceSha256": "e698ea832dfe694ec9ae5cae573a8af5577d773adcfdbfe51a7a67cf88ed9032",
+      "range": {
+        "line": 370,
+        "endLine": 370,
+        "byteOffset": 21227,
+        "byteLength": 57,
+        "sha256": "28d5dd2ce02e3d05b600f540224877d0a5b092a9482618ff32496c389f93b925"
+      },
+      "disposition": "unchanged callback body; only enclosing Release second argument changed to admissionFailures"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs",
+      "callable": "DisposeCoreAsync: search detach",
+      "sourceSha256": "e698ea832dfe694ec9ae5cae573a8af5577d773adcfdbfe51a7a67cf88ed9032",
+      "range": {
+        "line": 371,
+        "endLine": 371,
+        "byteOffset": 21322,
+        "byteLength": 52,
+        "sha256": "96a2073ff32f14724b6417758c89a9b8e7214ebe58969bc5bd932c88c9dd2697"
+      },
+      "disposition": "unchanged callback body; only enclosing Release second argument changed to admissionFailures"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs",
+      "callable": "DisposeCoreAsync: settings detach",
+      "sourceSha256": "e698ea832dfe694ec9ae5cae573a8af5577d773adcfdbfe51a7a67cf88ed9032",
+      "range": {
+        "line": 372,
+        "endLine": 372,
+        "byteOffset": 21412,
+        "byteLength": 66,
+        "sha256": "fa42e0b10b28023638e1e68a38b12c95d870cb4e6e749b3daa350456ab00618b"
+      },
+      "disposition": "unchanged callback body; only enclosing Release second argument changed to admissionFailures"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs",
+      "callable": "DisposeCoreAsync: gallery detach",
+      "sourceSha256": "e698ea832dfe694ec9ae5cae573a8af5577d773adcfdbfe51a7a67cf88ed9032",
+      "range": {
+        "line": 373,
+        "endLine": 373,
+        "byteOffset": 21516,
+        "byteLength": 72,
+        "sha256": "dcfe2bae7fe4c7c2477adeec8b6332a3acc252afcd7f5e524a079af130ab22d8"
+      },
+      "disposition": "unchanged callback body; only enclosing Release second argument changed to admissionFailures"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/RecoveryTab.xaml.cs",
+      "callable": "DisposeCoreAsync: language detach",
+      "sourceSha256": "e698ea832dfe694ec9ae5cae573a8af5577d773adcfdbfe51a7a67cf88ed9032",
+      "range": {
+        "line": 375,
+        "endLine": 375,
+        "byteOffset": 21667,
+        "byteLength": 71,
+        "sha256": "0b462c148e8be0a34cc2b8b36b3f5cb6725f239ac6aa55f9c93d7d3a375c22dd"
+      },
+      "disposition": "unchanged callback body; only enclosing Release second argument changed to admissionFailures"
+    }
+  ],
+  "unchangedHelpersNotRecertified": [
+    "RecoveryTab.Release(Action,List<Exception>), CanPreview, RetireShapePreviewAsync, RetireRecoveryThumbnailsAsync, PresentFailure and presentation controls retain existing behavior/costs.",
+    "OnPreviewActivated and ObservePreviewRetirementAsync only received XML clarification; bodies unchanged and excluded.",
+    "MainWindow.DisposeCoreAsync, Release/ReleaseAsync, lifecycle constructor callbacks and native-graphics release are byte-identical to baseline; no withdrawn helper is inventoried.",
+    "No generated record/property accessor is changed or counted; default-initialized nullable/bool fields are state declarations, not new authored callables."
+  ],
+  "remainingAcceptance": [
+    "Relevant portable/Windows compilation and existing affected operation tests.",
+    "Actual GUI/native failure injection: exact first cause, pending-marker reentry, repeated failed/successful input-only retry, source-last scan release, control-once final release and MainWindow cleanup integration.",
+    "Navigation must continue using Shared hidden stop/reset; this source record is not GUI/media fidelity/release acceptance."
+  ]
+}

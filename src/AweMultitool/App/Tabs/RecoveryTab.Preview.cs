@@ -12,6 +12,7 @@ public sealed partial class RecoveryTab
 {
     private PresentationActivity? _previewActivity;
     private LatestOnlyJob? _previewJob;
+    private Task _previewPermanentRetirement = Task.CompletedTask;
     private Task _previewRetirement = Task.CompletedTask;
     private RecoveryAssetRow? _previewRow;
     private int _previewVersion;
@@ -31,7 +32,9 @@ public sealed partial class RecoveryTab
         _previewRow = null;
         ImagePreview.Clear();
         ImagePreview.Visibility = Visibility.Visible;
-        _previewRetirement = Task.WhenAll(_previewRetirement, RetireWavePreviewAsync(), RetireShapePreviewAsync());
+        var waveRetirement = RetireWavePreviewAsync();
+        _previewPermanentRetirement = Task.WhenAll(_previewPermanentRetirement, RetireShapePreviewAsync());
+        _previewRetirement = Task.WhenAll(_previewPermanentRetirement, waveRetirement);
         PreviewStatus.Visibility = Visibility.Collapsed;
         try { _previewJob?.Cancel(); }
         catch (Exception error) { PresentFailure(error); }
@@ -91,7 +94,7 @@ public sealed partial class RecoveryTab
         _ = ObservePreviewRetirementAsync(RetirePreviewAsync(clear: false));
     }
 
-    /// <summary>Restarts only canceled preparation; completed pixels, paused audio and native camera state remain.</summary>
+    /// <summary>Restarts only canceled preparation; completed pixels, stopped/reset audio inputs and native camera state remain.</summary>
     private void OnPreviewActivated()
     {
         if (!_disposed && _shapeReady) _shapePresenter?.SetPresentationActive(true);
@@ -99,7 +102,7 @@ public sealed partial class RecoveryTab
     }
 
     /// <summary>Invalidates publication and retains the complete job drain before scan handles can be closed.</summary>
-    /// <param name="clear">True for replacement or shutdown; navigation retains completed pixels, paused playback and geometry.</param>
+    /// <param name="clear">True for replacement or shutdown; navigation retains completed content while Shared stops/resets hidden playback.</param>
     /// <returns>All retired source preparation, channel work and native owners, including superseded requests.</returns>
     private Task RetirePreviewAsync(bool clear)
     {
@@ -107,11 +110,10 @@ public sealed partial class RecoveryTab
         var job = _previewJob;
         _previewJob = null;
         var retired = job?.DisposeAsync().AsTask() ?? Task.CompletedTask;
-        _previewRetirement = Task.WhenAll(_previewRetirement, retired);
-        if (clear || !_waveReady)
-            _previewRetirement = Task.WhenAll(_previewRetirement, RetireWavePreviewAsync());
+        _previewPermanentRetirement = Task.WhenAll(_previewPermanentRetirement, retired);
+        var waveRetirement = clear || !_waveReady ? RetireWavePreviewAsync() : _waveRetirement;
         if (clear || !_shapeReady)
-            _previewRetirement = Task.WhenAll(_previewRetirement, RetireShapePreviewAsync());
+            _previewPermanentRetirement = Task.WhenAll(_previewPermanentRetirement, RetireShapePreviewAsync());
         try
         {
             if (clear)
@@ -126,15 +128,16 @@ public sealed partial class RecoveryTab
         catch (Exception error)
         {
             // Presentation cleanup must not detach the already-admitted source-read drain.
-            _previewRetirement = Task.WhenAll(_previewRetirement, Task.FromException(error));
+            _previewPermanentRetirement = Task.WhenAll(_previewPermanentRetirement, Task.FromException(error));
         }
-        _previewRetirement = Task.WhenAll(_previewRetirement, ImagePreview.ChannelUpdate);
+        _previewPermanentRetirement = Task.WhenAll(_previewPermanentRetirement, ImagePreview.ChannelUpdate);
+        _previewRetirement = Task.WhenAll(_previewPermanentRetirement, waveRetirement);
         return _previewRetirement;
     }
 
     /// <summary>Observes asynchronous navigation cleanup while retaining failures for source retirement and shutdown.</summary>
     /// <param name="retirement">The already published complete source-work drain.</param>
-    /// <returns>Completion after reporting, leaving the original retirement failure observable at shutdown.</returns>
+    /// <returns>Completion after reporting; permanent drains and the exact failed audio shutdown remain retained independently.</returns>
     private async Task ObservePreviewRetirementAsync(Task retirement)
     {
         try { await retirement; }

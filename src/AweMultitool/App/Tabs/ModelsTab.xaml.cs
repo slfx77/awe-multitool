@@ -1758,7 +1758,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
         var presentationRequest = new ModelPreviewRequest(entry.Source, path, entry.DisplayName,
             entry.ChunkId, includeCollision, animateOwnAnimation, animationPath, OmtDirectoryOrdinal: entry.OmtDirectoryOrdinal,
-            IsCharacter: entry.CharacterBinding is not null);
+            IsCharacter: entry.CharacterBinding is not null,
+            BfbbOutfitSource: readerOptions?.GetValueOrDefault(GrannyModelSourceOptions.BfbbOutfitSourceOption),
+            BfbbOutfitOccurrence: readerOptions?.GetValueOrDefault(GrannyModelSourceOptions.BfbbOutfitOccurrenceOption));
 
         var stem = entry.Source switch
         {

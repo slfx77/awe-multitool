@@ -1,0 +1,162 @@
+{
+  "schema": "callable-review-v1",
+  "repository": "AweMultitool",
+  "version": 2,
+  "createdUtc": "2026-10-20T02:22:27.950404+00:00",
+  "baseCommit": "98df9f88160a57c798837fd386e818fb127d6857",
+  "scope": "Only final cleanup existence guard in one existing ArchivePreviewMaterializationTests Fact; runtime and assertions unchanged. Prior review remains immutable.",
+  "status": "CORRECTED TEST SOURCE ONLY: unbuilt / unexecuted. Actual parent run is retained as 51 pass / 1 fail, not accepted.",
+  "sourceFiles": [
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/ArchivePreviewMaterializationTests.cs",
+      "sourceSha256": "3201c9b7a7e1786ff29e1d740f0400dba253e14f62bb2a0aac240c2c71fcc217",
+      "byteLength": 17999,
+      "lineEndings": "LF"
+    }
+  ],
+  "reviews": [
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/ArchivePreviewMaterializationTests.cs",
+      "callable": "ArchivePreviewMaterializationTests.FailedPreparedStorageRetiresBeforeOriginalCursorAndSource",
+      "kind": "method",
+      "componentChange": "fixture cleanup correction after actual 51/52 run",
+      "line": 253,
+      "endLine": 329,
+      "sourceSha256": "3201c9b7a7e1786ff29e1d740f0400dba253e14f62bb2a0aac240c2c71fcc217",
+      "callableSha256": "1e85045dccf9fb55a043b126a4ed8572fa2893f82a81a28088e39b756ad65d23",
+      "callableByteOffset": 13627,
+      "callableByteLength": 4369,
+      "bodySha256": "6bf91435cf0931bd33b40376dfd565d24d4d7f8902374a8f497f4164003a5baf",
+      "bodyByteOffset": 13709,
+      "bodyByteLength": 4287,
+      "time": "O(T_prepare + T_cabinet + T_materialize + T_retry + T_assert)",
+      "auxiliarySpace": "O(S_prepare + S_cabinet + S_projection + S_error + S_assert)",
+      "assumptionsAndExternalCosts": "Tiny authored payloads 3/2/6 bytes; real exclusive staged output, known private directory and nonrecursive delete. Child prevents actual storage cleanup and must gate cursor/source; remove only test-owned child before explicit retry. Original read/cleanup failures remain exact. No global temp inventory, native code or corpus. Existing Shared buffers, format decode and filesystem behavior are external. Fixture-only final cleanup now checks existence before deleting the known child, because successful ordered retirement has removed its parent. Assertions and runtime are unchanged.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/ArchivePreviewMaterializationTests.cs",
+      "callable": "FailedPreparedStorage.initialStorageDispose",
+      "kind": "lambda",
+      "componentChange": "unchanged callback reanchored in corrected fixture body",
+      "line": 265,
+      "endLine": 265,
+      "sourceSha256": "3201c9b7a7e1786ff29e1d740f0400dba253e14f62bb2a0aac240c2c71fcc217",
+      "callableSha256": "f13ae59cf5c3d4a3c9dcc65f021f3bca7d263b859487ee687498adabbdaf54c6",
+      "callableByteOffset": 14305,
+      "callableByteLength": 38,
+      "bodySha256": "9e55a2ab496cf9609c0960aa179ee4c925d722111f6d8e700248b0a7dd38dea7",
+      "bodyByteOffset": 14308,
+      "bodyByteLength": 35,
+      "time": "O(T_retire)",
+      "auxiliarySpace": "O(S_retire)",
+      "assumptionsAndExternalCosts": "Actual first storage cleanup; deletes owned file but nonrecursive directory removal refuses test child. Record.ExceptionAsync observes actual failure without a retry.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/ArchivePreviewMaterializationTests.cs",
+      "callable": "FailedPreparedStorage.beforeSourceDispose",
+      "kind": "lambda",
+      "componentChange": "unchanged callback reanchored in corrected fixture body",
+      "line": 281,
+      "endLine": 281,
+      "sourceSha256": "3201c9b7a7e1786ff29e1d740f0400dba253e14f62bb2a0aac240c2c71fcc217",
+      "callableSha256": "bcb7f3e9e4d1804268bae3025469d89c6849dbeb1459d3db47bec7e501d7e376",
+      "callableByteOffset": 15548,
+      "callableByteLength": 47,
+      "bodySha256": "9b9507938030b0096e36378e1f420c446f4507958bc1b08310ade6259044f3be",
+      "bodyByteOffset": 15551,
+      "bodyByteLength": 44,
+      "time": "O(T_exists + T_assert)",
+      "auxiliarySpace": "O(S_assert)",
+      "assumptionsAndExternalCosts": "Existing fixture invokes callback just before original source disposal; asserts exact prepared directory was already removed.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/ArchivePreviewMaterializationTests.cs",
+      "callable": "FailedPreparedStorage.materialize",
+      "kind": "lambda",
+      "componentChange": "unchanged callback reanchored in corrected fixture body",
+      "line": 282,
+      "endLine": 283,
+      "sourceSha256": "3201c9b7a7e1786ff29e1d740f0400dba253e14f62bb2a0aac240c2c71fcc217",
+      "callableSha256": "ed244f3d336fc9e2818bd4fca833061031a612625b34dcfc9e4fb5f49b8e4cde",
+      "callableByteOffset": 15652,
+      "callableByteLength": 140,
+      "bodySha256": "ddf4e1b4ebca8c130df33b09909653ae088c10c53d1bdd65dd71e6558001f571",
+      "bodyByteOffset": 15655,
+      "bodyByteLength": 137,
+      "time": "O(T_materialize)",
+      "auxiliarySpace": "O(S_materialize)",
+      "assumptionsAndExternalCosts": "Actual ordinary exact-copy materializer reads real fragmented cabinet cursor; original IOException carries declared PreparedMediaFile owner. Existing internal creation composes its own storage after prior marker; no top-owner identity assumption.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/ArchivePreviewMaterializationTests.cs",
+      "callable": "FailedPreparedStorage.blockedRetry",
+      "kind": "lambda",
+      "componentChange": "unchanged callback reanchored in corrected fixture body",
+      "line": 299,
+      "endLine": 299,
+      "sourceSha256": "3201c9b7a7e1786ff29e1d740f0400dba253e14f62bb2a0aac240c2c71fcc217",
+      "callableSha256": "f6653a82da7ca24ca4e506693d3fb1ada3595dfe63eff33f14b7abc67af6e4ea",
+      "callableByteOffset": 16871,
+      "callableByteLength": 40,
+      "bodySha256": "341b1fdcf5b58d826d6358ded2929ef1ac1328dcfe99da31650335d48dd8ebb6",
+      "bodyByteOffset": 16874,
+      "bodyByteLength": 37,
+      "time": "O(T_retry)",
+      "auxiliarySpace": "O(S_retry)",
+      "assumptionsAndExternalCosts": "One explicit ordered retry while test child exists. Real storage failure must prevent cursor retry and source release; later successful retries remain explicitly invoked by parent test.",
+      "status": "source-reviewed analytical estimate; unbuilt / unexecuted"
+    }
+  ],
+  "variables": {
+    "E": "Exception graph nodes visited by existing Shared projection.",
+    "R": "Unique declared owners retained by existing Shared projection.",
+    "T_prepare/S_prepare; T_materialize/S_materialize; T_cabinet/S_cabinet": "Existing actual PreparedMediaFile staging, exact-length copying, borrowed cursor and tiny cabinet decoding costs. Existing stream buffer is 65536 bytes; no new payload buffer.",
+    "T_retry/S_retry; T_retire/S_retire; S_projection/S_error": "Existing ordered owner traversal/retirement, filesystem cursor and nonrecursive exact-directory deletion, retained exception/task costs. Retries are explicit, not a loop.",
+    "T_exists; T_assert/S_assert": "Actual filesystem existence checks and xUnit assertions/reporting costs; filesystem latency is not bounded."
+  },
+  "priorReview": {
+    "path": "docs/complexity/archive-preview-prepared-storage-retirement-20261019.json",
+    "sha256": "224763e4f7b5dddcbf7d6f10fac06ed8f87e98ae32719adf1ce74318aba8581a",
+    "status": "Historical first source review not edited."
+  },
+  "parentActualRun": {
+    "sourceCommit": "98df9f88160a57c798837fd386e818fb127d6857",
+    "casesPath": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\prepared-input-retirement-qualification-20261019\\awe\\cases.json",
+    "casesSha256": "2b90f8d486391b8a0f4939bea47bb74754fb792c016c6b5e573f7a0e9efc78c1",
+    "passed": 51,
+    "failed": 1,
+    "failure": "New Fact reached successful retirement, then final File.Delete(unexpected) threw DirectoryNotFoundException because parent directory had already been removed.",
+    "qualification": "Unaccepted actual failure retained; corrected source requires focused rerun."
+  },
+  "preservation": {
+    "inverseGuardPatchEqualsCommittedTest": true,
+    "check": "Exact inverse guard replacement equals HEAD test after explicit CRLF/LF normalization. No assertion or prior body changes.",
+    "runtimePath": "src/AweMultitool/Core/Browsing/ArchiveEntryMaterialization.cs",
+    "runtimeSha256": "2854f7a71e46a073fd56ffa361d09263523dadba7540e004679c8c98baf75101",
+    "runtimeChanged": false
+  },
+  "authoredTests": {
+    "method": "AweMultitool.Tests.Core.Operations.ArchivePreviewMaterializationTests.FailedPreparedStorageRetiresBeforeOriginalCursorAndSource",
+    "changedMethods": 1,
+    "changedCases": 1,
+    "addedMethods": 0,
+    "addedCases": 0,
+    "combinedMethods": 28,
+    "combinedCases": 52,
+    "status": "Same existing 52-case inventory and predicates."
+  },
+  "methodology": {
+    "ranges": "Raw UTF-8 declaration/body bytes; zero-based offsets; nested callback ranges overlap parent and are not additive. Five bodies / ten ranges.",
+    "qualification": "Only source/diff/hash checks. No SDK/build/test execution/native/GUI/decoder/workload/Git mutation."
+  },
+  "limitations": [
+    "Prepared-storage/streaming repair and AWE combination require current portable+Windows builds, tests and executed source/payload binding.",
+    "Test uses exact declared failed-storage marker with actual nonrecursive cleanup, not a producer fault seam or all failed-creation paths. Shared tests independently cover failed creation.",
+    "Native Files-pane source replacement, cancellation, Windows-first preparation, retry/shutdown and rendering/media regressions remain open.",
+    "No native/real-codec/rendering/fidelity/performance/platform/publish/release acceptance."
+  ]
+}

@@ -317,7 +317,10 @@ public sealed class ArchivePreviewMaterializationTests
         }
         finally
         {
-            File.Delete(unexpected);
+            if (File.Exists(unexpected))
+            {
+                File.Delete(unexpected);
+            }
             if (sourceLast is not null)
             {
                 await sourceLast.DisposeAsync();

@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 1,
+  "scope": "AWE archive image preview retirement failure preservation",
+  "status": "SOURCE_ONLY_UNBUILT_UNEXECUTED",
+  "baseCommit": "3fa18acc12a90e83691e6a74f4cb0ff2e047f3d2",
+  "sharedPinUnchanged": "3f35ea72f41c3da85a5e177b79feee786f32e930",
+  "productionRoute": {
+    "file": "src/AweMultitool/App/Tabs/ArchiveTab.cs",
+    "construction": "PreviewAsync multi-frame/mip input construction around line1012",
+    "retirement": "RetireImageInputAsync around line772"
+  },
+  "behavior": [
+    "Capture cancellation callback failure locally without suppressing cancellation or flattening its framework exception.",
+    "Drain every previously admitted read with existing SuppressThrowing before attempting the ordered prepared-file/source owner.",
+    "Attempt owner disposal independently even after callback failure. A sole failure is passed unchanged to completion.SetException; combined failures use AggregateException(cancellationFailure, ownerFailure). Ordinary await/catch observes both.",
+    "The published retirement marker, closed read admission and reentrant task sharing are unchanged.",
+    "Dispose semaphore/CTS only after a clean attempt. Per-attempt failure state is local; explicit retry revisits unfinished prerequisites without replaying completed owners or historical callback errors."
+  ],
+  "authoredTests": {
+    "path": "tests/AweMultitool.Tests/Core/Operations/ArchivePreviewMipTests.cs",
+    "newMethod": "RetirementPreservesIndependentFailuresAndRetriesAfterHeldRead",
+    "newDeclaredMethods": 1,
+    "newDeclaredCases": 3,
+    "data": [
+      [
+        true,
+        false
+      ],
+      [
+        false,
+        true
+      ],
+      [
+        true,
+        true
+      ]
+    ],
+    "parameters": [
+      "failCancellation",
+      "failOwner"
+    ],
+    "classTotalDeclaredTestMethods": 6,
+    "classTotalDeclaredCases": 9,
+    "unchangedOriginalTestMethods": 5,
+    "unchangedOriginalCases": 6,
+    "observations": [
+      "One actual prepared DDS file remains open in a cancellation-ignoring held read; owner attempts remain zero until the read closes.",
+      "The cancellation callback reenters DisposeAsync without awaiting; all concurrent callers join the already published task, and new reads are rejected.",
+      "Record.ExceptionAsync awaits the retirement task; sole owner failure identity is exact, callback identity survives the framework aggregate, and combined originals appear in the awaited aggregate in cancellation/owner order.",
+      "A failed file prerequisite retains the file and prevents source release. Explicit retry retires file before source, succeeds, caches its task, and does not rerun callbacks or completed owners."
+    ],
+    "fixtureReuse": "Existing ArchiveImagePreviewTestOwner, ArchivePreviewFileFixture and TwoLevelDds; no new owner, decoder or framework.",
+    "execution": "NOT_RUN"
+  },
+  "variables": {
+    "R": "previously admitted read tasks captured when admission closes",
+    "P": "remaining ordered owner prerequisites",
+    "C": "cancellation callbacks and their exception graph, supplied by existing framework/reader code",
+    "U": "external read/codec/I/O, callback scheduling and actual owner retirement costs"
+  },
+  "costs": {
+    "runtime": {
+      "time": "O(R + P + C) local/delegated traversal plus U; no new source reads or data processing.",
+      "auxiliarySpace": "O(1) new exception references and at most one two-element aggregate; existing task snapshot/WhenAll cost O(R), external callback exception state O(C).",
+      "externalCosts": "Reader completion, cancellation callbacks, prepared-file close/delete and source release may wait or fail. Existing cancellation/owner mechanisms and retry semantics remain authoritative."
+    },
+    "newTest": {
+      "time": "Fixed three declared cases with one reader, one callback, two ordered prerequisites and a 148-byte DDS; actual small decode/temporary-file I/O and task scheduling remain external. Each asynchronous wait uses the existing test token and a 30-second deadline.",
+      "auxiliarySpace": "O(1) fixture/control/counter state and fixed tiny DDS/pixels; aggregate inspection scales with its fixed authored failure graph.",
+      "limits": "Source estimates only, not measured performance, native GUI, codec/corpus or process-memory evidence."
+    }
+  },
+  "sources": [
+    {
+      "path": "src/AweMultitool/Core/Operations/ArchiveImagePreviewInput.cs",
+      "sha256": "d7f7f9d880d2c27363445caa77e0f6fc77a1504ed5007609be338f8c646a506e",
+      "bytes": 8823,
+      "lines": 149
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/ArchivePreviewMipTests.cs",
+      "sha256": "957685cca6e028bfda7facd8af9f2c5a516be5517e14589edb1939042d34dd48",
+      "bytes": 17603,
+      "lines": 317
+    }
+  ],
+  "reviews": [
+    {
+      "path": "src/AweMultitool/Core/Operations/ArchiveImagePreviewInput.cs",
+      "callable": "RetireObservedAsync",
+      "line": 121,
+      "endLine": 148,
+      "byteOffset": 7601,
+      "byteLength": 1217,
+      "callableSha256": "6b6206d2afb2e41543f88c2ff9d01afd8ad885185f647554e990642d529733e2",
+      "sourceSha256": "d7f7f9d880d2c27363445caa77e0f6fc77a1504ed5007609be338f8c646a506e"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/ArchivePreviewMipTests.cs",
+      "callable": "RetirementPreservesIndependentFailuresAndRetriesAfterHeldRead",
+      "line": 161,
+      "endLine": 299,
+      "byteOffset": 9710,
+      "byteLength": 6862,
+      "callableSha256": "5d5f958e0ec0298a26cec660a6e2d8ba048a49e078505bc27b5f1a090922449a",
+      "sourceSha256": "957685cca6e028bfda7facd8af9f2c5a516be5517e14589edb1939042d34dd48"
+    }
+  ],
+  "reuse": [
+    {
+      "path": "src/AweMultitool/Core/Operations/ArchiveImagePreviewInput.cs",
+      "unchangedMethodDeclarations": [
+        "DisposeAsync",
+        "ReadLevelAsync",
+        "ReadObservedAsync",
+        "ReadSubresourceAsync"
+      ],
+      "comparison": "Exact declaration bytes against HEAD after CRLF/LF normalization; current raw source hashes remain separate."
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/ArchivePreviewMipTests.cs",
+      "unchangedMethodDeclarations": [
+        "AuthoredLevelRetainsPixelsAndOriginalBytes",
+        "LatestLevelSupersedesCancellationIgnoringRead",
+        "OrdinaryImageDoesNotOfferOrAcceptMips",
+        "RetirementDrainsReadBeforeFileAndSourceRelease",
+        "TruncatedLowerMipKeepsTopAndReportsUnavailableChain",
+        "TwoLevelDds"
+      ],
+      "comparison": "Exact declaration bytes against HEAD after CRLF/LF normalization; current raw source hashes remain separate."
+    }
+  ],
+  "verification": {
+    "csharpTreeSitter": "2 source files, 0 ERROR/missing nodes; syntax-only",
+    "scopedDiffCheck": "PASS: tracked source diff and all four raw files have no trailing whitespace.",
+    "independentSourceReview": "No concrete blocker in the changed method/new three-case theory; no execution.",
+    "sdkBuild": "NOT_RUN",
+    "tests": "NOT_RUN",
+    "nativeGui": "NOT_RUN",
+    "sourcePayloadBinding": "NOT_RUN",
+    "qualified": false
+  },
+  "limits": [
+    "Only the AWE application source changes; canonical Shared, consumer pin, NMT/BMT protected inputs, README, locks, index and payloads are untouched.",
+    "Existing qualified preview receipts retain their original source. None is relabeled as qualification of this new method/test.",
+    "The test has controlled managed cancellation/owner failures; it does not establish native dispatcher, platform decoder, actual source-replacement GUI or release acceptance."
+  ]
+}

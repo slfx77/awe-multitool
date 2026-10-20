@@ -98,7 +98,8 @@ internal sealed class ArchiveImagePreviewInput : IAsyncDisposable
     /// <summary>Closes read admission, cancels and drains decoders, then releases the prepared file and original source in order.</summary>
     /// <returns>The shared retirement attempt; failed prerequisite release can be retried without reopening reads.</returns>
     /// <remarks>Decode failures belong to their read tasks and do not prevent input cleanup. Cancellation callback and
-    /// prerequisite-release failures remain observable on this retirement task.</remarks>
+    /// prerequisite-release failures remain observable on this retirement task. Independent failures are aggregated;
+    /// a sole failure retains its original exception identity. Explicit retry does not replay earlier failures.</remarks>
     public ValueTask DisposeAsync()
     {
         lock (_gate)
@@ -121,12 +122,23 @@ internal sealed class ArchiveImagePreviewInput : IAsyncDisposable
     {
         try
         {
+            Exception? failure = null;
             try { await _lifetime.CancelAsync().ConfigureAwait(false); }
-            finally
+            catch (Exception cancellationFailure) { failure = cancellationFailure; }
+
+            // Each caller observes its decode failure; retirement waits for every reader before release.
+            await Task.WhenAll(reads).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            try { await _owner.DisposeAsync().ConfigureAwait(false); }
+            catch (Exception ownerFailure)
             {
-                // Each caller observes its decode failure; retirement waits for every reader before release.
-                await Task.WhenAll(reads).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-                await _owner.DisposeAsync().ConfigureAwait(false);
+                failure = failure is null ? ownerFailure
+                    : new AggregateException("Image preview cancellation and input retirement both failed.",
+                        failure, ownerFailure);
+            }
+            if (failure is not null)
+            {
+                completion.SetException(failure);
+                return;
             }
             _decode.Dispose();
             _lifetime.Dispose();

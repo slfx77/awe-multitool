@@ -227,7 +227,8 @@ public sealed class ArchivePreviewMipTests
         try
         {
             await started.Task.WaitAsync(TimeSpan.FromSeconds(30), testToken);
-            var retirement = input.DisposeAsync().AsTask();
+            var retirementAttempt = input.DisposeAsync();
+            var retirement = retirementAttempt.AsTask();
             await canceled.Task.WaitAsync(TimeSpan.FromSeconds(30), testToken);
             Assert.Same(retirement, reentrantRetirement);
             Assert.Same(retirement, input.DisposeAsync().AsTask());
@@ -272,7 +273,7 @@ public sealed class ArchivePreviewMipTests
             }
             else
             {
-                Assert.Equal(new[] { "file", "source" }, released);
+                Assert.Collection(released, item => Assert.Equal("file", item), item => Assert.Equal("source", item));
             }
 
             var retry = input.DisposeAsync().AsTask();
@@ -281,7 +282,7 @@ public sealed class ArchivePreviewMipTests
             Assert.Equal(1, callbackAttempts);
             Assert.Equal(failOwner ? 2 : 1, fileAttempts);
             Assert.Equal(1, sourceAttempts);
-            Assert.Equal(new[] { "file", "source" }, released);
+            Assert.Collection(released, item => Assert.Equal("file", item), item => Assert.Equal("source", item));
             Assert.False(File.Exists(fixture.PreparedPath));
         }
         finally

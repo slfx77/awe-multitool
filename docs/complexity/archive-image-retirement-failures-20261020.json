@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "scope": "AWE archive image preview retirement failure preservation",
-  "status": "SOURCE_ONLY_UNBUILT_UNEXECUTED",
+  "status": "TEST_ANALYZER_CORRECTION_SOURCE_ONLY_UNBUILT_UNEXECUTED",
   "baseCommit": "3fa18acc12a90e83691e6a74f4cb0ff2e047f3d2",
   "sharedPinUnchanged": "3f35ea72f41c3da85a5e177b79feee786f32e930",
   "productionRoute": {
@@ -79,9 +79,9 @@
     },
     {
       "path": "tests/AweMultitool.Tests/Core/Operations/ArchivePreviewMipTests.cs",
-      "sha256": "957685cca6e028bfda7facd8af9f2c5a516be5517e14589edb1939042d34dd48",
-      "bytes": 17603,
-      "lines": 317
+      "sha256": "ecd6d2af0303aeea86158160be26cd053cffc6a14c3f9f483098972f14955762",
+      "bytes": 17761,
+      "lines": 318
     }
   ],
   "reviews": [
@@ -99,11 +99,11 @@
       "path": "tests/AweMultitool.Tests/Core/Operations/ArchivePreviewMipTests.cs",
       "callable": "RetirementPreservesIndependentFailuresAndRetriesAfterHeldRead",
       "line": 161,
-      "endLine": 299,
+      "endLine": 300,
       "byteOffset": 9710,
-      "byteLength": 6862,
-      "callableSha256": "5d5f958e0ec0298a26cec660a6e2d8ba048a49e078505bc27b5f1a090922449a",
-      "sourceSha256": "957685cca6e028bfda7facd8af9f2c5a516be5517e14589edb1939042d34dd48"
+      "byteLength": 7020,
+      "callableSha256": "b98f6463dc79ea7fc900835d74111478114a91f8a00b458f2db80912e6471529",
+      "sourceSha256": "ecd6d2af0303aeea86158160be26cd053cffc6a14c3f9f483098972f14955762"
     }
   ],
   "reuse": [
@@ -131,11 +131,11 @@
     }
   ],
   "verification": {
-    "csharpTreeSitter": "2 source files, 0 ERROR/missing nodes; syntax-only",
-    "scopedDiffCheck": "PASS: tracked source diff and all four raw files have no trailing whitespace.",
-    "independentSourceReview": "No concrete blocker in the changed method/new three-case theory; no execution.",
-    "sdkBuild": "NOT_RUN",
-    "tests": "NOT_RUN",
+    "csharpTreeSitter": "Original b5e394bc source parsed with zero ERROR/missing nodes. Current minimal test correction has not been reparsed or compiled.",
+    "scopedDiffCheck": "Pending root review of three-path source checkpoint.",
+    "independentSourceReview": "The analyzer correction separates the single ValueTask consumption from later Task observations and uses ordered Assert.Collection callbacks; no suppression or changed failure/ownership assertions.",
+    "sdkBuild": "R1 b5e394bc runtime Full 11 warnings/0 errors/38.78 seconds accepted with zero owned findings; R1 test Full 25 warnings/0 errors/59.40 seconds compiled but rejected for S5034 and two CA1861 findings. Current three-expression test correction is unbuilt.",
+    "tests": "NOT_RUN: neither R1 tests nor R1 binding ran; current nine-case/six-method cohort remains unexecuted.",
     "nativeGui": "NOT_RUN",
     "sourcePayloadBinding": "NOT_RUN",
     "qualified": false
@@ -144,5 +144,18 @@
     "Only the AWE application source changes; canonical Shared, consumer pin, NMT/BMT protected inputs, README, locks, index and payloads are untouched.",
     "Existing qualified preview receipts retain their original source. None is relabeled as qualification of this new method/test.",
     "The test has controlled managed cancellation/owner failures; it does not establish native dispatcher, platform decoder, actual source-replacement GUI or release acceptance."
-  ]
+  ],
+  "analyzerCorrection": {
+    "baseCommit": "b5e394bc584829caaafedb28e6ddf8105283e3c5",
+    "runtimeSourceChanged": false,
+    "sourceChanges": [
+      "Consume the new retirement ValueTask exactly once via a separate local and use its Task for all later observations.",
+      "Replace two new constant-array sequence assertions with ordered Assert.Collection callbacks."
+    ],
+    "casesAndMethodsUnchanged": true,
+    "currentCandidateBuilt": false,
+    "r1Preserved": "Shared/TestOutput/awe-image-retirement-failures-20261020/qualification-r1; external seal 767ccf5dce54bf53b18e0ac34704078a9b782e1f45324c7ab93949e881ecce7b",
+    "nextQualification": "Test-project-only Full build, exact9case/6method execution, then binding; reuse actual accepted R1 runtime and unchanged dependencies.",
+    "s5034Disposition": "Original inline DisposeAsync().AsTask() already consumes each returned ValueTask once. The established explicit ValueTask-local then Task-local spelling addresses the analyzer complaint without changing repeated DisposeAsync/task-identity observations; no runtime bug or successful analyzer result is asserted."
+  }
 }

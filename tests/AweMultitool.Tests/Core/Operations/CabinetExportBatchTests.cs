@@ -3,7 +3,9 @@ using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Operations;
 using AweMultitool.Tests.Core.Browsing;
 using Slfx77.Multitool.Core.Assets;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Core.Workflows;
 
 namespace AweMultitool.Tests.Core.Operations;
 
@@ -272,6 +274,214 @@ public sealed class CabinetExportBatchTests
         Assert.False(File.Exists(Path.Combine(output, "missing.bin")));
         Assert.Single(Directory.GetFiles(output));
         Assert.Empty(Directory.GetFiles(output, "*.tmp"));
+    }
+
+    /// <summary>Captures failed cursor cleanup before recovery and keeps its real source until an explicit ordered retry.</summary>
+    /// <param name="failureKind">Complete copy with failed close, partial read failure, or foreign-token cancellation.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task FailureCapturePrecedesRecoveryAndRetainsCursorBeforeSource(int failureKind)
+    {
+        using var fixture = new CabinetFixture(("failed.bin", [1, 2, 3, 4], false), ("later.bin", [42, 43], false));
+        await using var cabinet = new InstallShieldAssetSource(fixture.Header);
+        using var foreignCancellation = new CancellationTokenSource();
+        await foreignCancellation.CancelAsync();
+        var closeFailure = new IOException("Original cursor close failed.");
+        Exception? readFailure = failureKind switch
+        {
+            1 => new IOException("Original cursor read failed."),
+            2 => new OperationCanceledException("Original cursor cancellation.", foreignCancellation.Token),
+            _ => null
+        };
+        var expected = readFailure ?? closeFailure;
+        var order = new List<string>();
+        await using var source = new OriginalExportRetirementSource(cabinet, cabinet.Catalog[0].Reference,
+            readFailure, closeFailure, order);
+        var captured = new List<Exception>();
+        var reported = new List<Exception>();
+        var completed = new List<SequentialOperationItemResult<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>>();
+        IReadOnlyList<SequentialOperationItemResult<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>>? results = null;
+        Exception? terminal = null;
+        IAsyncDisposable? cursorRetirementAtCapture = null;
+        var closeAttemptsAtCapture = 0;
+        var sourceDisposalsAtCapture = 0;
+        var output = Path.Combine(fixture.Root, "output");
+        var token = TestContext.Current.CancellationToken;
+        await using var retained = RetainedWorkflowOperation.CreateBatchProjected(
+            StagedStreamExport.GetInputRetirement, static () => { }, reported.Add, static () => { },
+            new RetainedWorkflowOperationMessages("No action.", "Drained.", "Input preparation failed.",
+                "Action and cleanup failed.", "Cleanup reporting failed.", "Input retry failed.", "Retirement failed."));
+
+        await retained.RunAsync(() => MediaInputLease.Own(source), async () =>
+        {
+            var retainFailure = retained.CaptureInputFailure();
+            var request = new SequentialOperationRequest<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>(
+                source.Catalog.Select(entry => new ArchiveExportItemRequest(source, entry.Reference, output)
+                {
+                    CaptureInputFailure = failure =>
+                    {
+                        captured.Add(failure);
+                        order.Add("capture");
+                        closeAttemptsAtCapture = source.CloseAttempts;
+                        sourceDisposalsAtCapture = source.DisposeAttempts;
+                        cursorRetirementAtCapture = StagedStreamExport.GetInputRetirement(failure);
+                        retainFailure(failure);
+                    }
+                }), completed: item =>
+                {
+                    completed.Add(item);
+                    order.Add("completed");
+                });
+            try
+            {
+                results = await AweOperations.ExportOriginalBatchAsync(request, token);
+            }
+            catch (Exception failure)
+            {
+                terminal = failure;
+                throw;
+            }
+        });
+
+        Assert.Same(expected, Assert.Single(captured));
+        Assert.NotNull(cursorRetirementAtCapture);
+        Assert.Equal(1, closeAttemptsAtCapture);
+        Assert.Equal(0, sourceDisposalsAtCapture);
+        Assert.Equal(1, source.CloseAttempts);
+        Assert.False(source.IsCursorClosed);
+        Assert.Equal(0, source.DisposeAttempts);
+        Assert.Same(cabinet.Catalog[0], source.GetEntry(cabinet.Catalog[0].Reference));
+        Assert.False(File.Exists(Path.Combine(output, "failed.bin")));
+        Assert.Empty(Directory.GetFiles(output, "*.tmp", SearchOption.AllDirectories));
+        if (readFailure is not null)
+        {
+            Assert.Same(closeFailure, expected.Data[StagedStreamExport.InputCleanupFailureDataKey]);
+        }
+        if (failureKind == 2)
+        {
+            Assert.Same(expected, terminal);
+            Assert.Same(expected, Assert.Single(reported));
+            Assert.Equal(foreignCancellation.Token, Assert.IsType<OperationCanceledException>(terminal).CancellationToken);
+            Assert.Null(results);
+            Assert.Empty(completed);
+            Assert.Equal(1, source.Opens);
+            Assert.False(File.Exists(Path.Combine(output, "later.bin")));
+        }
+        else
+        {
+            Assert.Null(terminal);
+            Assert.Empty(reported);
+            Assert.NotNull(results);
+            Assert.Equal(2, results.Count);
+            Assert.Equal(results, completed);
+            Assert.Same(expected, results[0].Result.Failure);
+            Assert.True(order.IndexOf("capture") < order.IndexOf("completed"));
+            Assert.True(order.IndexOf("capture") < order.IndexOf("later-open"));
+            await AssertCommittedAsync(results[1], cabinet.Catalog[1], output, [42, 43], token);
+        }
+
+        await retained.RetryRetainedInputsAsync();
+        Assert.Equal(2, source.CloseAttempts);
+        Assert.True(source.IsCursorClosed);
+        Assert.Equal(1, source.DisposeAttempts);
+        Assert.Equal("cursor-close", order[^2]);
+        Assert.Equal("source-dispose", order[^1]);
+        await retained.DisposeAsync();
+        Assert.Equal(2, source.CloseAttempts);
+        Assert.Equal(1, source.DisposeAttempts);
+    }
+
+    /// <summary>Captures matching-job cancellation before the actual shared job normalizes its terminal outcome.</summary>
+    /// <returns>Completion after explicit cursor-before-source retirement, without an invented item or published file.</returns>
+    [Fact]
+    public async Task MatchingJobCancellationRetainsFailedCursorBeforeCanceledOutcome()
+    {
+        using var fixture = new CabinetFixture(("failed.bin", [1, 2, 3, 4], false), ("later.bin", [42], false));
+        await using var cabinet = new InstallShieldAssetSource(fixture.Header);
+        await using var job = new OwnedSequentialJob<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>(
+            ArchiveExportItemOperation.CreateRecoverable());
+        var order = new List<string>();
+        var closeFailure = new IOException("Original cursor close failed during matching-job cancellation.");
+        OperationCanceledException? original = null;
+        var readToken = CancellationToken.None;
+        var cancellationSignals = 0;
+        await using var source = new OriginalExportRetirementSource(cabinet, cabinet.Catalog[0].Reference,
+            null, closeFailure, order, afterFirstRead: currentToken =>
+            {
+                cancellationSignals++;
+                readToken = currentToken;
+                job.Cancel();
+                original = new OperationCanceledException("Original matching-job cancellation.", currentToken);
+                throw original;
+            });
+        var captured = new List<Exception>();
+        var reported = new List<Exception>();
+        var completed = new List<SequentialOperationItemResult<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>>();
+        OperationJobResult<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>? result = null;
+        IAsyncDisposable? retirementAtCapture = null;
+        var sourceDisposalsAtCapture = -1;
+        var closeAttemptsAtCapture = -1;
+        var output = Path.Combine(fixture.Root, "output");
+        await using var retained = RetainedWorkflowOperation.CreateBatchProjected(
+            StagedStreamExport.GetInputRetirement, static () => { }, reported.Add, job.Cancel,
+            new RetainedWorkflowOperationMessages("No action.", "Drained.", "Input preparation failed.",
+                "Action and cleanup failed.", "Cleanup reporting failed.", "Input retry failed.", "Retirement failed."));
+
+        await retained.RunAsync(() => MediaInputLease.Own(source), async () =>
+        {
+            var retainFailure = retained.CaptureInputFailure();
+            var request = new SequentialOperationRequest<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>(
+                source.Catalog.Select(entry => new ArchiveExportItemRequest(source, entry.Reference, output)
+                {
+                    CaptureInputFailure = failure =>
+                    {
+                        captured.Add(failure);
+                        order.Add("capture");
+                        retirementAtCapture = StagedStreamExport.GetInputRetirement(failure);
+                        sourceDisposalsAtCapture = source.DisposeAttempts;
+                        closeAttemptsAtCapture = source.CloseAttempts;
+                        retainFailure(failure);
+                    }
+                }), completed: completed.Add);
+            result = await job.RunAsync(request, cancellationToken: TestContext.Current.CancellationToken);
+            order.Add("job-returned");
+        });
+
+        Assert.NotNull(original);
+        Assert.Same(original, Assert.Single(captured));
+        Assert.Equal(readToken, original.CancellationToken);
+        Assert.True(readToken.IsCancellationRequested);
+        Assert.Equal(1, cancellationSignals);
+        Assert.NotNull(retirementAtCapture);
+        Assert.Same(closeFailure, original.Data[StagedStreamExport.InputCleanupFailureDataKey]);
+        Assert.Equal(0, sourceDisposalsAtCapture);
+        Assert.Equal(1, closeAttemptsAtCapture);
+        Assert.True(order.IndexOf("capture") < order.IndexOf("job-returned"));
+        Assert.NotNull(result);
+        Assert.Equal(OperationJobOutcome.Canceled, result.Outcome);
+        Assert.Null(result.ExecutionFailure);
+        Assert.Empty(result.Results);
+        Assert.Empty(completed);
+        Assert.Empty(reported);
+        Assert.False(job.IsRunning);
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(1, source.CloseAttempts);
+        Assert.False(source.IsCursorClosed);
+        Assert.Equal(0, source.DisposeAttempts);
+        Assert.Same(cabinet.Catalog[0], source.GetEntry(cabinet.Catalog[0].Reference));
+        Assert.Empty(Directory.GetFiles(output, "*", SearchOption.AllDirectories));
+
+        await retained.RetryRetainedInputsAsync();
+        Assert.Equal(2, source.CloseAttempts);
+        Assert.True(source.IsCursorClosed);
+        Assert.Equal(1, source.DisposeAttempts);
+        Assert.Equal("cursor-close", order[^2]);
+        Assert.Equal("source-dispose", order[^1]);
+        await retained.DisposeAsync();
+        Assert.Equal(2, source.CloseAttempts);
+        Assert.Equal(1, source.DisposeAttempts);
     }
 
     /// <summary>Validates an original operation result against its exact catalog identity, planned relative path and independently authored bytes.</summary>

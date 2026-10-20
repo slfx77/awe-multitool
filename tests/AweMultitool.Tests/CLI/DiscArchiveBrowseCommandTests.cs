@@ -3,6 +3,9 @@ using System.Text.Json;
 using AweMultitool.CLI;
 using AweMultitool.Core.Browsing;
 using AweMultitool.Tests.Core.Browsing;
+using AweMultitool.Tests.Core.Operations;
+using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Core.Workflows;
 
 namespace AweMultitool.Tests.CLI;
 
@@ -174,4 +177,176 @@ public sealed class DiscArchiveBrowseCommandTests
         Assert.Equal("", invalidOutput.ToString());
         Assert.Equal($"At least one --entry identity is absent from this {(omt ? "OMT" : "cabinet")}. Use exact records/00000000 identifiers.{Environment.NewLine}", stderr.ToString());
     }
+
+    /// <summary>A recoverable cursor-close failure stays in per-item JSON while cleanup retries after later exports drain.</summary>
+    /// <returns>Completion after the original failed file remains absent and the exact source closes last.</returns>
+    [Fact]
+    public async Task RecoverableCursorCloseFailurePreservesErrorJsonAndRetiresSourceLast()
+    {
+        using var fixture = new DiscImageAssetSourceFixture(0);
+        var token = TestContext.Current.CancellationToken;
+        var disc = new DiscImageAssetSource(fixture.Image, token);
+        var closeFailure = new IOException("Selected original cursor close failed.");
+        var order = new List<string>();
+        var source = new OriginalExportRetirementSource(disc, disc.Catalog[0].Reference,
+            null, closeFailure, order);
+        var output = Path.Combine(fixture.Root, "output");
+        var failedPath = Path.Combine(output, disc.Catalog[0].ExportPath);
+        using var stdout = new StringWriter();
+        using var stderr = new StringWriter();
+
+        var exit = await ArchiveBrowseCommand.ExecuteAsync(fixture.Image,
+            ["records/00000000", "records/00000001"], output, stdout, stderr, token, (_, _) => source);
+
+        Assert.Equal(1, exit);
+        Assert.Equal("", stderr.ToString());
+        using var json = JsonDocument.Parse(stdout.ToString());
+        var exports = json.RootElement.GetProperty("exports").EnumerateArray().ToArray();
+        Assert.Equal(2, exports.Length);
+        Assert.Equal("records/00000000", exports[0].GetProperty("id").GetString());
+        Assert.Equal(closeFailure.Message, exports[0].GetProperty("error").GetString());
+        Assert.False(exports[0].TryGetProperty("path", out _));
+        Assert.False(File.Exists(failedPath));
+        Assert.Equal("records/00000001", exports[1].GetProperty("id").GetString());
+        Assert.Equal(JsonValueKind.Null, exports[1].GetProperty("error").ValueKind);
+        Assert.Equal(fixture.Payloads[1], await File.ReadAllBytesAsync(exports[1].GetProperty("path").GetString()!, token));
+        Assert.Empty(Directory.GetFiles(output, "*.tmp", SearchOption.AllDirectories));
+        Assert.Equal(2, source.Opens);
+        Assert.Equal(2, source.CloseAttempts);
+        Assert.True(source.IsCursorClosed);
+        Assert.Equal(1, source.DisposeAttempts);
+        Assert.Equal(new[] { "cursor-close-failed", "later-open", "cursor-close", "source-dispose" }, order);
+    }
+
+    /// <summary>Persistent post-drain cleanup preserves emitted error JSON and one complete retry owner instead of dropping its source.</summary>
+    /// <returns>Completion after a caller's explicit retry closes the original cursor before its source, exactly once.</returns>
+    [Fact]
+    public async Task PersistentCursorCloseFailureRetainsOneSourceLastOwnerAfterErrorJson()
+    {
+        using var fixture = new DiscImageAssetSourceFixture(0);
+        var token = TestContext.Current.CancellationToken;
+        var disc = new DiscImageAssetSource(fixture.Image, token);
+        var closeFailure = new IOException("Selected original cursor still cannot close.");
+        var order = new List<string>();
+        var source = new OriginalExportRetirementSource(disc, disc.Catalog[0].Reference,
+            null, closeFailure, order, closeFailures: 2);
+        var output = Path.Combine(fixture.Root, "output");
+        var failedPath = Path.Combine(output, disc.Catalog[0].ExportPath);
+        using var stdout = new StringWriter();
+        using var stderr = new StringWriter();
+
+        var failure = await Assert.ThrowsAsync<IOException>(() => ArchiveBrowseCommand.ExecuteAsync(fixture.Image,
+            ["records/00000000"], output, stdout, stderr, token, (_, _) => source));
+        var workflow = Assert.IsType<RetainedWorkflowOperation>(failure.Data[StagedStreamExport.InputRetirementDataKey]);
+        var retirement = Assert.IsAssignableFrom<IAsyncDisposable>(StagedStreamExport.GetInputRetirement(failure));
+        try
+        {
+            Assert.Same(retirement, StagedStreamExport.GetInputRetirement(failure));
+            Assert.Equal("", stderr.ToString());
+            using var json = JsonDocument.Parse(stdout.ToString());
+            var exported = Assert.Single(json.RootElement.GetProperty("exports").EnumerateArray());
+            Assert.Equal("records/00000000", exported.GetProperty("id").GetString());
+            Assert.Equal(closeFailure.Message, exported.GetProperty("error").GetString());
+            Assert.False(File.Exists(failedPath));
+            Assert.Empty(Directory.GetFiles(output, "*.tmp", SearchOption.AllDirectories));
+            Assert.Contains(Assert.IsType<AggregateException>(failure.InnerException).Flatten().InnerExceptions,
+                cause => ReferenceEquals(cause, closeFailure));
+            Assert.Equal(1, source.Opens);
+            Assert.Equal(2, source.CloseAttempts);
+            Assert.False(source.IsCursorClosed);
+            Assert.Equal(0, source.DisposeAttempts);
+            Assert.Equal(new[] { "cursor-close-failed", "cursor-close-failed" }, order);
+
+            await retirement.DisposeAsync();
+            Assert.Equal(3, source.CloseAttempts);
+            Assert.True(source.IsCursorClosed);
+            Assert.Equal(1, source.DisposeAttempts);
+            Assert.Equal("cursor-close", order[^2]);
+            Assert.Equal("source-dispose", order[^1]);
+            await workflow.DisposeAsync();
+            Assert.Equal(3, source.CloseAttempts);
+            Assert.Equal(1, source.DisposeAttempts);
+        }
+        finally
+        {
+            await retirement.DisposeAsync();
+        }
+    }
+
+    /// <summary>Catalog-only use of the same source factory acquires no payload cursor and retires its source normally.</summary>
+    /// <returns>Completion after the unchanged full catalog and empty export list are emitted.</returns>
+    [Fact]
+    public async Task CatalogOnlyRetiresInjectedSourceWithoutOpeningOriginals()
+    {
+        using var fixture = new DiscImageAssetSourceFixture(0);
+        var token = TestContext.Current.CancellationToken;
+        var disc = new DiscImageAssetSource(fixture.Image, token);
+        var order = new List<string>();
+        var totalEntries = disc.Catalog.Count;
+        var source = new OriginalExportRetirementSource(disc, disc.Catalog[0].Reference,
+            null, new IOException("Catalog-only must not close a payload."), order);
+        using var stdout = new StringWriter();
+        using var stderr = new StringWriter();
+
+        var exit = await ArchiveBrowseCommand.ExecuteAsync(fixture.Image, [], null,
+            stdout, stderr, token, (_, _) => source);
+
+        Assert.Equal(0, exit);
+        Assert.Equal("", stderr.ToString());
+        using var json = JsonDocument.Parse(stdout.ToString());
+        Assert.Equal(totalEntries, json.RootElement.GetProperty("totalEntries").GetInt32());
+        Assert.Equal(totalEntries, json.RootElement.GetProperty("entries").GetArrayLength());
+        Assert.Empty(json.RootElement.GetProperty("exports").EnumerateArray());
+        Assert.Equal(0, source.Opens);
+        Assert.Equal(0, source.CloseAttempts);
+        Assert.Equal(1, source.DisposeAttempts);
+        Assert.Equal(new[] { "source-dispose" }, order);
+    }
+
+
+    /// <summary>Ordinary report and transient source-close errors retain the exit-one contract once explicit cleanup succeeds.</summary>
+    /// <returns>Completion after both diagnostic causes survive and the already committed original remains unchanged.</returns>
+    [Fact]
+    public async Task OrdinaryReportAndTransientSourceCloseFailuresReturnOneAfterCleanup()
+    {
+        using var fixture = new DiscImageAssetSourceFixture(0);
+        var token = TestContext.Current.CancellationToken;
+        var disc = new DiscImageAssetSource(fixture.Image, token);
+        var reportFailure = new IOException("The complete archive JSON report could not be written.");
+        var sourceCloseFailure = new IOException("The original source close failed once.");
+        var order = new List<string>();
+        var sourceCloseAttempts = 0;
+        var source = new OriginalExportRetirementSource(disc, disc.Catalog[0].Reference,
+            null, new IOException("The cursor must close normally."), order, closeFailures: 0,
+            beforeSourceDispose: () =>
+            {
+                if (++sourceCloseAttempts == 1)
+                {
+                    throw sourceCloseFailure;
+                }
+            });
+        var output = Path.Combine(fixture.Root, "output");
+        var committedPath = Path.Combine(output, disc.Catalog[0].ExportPath);
+        using var stdout = new FailingArchiveReportWriter(reportFailure);
+        using var stderr = new StringWriter();
+
+        var exit = await ArchiveBrowseCommand.ExecuteAsync(fixture.Image,
+            ["records/00000000"], output, stdout, stderr, token, (_, _) => source);
+
+        Assert.Equal(1, exit);
+        Assert.Equal(1, stdout.Writes);
+        Assert.Equal("", stdout.ToString());
+        Assert.Contains(reportFailure.Message, stderr.ToString(), StringComparison.Ordinal);
+        Assert.Contains(sourceCloseFailure.Message, stderr.ToString(), StringComparison.Ordinal);
+        Assert.Equal(fixture.Payloads[0], await File.ReadAllBytesAsync(committedPath, token));
+        Assert.Single(Directory.GetFiles(output, "*", SearchOption.AllDirectories));
+        Assert.Empty(Directory.GetFiles(output, "*.tmp", SearchOption.AllDirectories));
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(1, source.CloseAttempts);
+        Assert.True(source.IsCursorClosed);
+        Assert.Equal(2, sourceCloseAttempts);
+        Assert.Equal(2, source.DisposeAttempts);
+        Assert.Equal(new[] { "cursor-close", "source-dispose", "source-dispose" }, order);
+    }
+
 }

@@ -13,18 +13,26 @@ internal sealed class ArchiveExportItemOperation : IExecutableOperation<ArchiveE
         new(new ArchiveExportItemOperation(), static error =>
             error is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException);
 
-    /// <summary>Exports one captured record without replacing its committed result or handling source failures.</summary>
+    /// <summary>Exports one captured record and captures original input failures before the existing recovery policy runs.</summary>
     /// <param name="request">The borrowed original source, exact catalog record and captured destination.</param>
     /// <param name="cancellationToken">The independent export job token, never linked to current browsing state here.</param>
     /// <returns>The unchanged committed result, including its original identity, output path, length and hash.</returns>
     /// <exception cref="ArgumentException">The request, source, identity or destination arguments are invalid.</exception>
     /// <exception cref="OperationCanceledException">Export was canceled; completed files from earlier items remain intact.</exception>
     /// <exception cref="ObjectDisposedException">The caller released its source owner before the operation finished.</exception>
-    public Task<ArchiveExportResult> ExecuteAsync(ArchiveExportItemRequest request,
+    public async Task<ArchiveExportResult> ExecuteAsync(ArchiveExportItemRequest request,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return ArchiveExportService.ExportAsync(request.Source, request.Reference,
-            request.OutputRoot, cancellationToken);
+        try
+        {
+            return await ArchiveExportService.ExportAsync(request.Source, request.Reference,
+                request.OutputRoot, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception failure)
+        {
+            request.CaptureInputFailure?.Invoke(failure);
+            throw;
+        }
     }
 }

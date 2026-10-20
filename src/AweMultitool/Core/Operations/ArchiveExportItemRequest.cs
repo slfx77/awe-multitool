@@ -10,6 +10,11 @@ namespace AweMultitool.Core.Operations;
 /// <remarks>The batch job token is independent of source replacement and preview cancellation. References and source contents are borrowed, not deep-copied.</remarks>
 internal sealed record ArchiveExportItemRequest(AssetBrowserCatalog Source, AssetReference Reference, string OutputRoot)
 {
+    /// <summary>Captures an original item failure before recovery or cancellation propagation, without retiring its input.</summary>
+    /// <remarks>The caller supplies a nonthrowing, thread-safe receiver captured from the admitted action and
+    /// keeps it active until this item has drained. Capturing does not transfer or dispose the borrowed source.</remarks>
+    public Action<Exception>? CaptureInputFailure { get; init; }
+
     /// <summary>Preserves archive callers while forwarding to the same source-neutral export operation.</summary>
     /// <param name="source">The original opened archive, borrowed through batch completion.</param>
     /// <param name="reference">The exact archive occurrence.</param>

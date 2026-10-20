@@ -120,7 +120,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private ArchiveCatalogEntry? _contentEntry;
     private CancellationTokenSource? _previewWork;
     private ExportJobPresenter<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>? _exportJobs;
-    private readonly ExclusiveWorkflowOperation _exportActions;
+    private readonly RetainedWorkflowOperation _exportActions;
     private readonly ExclusiveWorkflowOperation _destinationActions;
     private CancellationTokenSource? _exportCancellation;
     private bool _updatingSelection;
@@ -149,7 +149,13 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     public ArchiveTab()
     {
         // Capture source identities inside the admitted action before native updates can reenter.
-        _exportActions = new(static () => { }, RefreshExportControls, ReportExportFailure);
+        _exportActions = RetainedWorkflowOperation.CreateBatchProjected(
+            static () => MediaInputLease.Own(), StagedStreamExport.GetInputRetirement,
+            RefreshExportControls, ReportExportFailure, CancelExport, new(
+                "No original export action is active.", "The original export action has already drained.",
+                "Original export input preparation failed.", "Original export and source retirement failed.",
+                "Original export retirement reporting failed.", "Original export input retirement requires another attempt.",
+                "Original export retirement remains incomplete."));
         _destinationActions = new(static () => { }, static () => { }, ReportExportFailure);
         _media = new NativeMediaSession(_playback);
         _media.Failed += OnPlaybackFailed;
@@ -1055,7 +1061,17 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     /// <param name="sender">The export command.</param><param name="e">The native click notification.</param>
     private async void Export_Click(object sender, RoutedEventArgs e)
     {
-        if (!_disposed) await _exportActions.RunAsync(ExportAsync);
+        if (_disposed || _source is not { } source || _selection is not { SelectedCount: > 0 } selection)
+        {
+            return;
+        }
+        var snapshot = selection.Snapshot;
+        if (!ReferenceEquals(snapshot.Source, source.Source))
+        {
+            return;
+        }
+        await _exportActions.RunAsync(() => MediaInputLease.Own(snapshot.AcquireLease()),
+            () => ExportAsync(source, selection.CaptureSelected(snapshot)));
     }
 
     /// <summary>Refreshes cancellation and admission without changing focused or checked records.</summary>
@@ -1082,63 +1098,74 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         if (!_disposed) UiText.SetValue(_exportStatus, TextBlock.TextProperty, error.Message);
     }
 
-    /// <summary>Captures archive identities before the picker and transfers their source lease to the shared typed export owner.</summary>
-    /// <returns>Completion after picker dismissal or the admitted job and its source retirement.</returns>
+    /// <summary>Runs the captured plan with source-last retirement after explicit retries of prior failed inputs.</summary>
+    /// <param name="source">The exact catalog retained by this admitted action's source lease.</param>
+    /// <param name="entries">Checked identities captured before the action's first asynchronous boundary.</param>
+    /// <returns>Completion after picker dismissal or the admitted job and deferred input-failure capture.</returns>
     /// <remarks>Source navigation does not cancel the captured export. Expected per-file failures remain typed results.</remarks>
-    private async Task ExportAsync()
+    private async Task ExportAsync(AssetBrowserCatalog source, IReadOnlyList<AssetReference> entries)
     {
-        await RetryFailedArchiveModelInputOwnerAsync();
-        Exception? failure = null;
-        try { await ExportCoreAsync(error => failure = error); }
-        catch (Exception error) { failure = failure is null ? error : new AggregateException(failure, error); }
-        if (failure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
-    }
-
-    /// <summary>Runs the captured export while preserving its processing failure before untransferred input cleanup.</summary>
-    /// <param name="retainFailure">Retains an original processing or presentation failure if cleanup also fails.</param>
-    /// <returns>Completion after the destination, job and source release finish.</returns>
-    private async Task ExportCoreAsync(Action<Exception> retainFailure)
-    {
-        if (_disposed || _workflowContext is not { } context || context.IsClosing ||
-            _exportJobs is not { IsRunning: false } export ||
-            _selection is not { SelectedCount: > 0 } selection) return;
-        BrowserLease? lease = _workspace?.Session.AcquireCurrent();
         using var cancellation = new CancellationTokenSource();
         _exportCancellation = cancellation;
         try
         {
-            var source = _source;
-            if (lease is null || source is null || !ReferenceEquals(lease.Snapshot.Source, source.Source) ||
-                !ReferenceEquals(lease.Snapshot, selection.Snapshot)) return;
-            var entries = selection.CaptureSelected(lease.Snapshot);
-            // Both serialized jobs borrow these controls; invalidate the previous PNG admission before reuse.
-            _imageExportJobs?.ClearPresentation();
-            ClearModelExportPresentation();
-            RefreshExportControls();
-            var output = await _exportDestination.CaptureAsync(() => context.Window.PickFolderAsync(),
-                () => !_disposed && !context.IsClosing);
-            if (output is null || _disposed || context.IsClosing) return;
+            await _exportActions.RetryRetainedInputsAsync();
+            await RetryFailedArchiveModelInputOwnerAsync();
             if (cancellation.IsCancellationRequested)
             {
-                UiText.Bind(_exportStatus, TextBlock.TextProperty, "Archive.ExportCanceled");
+                if (!_disposed)
+                {
+                    UiText.Bind(_exportStatus, TextBlock.TextProperty, "Archive.ExportCanceled");
+                }
                 return;
             }
-            var request = new SequentialOperationRequest<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>(
-                entries.Select(reference => new ArchiveExportItemRequest(source, reference, output)));
-            var execution = export.RunAsync(request, ArchiveExportStatus.Create(source.DisplayName), inputOwner: lease,
-                cancellationToken: CancellationToken.None);
-            lease = null;
-            var presentation = await execution;
-            // Typed per-file errors are already in the terminal caption. Processing, display,
-            // cancellation and cleanup errors still require observation after owned retirement.
-            presentation.ThrowIfUnreportedFailure();
+            var captureFailure = _exportActions.CaptureInputFailure();
+            await ExportCoreAsync(source, entries, captureFailure, cancellation);
         }
-        catch (Exception error) { retainFailure(error); }
         finally
         {
-            if (ReferenceEquals(_exportCancellation, cancellation)) _exportCancellation = null;
-            if (lease is not null) await lease.DisposeAsync();
+            if (ReferenceEquals(_exportCancellation, cancellation))
+            {
+                _exportCancellation = null;
+            }
         }
+    }
+
+    /// <summary>Runs the captured export while the enclosing Shared action retains failed cursors before its exact source.</summary>
+    /// <param name="source">The original catalog, independent of later source navigation.</param>
+    /// <param name="entries">The captured checked identities in their original export order.</param>
+    /// <param name="captureFailure">The nonthrowing action-local receiver invoked before per-item recovery or cancellation normalization.</param>
+    /// <param name="cancellation">The same independent command lifetime published before prior-input retry and the picker.</param>
+    /// <returns>Completion after the destination, job and presentation finish; the enclosing action retires its source last.</returns>
+    private async Task ExportCoreAsync(AssetBrowserCatalog source, IReadOnlyList<AssetReference> entries,
+        Action<Exception> captureFailure, CancellationTokenSource cancellation)
+    {
+        if (_disposed || _workflowContext is not { } context || context.IsClosing ||
+            _exportJobs is not { IsRunning: false } export)
+        {
+            return;
+        }
+        // Both serialized jobs borrow these controls; invalidate the previous PNG admission before reuse.
+        _imageExportJobs?.ClearPresentation();
+        ClearModelExportPresentation();
+        RefreshExportControls();
+        var output = await _exportDestination.CaptureAsync(() => context.Window.PickFolderAsync(),
+            () => !_disposed && !context.IsClosing);
+        if (output is null || _disposed || context.IsClosing) return;
+        if (cancellation.IsCancellationRequested)
+        {
+            UiText.Bind(_exportStatus, TextBlock.TextProperty, "Archive.ExportCanceled");
+            return;
+        }
+        var request = new SequentialOperationRequest<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>(
+            entries.Select(reference => new ArchiveExportItemRequest(source, reference, output)
+                { CaptureInputFailure = captureFailure }));
+        var execution = export.RunAsync(request, ArchiveExportStatus.Create(source.DisplayName), inputOwner: null,
+            cancellationToken: CancellationToken.None);
+        var presentation = await execution;
+        // Typed per-file errors are already in the terminal caption. Processing, display,
+        // cancellation and cleanup errors still require observation after owned retirement.
+        presentation.ThrowIfUnreportedFailure();
     }
 
     /// <summary>Cancels a pending destination choice or delegates admitted work cancellation to its shared owner.</summary>
@@ -1182,9 +1209,10 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     /// <returns>The retained shutdown operation. After failure, retries retained model-export, image and content input release while preserving the original diagnostic.</returns>
     public ValueTask DisposeAsync()
     {
-        if (_disposeTask is { IsFaulted: true } modelFailure && _failedArchiveModelInputOwner is not null)
-            return new ValueTask(RetryModelExportRetirementAsync(modelFailure));
-        if (_disposeTask is { IsFaulted: true } failed) return new ValueTask(RetryContentRetirementAsync(failed));
+        if (_disposeTask is { IsFaulted: true } failed)
+        {
+            return new ValueTask(RetryExportRetirementAsync(failed));
+        }
         if (_disposeTask is not null) return new ValueTask(_disposeTask);
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _disposeTask = completion.Task;
@@ -1200,6 +1228,26 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     {
         try { await DisposeCoreAsync(); completion.TrySetResult(); }
         catch (Exception error) { completion.TrySetException(error); }
+    }
+
+    /// <summary>Gives original-export inputs an independent retry even when model or content retirement still fails.</summary>
+    /// <param name="previous">The original shutdown failure retained by the existing content/model retry routes.</param>
+    /// <returns>Completion after both independent attempts settle, preserving all current cleanup failures.</returns>
+    private async Task RetryExportRetirementAsync(Task previous)
+    {
+        var inputs = StartRetirement(_exportActions.DisposeAsync);
+        var content = _failedArchiveModelInputOwner is null
+            ? RetryContentRetirementAsync(previous) : RetryModelExportRetirementAsync(previous);
+        var retirement = Task.WhenAll(inputs, content);
+        await retirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        if (retirement.Exception is { } failures)
+        {
+            throw failures;
+        }
+        if (retirement.IsCanceled)
+        {
+            throw new TaskCanceledException(retirement);
+        }
     }
 
     /// <summary>Retries retained image and shared content owners after failed shutdown without repeating completed pane cleanup.</summary>
@@ -1232,7 +1280,6 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         List<Exception> failures = [];
         var actions = Task.WhenAll(StartRetirement(_exportActions.DisposeAsync),
             StartRetirement(_destinationActions.DisposeAsync));
-        TryRelease(CancelExport, failures);
         TryRelease(_catalogActivity.Dispose, failures);
         TryRelease(_modelActivity.Dispose, failures);
         TryRelease(SuspendCatalogDiscovery, failures);

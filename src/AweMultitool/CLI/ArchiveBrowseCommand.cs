@@ -1,10 +1,13 @@
 using System.CommandLine;
+using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Operations;
 using Slfx77.Multitool.Core.Assets;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Core.Workflows;
 
 namespace AweMultitool.CLI;
 
@@ -35,69 +38,167 @@ public static class ArchiveBrowseCommand
     /// <param name="standardError">Receives selection-validation and whole-operation failure messages.</param>
     /// <param name="cancellationToken">The command lifetime; cancellation retains committed files and suppresses partial JSON.</param>
     /// <returns>Zero on success, one on export or source failure, two on invalid selection, or 130 on requested cancellation.</returns>
+    internal static Task<int> ExecuteAsync(string input, IReadOnlyList<string> identities, string? output,
+        TextWriter standardOutput, TextWriter standardError, CancellationToken cancellationToken) =>
+        ExecuteAsync(input, identities, output, standardOutput, standardError, cancellationToken,
+            static (path, token) => Directory.Exists(path)
+                ? new FolderAssetSource(path) : ArchiveAssetSources.Open(path, token));
+
+    /// <summary>Owns one opened source through the action and explicitly retires failed inputs before releasing it.</summary>
+    /// <param name="input">The unchanged source path supplied to the captured source factory.</param>
+    /// <param name="identities">Exact identities, deduplicated and exported in catalog order.</param>
+    /// <param name="output">The export root, or null for catalog-only inspection.</param>
+    /// <param name="standardOutput">Receives the complete existing JSON, including recoverable per-item errors.</param>
+    /// <param name="standardError">Receives ordinary source, selection and command failures.</param>
+    /// <param name="cancellationToken">The command lifetime; requested cancellation suppresses partial JSON.</param>
+    /// <param name="openSource">Transfers one source to the existing retained workflow, without reopening it.</param>
+    /// <returns>The unchanged success, failure, invalid-selection or requested-cancellation exit code.</returns>
+    /// <exception cref="IOException">Input retirement still fails after the action drains. The existing export marker
+    /// retains the same complete source-last owner for an in-process caller's explicit retry.</exception>
     internal static async Task<int> ExecuteAsync(string input, IReadOnlyList<string> identities, string? output,
-        TextWriter standardOutput, TextWriter standardError, CancellationToken cancellationToken)
+        TextWriter standardOutput, TextWriter standardError, CancellationToken cancellationToken,
+        Func<string, CancellationToken, IAssetSource> openSource)
     {
+        ArgumentNullException.ThrowIfNull(openSource);
         if (output is not null && identities.Count == 0)
         {
             await standardError.WriteLineAsync("--output requires one or more explicit --entry identities from the catalog.");
             return 2;
         }
+        IAssetSource? source = null;
+        Exception? operationFailure = null;
+        var exitCode = 0;
+        var workflow = RetainedWorkflowOperation.CreateBatchProjected(StagedStreamExport.GetInputRetirement,
+            static () => { }, failure => operationFailure = failure, static () => { },
+            new RetainedWorkflowOperationMessages("No archive export action is active.", "The archive export action has drained.",
+                "Archive export input preparation failed.", "Archive export and source cleanup failed.",
+                "Archive export cleanup reporting failed.", "Archive export input retry failed.", "Archive export retirement failed."));
         try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            await using IAssetSource source = Directory.Exists(input)
-                ? new FolderAssetSource(input) : ArchiveAssetSources.Open(input, cancellationToken);
-            var catalog = source is IArchiveAssetSource archive
-                ? AssetBrowserCatalog.FromArchive(archive)
-                : await AssetBrowserCatalog.CreateFolderAsync((FolderAssetSource)source, cancellationToken);
-            var requested = identities.ToHashSet(StringComparer.Ordinal);
-            var rows = catalog.Catalog.Where(entry => requested.Count == 0 || requested.Contains(entry.Reference.Path)).ToArray();
-            if (requested.Count > 0 && rows.Length != requested.Count)
+            await workflow.RunAsync(() =>
             {
-                await standardError.WriteLineAsync(source switch
+                try
                 {
-                    FolderAssetSource => "At least one --entry identity is absent from this folder. Use exact relative-path identifiers from the catalog.",
-                    IArchiveAssetSource { Kind: ArchiveSourceKind.InstallShield } => "At least one --entry identity is absent from this cabinet. Use exact records/00000000 identifiers.",
-                    IArchiveAssetSource { Kind: ArchiveSourceKind.DiscImage } => "At least one --entry identity is absent from this disc image. Use exact records/00000000 identifiers.",
-                    _ => "At least one --entry identity is absent from this OMT. Use exact records/00000000 identifiers."
-                });
-                return 2;
-            }
-            var json = ToJson(catalog, rows);
-            var exports = new JsonArray();
-            var failed = false;
-            if (output is not null)
-            {
-                var request = new SequentialOperationRequest<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>(
-                    rows.Select(entry => new ArchiveExportItemRequest(catalog, entry.Reference, output)));
-                var results = await AweOperations.ExportOriginalBatchAsync(request, cancellationToken);
-                foreach (var item in results)
-                {
-                    if (item.Result.Value is { } result)
-                    {
-                        exports.Add(new JsonObject { ["id"] = result.Identity, ["path"] = result.OutputPath,
-                            ["bytes"] = result.Length, ["sha256"] = result.Sha256, ["error"] = null });
-                    }
-                    else
-                    {
-                        failed = true;
-                        exports.Add(new JsonObject { ["id"] = item.Input.Reference.Path,
-                            ["error"] = item.Result.Failure!.Message });
-                    }
+                    cancellationToken.ThrowIfCancellationRequested();
+                    source = openSource(input, cancellationToken);
+                    return MediaInputLease.Own(source);
                 }
+                catch (Exception failure)
+                {
+                    operationFailure = failure;
+                    throw;
+                }
+            }, async () =>
+            {
+                // Capture before the item operation can move to a worker or normalize a cancellation.
+                var captureInputFailure = workflow.CaptureInputFailure();
+                try
+                {
+                    var catalog = source is IArchiveAssetSource archive
+                        ? AssetBrowserCatalog.FromArchive(archive)
+                        : await AssetBrowserCatalog.CreateFolderAsync((FolderAssetSource)source!, cancellationToken);
+                    var requested = identities.ToHashSet(StringComparer.Ordinal);
+                    var rows = catalog.Catalog.Where(entry => requested.Count == 0 || requested.Contains(entry.Reference.Path)).ToArray();
+                    if (requested.Count > 0 && rows.Length != requested.Count)
+                    {
+                        await standardError.WriteLineAsync(source switch
+                        {
+                            FolderAssetSource => "At least one --entry identity is absent from this folder. Use exact relative-path identifiers from the catalog.",
+                            IArchiveAssetSource { Kind: ArchiveSourceKind.InstallShield } => "At least one --entry identity is absent from this cabinet. Use exact records/00000000 identifiers.",
+                            IArchiveAssetSource { Kind: ArchiveSourceKind.DiscImage } => "At least one --entry identity is absent from this disc image. Use exact records/00000000 identifiers.",
+                            _ => "At least one --entry identity is absent from this OMT. Use exact records/00000000 identifiers."
+                        });
+                        exitCode = 2;
+                        return;
+                    }
+                    var json = ToJson(catalog, rows);
+                    var exports = new JsonArray();
+                    var failed = false;
+                    if (output is not null)
+                    {
+                        var request = new SequentialOperationRequest<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>(
+                            rows.Select(entry => new ArchiveExportItemRequest(catalog, entry.Reference, output)
+                            {
+                                CaptureInputFailure = captureInputFailure
+                            }));
+                        var results = await AweOperations.ExportOriginalBatchAsync(request, cancellationToken);
+                        foreach (var item in results)
+                        {
+                            if (item.Result.Value is { } result)
+                            {
+                                exports.Add(new JsonObject { ["id"] = result.Identity, ["path"] = result.OutputPath,
+                                    ["bytes"] = result.Length, ["sha256"] = result.Sha256, ["error"] = null });
+                            }
+                            else
+                            {
+                                failed = true;
+                                exports.Add(new JsonObject { ["id"] = item.Input.Reference.Path,
+                                    ["error"] = item.Result.Failure!.Message });
+                            }
+                        }
+                    }
+                    cancellationToken.ThrowIfCancellationRequested();
+                    json["exports"] = exports;
+                    await standardOutput.WriteLineAsync(json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+                    exitCode = failed ? 1 : 0;
+                }
+                catch (Exception failure)
+                {
+                    // The live workflow may normalize cancellation; retain its original object for CLI policy.
+                    operationFailure = failure;
+                    throw;
+                }
+            });
+        }
+        catch (Exception failure)
+        {
+            operationFailure = failure;
+        }
+
+        // Retry only after the complete action drains. Never immediately retry a failed item close in its catch.
+        try
+        {
+            await workflow.DisposeAsync();
+        }
+        catch (Exception cleanupFailure)
+        {
+            var causes = operationFailure is null || ReferenceEquals(operationFailure, cleanupFailure)
+                ? cleanupFailure : new AggregateException("Archive export and input retirement failed.", operationFailure, cleanupFailure);
+            var retained = new IOException("Archive export inputs could not be retired; their source remains retained.", causes);
+            // An ordinary exception's InnerException is diagnostic, not a second graph visited by the export projector.
+            retained.Data[StagedStreamExport.InputRetirementDataKey] = workflow;
+            throw retained;
+        }
+
+        try
+        {
+            if (operationFailure is not null)
+            {
+                ExceptionDispatchInfo.Capture(operationFailure).Throw();
             }
-            cancellationToken.ThrowIfCancellationRequested();
-            json["exports"] = exports;
-            await standardOutput.WriteLineAsync(json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-            return failed ? 1 : 0;
+            return exitCode;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return 130; }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception ex) when (IsOrdinaryCommandFailure(ex))
         {
             await standardError.WriteLineAsync(ex.Message);
             return 1;
         }
+    }
+
+    /// <summary>Keeps independently settled ordinary action and source-release failures on the existing exit-one path.</summary>
+    /// <param name="failure">The completed action failure after all retained input cleanup succeeds.</param>
+    /// <returns>True only for an existing ordinary category or a nonempty aggregate containing solely those categories.</returns>
+    /// <remarks>Cancellation, disposed-source and programming faults are not recoverable through this predicate.
+    /// Persistent cleanup is thrown before this mapping and always retains its complete retry owner.</remarks>
+    private static bool IsOrdinaryCommandFailure(Exception failure)
+    {
+        if (failure is AggregateException aggregate)
+        {
+            var causes = aggregate.Flatten().InnerExceptions;
+            return causes.Count > 0 && causes.All(IsOrdinaryCommandFailure);
+        }
+        return failure is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or NotSupportedException;
     }
 
     /// <summary>Reports current folder metadata without inventing archive storage fields or payload-hash guarantees.</summary>

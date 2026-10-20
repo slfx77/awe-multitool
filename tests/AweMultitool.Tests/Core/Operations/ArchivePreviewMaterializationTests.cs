@@ -4,6 +4,7 @@ using AweMultitool.Core.Operations;
 using AweMultitool.Tests.Core.Browsing;
 using AweMultitool.Tests.Core.Formats.Audio;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Playback;
 
 namespace AweMultitool.Tests.Core.Operations;
 
@@ -244,5 +245,83 @@ public sealed class ArchivePreviewMaterializationTests
         await sourceLast.DisposeAsync();
         Assert.Equal(2, source.CloseAttempts);
         Assert.Equal(1, source.DisposeAttempts);
+    }
+
+    /// <summary>Declared failed Shared storage must retire before the still-open original cursor and borrowed source.</summary>
+    /// <returns>Completion after actual nonrecursive storage cleanup blocks cursor retry, then succeeds in source-last order.</returns>
+    [Fact]
+    public async Task FailedPreparedStorageRetiresBeforeOriginalCursorAndSource()
+    {
+        var token = TestContext.Current.CancellationToken;
+        byte[] preparedBytes = [9, 8, 7];
+        await using var prepared = await PreparedMediaFile.CreateAsync(preparedBytes, ".bin", token);
+        var directory = Path.GetDirectoryName(prepared.FilePath)!;
+        var unexpected = Path.Combine(directory, "test-owned-unexpected-child");
+        byte[] unexpectedBytes = [6, 5];
+        await File.WriteAllBytesAsync(unexpected, unexpectedBytes, token);
+        MediaInputOwner? sourceLast = null;
+        try
+        {
+            var storageFailure = await Record.ExceptionAsync(() => prepared.DisposeAsync().AsTask());
+            Assert.IsAssignableFrom<IOException>(storageFailure);
+            Assert.False(File.Exists(prepared.FilePath));
+            Assert.True(Directory.Exists(directory));
+            Assert.Equal(unexpected, Assert.Single(Directory.GetFiles(directory)));
+
+            using var fixture = new CabinetFixture(("original.dat", [1, 2, 3, 4, 5, 6], false));
+            await using var cabinet = new InstallShieldAssetSource(fixture.Header);
+            var order = new List<string>();
+            string[] failedOrder = ["cursor-close-failed"];
+            string[] retiredOrder = ["cursor-close-failed", "cursor-close", "source-dispose"];
+            var readFailure = new IOException("The original read retains failed Shared preparation storage.");
+            readFailure.Data[PreparedMediaFile.RetirementDataKey] = prepared;
+            readFailure.Data[PreparedMediaFile.CleanupFailureDataKey] = storageFailure;
+            var closeFailure = new IOException("The original cursor also failed its first close.");
+            await using var source = new OriginalExportRetirementSource(cabinet, cabinet.Catalog[0].Reference,
+                readFailure, closeFailure, order, beforeSourceDispose: () => Assert.False(Directory.Exists(directory)));
+            var failure = await Record.ExceptionAsync(() => ArchiveEntryMaterialization.CreateAsync(
+                AssetBrowserCatalog.FromArchive(source), cabinet.Catalog[0].Reference, token));
+            Assert.Same(readFailure, failure);
+            Assert.IsAssignableFrom<IAsyncDisposable>(failure!.Data[PreparedMediaFile.RetirementDataKey]);
+            Assert.Same(storageFailure, failure.Data[PreparedMediaFile.CleanupFailureDataKey]);
+            Assert.Same(closeFailure, failure.Data[ArchiveEntryMaterialization.InputCleanupFailureDataKey]);
+            Assert.False(failure.Data.Contains(ArchiveEntryMaterialization.PreparedFileRetirementDataKey));
+            Assert.Equal(1, source.Opens);
+            Assert.Equal(1, source.CloseAttempts);
+            Assert.False(source.IsCursorClosed);
+            Assert.Equal(0, source.DisposeAttempts);
+            Assert.Equal(failedOrder, order);
+
+            var retirement = ArchiveEntryMaterialization.GetInputRetirement(failure);
+            Assert.NotNull(retirement);
+            Assert.Same(retirement, ArchiveEntryMaterialization.GetInputRetirement(failure));
+            sourceLast = new MediaInputOwner(retirement, MediaInputLease.Own(source));
+            var retryFailure = await Record.ExceptionAsync(() => sourceLast.DisposeAsync().AsTask());
+            Assert.IsAssignableFrom<IOException>(retryFailure);
+            Assert.True(Directory.Exists(directory));
+            Assert.True(File.Exists(unexpected));
+            Assert.Equal(1, source.CloseAttempts);
+            Assert.Equal(0, source.DisposeAttempts);
+            Assert.Equal(failedOrder, order);
+
+            File.Delete(unexpected);
+            await sourceLast.DisposeAsync();
+            Assert.False(Directory.Exists(directory));
+            Assert.Equal(2, source.CloseAttempts);
+            Assert.True(source.IsCursorClosed);
+            Assert.Equal(1, source.DisposeAttempts);
+            Assert.Equal(retiredOrder, order);
+            await sourceLast.DisposeAsync();
+            Assert.Equal(2, source.CloseAttempts);
+            Assert.Equal(1, source.DisposeAttempts);
+        }
+        finally
+        {
+            File.Delete(unexpected);
+            if (sourceLast is not null)
+            {
+                await sourceLast.DisposeAsync();
+            }
+        }
     }
 }

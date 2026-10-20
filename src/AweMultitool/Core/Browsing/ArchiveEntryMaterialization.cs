@@ -19,7 +19,7 @@ public sealed class ArchiveEntryMaterialization : IAsyncDisposable
     /// <summary>Retains the existing diagnostic key for an independent prepared-file cleanup error.</summary>
     internal const string FileCleanupFailureDataKey = "ArchiveEntryMaterialization.CleanupFailure";
     private static readonly IReadOnlyList<IReadOnlyList<string>> InputRetirementStages =
-        [[InputRetirementDataKey], [PreparedFileRetirementDataKey]];
+        [[PreparedMediaFile.RetirementDataKey], [InputRetirementDataKey], [PreparedFileRetirementDataKey]];
     private readonly PreparedMediaFile _file;
 
     /// <summary>Captures the exact owned paths after materialization succeeds.</summary>
@@ -78,12 +78,12 @@ public sealed class ArchiveEntryMaterialization : IAsyncDisposable
                 maximumPreviewPixels, maximumImageBytes, maximumModelBytes, token), cancellationToken), cancellationToken);
     }
 
-    /// <summary>Projects declared failed cursor and prepared-file owners without starting another cleanup attempt.</summary>
+    /// <summary>Projects failed preparation storage, cursor and returned-file owners without starting another cleanup attempt.</summary>
     /// <param name="failure">The completed original materialization failure or an aggregate containing it.</param>
-    /// <returns>The cached cursor-before-file retirement owner, or null when no failed cleanup was declared.</returns>
+    /// <returns>The cached preparation-before-cursor-before-returned-file owner, or null when no failed cleanup was declared.</returns>
     /// <remarks>The caller must retain this owner before its exact original source lease and retry only after readers
-    /// drain. Only returned prepared storage is retained; failures inside Shared's file creation remain its existing
-    /// separate cleanup limitation. Lookup does not reconstruct storage ownership from paths or diagnostics.</remarks>
+    /// drain. Failed Shared preparation storage is retained before the original cursor and any returned file.
+    /// Lookup uses only declared owners and never reconstructs storage ownership from paths or diagnostics.</remarks>
     internal static IAsyncDisposable? GetInputRetirement(Exception failure) =>
         MediaInputRetirement.GetRetirement(failure, "ArchiveEntryMaterialization.ProjectedInputRetirement",
             InputRetirementStages, [], static resource => resource as IAsyncDisposable

@@ -24,6 +24,7 @@ using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Workflows;
+using Slfx77.Multitool.Core.Lifetime;
 
 namespace AweMultitool;
 
@@ -92,6 +93,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private readonly ImagePreviewControl _image = new() { Visibility = Visibility.Collapsed };
     private readonly LatestOnlyJob _imageSubresourceJob = new();
     private readonly HashSet<ArchiveImagePreviewInput> _retiredImageInputs = [];
+    private readonly RetainedAsyncDisposal _previewInputs = new();
     private ArchiveImagePreviewInput? _imageInput;
     private int _imageSubresourceRevision;
     private int _displayedMipLevel;
@@ -899,8 +901,19 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         using var work = CancellationTokenSource.CreateLinkedTokenSource(sourceToken);
         _previewWork = work;
         var token = work.Token;
+        Exception? previewFailure = null;
+        var preparingCurrentInput = false;
         try
         {
+            // Retry only earlier failed inputs, before any work for this captured preview starts.
+            await _previewInputs.RetryFailedAsync();
+            token.ThrowIfCancellationRequested();
+            if (_disposed || version != _previewVersion || !ReferenceEquals(selection, _selection) ||
+                _workspace?.Session.IsCurrent(snapshot) != true)
+            {
+                return;
+            }
+            preparingCurrentInput = true;
             if (_previewMode.SelectedIndex == 1)
             {
                 if (!entry.CanRead)
@@ -1007,12 +1020,26 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
                 ShowImagePreview(result, preserveViewport: false);
             }
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { /* Replaced source or preview. */ }
-        catch (LocalizedPreviewException ex)
-        { if (!_disposed && version == _previewVersion) UiText.Bind(_previewStatus, TextBlock.TextProperty, ex.ResourceKey); }
         catch (Exception ex)
         {
-            if (!_disposed && version == _previewVersion)
+            previewFailure = ex;
+            // Capture before cancellation is suppressed. A prior retry's error belongs to its older source.
+            if (preparingCurrentInput && RetainPreviewPreparationFailure(ex, lease))
+            {
+                lease = null;
+            }
+            if (ex is OperationCanceledException && token.IsCancellationRequested)
+            {
+                // Replaced source or preview; failed input ownership is still retained above.
+            }
+            else if (ex is LocalizedPreviewException localized)
+            {
+                if (!_disposed && version == _previewVersion)
+                {
+                    UiText.Bind(_previewStatus, TextBlock.TextProperty, localized.ResourceKey);
+                }
+            }
+            else if (!_disposed && version == _previewVersion)
             {
                 ClearModelPreview();
                 ShowModelAnimationControls(_modelAnimationFormat);
@@ -1023,11 +1050,22 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         finally
         {
             if (ReferenceEquals(_previewWork, work)) _previewWork = null;
-            try { if (preparedMedia is not null) await preparedMedia.DisposeAsync(); }
-            finally
+            List<IAsyncDisposable> remaining = [];
+            if (preparedMedia is not null)
             {
-                try { if (materialized is not null) await materialized.DisposeAsync(); }
-                finally { if (lease is not null) await lease.DisposeAsync(); }
+                remaining.Add(preparedMedia);
+            }
+            if (materialized is not null)
+            {
+                remaining.Add(materialized);
+            }
+            if (lease is not null)
+            {
+                remaining.Add(lease);
+            }
+            if (remaining.Count > 0)
+            {
+                await RetirePreviewInputsAsync(remaining, previewFailure);
             }
         }
 
@@ -1045,6 +1083,56 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
             lease = null;
             preparedMedia = await WindowsFirstMediaInput.CreateAsync(input, inputOwner, mediaDecoders, _waveformCacheOptions, preparationToken);
             return preparedMedia.MediaMetadata ?? throw new InvalidDataException("Prepared archive media has no admitted track metadata.");
+        }
+    }
+
+    /// <summary>Retains failed preparation prerequisites before their exact source without retrying them from the catch.</summary>
+    /// <param name="failure">The current input's complete failure, before cancellation or display normalization.</param>
+    /// <param name="sourceLease">The captured original lease, or null when a media/content owner already took it.</param>
+    /// <returns>True when ownership transferred, allowing the caller to clear its source reference.</returns>
+    /// <remarks>Previously failed retries must not be passed here with a newer source lease. Windows-first media
+    /// preparation already includes its transferred file and source in its declared retirement owner.</remarks>
+    private bool RetainPreviewPreparationFailure(Exception failure, BrowserLease? sourceLease)
+    {
+        var materialization = ArchiveEntryMaterialization.GetInputRetirement(failure);
+        var media = failure.Data[WindowsFirstMediaInput.RetirementDataKey] as IAsyncDisposable;
+        if (materialization is null && media is null)
+        {
+            return false;
+        }
+        List<IAsyncDisposable> owners = [];
+        if (materialization is not null)
+        {
+            owners.Add(materialization);
+        }
+        if (media is not null && !ReferenceEquals(materialization, media))
+        {
+            owners.Add(media);
+        }
+        if (sourceLease is not null)
+        {
+            owners.Add(sourceLease);
+        }
+        _previewInputs.RetainFailed(new MediaInputOwner([.. owners]));
+        return true;
+    }
+
+    /// <summary>Attempts ordinary preview cleanup once in dependency order and retains any unfinished source-last owner.</summary>
+    /// <param name="inputs">Only the current action's untransferred media, prepared file and original source lease.</param>
+    /// <param name="previewFailure">The original preparation/display failure, if one was already observed.</param>
+    /// <returns>Completion after cleanup, preserving both independent failures when necessary.</returns>
+    private async Task RetirePreviewInputsAsync(IReadOnlyList<IAsyncDisposable> inputs, Exception? previewFailure)
+    {
+        var handle = _previewInputs.Own(new MediaInputOwner([.. inputs]))!;
+        try { await handle.DisposeAsync(); }
+        catch (Exception cleanupFailure)
+        {
+            if (previewFailure is not null && !ReferenceEquals(previewFailure, cleanupFailure))
+            {
+                throw new AggregateException("Archive preview and input retirement failed.",
+                    previewFailure, cleanupFailure);
+            }
+            throw;
         }
     }
 
@@ -1236,9 +1324,10 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private async Task RetryExportRetirementAsync(Task previous)
     {
         var inputs = StartRetirement(_exportActions.DisposeAsync);
+        var previews = _previewInputs.RetryFailedAsync();
         var content = _failedArchiveModelInputOwner is null
             ? RetryContentRetirementAsync(previous) : RetryModelExportRetirementAsync(previous);
-        var retirement = Task.WhenAll(inputs, content);
+        var retirement = Task.WhenAll(inputs, previews, content);
         await retirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         if (retirement.Exception is { } failures)
         {
@@ -1332,6 +1421,9 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         await retirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         if (retirement.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
         else if (retirement.IsCanceled) failures.Add(new TaskCanceledException(retirement));
+        // All preview factories/readers have drained; shutdown is an explicit input-cleanup retry boundary.
+        try { await _previewInputs.RetryFailedAsync(); }
+        catch (Exception failure) { failures.Add(failure); }
         TryRelease(_playback.Dispose, failures);
         TryRelease(_browserWorkspace.Dispose, failures);
         TryRelease(_details.Dispose, failures);

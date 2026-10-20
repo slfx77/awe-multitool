@@ -160,4 +160,89 @@ public sealed class ArchivePreviewMaterializationTests
         Assert.Equal(0, source.ActiveStreams);
         Assert.False(source.Disposed);
     }
+
+    /// <summary>Preserves exact read and cancellation failures while retaining a failed real cursor before its source.</summary>
+    /// <param name="failureKind">Close-only, read, foreign cancellation, or requested cancellation after a real fragment.</param>
+    /// <param name="previewAdmission">Whether the bounded prefix path or the ordinary exact-copy path prepares the input.</param>
+    /// <returns>Completion after an explicit retry retires the original cursor once, then the borrowed source.</returns>
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    [InlineData(2, true)]
+    [InlineData(3, false)]
+    [InlineData(3, true)]
+    public async Task FailedCursorRetainsOriginalFailureAndSourceLastRetirement(int failureKind, bool previewAdmission)
+    {
+        using var fixture = new CabinetFixture(("original.dat", [1, 2, 3, 4, 5, 6], false));
+        await using var cabinet = new InstallShieldAssetSource(fixture.Header);
+        using var foreign = new CancellationTokenSource();
+        using var requested = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var token = requested.Token;
+        var order = new List<string>();
+        Task? cancellation = null;
+        var closeFailure = new IOException("The original materialization cursor could not close.");
+        Exception? readFailure = failureKind switch
+        {
+            1 => new IOException("The original materialization read failed."),
+            2 => new OperationCanceledException("A foreign materialization operation was canceled.", foreign.Token),
+            3 => new OperationCanceledException("Materialization was canceled after its first fragment.", token),
+            _ => null
+        };
+        await using var source = new OriginalExportRetirementSource(cabinet, cabinet.Catalog[0].Reference,
+            readFailure, closeFailure, order, afterFirstRead: failureKind == 3 ? currentToken =>
+            {
+                Assert.Equal(token, currentToken);
+                cancellation = requested.CancelAsync();
+            } : null);
+        var catalog = AssetBrowserCatalog.FromArchive(source);
+        var reference = cabinet.Catalog[0].Reference;
+        Task<ArchiveEntryMaterialization> preparation = previewAdmission
+            ? ArchiveEntryMaterialization.CreatePreviewAsync(catalog, reference, 1, cancellationToken: token)
+            : ArchiveEntryMaterialization.CreateAsync(catalog, reference, token);
+        var failure = await Record.ExceptionAsync(() => preparation);
+        if (cancellation is not null)
+        {
+            await cancellation;
+        }
+        Assert.NotNull(failure);
+        Assert.Same(readFailure ?? closeFailure, failure);
+        Assert.Equal(failureKind == 3, token.IsCancellationRequested);
+        if (failure is OperationCanceledException canceled)
+        {
+            Assert.Equal(failureKind == 2 ? foreign.Token : token, canceled.CancellationToken);
+        }
+        if (readFailure is not null)
+        {
+            Assert.Same(closeFailure, failure.Data[ArchiveEntryMaterialization.InputCleanupFailureDataKey]);
+        }
+        else
+        {
+            Assert.False(failure.Data.Contains(ArchiveEntryMaterialization.InputCleanupFailureDataKey));
+        }
+        Assert.False(failure.Data.Contains(ArchiveEntryMaterialization.PreparedFileRetirementDataKey));
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(1, source.CloseAttempts);
+        Assert.False(source.IsCursorClosed);
+        Assert.Equal(0, source.DisposeAttempts);
+        Assert.Same(cabinet.Catalog[0], source.GetEntry(reference));
+        Assert.Equal(new[] { "cursor-close-failed" }, order);
+
+        var retirement = ArchiveEntryMaterialization.GetInputRetirement(failure);
+        Assert.NotNull(retirement);
+        Assert.Same(retirement, ArchiveEntryMaterialization.GetInputRetirement(failure));
+        Assert.Equal(1, source.CloseAttempts);
+        Assert.Equal(0, source.DisposeAttempts);
+        await using var sourceLast = new MediaInputOwner(retirement, MediaInputLease.Own(source));
+        await sourceLast.DisposeAsync();
+        Assert.Equal(2, source.CloseAttempts);
+        Assert.True(source.IsCursorClosed);
+        Assert.Equal(1, source.DisposeAttempts);
+        Assert.Equal(new[] { "cursor-close-failed", "cursor-close", "source-dispose" }, order);
+        await sourceLast.DisposeAsync();
+        Assert.Equal(2, source.CloseAttempts);
+        Assert.Equal(1, source.DisposeAttempts);
+    }
 }

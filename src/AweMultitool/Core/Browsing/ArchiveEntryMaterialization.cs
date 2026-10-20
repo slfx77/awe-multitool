@@ -1,4 +1,5 @@
 using Slfx77.Multitool.Core.Assets;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Playback;
 using AweMultitool.Core.Operations;
 
@@ -9,6 +10,16 @@ public sealed class ArchiveEntryMaterialization : IAsyncDisposable
 {
     /// <summary>The fixed leading-byte budget for preview admission, independent of the original payload length.</summary>
     internal const int PreviewPrefixBytes = 512;
+    /// <summary>Identifies the exact unfinished cursor owner, without transferring its original source.</summary>
+    internal const string InputRetirementDataKey = "ArchiveEntryMaterialization.InputRetirement";
+    /// <summary>Identifies returned prepared storage whose first cleanup attempt failed.</summary>
+    internal const string PreparedFileRetirementDataKey = "ArchiveEntryMaterialization.PreparedFileRetirement";
+    /// <summary>Preserves an independent cursor-close error on the original read or cancellation failure.</summary>
+    internal const string InputCleanupFailureDataKey = "ArchiveEntryMaterialization.InputCleanupFailure";
+    /// <summary>Retains the existing diagnostic key for an independent prepared-file cleanup error.</summary>
+    internal const string FileCleanupFailureDataKey = "ArchiveEntryMaterialization.CleanupFailure";
+    private static readonly IReadOnlyList<IReadOnlyList<string>> InputRetirementStages =
+        [[InputRetirementDataKey], [PreparedFileRetirementDataKey]];
     private readonly PreparedMediaFile _file;
 
     /// <summary>Captures the exact owned paths after materialization succeeds.</summary>
@@ -67,6 +78,17 @@ public sealed class ArchiveEntryMaterialization : IAsyncDisposable
                 maximumPreviewPixels, maximumImageBytes, maximumModelBytes, token), cancellationToken), cancellationToken);
     }
 
+    /// <summary>Projects declared failed cursor and prepared-file owners without starting another cleanup attempt.</summary>
+    /// <param name="failure">The completed original materialization failure or an aggregate containing it.</param>
+    /// <returns>The cached cursor-before-file retirement owner, or null when no failed cleanup was declared.</returns>
+    /// <remarks>The caller must retain this owner before its exact original source lease and retry only after readers
+    /// drain. Only returned prepared storage is retained; failures inside Shared's file creation remain its existing
+    /// separate cleanup limitation. Lookup does not reconstruct storage ownership from paths or diagnostics.</remarks>
+    internal static IAsyncDisposable? GetInputRetirement(Exception failure) =>
+        MediaInputRetirement.GetRetirement(failure, "ArchiveEntryMaterialization.ProjectedInputRetirement",
+            InputRetirementStages, [], static resource => resource as IAsyncDisposable
+                ?? throw new InvalidOperationException("Materialization retirement markers must support asynchronous disposal."));
+
     /// <summary>Retains the single opened source across optional prefix admission and exact-length preparation.</summary>
     /// <param name="source">The borrowed original catalog.</param><param name="reference">Its exact record identity.</param>
     /// <param name="admit">Optional preview admission over borrowed leading bytes and the captured full length.</param>
@@ -81,39 +103,73 @@ public sealed class ArchiveEntryMaterialization : IAsyncDisposable
         var entry = source.GetEntry(reference);
         var extension = SafeExtension(Path.GetExtension(entry.ExportPath));
         PreparedMediaFile? file = null;
+        MediaInputOwner? inputOwner = null;
+        var closeAttempted = false;
+        var closed = false;
         try
         {
-            await using (var input = await source.OpenReadAsync(reference, cancellationToken).ConfigureAwait(false))
+            var input = await source.OpenReadAsync(reference, cancellationToken).ConfigureAwait(false);
+            inputOwner = new MediaInputOwner(input);
+            if (input.CanSeek && input.Length != entry.Length)
             {
-                if (input.CanSeek && input.Length != entry.Length)
-                    throw new InvalidDataException("The original entry length changed after its catalog was prepared.");
-                if (admit is null)
-                    file = await PreparedMediaFile.CreateAsync(input, extension, entry.Length,
-                        cancellationToken: cancellationToken).ConfigureAwait(false);
-                else
-                {
-                    ArgumentOutOfRangeException.ThrowIfNegative(entry.Length);
-                    var prefix = new byte[(int)Math.Min(PreviewPrefixBytes, entry.Length)];
-                    var count = await input.ReadAtLeastAsync(prefix, prefix.Length, throwOnEndOfStream: false,
-                        cancellationToken).ConfigureAwait(false);
-                    cancellationToken.ThrowIfCancellationRequested();
-                    admit(prefix.AsMemory(0, count), entry.Length, cancellationToken);
-                    cancellationToken.ThrowIfCancellationRequested();
-                    file = await PreparedMediaFile.CreateAsync(async (output, token) =>
-                    {
-                        await output.WriteAsync(prefix.AsMemory(0, count), token).ConfigureAwait(false);
-                        await input.CopyToAsync(output, 65536, token).ConfigureAwait(false);
-                    }, extension, entry.Length, cancellationToken).ConfigureAwait(false);
-                }
+                throw new InvalidDataException("The original entry length changed after its catalog was prepared.");
             }
+            if (admit is null)
+            {
+                file = await PreparedMediaFile.CreateAsync(input, extension, entry.Length,
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                ArgumentOutOfRangeException.ThrowIfNegative(entry.Length);
+                var prefix = new byte[(int)Math.Min(PreviewPrefixBytes, entry.Length)];
+                var count = await input.ReadAtLeastAsync(prefix, prefix.Length, throwOnEndOfStream: false,
+                    cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                admit(prefix.AsMemory(0, count), entry.Length, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                file = await PreparedMediaFile.CreateAsync(async (output, token) =>
+                {
+                    await output.WriteAsync(prefix.AsMemory(0, count), token).ConfigureAwait(false);
+                    await input.CopyToAsync(output, 65536, token).ConfigureAwait(false);
+                }, extension, entry.Length, cancellationToken).ConfigureAwait(false);
+            }
+            closeAttempted = true;
+            await inputOwner.DisposeAsync().ConfigureAwait(false);
+            closed = true;
             cancellationToken.ThrowIfCancellationRequested();
             return new ArchiveEntryMaterialization(file);
         }
         catch (Exception failure)
         {
+            if (inputOwner is not null && !closeAttempted)
+            {
+                try
+                {
+                    await inputOwner.DisposeAsync().ConfigureAwait(false);
+                    closed = true;
+                }
+                catch (Exception cleanupFailure)
+                {
+                    failure.Data[InputCleanupFailureDataKey] = cleanupFailure;
+                }
+            }
+            if (inputOwner is not null && !closed)
+            {
+                failure.Data[InputRetirementDataKey] = inputOwner;
+            }
             if (file is not null)
-                try { await file.DisposeAsync().ConfigureAwait(false); }
-                catch (Exception cleanupFailure) { failure.Data["ArchiveEntryMaterialization.CleanupFailure"] = cleanupFailure; }
+            {
+                try
+                {
+                    await file.DisposeAsync().ConfigureAwait(false);
+                }
+                catch (Exception cleanupFailure)
+                {
+                    failure.Data[FileCleanupFailureDataKey] = cleanupFailure;
+                    failure.Data[PreparedFileRetirementDataKey] = file;
+                }
+            }
             throw;
         }
     }

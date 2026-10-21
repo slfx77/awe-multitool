@@ -1,0 +1,525 @@
+{
+  "schemaVersion": 1,
+  "scope": "Incremental exact-source v2 BFBB display-facing correction over bf9246a9: only four frozen authored source/test files, ten changed/new method declarations, all nested callbacks in those methods, and the changed Profile field. Other historical reviews are referenced without requalification.",
+  "status": "SOURCE_ONLY_UNBUILT_UNEXECUTED",
+  "baselineHead": "bf9246a9aaa4c314e6ed00d5842f4843363ed1b1",
+  "sharedPinAtBaseline": "961d172d91d25cc6adff7758d39ae64e3f98d3d6",
+  "wholeProgramReviewComplete": false,
+  "acceptance": {
+    "builds": false,
+    "tests": false,
+    "nativeGui": false,
+    "visualFidelity": false,
+    "release": false
+  },
+  "baselineArtifact": {
+    "path": "docs/complexity/bfbb-display-facing-20261020.json",
+    "sha256": "3ea21f99f1429a952c2f194d48b14e801806b5601193f6e4f24d71932b60719b",
+    "bytes": 49878,
+    "recordedOriginalBaselineHead": "e418321cda8005b478592cbc3e897a3113ec09b6",
+    "role": "Immutable historical raw-source/declaration proof for the parent-specified bf9246a9 snapshot. Its own baselineHead records e418321c; it is not rewritten or treated as a fresh whole-program review. This incremental review uses that artifact by reference and performs no Git reads."
+  },
+  "variables": {
+    "J": "Composition/extras JSON length.",
+    "R": "Root count in the selected base placement scene.",
+    "L": "Largest decoded selection/source identity or option-key/path string length.",
+    "K": "Total UTF-8 thumbnail identity/option bytes processed.",
+    "Q": "Reader-option count.",
+    "D": "All existing immutable document collection/data extents checked by ModelDocument construction.",
+    "C_document,S_document": "Inherited complete immutable document admission/validation/retention costs as functions of D and metadata.",
+    "C_compose,S_compose": "Inherited real two-source compositor costs over its complete scene, material, image, rig, animation and JSON data.",
+    "C_frame,S_frame": "Inherited bounds/framing and camera recipe costs; no mesh conversion introduced here.",
+    "C_fixture,S_fixture": "Existing Source/Composed/assertion/JSON/source-generated AssetReference serialization and helper costs for fixed authored synthetic inputs."
+  },
+  "costProfiles": {
+    "axisAdmission": {
+      "time": "O(1) exact standalone format/digest/basis checks and fixed vector negation; composition fallback delegates O(J+L+R) admission.",
+      "space": "O(1) standalone; O(J+L) temporary metadata/string storage for composition; no geometry/pose/source read."
+    },
+    "compositionAuthority": {
+      "time": "O(J+L+R): parse existing extras, fixed version/source/placement checks, linear non-whitespace scan of selectionIdentity, inherited fixed-count identity/range checks and selected-base root traversal.",
+      "space": "O(J+L) temporary JsonDocument/decoded strings plus fixed borrowed elements; no scene payload copy or geometry transform."
+    },
+    "constantPolicyInput": {
+      "time": "O(1) compile-time fixed string input; field declaration executes no algorithm.",
+      "space": "O(1) fixed policy string/reference."
+    },
+    "physicalKey": {
+      "time": "O(J+L+R+K) including existing path/UTF-8 identity work and delegated facing admission. The changed descriptor/profile appends fixed-count references.",
+      "space": "O(J+L+K) temporary admission and existing identity buffers; no image/source reread."
+    },
+    "archiveKey": {
+      "time": "O(J+R+K+Q log Q * L) including delegated facing admission and inherited ordinal reader-option sorting/encoding.",
+      "space": "O(J+L+K+Q) temporary metadata, existing encoded identity and option-sort storage."
+    },
+    "inheritedOptionKeyCallback": {
+      "time": "O(1) property/reference read per invocation; sort invocation count/comparisons are covered by archiveKey.",
+      "space": "O(1) per invocation; inherited sort storage remains O(Q)."
+    },
+    "boundedSyntheticTest": {
+      "time": "C_fixture + C_compose + C_document + C_frame plus O(J+L+R) JSON/admission/projection assertions where used. Authored fixture sizes and switch case counts are fixed; delegated algorithms are not asserted constant.",
+      "space": "S_fixture + S_compose + S_document + S_frame plus O(J+L) temporary JSON/decoded identity data where used."
+    },
+    "documentCopyHelper": {
+      "time": "C_document over the complete existing collections/metadata; new optional sourceIdentity selection adds O(1) reference forwarding.",
+      "space": "S_document plus an identity reference; existing constructor retention/copy behavior remains inherited."
+    }
+  },
+  "assumptions": [
+    "The accepted v2 source policy encodes facial front -Z for the exact digest-qualified actor while retaining the reader-normalized +Y up/+Z coordinate basis. This source-only review does not independently repeat the physical measurement.",
+    "Filename, outer serialized AssetReference identity, broad format or outfit digest alone does not grant facing authority. Original base digest/source identities and validated identity wrappers/ranges remain required for a composition.",
+    "Composition selectionIdentity must remain a present non-whitespace string, but it need not equal the outer scene SourceIdentity that the retained reader replaces. Existing internal base/outfit source checks remain delegated unchanged.",
+    "Existing measured anatomy precedence, two camera recipes, retained camera ownership and native admission are outside the incremental edits and retain their historical/unverified boundaries.",
+    "Only source-qualified thumbnail keys append the v2 policy and front:-Z descriptor. Unqualified fields and key behavior remain inherited.",
+    "ModelDocument already admits only valid object-shaped extras; parsing costs and malformed JSON admission remain inherited. No new file reads, provenance ownership, transforms, resources, parser framework, build or test execution are introduced by this review."
+  ],
+  "externalCosts": [
+    "Existing ModelDocument, ModelSceneComposer, JSON/runtime/string/hash/GC, path normalization, cache-key validation/copy and ordinal sort implementation costs remain inherited; the historical M6 is not expanded into a whole-program review.",
+    "Existing source-generated ArchiveModelIdentityContext/AssetReference serialization and all assertion/helper costs are delegated. Inventory counts are source enumeration, not discovered or executed test counts.",
+    "No SDK, build, test runner, native renderer, GUI, Git or network operation was performed for this incremental review. Native, visual, full validation and release gates remain false."
+  ],
+  "callableSpanRule": "Exact raw UTF-8 tree-sitter C# declaration slices from the first modifier through the closing brace/expression semicolon, excluding XML comments and test attributes. SHA256/byte offsets bind unnormalized on-disk bytes. Signature names collapse whitespace only for display. All descendant lambda/anonymous-method callbacks in the ten selected methods are separately bound. Historical declaration references retain the original artifact spans/hashes.",
+  "sourceBindings": [
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Conversion/ModelSourceFacing.cs",
+      "sha256": "a4d8310838fa4c43b03bc28a89ae426d882205d29d6a5e6e00d811671f9d72be",
+      "bytes": 8340,
+      "baselineSourceReference": {
+        "artifact": "docs/complexity/bfbb-display-facing-20261020.json",
+        "sha256": "d4c5d01e2afb195ed66402cd901536cdb537a5f950033bd6fa8f934d1ffea1ac",
+        "bytes": 7948
+      },
+      "changedOrNewCallables": [
+        {
+          "name": "Resolve(ModelDocument scene)",
+          "kind": "method_declaration",
+          "line": 21,
+          "endLine": 32,
+          "byteOffset": 1323,
+          "byteLength": 576,
+          "sha256": "864ebe47dd7bb29ef170a3a11df6599f51301576dec8599d9f4735b30f976f86",
+          "costProfile": "axisAdmission",
+          "reviewNote": "Returns the negation of the already admitted +Z coordinate forward, with +Y up. Exact digest/format/basis gates remain; coordinate forward itself is not inferred to be facial direction.",
+          "baselineDeclarationReference": {
+            "name": "Resolve(ModelDocument scene)",
+            "kind": "method_declaration",
+            "line": 20,
+            "endLine": 31,
+            "byteOffset": 1209,
+            "byteLength": 554,
+            "sha256": "df87c0de3f0e105bbdf06ccb3eed41ae2215a7549031fa77b4632a1f6fc19ae7"
+          }
+        },
+        {
+          "name": "HasQualifiedBase(ModelDocument scene)",
+          "kind": "method_declaration",
+          "line": 35,
+          "endLine": 82,
+          "byteOffset": 2035,
+          "byteLength": 2553,
+          "sha256": "67f26e08f956f40744b4e9a35999a011aa7390c986d3f53a57e885e8d675d64b",
+          "costProfile": "compositionAuthority",
+          "reviewNote": "The outer scene SourceIdentity may be replaced by the retained reader. Requires a present string selectionIdentity with a non-whitespace value, then delegates the existing original-base/outfit identity, digest, distinct placement and identity-wrapper/range checks.",
+          "baselineDeclarationReference": {
+            "name": "HasQualifiedBase(ModelDocument scene)",
+            "kind": "method_declaration",
+            "line": 34,
+            "endLine": 79,
+            "byteOffset": 1899,
+            "byteLength": 2297,
+            "sha256": "f1b15b8f095979673ddfda53212705ee6f64e980f6e9bc2906b9dfeb5072a5ec"
+          }
+        }
+      ],
+      "nestedCallbackBindings": [],
+      "nonCallableInputs": [
+        {
+          "name": "Profile",
+          "kind": "field_declaration",
+          "line": 15,
+          "endLine": 15,
+          "byteOffset": 783,
+          "byteLength": 75,
+          "sha256": "a4b2cce93a56059cf94463993da24b9358705f1c08605a3230c0532cda007f69",
+          "value": "bfbb-sb-27fccfd7-character-negative-z-v2",
+          "costProfile": "constantPolicyInput",
+          "reviewNote": "Noncallable compile-time policy input consumed by both qualified thumbnail keys; exact v2 literal binds the -Z recipe. The historical artifact binds its prior whole file, not this field separately."
+        }
+      ],
+      "syntaxScan": "No tree-sitter ERROR or missing nodes in this exact file; not compiler acceptance.",
+      "unchangedCallablesOutsideSlice": true
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/ModelThumbnailSource.cs",
+      "sha256": "f7d5682e8fd70410408925bc372f2bbc54d89ab01b102113004498e0b8eb0312",
+      "bytes": 21198,
+      "baselineSourceReference": {
+        "artifact": "docs/complexity/bfbb-display-facing-20261020.json",
+        "sha256": "3c3a32364a626768df39a3192626e0e69f274fd66bb691e260c633748470e709",
+        "bytes": 21198
+      },
+      "changedOrNewCallables": [
+        {
+          "name": "CreateKey(ModelPreviewRequest request, ModelThumbnailPreparation prepared, int sceneIndex, int pixels)",
+          "kind": "method_declaration",
+          "line": 291,
+          "endLine": 341,
+          "byteOffset": 17943,
+          "byteLength": 3250,
+          "sha256": "17b1da245b9e22597b23238f375bbf3c3dbde17d5203e6adce1feafccd458bd4",
+          "costProfile": "physicalKey",
+          "reviewNote": "Only the qualified appended descriptor changes from front:+Z to front:-Z; ModelSourceFacing.Profile supplies the v2 identity. Existing source/companion/role/recipe fields and unqualified key path are inherited.",
+          "baselineDeclarationReference": {
+            "name": "CreateKey(ModelPreviewRequest request, ModelThumbnailPreparation prepared, int sceneIndex, int pixels)",
+            "kind": "method_declaration",
+            "line": 291,
+            "endLine": 341,
+            "byteOffset": 17943,
+            "byteLength": 3250,
+            "sha256": "dd273adcec5e61f8d4ce604e69e8832a15a5cdea2e8f12f5c98577defaa8f142"
+          }
+        }
+      ],
+      "nestedCallbackBindings": [],
+      "nonCallableInputs": [],
+      "syntaxScan": "No tree-sitter ERROR or missing nodes in this exact file; not compiler acceptance.",
+      "unchangedCallablesOutsideSlice": true
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/ArchiveModelThumbnailIdentity.cs",
+      "sha256": "7733d87019233e1e22caed7e4eb436bf2d3ba9a791c9bf17d0b22072066b1e88",
+      "bytes": 5262,
+      "baselineSourceReference": {
+        "artifact": "docs/complexity/bfbb-display-facing-20261020.json",
+        "sha256": "715f54251c32ffdd236de4934222738b3898648e400add60b135d3189aca4f17",
+        "bytes": 5262
+      },
+      "changedOrNewCallables": [
+        {
+          "name": "Create(ArchiveModelPreviewRequest request, ModelThumbnailPreparation prepared, int sceneIndex, int pixels)",
+          "kind": "method_declaration",
+          "line": 23,
+          "endLine": 83,
+          "byteOffset": 1401,
+          "byteLength": 3858,
+          "sha256": "631a528eadf7db5ad508c7740b1cb29b3fdf4adbec97d3b292f53f431ad1003b",
+          "costProfile": "archiveKey",
+          "reviewNote": "Only the qualified appended descriptor changes from front:+Z to front:-Z; ModelSourceFacing.Profile supplies the v2 identity. Original option encoding/sort, occurrence and same-read digest handling are inherited.",
+          "baselineDeclarationReference": {
+            "name": "Create(ArchiveModelPreviewRequest request, ModelThumbnailPreparation prepared, int sceneIndex, int pixels)",
+            "kind": "method_declaration",
+            "line": 23,
+            "endLine": 83,
+            "byteOffset": 1401,
+            "byteLength": 3858,
+            "sha256": "95fc6b97884873e7d8838f2ac4d24eafc0d7ed3f74ea95635fa4e0a35c43a92c"
+          }
+        }
+      ],
+      "nestedCallbackBindings": [
+        {
+          "name": "Create.callback1",
+          "kind": "lambda_expression",
+          "line": 71,
+          "endLine": 71,
+          "byteOffset": 4606,
+          "byteLength": 23,
+          "sha256": "9871749685c36540fc18381ed11b7009d65d16d7ce6bbb70cc1716077032189a",
+          "costProfile": "inheritedOptionKeyCallback",
+          "enclosingCallableByteOffset": 1401,
+          "reviewNote": "Unchanged inherited static OrderBy key selector returning the existing option key by reference; ordinal sort comparison/allocation is an external inherited cost, not O(1) sort.",
+          "baselineCallbackReference": {
+            "name": "Create.callback1",
+            "byteOffset": 4606,
+            "byteLength": 23,
+            "sha256": "9871749685c36540fc18381ed11b7009d65d16d7ce6bbb70cc1716077032189a"
+          }
+        }
+      ],
+      "nonCallableInputs": [],
+      "syntaxScan": "No tree-sitter ERROR or missing nodes in this exact file; not compiler acceptance.",
+      "unchangedCallablesOutsideSlice": true
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/ModelSourceFacingTests.cs",
+      "sha256": "0055db4a6682303734fdf21cd2dd73f64040a22e98686796da8bd3f2bf055516",
+      "bytes": 15289,
+      "baselineSourceReference": {
+        "artifact": "docs/complexity/bfbb-display-facing-20261020.json",
+        "sha256": "b75a60e97185315fc0df84aee5d0400746a49ee44a366b4a4860bd81ef076168",
+        "bytes": 12845
+      },
+      "changedOrNewCallables": [
+        {
+          "name": "ExactConsumedSourceUsesMeasuredFrontDespiteFilename(string format)",
+          "kind": "method_declaration",
+          "line": 29,
+          "endLine": 38,
+          "byteOffset": 1257,
+          "byteLength": 451,
+          "sha256": "01d5e2c11db760a2eda1723f27db2a312b9036fb1908efd38893550b5cdea15e",
+          "costProfile": "boundedSyntheticTest",
+          "reviewNote": "Renames the authored test and expects -Z front for both exact physical/registered format cases; filename independence remains.",
+          "baselineDeclarationReference": {
+            "name": "ExactConsumedSourceUsesDeclaredFrontDespiteFilename(string format)",
+            "kind": "method_declaration",
+            "line": 27,
+            "endLine": 36,
+            "byteOffset": 1186,
+            "byteLength": 450,
+            "sha256": "0874b610efafde1ab3f90156eebae92ad5525585fdfd5b4bbbd66bfdb21130b9"
+          }
+        },
+        {
+          "name": "CompositionUsesOnlyItsUniqueOriginalBase()",
+          "kind": "method_declaration",
+          "line": 71,
+          "endLine": 80,
+          "byteOffset": 3084,
+          "byteLength": 534,
+          "sha256": "0a39e413d89bd33d53e0917d2b1d8b9e1ee60b65b1b9a2ec07048874382a4921",
+          "costProfile": "boundedSyntheticTest",
+          "reviewNote": "Updates the accepted original base direction to -Z; reversed digest ownership remains rejected.",
+          "baselineDeclarationReference": {
+            "name": "CompositionUsesOnlyItsUniqueOriginalBase()",
+            "kind": "method_declaration",
+            "line": 69,
+            "endLine": 78,
+            "byteOffset": 3012,
+            "byteLength": 533,
+            "sha256": "ed3fd9ecef49767b0d110a27701e8c1b8ca8114c67e29a2033576fdc3104132d"
+          }
+        },
+        {
+          "name": "OuterAssetIdentityPreservesMeasuredFrontAndCameraRecipes()",
+          "kind": "method_declaration",
+          "line": 84,
+          "endLine": 102,
+          "byteOffset": 3786,
+          "byteLength": 1496,
+          "sha256": "acd57e03e7ec83622448c515034ba0ca06be112ebaf981fa7ed5d4b03d2ba65f",
+          "costProfile": "boundedSyntheticTest",
+          "reviewNote": "New synthetic regression serializes the actual AssetReference with existing ArchiveModelIdentityContext, replaces only the outer identity, retains internal extras, and asserts -Z framing side and screen-right projection in both existing camera recipes. This is authored test source, not an executed physical/native witness.",
+          "baselineDeclarationReference": null,
+          "changeKind": "new_method"
+        },
+        {
+          "name": "MalformedOrUnrelatedCompositionDoesNotSupplyFacing(string problem)",
+          "kind": "method_declaration",
+          "line": 131,
+          "endLine": 156,
+          "byteOffset": 6565,
+          "byteLength": 1947,
+          "sha256": "2ed3bd0e38c508a062559da11d53842da7ad0fd948524bdec7d1cdf735c3a22e",
+          "costProfile": "boundedSyntheticTest",
+          "reviewNote": "Adds missing, empty, blank and nonstring selectionIdentity rejection cases to the ten existing cases; the altered outer-identity acceptance is covered separately.",
+          "baselineDeclarationReference": {
+            "name": "MalformedOrUnrelatedCompositionDoesNotSupplyFacing(string problem)",
+            "kind": "method_declaration",
+            "line": 103,
+            "endLine": 124,
+            "byteOffset": 4642,
+            "byteLength": 1483,
+            "sha256": "a01245dbfc459d4b1afafe61bd1e689ec7944766da2c27f32b68fa08b607ba07"
+          }
+        },
+        {
+          "name": "BothCameraProjectionsShowFrontFacingRight(bool perspective)",
+          "kind": "method_declaration",
+          "line": 163,
+          "endLine": 180,
+          "byteOffset": 8811,
+          "byteLength": 1205,
+          "sha256": "e63431b6369a260fc37591000d1dc3e3efb7d6ef6ca9c4f5cf1c7673d2c0768a",
+          "costProfile": "boundedSyntheticTest",
+          "reviewNote": "Uses the specified -Z front in eye-side and independent projection assertions for both camera paths; no native capture or visual acceptance is inferred.",
+          "baselineDeclarationReference": {
+            "name": "BothCameraProjectionsShowFrontFacingRight(bool perspective)",
+            "kind": "method_declaration",
+            "line": 131,
+            "endLine": 148,
+            "byteOffset": 6424,
+            "byteLength": 1197,
+            "sha256": "c9445eb1a6b6a0361d7f7814fe70a01e19556f31dd0c595987f04b094c6ddb20"
+          }
+        },
+        {
+          "name": "Copy(ModelDocument source, string extras, string format, string? sourceIdentity = null)",
+          "kind": "method_declaration",
+          "line": 248,
+          "endLine": 251,
+          "byteOffset": 14426,
+          "byteLength": 505,
+          "sha256": "672a316dfeec0f7fedeb87eab6d90c90c458dae792c5f5f25137090bc77a1df3",
+          "costProfile": "documentCopyHelper",
+          "reviewNote": "Adds optional outer sourceIdentity replacement while passing existing immutable document collections and metadata into the same ModelDocument constructor. Constructor validation/copy costs remain delegated.",
+          "baselineDeclarationReference": {
+            "name": "Copy(ModelDocument source, string extras, string format)",
+            "kind": "method_declaration",
+            "line": 216,
+            "endLine": 219,
+            "byteOffset": 12031,
+            "byteLength": 456,
+            "sha256": "ecb32f8286deb92a2e5b352780791430d483bc85b49b8fea064f0022d66901c4"
+          }
+        }
+      ],
+      "nestedCallbackBindings": [],
+      "nonCallableInputs": [],
+      "syntaxScan": "No tree-sitter ERROR or missing nodes in this exact file; not compiler acceptance.",
+      "unchangedCallablesOutsideSlice": true
+    }
+  ],
+  "testInventory": {
+    "cases": 51,
+    "methods": 21,
+    "executedByThisReview": false,
+    "enumeration": "Independently read the actual Fact/Theory/InlineData attributes of the six bounded source files below. Outside ModelSourceFacingTests, only the twelve parent-specified original cohort methods are selected. These are inventory references, not additional M6 callable source bindings.",
+    "changedTestClass": {
+      "cases": 29,
+      "methods": 9,
+      "helpers": 4,
+      "addedCases": 5,
+      "addedMethods": 1,
+      "selectedChangedOrNewTestMethods": 5,
+      "selectedChangedHelperMethods": 1
+    },
+    "references": [
+      {
+        "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/ModelPortraitRoleTests.cs",
+        "sha256": "020f651a240c7fd25e6ee5d10d1651fc4921b19b843a63f02a565801a1267e3b",
+        "cases": 3,
+        "methods": [
+          {
+            "name": "ExplicitRoleControlsFullModelDirectionWithoutFaceLandmarks",
+            "cases": 2
+          },
+          {
+            "name": "ExplicitCharacterRoleSurvivesPreparationWithoutSkinOrAnatomy",
+            "cases": 1
+          }
+        ]
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2PortraitBindingTests.cs",
+        "sha256": "bc909322e398070991a564b59a952a3719c65acfb55ce3936a88c3deb9471f2f",
+        "cases": 16,
+        "methods": [
+          {
+            "name": "CanceledBindingDoesNotInspectTheSource",
+            "cases": 1
+          },
+          {
+            "name": "CompleteProfileBindsWithoutUsingPresentationLabels",
+            "cases": 1
+          },
+          {
+            "name": "ReindexingKeepsAuthoredAnatomyAndAccessoryBindings",
+            "cases": 3
+          },
+          {
+            "name": "IncompleteOrAmbiguousAuthoredIdentityDoesNotBind",
+            "cases": 5
+          },
+          {
+            "name": "ChangedNearestJointParentDoesNotBind",
+            "cases": 1
+          },
+          {
+            "name": "AccessoryInfluenceMismatchDoesNotBind",
+            "cases": 4
+          },
+          {
+            "name": "RepeatedMeshOrRigIdentityDoesNotBind",
+            "cases": 1
+          }
+        ]
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Operations/ArchiveModelThumbnailOperationTests.cs",
+        "sha256": "86f498ce45a93e1010b54bbf7c5e875f39ce6f12619e76765dc49bdcd39bac78",
+        "cases": 1,
+        "methods": [
+          {
+            "name": "IdentityIncludesOutputRecipeAndRequiresSameReadDigest",
+            "cases": 1
+          }
+        ]
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Operations/ArchiveBfbbOutfitThumbnailTests.cs",
+        "sha256": "455180a15fdac7136a207bf75d77d7842711480b75c62363fd60142323e0a4f8",
+        "cases": 1,
+        "methods": [
+          {
+            "name": "CacheIdentityRetainsSourceAndSelectedOccurrenceIndependentlyOfBytes",
+            "cases": 1
+          }
+        ]
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Operations/ArchiveNestedModelPreviewTests.cs",
+        "sha256": "aeec2585e6ab7708754a9e726e161409e7e29212843ebde4d817c3f7f4a35653",
+        "cases": 1,
+        "methods": [
+          {
+            "name": "DuplicateContainersPrepareExactShapesAndOwnDeferredOutput",
+            "cases": 1
+          }
+        ]
+      },
+      {
+        "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/ModelSourceFacingTests.cs",
+        "sha256": "0055db4a6682303734fdf21cd2dd73f64040a22e98686796da8bd3f2bf055516",
+        "cases": 29,
+        "methods": [
+          {
+            "name": "ExactConsumedSourceUsesMeasuredFrontDespiteFilename",
+            "cases": 2
+          },
+          {
+            "name": "UnqualifiedInputsRetainNoFacingAuthority",
+            "cases": 5
+          },
+          {
+            "name": "CompositionUsesOnlyItsUniqueOriginalBase",
+            "cases": 1
+          },
+          {
+            "name": "OuterAssetIdentityPreservesMeasuredFrontAndCameraRecipes",
+            "cases": 1
+          },
+          {
+            "name": "InvalidExtrasAreRejectedByExistingDocumentAdmission",
+            "cases": 1
+          },
+          {
+            "name": "MalformedOrUnrelatedCompositionDoesNotSupplyFacing",
+            "cases": 14
+          },
+          {
+            "name": "BothCameraProjectionsShowFrontFacingRight",
+            "cases": 2
+          },
+          {
+            "name": "UnqualifiedFramingRemainsByteForByteEquivalent",
+            "cases": 2
+          },
+          {
+            "name": "LoaderRetainsDigestOfConsumedOriginalModel",
+            "cases": 1
+          }
+        ]
+      }
+    ]
+  },
+  "coverage": {
+    "sourceFiles": 4,
+    "changedOrNewCallables": 10,
+    "nestedCallbacks": 1,
+    "nonCallableInputs": 1,
+    "newMethods": 1,
+    "historicalReviewsRequalified": false,
+    "remainingBoundary": "All other historical source callables, existing whole-program M6, SDK/analyzer/build/test/native/visual/release acceptance remain outside this source-only incremental artifact."
+  }
+}

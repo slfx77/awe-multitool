@@ -1,0 +1,217 @@
+{
+  "schemaVersion": 1,
+  "component": "AWE BFBB display facing",
+  "date": "2026-10-20",
+  "status": "QUALIFIED_CHECKPOINT_PARTIAL_VISUAL_WITH_SOURCE_ONLY_FOLLOWUP",
+  "evidenceRoot": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-bfbb-display-facing-20261020",
+  "baselineHead": "bf9246a9aaa4c314e6ed00d5842f4843363ed1b1",
+  "sharedPin": "961d172d91d25cc6adff7758d39ae64e3f98d3d6",
+  "recordedSharedPin": "961d172d91d25cc6adff7758d39ae64e3f98d3d6",
+  "sourceCommit": null,
+  "sourceIdentity": "Current four-file v2 follow-up over the last qualified bf9246a9 checkpoint; unsealed, unbuilt and unexecuted.",
+  "qualifiedCheckpoint": {
+    "sourceCommit": "bf9246a9aaa4c314e6ed00d5842f4843363ed1b1",
+    "profile": "bfbb-sb-27fccfd7-character-positive-z-v1",
+    "receiptBaselineHead": "e418321cda8005b478592cbc3e897a3113ec09b6",
+    "sourceBindingNote": "Build/native receipts identify the frozen dirty source by input/PDB hashes and retain sourceCommit=null. bf9246a9 subsequently checkpointed those qualified source bytes; receipts are not rewritten.",
+    "inputs": {
+      "path": "qualification-r3/inputs.json",
+      "sha256": "ba9e4ace2ea19beed034f55bc8721bf8a8691098c31c7bc1decc14d4340ee84a"
+    },
+    "runtime": {
+      "warnings": 11,
+      "errors": 0,
+      "accepted": true,
+      "reusedUnchangedFromR1": true,
+      "receipt": {
+        "path": "runtime-build.log.json",
+        "sha256": "c7c975d203b4fbdf85aebeb06792bc59366c03b14d80e49dbe4782654967b1a7"
+      }
+    },
+    "testsBuild": {
+      "warnings": 23,
+      "errors": 0,
+      "accepted": true,
+      "receipt": {
+        "path": "qualification-r3/tests-build.log.json",
+        "sha256": "4147aac53c7b015761e1629072135a35165e6306691dd524ec8a93802ff4f859"
+      }
+    },
+    "focusedTests": {
+      "cases": 46,
+      "methods": 20,
+      "passed": 46,
+      "failed": 0,
+      "skipped": 0,
+      "accepted": true,
+      "receipt": {
+        "path": "qualification-r3/case-result.json",
+        "sha256": "4a4cae8519d8b118347867fc08853334104bd9c6206dfe79535dcfe162971f8b"
+      }
+    },
+    "windows": {
+      "warnings": 42,
+      "errors": 0,
+      "accepted": true,
+      "receipt": {
+        "path": "qualification-r3/windows-build.log.json",
+        "sha256": "8d886d566fdfce3e904a5ebe98bd0c3cbc76625024db5796a70d626feedb58ef"
+      }
+    },
+    "affectedActionableFindings": 0,
+    "binding": {
+      "portable": {
+        "documents": 12,
+        "occurrences": 18,
+        "accepted": true,
+        "receipt": {
+          "path": "qualification-r3/portable-source-correspondence.json",
+          "sha256": "6ff891977632e514f2b90f5b101172d16f29239bbe13dccc1f788a91fe1c25ac"
+        }
+      },
+      "windows": {
+        "documents": 9,
+        "occurrences": 18,
+        "accepted": true,
+        "receipt": {
+          "path": "qualification-r3/windows-source-correspondence.json",
+          "sha256": "ad1a93002a2e957fc8cda009cedaf9cb35fd9aae5fd7d7e50d6d85a0a0c0ebb3"
+        }
+      }
+    },
+    "nativeR7": {
+      "passed": 11,
+      "failed": 0,
+      "unreached": 0,
+      "elapsedSeconds": 33.7965499,
+      "appPid": 70748,
+      "startUtcTicks": 639281411516247700,
+      "interactionAccepted": true,
+      "result": {
+        "path": "qualification-r3/native/actual-01/result.json",
+        "sha256": "272b7e90ac4e1060433a273892cba95ecaf8fdab8d47a4f592acedfd286f21f9"
+      },
+      "normalClosure": {
+        "exitCode": 0,
+        "processAbsent": true,
+        "leaseReleased": true,
+        "forcedTermination": false,
+        "receipt": {
+          "path": "qualification-r3/native/launch-01/launch-state.json",
+          "sha256": "524c58bb92ec2ea16ab9679145552adde90adc85d2340a64ae38f815072661ef"
+        }
+      },
+      "visualAcceptance": false,
+      "visualFindings": "Root inspected all three original PNGs: 01/02 composed-outfit viewer faces front/right; 02 SB tile remains backward; 03 standalone base viewer remains backward. The 11 UI state passes do not close facing correctness.",
+      "screenshots": {
+        "01-list-scroll-retained-after-outfit.png": "0f5ff140b1233bd28b141cadbf8a4a03eaa9db2450c6b0354deba45369c663a4",
+        "02-active-gallery-selected-outfit.png": "d7b3996b04972b34966ef138bf4728ade8d36c2f73b5524350d0156faeb250fe",
+        "03-list-restored-no-explicit-outfit.png": "034aa090d29f17bd79214a3d3b4559837f01bd856247e39e2565e8855faaf89c"
+      }
+    }
+  },
+  "retainedFailures": [
+    {
+      "attempt": "R1",
+      "scope": "Test build compiled with 25 warnings/0 errors but rejected two S3358 findings in ModelSourceFacingTests. No R1 test/native pass is inferred.",
+      "receipt": {
+        "path": "tests-build.log.json",
+        "sha256": "41a5031583eacd88290688b5fb8294da33050adae5618b9b0a31bb6575cd599f"
+      }
+    },
+    {
+      "attempt": "R2",
+      "scope": "Test build accepted 23 warnings/0 errors; execution was 30 passed/16 failed/0 skipped. All 16 failures were the old reflection-based Gr2PortraitBinding fixture writer before assertions. R3 repaired that fixture only; original failed receipt remains.",
+      "receipt": {
+        "path": "qualification-r2/case-result.json",
+        "sha256": "0c22e9c7f8541623aa1818517b1dfbb3a74ca54b6ff8cd88e0c422b11b37c8fd"
+      }
+    }
+  ],
+  "diagnosedCause": {
+    "scope": "Bounded CPU witnesses from already-built R3 DLLs, not new SDK/native qualification.",
+    "registeredWitness": {
+      "path": "registered-reader-witness-r2.json",
+      "sha256": "546df5bfefb37d9ae26143d1e308bec898a22775b7d2161972e7bf4593f21266"
+    },
+    "registeredWitnessParseNote": "Raw file has two VoidTaskResult preamble lines. Parse JSON beginning at the first opening brace; preserve original raw bytes.",
+    "physicalWitness": {
+      "path": "physical-composed-pose-witness.json",
+      "sha256": "a97b2c79e59add25fc474cccd98e63f3e7a1727b500faa9c0fdb9355920de692"
+    },
+    "physicalFacingQualified": true,
+    "registeredPreviewFacingQualified": false,
+    "registeredThumbnailFacingQualified": false,
+    "cause": "The v1 physical path wrongly treats normalized coordinate +Z as the measured facial front. Registered composition replaces outer SourceIdentity in ArchiveModelPreviewOperation, so equality with the retained internal selectionIdentity fails and its old negative-Z fallback faces forward. Inner base digest/identity and identity placement survive.",
+    "excludedHypotheses": "The inspected physical load has SharedScene=true/Legacy=false with source provenance intact. Physical/composed base image hashes agree and all 1024 compared base vertices have maximum world-position displacement 0. Legacy metadata loss and a composition rotation are not supported causes.",
+    "sourceReferences": [
+      "src/AweMultitool/Core/Operations/ArchiveModelPreviewOperation.cs:130",
+      "src/AweMultitool/Core/Formats/Mesh/Conversion/ModelSourceFacing.cs"
+    ]
+  },
+  "followUpCandidate": {
+    "status": "SOURCE_REVIEWED_UNBUILT_UNEXECUTED",
+    "sourceCommit": null,
+    "baseCheckpoint": "bf9246a9aaa4c314e6ed00d5842f4843363ed1b1",
+    "profile": "bfbb-sb-27fccfd7-character-negative-z-v2",
+    "behavior": "Keep exact source digest and normalized +Y/+Z basis guards, but use measured facial -Z. Admit an independently replaced outer asset identity using retained nonblank internal selection identity, base/outfit source identities, provenance, ranges and identity placement.",
+    "plannedClassCases": 29,
+    "plannedClassMethods": 9,
+    "plannedFocusedCases": 51,
+    "plannedFocusedMethods": 21,
+    "planStatus": "Source enumeration only; no execution or passing count for v2.",
+    "callableReviewPending": false,
+    "buildAccepted": false,
+    "testsAccepted": false,
+    "nativeAccepted": false,
+    "visualAcceptance": false,
+    "afterCapture": null,
+    "sourcePaths": [
+      "src/AweMultitool/Core/Formats/Mesh/Conversion/ModelSourceFacing.cs",
+      "tests/AweMultitool.Tests/Core/Formats/Mesh/ModelSourceFacingTests.cs",
+      "src/AweMultitool/App/Helpers/ModelThumbnailSource.cs",
+      "src/AweMultitool/Core/Operations/ArchiveModelThumbnailIdentity.cs"
+    ],
+    "sourceSeal": "55da2d51784b4aef716c6fd0a4a58de0c3648c33055f440ccf3720780dfbf427",
+    "sourceSealStatus": "Four source paths and incremental callable review are frozen. qualification-v2-r1/inputs.json passes the source-preparation guard only; no SDK, test or native phase has run. No build or GUI run starts while CONTROL Resonant is running.",
+    "callableReview": {
+      "path": "docs\\complexity\\bfbb-display-facing-v2-20261020.json",
+      "sha256": "02900d83aa0cea5c83c9452dcbdc7e6c06082464ebd9160af2b7b1bc9298126f",
+      "methods": 10,
+      "callbacks": 1,
+      "fields": 1,
+      "scope": "Incremental source review only; no qualification claim."
+    },
+    "sourceHashes": {
+      "src/AweMultitool/Core/Formats/Mesh/Conversion/ModelSourceFacing.cs": "a4d8310838fa4c43b03bc28a89ae426d882205d29d6a5e6e00d811671f9d72be",
+      "tests/AweMultitool.Tests/Core/Formats/Mesh/ModelSourceFacingTests.cs": "0055db4a6682303734fdf21cd2dd73f64040a22e98686796da8bd3f2bf055516",
+      "src/AweMultitool/App/Helpers/ModelThumbnailSource.cs": "f7d5682e8fd70410408925bc372f2bbc54d89ab01b102113004498e0b8eb0312",
+      "src/AweMultitool/Core/Operations/ArchiveModelThumbnailIdentity.cs": "7733d87019233e1e22caed7e4eb436bf2d3ba9a791c9bf17d0b22072066b1e88"
+    }
+  },
+  "historicalBeforeEvidence": {
+    "directory": "../awe-gallery-mode-copy-20261020/diagnostic-r6-01",
+    "passed": 7,
+    "failed": 1,
+    "unreached": 3,
+    "scope": "Historical R6 before evidence only; never combined with R3/native counts."
+  },
+  "acceptance": {
+    "qualifiedCheckpointBuildsAndTests": true,
+    "qualifiedCheckpointNativeInteraction": true,
+    "displayFacingComplete": false,
+    "followUpQualified": false,
+    "animationAndExportFidelity": false,
+    "wholeApplication": false,
+    "releaseReady": false
+  },
+  "nextAction": "Qualify the four frozen v2 paths and exact 51-case/21-method cohort at a fresh coordinated build window after the game closes; then independently inspect new base/outfit viewer and gallery pixels. Preserve the eleven R7 actions/assertions, readiness/restoration limits and three-PNG cap.",
+  "ownerReview": {
+    "url": "http://127.0.0.1:8768/#sample-awe-bfbb-gallery-r7-partial-facing-20261020",
+    "scope": "Actual historical R7 partial-visual card: 11/11 gallery state checks; backward tile/base remain open. No v2 after-image.",
+    "items": 74,
+    "preservedOldItems": 73,
+    "preservedFeedbackEvents": 13,
+    "payloadCopies": 0
+  }
+}

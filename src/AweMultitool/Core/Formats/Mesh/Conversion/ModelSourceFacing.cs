@@ -7,27 +7,28 @@ namespace AweMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>Resolves display axes for the independently captured BFBB actor without changing model coordinates.</summary>
 /// <remarks>The exact consumed source digest qualifies a character role, not anatomy, gaze or an idle clip.
+/// The original atlas and evaluated world geometry establish positive Z as this exact sample's facial front.
 /// Other sources retain their existing framing. Composition admission follows the unique original base placement.</remarks>
 internal static class ModelSourceFacing
 {
     /// <summary>Versions the source-qualified display policy in model thumbnail identities.</summary>
-    internal const string Profile = "bfbb-sb-27fccfd7-character-positive-z-v1";
+    internal const string Profile = "bfbb-sb-27fccfd7-character-positive-z-v3";
     private const string SpongeBobSource = "27fccfd74e8c26097cf6c3b9a87bc06108760a1de6f9c3ddfe47823b99b3bf65";
 
-    /// <summary>Uses normalized declared axes only for the exact measured actor or its admitted base placement.</summary>
+    /// <summary>Uses the measured positive-Z facial front only for the exact actor under its declared normalized basis.</summary>
     /// <param name="scene">The already prepared immutable scene with same-read source provenance.</param>
     /// <returns>Qualified character front/up, or null to retain the existing unqualified fallback.</returns>
     internal static (Vector3 Facing, Vector3 Up)? Resolve(ModelDocument scene)
     {
         ArgumentNullException.ThrowIfNull(scene);
-        if (scene.SourceBasis is not { NormalizedByReader: true, Up: { } up, Forward: { } front } ||
-            up != Vector3.UnitY || front != Vector3.UnitZ)
+        if (scene.SourceBasis is not { NormalizedByReader: true, Up: { } up, Forward: { } basisForward } ||
+            up != Vector3.UnitY || basisForward != Vector3.UnitZ)
         {
             return null;
         }
         var standalone = (scene.SourceFormat is "Granny2" or "awt.gr2") &&
             scene.SourceProvenance?.Sha256 == SpongeBobSource;
-        return standalone || HasQualifiedBase(scene) ? (front, up) : null;
+        return standalone || HasQualifiedBase(scene) ? (basisForward, up) : null;
     }
 
     /// <summary>Requires existing two-source outfit metadata and an untransformed, uniquely identified base placement.</summary>
@@ -40,10 +41,12 @@ internal static class ModelSourceFacing
         // ModelDocument already admits only valid object-shaped JSON. Unknown composition shapes below are a fallback.
         using var metadata = JsonDocument.Parse(json);
         var root = metadata.RootElement;
+        // The retained reader may replace only the outer asset identity; original base/outfit identities remain below.
         if (!Property(root, "aweBfbbOutfitBinding", out var binding) ||
             !Number(binding, "version", out var bindingVersion) || bindingVersion != 1 ||
             !Text(binding, "policy", "ascii-authored-name-map-source-inverse-times-base-world") ||
-            !Text(binding, "selectionIdentity", scene.SourceIdentity) ||
+            !Property(binding, "selectionIdentity", out var selectionIdentity) || selectionIdentity.ValueKind != JsonValueKind.String ||
+            string.IsNullOrWhiteSpace(selectionIdentity.GetString()) ||
             !Property(root, "multitoolComposition", out var composition) ||
             !Number(composition, "version", out var version) || version != 2 ||
             !Property(composition, "sources", out var sources) || sources.ValueKind != JsonValueKind.Array || sources.GetArrayLength() != 2 ||

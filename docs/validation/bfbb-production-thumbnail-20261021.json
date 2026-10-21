@@ -1,0 +1,96 @@
+{
+  "schema": "awe-bfbb-production-thumbnail-visual-v1",
+  "recordedUtc": "2026-10-21T09:38:03.564391+00:00",
+  "scope": "Two actual cold production ModelThumbnailSource.Produce outputs, inspected by root as512-square full-model rest thumbnails. No manual camera, persistent cache or app window.",
+  "headBeforeCheckpoint": "bf9246a9aaa4c314e6ed00d5842f4843363ed1b1",
+  "exactSharedPin": "961d172d91d25cc6adff7758d39ae64e3f98d3d6",
+  "profile": "bfbb-sb-27fccfd7-character-positive-z-v3",
+  "headlessPrerequisite": {
+    "path": "C:\\dev\\Multitool\\AweMultitool\\docs\\validation\\bfbb-positive-front-20261021.json",
+    "sha256": "9805db1fb693f007836637cb878db89381b627af038cca2ec53f3e6579b9e5d1"
+  },
+  "execution": {
+    "plan": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-bfbb-display-facing-20261020\\qualification-v3-positive-front-20261021\\native-cold-plan\\plan.execution.json",
+    "planSha256": "180cd6b7e02f2f7aed35f8f3d25574ef8bf28c2911c783b92c37c3ac6f4a8f6b",
+    "worker": {
+      "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-bfbb-display-facing-20261020/qualification-v3-positive-front-20261021/native-cold-plan/capture-worker.ps1",
+      "sha256": "99891261ff0b766684292c1b31ace65d759de001615dc9a6f3f419d58e989883",
+      "bytes": 11723
+    },
+    "runnerSha256": "c63cac566e73e574829e4bd00ca6fc2a0349462a7a75933895f659c4327832ca",
+    "receipt": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-bfbb-display-facing-20261020\\qualification-v3-positive-front-20261021\\native-cold-plan\\outputs\\capture-result.json",
+    "receiptSha256": "e6ed9a49b96045ca94b95a05f499879cffd655bbf35588f962dd8bdd29f32d12",
+    "normalExits": 2,
+    "forcedTermination": false,
+    "allOwnersRetired": true,
+    "leaseReleased": true
+  },
+  "images": [
+    {
+      "case": "base",
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-bfbb-display-facing-20261020\\qualification-v3-positive-front-20261021\\native-cold-plan\\outputs\\base.png",
+      "sha256": "f92891075a87aefa4fb4ff36cd76f8b70da3469ba08d3924993122d478b3f593",
+      "bytes": 37635,
+      "width": 512,
+      "height": 512,
+      "receipt": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-bfbb-display-facing-20261020\\qualification-v3-positive-front-20261021\\native-cold-plan\\outputs\\base.json",
+      "receiptSha256": "10ebdbbcb75a4399373450cf4080188b03108c58810583e51707ef146091cf54",
+      "actualRequest": {
+        "source": "Granny2",
+        "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Battle for Bikini Bottom (2003-9-17, PC - Final)\\DATA1\\Models\\People\\sb\\SB_Model.GR2",
+        "isCharacter": false,
+        "outfitSource": null,
+        "pixels": 512
+      },
+      "resourceDiagnostics": [
+        "Models.Thumbnail.RestPose",
+        "Models.Thumbnail.FullModelFraming"
+      ],
+      "visualFinding": "Face visible; front points toward screen-right with the left side visible.",
+      "nativeCaptureCreated": true,
+      "producerAndSourceRetired": true
+    },
+    {
+      "case": "outfit4",
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-bfbb-display-facing-20261020\\qualification-v3-positive-front-20261021\\native-cold-plan\\outputs\\outfit4.png",
+      "sha256": "99b26c58c918ed8a6cd18125a5a940509c5f2b0dc2f6171cd2974fd6f23ae380",
+      "bytes": 45271,
+      "width": 512,
+      "height": 512,
+      "receipt": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-bfbb-display-facing-20261020\\qualification-v3-positive-front-20261021\\native-cold-plan\\outputs\\outfit4.json",
+      "receiptSha256": "f4622141fc12b1962f1b474cd4fbe54ff9148adc32d28f9895d97e91238f3272",
+      "actualRequest": {
+        "source": "Granny2",
+        "path": "C:\\dev\\Multitool\\AweMultitool\\Sample\\Builds\\SpongeBob SquarePants Battle for Bikini Bottom (2003-9-17, PC - Final)\\DATA1\\Models\\People\\sb\\SB_Model.GR2",
+        "isCharacter": false,
+        "outfitSource": "./outfit4_Model.GR2",
+        "pixels": 512
+      },
+      "resourceDiagnostics": [
+        "Models.Thumbnail.RestPose",
+        "Models.Thumbnail.FullModelFraming"
+      ],
+      "visualFinding": "Face visible; front points toward screen-right with the left side visible. Selected outfit4 appearance is preserved.",
+      "nativeCaptureCreated": true,
+      "producerAndSourceRetired": true
+    }
+  ],
+  "gates": {
+    "productionColdThumbnailPixels": true,
+    "rootVisualReviewPassed": true,
+    "nativeViewerPresentedFrame": false,
+    "guiGalleryDelivery": false,
+    "persistentCacheInvalidation": false,
+    "anatomicalPortrait": false,
+    "idleAnimation": false,
+    "eyeGaze": false,
+    "completeApplicationAcceptance": false,
+    "releaseReady": false
+  },
+  "limitations": [
+    "Full-model rest framing uses the existing fallback. Anatomy/idle/gaze are not supplied or inferred.",
+    "Current viewer framing passes CPU geometry checks; its displayed frame and restored camera need separate GUI acceptance.",
+    "Cold no-cache producer output does not qualify gallery delivery or disk-cache hit/invalidation behavior.",
+    "The earlier negative-Z interpretation was wrong. Original failed/manual images and historical receipts remain unchanged."
+  ]
+}

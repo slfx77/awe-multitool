@@ -1,0 +1,177 @@
+{
+  "schema": "awe-bfbb-positive-front-headless-v1",
+  "recordedUtc": "2026-10-21T09:30:57.043452+00:00",
+  "scope": "Positive-Z source-qualified full-model facing; actual CPU model/camera/identity tests and portable/Windows compile/source correspondence. Native pixels and GUI delivery remain separate gates.",
+  "headBeforeCheckpoint": "bf9246a9aaa4c314e6ed00d5842f4843363ed1b1",
+  "exactSharedPin": "961d172d91d25cc6adff7758d39ae64e3f98d3d6",
+  "sourceFreeze": {
+    "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-bfbb-display-facing-20261020\\qualification-v3-positive-front-20261021\\source-reviewed.json",
+    "sha256": "a4353889f85041f6787f8dfeea3ebdff79bd87bf1eb31479725d847dc65f9daf",
+    "originalR1Sha256": "aa2cc7dc83f68fa12079461f6128821b0d723510e5e2f12ce8e96030f7d5f330",
+    "testOnlyR2Sha256": "e6ca51d4919e4f97aa08c85b0f30bcc93aaa57163d961aa2fac73a39bfda1e67",
+    "files": {
+      "src/AweMultitool/Core/Formats/Mesh/Conversion/ModelSourceFacing.cs": {
+        "path": "C:/dev/Multitool/AweMultitool/src/AweMultitool/Core/Formats/Mesh/Conversion/ModelSourceFacing.cs",
+        "sha256": "a60c3809776db0dab0f2313b412282180a46c5922df17e014d1fa778665c5f54",
+        "bytes": 8343
+      },
+      "src/AweMultitool/App/Helpers/ModelThumbnailSource.cs": {
+        "path": "C:/dev/Multitool/AweMultitool/src/AweMultitool/App/Helpers/ModelThumbnailSource.cs",
+        "sha256": "3c3a32364a626768df39a3192626e0e69f274fd66bb691e260c633748470e709",
+        "bytes": 21198
+      },
+      "src/AweMultitool/Core/Operations/ArchiveModelThumbnailIdentity.cs": {
+        "path": "C:/dev/Multitool/AweMultitool/src/AweMultitool/Core/Operations/ArchiveModelThumbnailIdentity.cs",
+        "sha256": "715f54251c32ffdd236de4934222738b3898648e400add60b135d3189aca4f17",
+        "bytes": 5262
+      },
+      "tests/AweMultitool.Tests/Core/Formats/Mesh/ModelSourceFacingTests.cs": {
+        "path": "C:/dev/Multitool/AweMultitool/tests/AweMultitool.Tests/Core/Formats/Mesh/ModelSourceFacingTests.cs",
+        "sha256": "12f9cf936f29f29222921b733795e6a4b3cc4afcb1c8eef7ae8328ea818f9786",
+        "bytes": 20865
+      }
+    }
+  },
+  "review": {
+    "path": "C:/dev/Multitool/AweMultitool/docs/complexity/bfbb-display-facing-v3-20261021.json",
+    "sha256": "1656bd24cfa7ea1d486418b91685487dbc0b5e1673257569f795fb1c6047b795",
+    "bytes": 25745
+  },
+  "builds": {
+    "runtime": {
+      "phase": "runtime",
+      "sourceFreezeSha256": "aa2cc7dc83f68fa12079461f6128821b0d723510e5e2f12ce8e96030f7d5f330",
+      "startedUtc": "2026-10-21T09:12:39.4943308Z",
+      "finishedUtc": "2026-10-21T09:14:39.6112722Z",
+      "exitCode": 0,
+      "log": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-bfbb-display-facing-20261020\\qualification-v3-positive-front-20261021\\runtime-build.log",
+      "logSha256": "22516b393c8b68f9308370d88634702696f104dd352defbb6b2f22fdb6ae5fb6",
+      "warnings": 11,
+      "errors": 0,
+      "ownedFindings": [],
+      "elapsedBuildSummary": "00:01:55.85"
+    },
+    "tests": {
+      "phase": "tests-r2",
+      "sourceFreezeSha256": "e6ca51d4919e4f97aa08c85b0f30bcc93aaa57163d961aa2fac73a39bfda1e67",
+      "startedUtc": "2026-10-21T09:19:27.9378651Z",
+      "finishedUtc": "2026-10-21T09:21:35.5627456Z",
+      "exitCode": 0,
+      "log": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-bfbb-display-facing-20261020\\qualification-v3-positive-front-20261021\\tests-build-r2.log",
+      "logSha256": "1641bc8db7e5b5e2361a88c491f278f5180567b6367d672150a3952aa1636108",
+      "warnings": 23,
+      "errors": 0,
+      "ownedFindings": [],
+      "elapsedBuildSummary": "00:02:05.19"
+    },
+    "windows": {
+      "phase": "windows",
+      "sourceFreezeSha256": "e6ca51d4919e4f97aa08c85b0f30bcc93aaa57163d961aa2fac73a39bfda1e67",
+      "startedUtc": "2026-10-21T09:24:18.1882232Z",
+      "finishedUtc": "2026-10-21T09:27:39.7032001Z",
+      "exitCode": 0,
+      "log": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-bfbb-display-facing-20261020\\qualification-v3-positive-front-20261021\\windows-build.log",
+      "logSha256": "59b12ceeeaf533e1cef35569dcb18dc7976359ad97e7c3d2594a0c450e2699ad",
+      "warnings": 42,
+      "errors": 0,
+      "ownedFindings": [],
+      "elapsedBuildSummary": "00:03:19.15"
+    }
+  },
+  "bindings": {
+    "runtime": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-bfbb-display-facing-20261020\\qualification-v3-positive-front-20261021\\runtime-binding.json",
+      "sha256": "63bed6e84ef63a54e1bfc59e18f29f405911b99c8a172aa2c2b64bea5a224c2e",
+      "assemblySha256": "e98422ac7d476e5ecbe341fc6c69fd6ede69403deab289e26bfb3a531f961706",
+      "pdbSha256": "1048bfd93ebc70f155b06203fc2a9fa9b79ac9be3135e001f699a8c4dd0ac69a",
+      "physicalSourceDocuments": 638,
+      "virtualGeneratedDocuments": 35,
+      "ownedMatches": [
+        "src/AweMultitool/Core/Formats/Mesh/Conversion/ModelSourceFacing.cs",
+        "src/AweMultitool/Core/Operations/ArchiveModelThumbnailIdentity.cs"
+      ]
+    },
+    "tests": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-bfbb-display-facing-20261020\\qualification-v3-positive-front-20261021\\tests-binding-r2.json",
+      "sha256": "849b517b03513b7e47713f74bc04a1e400157fca25f78fb00aeac53d842d7573",
+      "assemblySha256": "37995b2b7de2f5fb44b1e7bc348b0bbbe0d67523c76a37b1ec09f2ad00a31dcb",
+      "pdbSha256": "07cc0ba4c5c84207e95783b365754331afa4a2b24172d7e4e280b533c978b5e3",
+      "physicalSourceDocuments": 540,
+      "virtualGeneratedDocuments": 15,
+      "ownedMatches": [
+        "tests/AweMultitool.Tests/Core/Formats/Mesh/ModelSourceFacingTests.cs"
+      ]
+    },
+    "windows": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-bfbb-display-facing-20261020\\qualification-v3-positive-front-20261021\\windows-binding.json",
+      "sha256": "3be097c9818a74ca5c97d774d147d4bc9acc774708bec063ce0146d2849e62b7",
+      "assemblySha256": "88d5d0b649163cf7cfc57aa6cbd3572849346c3b8eca1fde1af000f795ece76b",
+      "pdbSha256": "81aee770f19f160c7d1042e64ca38e5a5c0cd111d2e7f958dfb65ce28efdba14",
+      "physicalSourceDocuments": 766,
+      "virtualGeneratedDocuments": 66,
+      "ownedMatches": [
+        "src/AweMultitool/App/Helpers/ModelThumbnailSource.cs",
+        "src/AweMultitool/Core/Formats/Mesh/Conversion/ModelSourceFacing.cs",
+        "src/AweMultitool/Core/Operations/ArchiveModelThumbnailIdentity.cs"
+      ]
+    }
+  },
+  "ownedSourceCoverage": {
+    "files": 4,
+    "occurrences": 6,
+    "byFile": {
+      "src/AweMultitool/Core/Formats/Mesh/Conversion/ModelSourceFacing.cs": [
+        "runtime",
+        "windows"
+      ],
+      "src/AweMultitool/App/Helpers/ModelThumbnailSource.cs": [
+        "windows"
+      ],
+      "src/AweMultitool/Core/Operations/ArchiveModelThumbnailIdentity.cs": [
+        "runtime",
+        "windows"
+      ],
+      "tests/AweMultitool.Tests/Core/Formats/Mesh/ModelSourceFacingTests.cs": [
+        "tests"
+      ]
+    }
+  },
+  "focusedTests": {
+    "receipt": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-bfbb-display-facing-20261020\\qualification-v3-positive-front-20261021\\actual-r1\\result.json",
+    "sha256": "fcc0606c5398ea34255ab209103fd7e912e18f8124825c11e89385b21511d101",
+    "reportSha256": "9043707861e40f03e8add919ac43d86da4cf8aad3ef05883f5557457fe6104c5",
+    "cases": 52,
+    "methods": 22,
+    "failed": 0,
+    "skipped": 0,
+    "originalAtlasAndFinalWorldFixturePassed": true,
+    "exitCode": 0,
+    "timedOut": false,
+    "terminal": true,
+    "outputDrained": true,
+    "leaseReleased": true
+  },
+  "gates": {
+    "headlessImplementationQualified": true,
+    "portableAndWindowsCompiled": true,
+    "actualSourceFixturePassed": true,
+    "sourceCorrespondence": true,
+    "nativeThumbnailPixels": false,
+    "nativeViewerPresentedFrame": false,
+    "guiGalleryDelivery": false,
+    "persistentCacheInvalidation": false,
+    "anatomicalPortrait": false,
+    "eyeGaze": false,
+    "completeApplicationAcceptance": false,
+    "releaseReady": false
+  },
+  "preservedBehavior": [
+    "No model vertices, transforms, shaders, materials, skins, animation, tolerances or work limits are modified.",
+    "Qualified source formats Granny2/awt.gr2 and original composition source-identity admission remain; unrelated sources retain their existing fallback.",
+    "Thumbnail profile version changes to positive-z-v3; complete anatomy/idle/gaze is not inferred."
+  ],
+  "history": [
+    "V2 negative-Z interpretation is contradicted by independently inspected final-world atlas surfaces and actual captures. Original review/source/failed images are retained.",
+    "Tests R1 compile failed CS1503 on nullable primitive material index. Only the test adds an explicit presence assertion; accepted runtime was not rebuilt."
+  ]
+}

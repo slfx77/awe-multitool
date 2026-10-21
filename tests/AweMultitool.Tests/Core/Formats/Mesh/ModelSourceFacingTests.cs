@@ -5,8 +5,10 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using AweMultitool.Core.Operations;
 using AweMultitool.Tests.Core.Formats.Mesh.Sources;
 using AweMultitool.Tests.Core.Operations;
+using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Models.Composition;
 using Slfx77.Multitool.Core.Presentation;
@@ -14,17 +16,17 @@ using Slfx77.Multitool.Core.Presentation;
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
 /// <summary>Checks source-qualified display direction independently of labels, geometry conversion and native rendering.</summary>
-public sealed class ModelSourceFacingTests
+public sealed class ModelSourceFacingTests(TestPaths paths)
 {
     private const string OriginalDigest = "27fccfd74e8c26097cf6c3b9a87bc06108760a1de6f9c3ddfe47823b99b3bf65";
     private const string OtherDigest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
-    /// <summary>The original byte digest, not an SB-like filename, supplies a character-facing declaration.</summary>
+    /// <summary>The original byte digest, not an SB-like filename, qualifies its measured character front.</summary>
     /// <param name="format">The existing physical or registered Granny 2 identifier.</param>
     [Theory]
     [InlineData("Granny2")]
     [InlineData("awt.gr2")]
-    public void ExactConsumedSourceUsesDeclaredFrontDespiteFilename(string format)
+    public void ExactConsumedSourceUsesMeasuredFrontDespiteFilename(string format)
     {
         var scene = Source(format, "completely-renamed.bin", OriginalDigest);
 
@@ -77,6 +79,28 @@ public sealed class ModelSourceFacingTests
         Assert.Null(ModelSourceFacing.Resolve(reversed));
     }
 
+    /// <summary>The actual retained-reader asset identity replacement leaves internal composition authority and both camera recipes intact.</summary>
+    [Fact]
+    public void OuterAssetIdentityPreservesMeasuredFrontAndCameraRecipes()
+    {
+        var actor = Composed(Source("awt.gr2", "base.bin", OriginalDigest), Source("awt.gr2", "outfit.bin", OtherDigest));
+        var reference = new AssetReference("folder-fixture", "SB_Model.GR2");
+        var assetIdentity = JsonSerializer.Serialize(reference, ArchiveModelIdentityContext.Default.AssetReference);
+        var identified = Copy(actor, actor.ExtrasJson!, actor.SourceFormat, assetIdentity);
+        var bounds = new Bounds3(new Vector3(-4, -2, -3), new Vector3(3, 6, 2));
+
+        Assert.NotEqual(actor.SourceIdentity, identified.SourceIdentity);
+        Assert.Equal(assetIdentity, identified.SourceIdentity);
+        Assert.Equal(actor.ExtrasJson, identified.ExtrasJson);
+        Assert.Equal((Vector3.UnitZ, Vector3.UnitY), Assert.IsType<(Vector3, Vector3)>(ModelSourceFacing.Resolve(identified)));
+        var viewer = NativeModelPreviewAdmission.Frame(identified, bounds, .75f).CreateFrame(.75f, 1);
+        var portrait = ModelPortraitFraming.CreateFullModel(identified, bounds, .75f);
+        Assert.True(Vector3.Dot(viewer.Pose.Position - bounds.Center, Vector3.UnitZ) > 0);
+        Assert.True(Vector3.Dot(portrait.Pose.Position - bounds.Center, Vector3.UnitZ) > 0);
+        Assert.True(Project(viewer, bounds.Center + Vector3.UnitZ).X > Project(viewer, bounds.Center).X);
+        Assert.True(Project(portrait, bounds.Center + Vector3.UnitZ).X > Project(portrait, bounds.Center).X);
+    }
+
     /// <summary>Existing immutable document admission rejects invalid JSON before any display profile can inspect it.</summary>
     [Fact]
     public void InvalidExtrasAreRejectedByExistingDocumentAdmission()
@@ -100,6 +124,10 @@ public sealed class ModelSourceFacingTests
     [InlineData("unrelated-format")]
     [InlineData("rotated-placement")]
     [InlineData("malformed-sources")]
+    [InlineData("missing-selection-identity")]
+    [InlineData("empty-selection-identity")]
+    [InlineData("blank-selection-identity")]
+    [InlineData("nonstring-selection-identity")]
     public void MalformedOrUnrelatedCompositionDoesNotSupplyFacing(string problem)
     {
         var actor = Composed(Source("awt.gr2", "base.bin", OriginalDigest), Source("awt.gr2", "outfit.bin", OtherDigest),
@@ -117,6 +145,10 @@ public sealed class ModelSourceFacingTests
             case "wrong-base-identity": extras["aweBfbbOutfitBinding"]!["baseSource"] = "other-original"; break;
             case "missing-binding": extras.Remove("aweBfbbOutfitBinding"); break;
             case "malformed-sources": composition["sources"] = "not-an-array"; break;
+            case "missing-selection-identity": extras["aweBfbbOutfitBinding"]!.AsObject().Remove("selectionIdentity"); break;
+            case "empty-selection-identity": extras["aweBfbbOutfitBinding"]!["selectionIdentity"] = ""; break;
+            case "blank-selection-identity": extras["aweBfbbOutfitBinding"]!["selectionIdentity"] = "  "; break;
+            case "nonstring-selection-identity": extras["aweBfbbOutfitBinding"]!["selectionIdentity"] = 1; break;
         }
         var changed = Copy(actor, extras.ToJsonString(), problem == "unrelated-format" ? "multitool.composition" : actor.SourceFormat);
 
@@ -139,7 +171,7 @@ public sealed class ModelSourceFacingTests
 
         Assert.Equal(perspective, frame.Lens.IsPerspective);
         Assert.True(Vector3.Dot(frame.Pose.Position - bounds.Center, Vector3.UnitZ) > 0, "The eye must be on the measured facial side.");
-        Assert.True(front.X > center.X, "The measured +Z front must point to screen-right.");
+        Assert.True(front.X > center.X, "The measured +Z facial front must point to screen-right.");
         Assert.True(front.Y < center.Y, "The original slight downward projection of the front is retained.");
         Assert.Empty(scene.Animations);
         Assert.Empty(scene.Skins);
@@ -191,6 +223,100 @@ public sealed class ModelSourceFacingTests
         Assert.Equal(bytes, await File.ReadAllBytesAsync(path, token));
     }
 
+    /// <summary>The original face and back atlas patches locate the facial side in evaluated world geometry, independently of the display profile.</summary>
+    /// <remarks>This single optional local fixture uses a 64 KiB source cap, a 15-second cancellation deadline,
+    /// a 4 MiB pose workspace, at most eight draw instances and 4,096 total vertices. It checks CPU framing,
+    /// not native pixels, cache delivery, anatomical binding or gaze.</remarks>
+    [Fact]
+    public void OriginalAtlasSurfacesAndBothCamerasAgreeOnFinalWorldFront()
+    {
+        var build = paths.Build(AweGame.BattleForBikiniBottom);
+        var path = build?.File("Models/People/sb/SB_Model.GR2");
+        Assert.SkipUnless(path is not null, "The original SpongeBob model fixture is not staged.");
+        AssertOriginalFixture(path);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cancellation.CancelAfter(TimeSpan.FromSeconds(15));
+        var token = cancellation.Token;
+        var prepared = GrannyModelLoader.LoadPrepared(path, new GrannyTextureLibrary(build!.InstalledDir),
+            cancellationToken: token);
+        var scene = Assert.IsType<ModelDocument>(prepared?.SharedScene);
+        Assert.Equal(OriginalDigest, scene.SourceProvenance?.Sha256);
+        Assert.Empty(scene.Animations);
+        var image = Assert.Single(scene.Images).CopyContent();
+        Assert.InRange(image.Length, 1, 64 * 1024);
+        Assert.Equal("d27d977fa72d99ec06e4fc93ab7b29aa9a4f2f7685b3db9d16a37d97817eef2b",
+            Convert.ToHexStringLower(SHA256.HashData(image)));
+
+        var evaluator = new ScenePoseEvaluator(scene, token);
+        var pose = evaluator.CreateWorkspace(scene.DefaultSceneIndex, 4L * 1024 * 1024, token);
+        evaluator.EvaluateRest(pose, token);
+        Assert.InRange(pose.Instances.Count, 1, 8);
+        var minimum = new Vector3(float.PositiveInfinity);
+        var maximum = new Vector3(float.NegativeInfinity);
+        double faceZ = 0, backZ = 0;
+        int faceCount = 0, backCount = 0, totalVertices = 0;
+        for (var instanceIndex = 0; instanceIndex < pose.Instances.Count; instanceIndex++)
+        {
+            var instance = pose.Instances[instanceIndex];
+            var primitive = scene.Meshes[instance.MeshIndex].Primitives[instance.PrimitiveIndex];
+            var materialIndex = Assert.IsType<int>(primitive.MaterialIndex);
+            Assert.Equal(0, Assert.IsType<SceneTextureBinding>(scene.Materials[materialIndex].Texture).ImageIndex);
+            var positions = pose.GetWorldPositions(instanceIndex).Span;
+            Assert.Equal(primitive.Vertices.Count, positions.Length);
+            totalVertices = checked(totalVertices + positions.Length);
+            Assert.InRange(totalVertices, 1, 4_096);
+            for (var vertexIndex = 0; vertexIndex < positions.Length; vertexIndex++)
+            {
+                token.ThrowIfCancellationRequested();
+                var position = positions[vertexIndex];
+                minimum = Vector3.Min(minimum, position);
+                maximum = Vector3.Max(maximum, position);
+                var uv = primitive.Vertices[vertexIndex].TexCoord;
+                // These disjoint patches identify the face and back in the independently inspected, pinned atlas.
+                // Position comes from complete rest evaluation, including the builder's outer Y-up transform.
+                if (position.Y <= 65 || uv.Y < 0 || uv.Y >= .55f)
+                {
+                    continue;
+                }
+                if (uv.X >= 0 && uv.X < .44f)
+                {
+                    faceZ += position.Z;
+                    faceCount++;
+                }
+                else if (uv.X > .56f && uv.X <= 1)
+                {
+                    backZ += position.Z;
+                    backCount++;
+                }
+            }
+        }
+        Assert.True(faceCount > 0 && backCount > 0, "Both independent atlas patches must reach evaluated geometry.");
+        var faceMeanZ = faceZ / faceCount;
+        var backMeanZ = backZ / backCount;
+        Assert.True(faceMeanZ > 0 && backMeanZ < 0, "The original face and back must remain on their observed world-Z sides.");
+        var measuredFacing = new Vector3(0, 0, Math.Sign(faceMeanZ - backMeanZ));
+        var axes = Assert.IsType<(Vector3 Facing, Vector3 Up)>(ModelSourceFacing.Resolve(scene));
+        Assert.Equal(measuredFacing, axes.Facing);
+        var bounds = new Bounds3(minimum, maximum);
+        var frames = new[] { NativeModelPreviewAdmission.Frame(scene, bounds, 1).CreateFrame(1, 1),
+            ModelPortraitFraming.CreateFullModel(scene, bounds, 1) };
+        foreach (var frame in frames)
+        {
+            Assert.True(Vector3.Dot(frame.Pose.Position - bounds.Center, measuredFacing) > 0,
+                "The camera eye must lie on the facial side established by the original atlas surfaces.");
+            Assert.True(Project(frame, bounds.Center + measuredFacing).X > Project(frame, bounds.Center).X,
+                "The independently measured facial direction must project toward screen-right.");
+        }
+    }
+
+    /// <summary>Rejects changed private fixture bytes before decoding without buffering another complete source.</summary>
+    private static void AssertOriginalFixture(string path)
+    {
+        using var original = File.OpenRead(path);
+        Assert.InRange(original.Length, 1, 64 * 1024);
+        Assert.Equal(OriginalDigest, Convert.ToHexStringLower(SHA256.HashData(original)));
+    }
+
     /// <summary>Creates immutable source evidence without a parser, filename rule, native renderer or copied game bytes.</summary>
     private static ModelDocument Source(string format, string path, string? digest, SceneSourceBasis? basis = null) =>
         new(format, path, [new SceneDefinition("main", [0])], [new SceneNode("original", Matrix4x4.Identity)], [],
@@ -213,9 +339,9 @@ public sealed class ModelSourceFacingTests
     }
 
     /// <summary>Changes only display metadata while retaining the compositor's actual immutable arrays and source axes.</summary>
-    private static ModelDocument Copy(ModelDocument source, string extras, string format) =>
+    private static ModelDocument Copy(ModelDocument source, string extras, string format, string? sourceIdentity = null) =>
         new(format, source.Name, source.Scenes, source.Nodes, source.Meshes, source.Materials, source.Images,
-            source.Samplers, source.Animations, source.DefaultSceneIndex, source.SourceIdentity, extras, source.Skins,
+            source.Samplers, source.Animations, source.DefaultSceneIndex, sourceIdentity ?? source.SourceIdentity, extras, source.Skins,
             source.Diagnostics, source.Units, source.SourceBasis, source.NativeStates, source.LayerSets, source.Palettes, source.Cameras);
 
     /// <summary>Performs homogeneous projection for an independent screen-facing witness in either camera projection.</summary>

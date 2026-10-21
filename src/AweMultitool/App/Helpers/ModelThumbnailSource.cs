@@ -305,6 +305,11 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
                 _ => ""
             },
             "time:0;transparent;light:+Y,1;ambient:1;selected:first-source-clip;anatomy:gr1-authored-or-gr2-winthorp-reporter-v2;fallback:front:-Z,up:+Y,full-model"];
+        // Only qualified actors receive a new artwork identity; unrelated model cache keys stay unchanged.
+        if (prepared.Model.SharedScene is { } scene && ModelSourceFacing.Resolve(scene) is not null)
+        {
+            fields = [.. fields, ModelSourceFacing.Profile, "role:character-facing-right;front:+Z,up:+Y,full-model"];
+        }
         try
         {
             long length = 128;

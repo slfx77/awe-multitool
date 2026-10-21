@@ -264,7 +264,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <returns>A presentation whose selection callback borrows the same normalized arrays and source identity.</returns>
     private NativeScenePresentation CreateModelPresentation(LegacyModelDocument document, ModelDocument scene,
         int sceneIndex, BrowserSnapshot? snapshot, NativeCaptureCommand? captureCommand, MapCoordinateSpace? mapCoordinates) =>
-        new(scene, document, NativeModelPreviewAdmission.Frame, sceneIndex)
+        new(scene, document, (bounds, aspect) => NativeModelPreviewAdmission.Frame(scene, bounds, aspect), sceneIndex)
         {
             ResolveVisualWalls = true,
             CreateCaptureCommand = captureCommand is null ? null : captureCommand.Format,
@@ -297,7 +297,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
         SceneAnimationTimeline? animationTimeline, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult(new NativeScenePresentation(scene, scene, NativeModelPreviewAdmission.Frame, sceneIndex)
+        return Task.FromResult(new NativeScenePresentation(scene, scene, (bounds, aspect) => NativeModelPreviewAdmission.Frame(scene, bounds, aspect), sceneIndex)
         {
             ResolveVisualWalls = true,
             CreateCaptureCommand = captureCommand is null ? null : captureCommand.Format,

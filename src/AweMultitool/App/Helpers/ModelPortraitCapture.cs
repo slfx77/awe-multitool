@@ -53,7 +53,7 @@ internal static class ModelPortraitCapture
                 ? PortraitFraming.Create(bounds ?? throw new InvalidDataException("The actor has no frameable geometry."),
                     region.Facing, region.Up, aspect, .01, region.Region,
                     PortraitFramingOrientation.CharacterFacingRight)
-                : ModelPortraitFraming.CreateFullModel(bounds, aspect, isCharacter),
+                : ModelPortraitFraming.CreateFullModel(scene, bounds, aspect, isCharacter),
             Preparation = new NativeScenePreparationOptions(256 * Mebibyte, 16 * (int)Mebibyte, 256 * Mebibyte),
             Limits = new NativeSceneLimits(256 * (ulong)Mebibyte, 512 * (ulong)Mebibyte, 32 * (ulong)Mebibyte),
             MaximumTargetBytes = 32 * Mebibyte,

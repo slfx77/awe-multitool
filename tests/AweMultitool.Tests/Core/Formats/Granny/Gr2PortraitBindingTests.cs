@@ -281,7 +281,23 @@ public sealed class Gr2PortraitBindingTests(TestPaths paths)
     }
 
     /// <summary>Serializes exact source names without rewriting punctuation or case.</summary>
-    private static string Metadata(IEnumerable<string> names) => JsonSerializer.Serialize(new { aweJointNames = names });
+    private static string Metadata(IEnumerable<string> names)
+    {
+        var buffer = new System.Buffers.ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            writer.WritePropertyName("aweJointNames");
+            writer.WriteStartArray();
+            foreach (var name in names)
+            {
+                writer.WriteStringValue(name);
+            }
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+        }
+        return System.Text.Encoding.UTF8.GetString(buffer.WrittenSpan);
+    }
 
     /// <summary>Replaces only a synthetic node's child indices.</summary>
     private static SceneNode Node(SceneNode source, IEnumerable<int> children) =>

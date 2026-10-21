@@ -129,9 +129,28 @@ internal static class NativeModelPreviewAdmission
     /// <param name="bounds">Measured indexed geometry bounds, without an inferred game-unit conversion.</param>
     /// <param name="aspect">Positive actual viewport width divided by height.</param>
     /// <returns>The initial camera consumed unchanged by the shared native mouse controller.</returns>
-    internal static CameraNavigationState Frame(Bounds3 bounds, float aspect)
+    internal static CameraNavigationState Frame(Bounds3 bounds, float aspect) =>
+        FrameCore(bounds, aspect, new Vector3(0.45f, 0.28f, -0.85f), Vector3.UnitY);
+
+    /// <summary>Uses the thumbnail's qualified character front for a fresh viewer, without changing retained camera state.</summary>
+    /// <param name="scene">Already interpreted source and normalized axes.</param><param name="bounds">Actual visible bounds.</param>
+    /// <param name="aspect">Positive viewport width divided by height.</param>
+    /// <returns>The source-facing perspective camera, or the unchanged ordinary model default.</returns>
+    internal static CameraNavigationState Frame(ModelDocument scene, Bounds3 bounds, float aspect)
     {
-        var frame = CameraFraming.Perspective(bounds, new Vector3(0.45f, 0.28f, -0.85f), Vector3.UnitY,
+        if (ModelSourceFacing.Resolve(scene) is not { } axes)
+        {
+            return Frame(bounds, aspect);
+        }
+        var portrait = PortraitFraming.Create(bounds, axes.Facing, axes.Up, aspect, .01, region: null,
+            PortraitFramingOrientation.CharacterFacingRight);
+        return FrameCore(bounds, aspect, -portrait.Pose.Forward, axes.Up);
+    }
+
+    /// <summary>Applies the existing radius-scaled perspective lens and navigation limits to explicit display axes.</summary>
+    private static CameraNavigationState FrameCore(Bounds3 bounds, float aspect, Vector3 direction, Vector3 up)
+    {
+        var frame = CameraFraming.Perspective(bounds, direction, up,
             MathF.PI / 3, aspect, minimumRadius: 0.01);
         // Dolly changes distance without changing the lens. Keep a broad, explicitly bounded clipping
         // interval instead of inheriting the initial tight framing interval.
@@ -140,7 +159,7 @@ internal static class NativeModelPreviewAdmission
         var maximumDistance = Math.Max(distance * 20d, radius * 40d);
         var lens = CameraLens.Perspective(frame.Lens.VerticalExtent, (float)(radius * 0.001),
             (float)(maximumDistance + radius * 2));
-        return new CameraNavigationState(frame.Pose.Position, bounds.Center, Vector3.UnitY, lens,
+        return new CameraNavigationState(frame.Pose.Position, bounds.Center, up, lens,
             new CameraNavigationLimits(radius * 0.01, maximumDistance,
                 (float)(radius * 0.01), (float)(radius * 40)));
     }

@@ -1,12 +1,29 @@
 // SPDX-License-Identifier: 0BSD
 using System.Numerics;
 using Slfx77.Multitool.Core.Presentation;
+using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>Frames complete normalized geometry when no verified portrait region is available.</summary>
 internal static class ModelPortraitFraming
 {
+    /// <summary>Uses one qualified source front and role while retaining full-model framing without invented anatomy.</summary>
+    /// <param name="scene">Already interpreted source identity and normalized coordinate evidence.</param>
+    /// <param name="bounds">Complete posed geometry bounds.</param>
+    /// <param name="aspect">Positive output width divided by height.</param>
+    /// <param name="isCharacter">An independently qualified caller role, preserved for unrelated sources.</param>
+    /// <returns>The existing full-model fallback or the source-qualified character frame.</returns>
+    internal static CameraFrame CreateFullModel(ModelDocument scene, Bounds3? bounds, float aspect, bool isCharacter = false)
+    {
+        if (ModelSourceFacing.Resolve(scene) is not { } axes)
+        {
+            return CreateFullModel(bounds, aspect, isCharacter);
+        }
+        return PortraitFraming.Create(bounds ?? throw new InvalidDataException("The native model has no frameable indexed geometry."),
+            axes.Facing, axes.Up, aspect, .01, region: null, PortraitFramingOrientation.CharacterFacingRight);
+    }
+
     /// <summary>Uses the explicit character or prop orientation without inventing anatomy or changing the source pose.</summary>
     /// <param name="bounds">Bounds of the complete posed model in normalized document coordinates.</param>
     /// <param name="aspect">The positive finite output width divided by height.</param>

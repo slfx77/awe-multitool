@@ -1,0 +1,1036 @@
+{
+  "schemaVersion": 1,
+  "scope": "Exact-source BFBB display-facing only: eleven scoped AWE source/test files; changed callable declarations and all nested callbacks, including signature-only token-last/null-provenance forwarding. Includes only the preexisting portrait fixture Metadata writer repair; no additional production behavior.",
+  "status": "SOURCE_REVIEW_ONLY_UNBUILT_UNEXECUTED",
+  "baselineHead": "e418321cda8005b478592cbc3e897a3113ec09b6",
+  "sharedPinAtBaseline": "961d172d91d25cc6adff7758d39ae64e3f98d3d6",
+  "wholeProgramReviewComplete": false,
+  "acceptance": {
+    "builds": false,
+    "tests": false,
+    "nativeGui": false,
+    "visualFidelity": false,
+    "release": false
+  },
+  "variables": {
+    "B": "Original encoded physical model bytes already materialized under existing loader limits.",
+    "J": "Composition/extras JSON content/member length.",
+    "R": "Roots of selected base placement scene.",
+    "L": "Path/identity/string length.",
+    "K": "Total UTF8 cache identity and option text.",
+    "Q": "Reader-option count.",
+    "V,I,W,N,A,T": "Existing vertex/index/influence/node/animation/texture-material data extents.",
+    "C_load,S_load": "Original read/parser/companion/animation/texture preparation time/storage.",
+    "C_prepare,S_prepare": "Original complete appearance/rig/image/geometry/animation preparation time/storage.",
+    "C_validate": "Original full structure/pose validation time.",
+    "C_measure,S_measure": "Original anatomy/visible posed geometry/presentation measurement time/storage.",
+    "C_native,S_native": "Existing Shared CPU/native preparation, upload, capture/readback, admission and retirement costs; scheduling/driver waits are external."
+  },
+  "costProfiles": {
+    "axisAdmission": {
+      "time": "O(1) standalone exact format/digest/basis checks; O(J+R) composition path.",
+      "space": "O(1) standalone; O(J) temporary JSON for composition. No source read, geometry transform or pose allocation."
+    },
+    "compositionAuthority": {
+      "time": "O(J+R): parse full extras, fixed version/identity lookups, exactly two sources/placements and actual selected base roots.",
+      "space": "O(J) JsonDocument plus fixed borrowed elements; scene nodes remain borrowed."
+    },
+    "metadataMatch": {
+      "time": "O(J+L) worst-case fixed-count member searches and decoded identity comparisons.",
+      "space": "O(L) decoded strings; no scene or payload copies."
+    },
+    "basePlacement": {
+      "time": "O(J+R) range lookups and one fixed check per selected base root.",
+      "space": "O(1) borrowed node/range references; no geometry traversal."
+    },
+    "propertyRead": {
+      "time": "O(J) worst-case member-name search; O(1) nonobject refusal.",
+      "space": "O(1) JsonElement view."
+    },
+    "numberRangeRead": {
+      "time": "O(J) fixed-count property lookups plus constant integer/range checks avoiding additive overflow.",
+      "space": "O(1)."
+    },
+    "sourceFrame": {
+      "time": "O(1)+axisAdmission; existing bounds-only Shared portrait/perspective math is fixed-size.",
+      "space": "O(1)+axisAdmission temporary JSON; no new mesh/pose/animation conversion."
+    },
+    "fixedFrame": {
+      "time": "O(1) vector/matrix/bounds/lens/navigation-limit arithmetic.",
+      "space": "O(1) camera values; original radius-scaled limits retained."
+    },
+    "legacyLoad": {
+      "time": "Existing C_load; changed callback signature forwards ignored null provenance with O(1) overhead.",
+      "space": "Existing S_load/source/result lifetime plus fixed delegates; no new digest or payload buffer for legacy/conversion entries."
+    },
+    "preparedLoad": {
+      "time": "C_load plus O(B) SHA256 pass for native Granny 2 preparation; existing texture/animation work delegated.",
+      "space": "S_load plus fixed digest/provenance and O(L) path; uses existing model array, without another payload copy."
+    },
+    "loadCore": {
+      "time": "C_load; retainSourceProvenance adds one O(B) SHA256 pass after parsing existing model bytes, followed by token check.",
+      "space": "S_load includes original B-byte model and parsed trees; added fixed digest/provenance and O(L) filename. Read limits unchanged."
+    },
+    "prepareAppearance": {
+      "time": "C_prepare; new provenance forwarding/assignment O(1). Existing track/frame scans, native/legacy fallback and complete preparation are nonconstant.",
+      "space": "S_prepare plus one provenance reference. Native and compatibility content may coexist; no new source/lease owner."
+    },
+    "composeAppearance": {
+      "time": "Existing O(V+I+W+N+A+T+J) copying/registration plus C_validate and delegated image/rig work; provenance init O(1).",
+      "space": "Existing complete scene/metadata/image/rig storage S_prepare; new provenance reference only, no extra original payload copy."
+    },
+    "captureDescriptor": {
+      "time": "O(1) construction; deferred anatomy/bounds callback C_measure, deferred framing uses measured anatomy first or sourceFrame. Later native capture C_native is external.",
+      "space": "O(1) request/borrowed closures plus later S_measure/S_native and optional axisAdmission JSON."
+    },
+    "presentationDescriptor": {
+      "time": "O(1) descriptor/task creation; deferred frame sourceFrame; original scene-selection descriptor/trace work. Later Shared admission/rendering C_native is external.",
+      "space": "O(1) closures borrowing exact scene; trace storage and Shared S_native remain external."
+    },
+    "physicalKey": {
+      "time": "O(J+R+K) profile admission, original path/UTF8 identity processing; no image/source reread.",
+      "space": "O(J+K) temporary JSON/original identity buffer under existing key limit; two constant fields added only for qualified sources."
+    },
+    "archiveKey": {
+      "time": "O(J+R+K+Q log Q * L) profile/identity work and original ordinal reader-option sort.",
+      "space": "O(J+K+Q) temporary JSON/identity/sort storage under existing key limit; occurrence/options preserved."
+    },
+    "boundedSyntheticTest": {
+      "time": "Fixed two-source authored scenes and bounded synthetic GR2 fixture; existing validation/composition/parser/camera costs plus assertions/local I/O. No corpus/native process execution.",
+      "space": "Fixed authored documents/JSON/arrays and one small fixture file; no copied game payload or new native lifetime."
+    },
+    "measureCallback": {
+      "time": "Original C_measure: anatomy/posed geometry and presentation validation.",
+      "space": "Original S_measure; source scene/current pose borrowed."
+    },
+    "prepareCallback": {
+      "time": "Original delegated source/appearance/texture/material/clip work from enclosing preparation profile; provenance forwarding O(1).",
+      "space": "Original delegated preparation storage; fixed borrowed captures."
+    },
+    "countCallback": {
+      "time": "O(1) property/count selection per invocation; enclosing LINQ retains original clip/track/primitive traversal costs.",
+      "space": "O(1) borrowed references; iterators included in enclosing preparation."
+    },
+    "encodeCallback": {
+      "time": "Original deferred browser/GLB encoding dependent on full prepared content.",
+      "space": "Original encoded output/serializer buffers; no new eager encoding or payload copy."
+    },
+    "selectionCallback": {
+      "time": "O(1) descriptor creation plus existing trace string/serialization work; later C_native external.",
+      "space": "O(1) borrowed scene/request references plus trace storage; no source transfer."
+    },
+    "optionKeyCallback": {
+      "time": "O(1) option-key access; enclosing sort compares original strings.",
+      "space": "O(1) borrowed record."
+    },
+    "fixtureMetadata": {
+      "time": "O(K) in total UTF8 JSON-encoded authored joint-name length; one ordered enumeration and explicit writer escaping. No reflection or source lookup.",
+      "space": "O(K) output buffer and returned string; names are borrowed. Bounded existing fixture metadata, no game payload copies or native resources."
+    }
+  },
+  "assumptions": [
+    "Only Granny2/awt.gr2 exact original SHA256 27fccfd74e8c26097cf6c3b9a87bc06108760a1de6f9c3ddfe47823b99b3bf65 with reader-normalized +Y up/+Z front qualifies standalone. Filename, broad format or outfit digest alone grants no facing authority.",
+    "Composition additionally requires existing binding/compositor versions, policy/selection identity, exactly two distinct base/outfit sources/placements, original base digest/identities and identity wrappers inside validated source ranges. Immutable ModelDocument already requires valid object-shaped extras.",
+    "Existing Shared PortraitFraming CharacterFacingRight supplies full-model thumbnails and fresh perspective viewer direction. This is display policy, not invented anatomy, gaze, idle/animation, geometry transform or physical-unit evidence.",
+    "Measured portrait anatomy retains precedence in ModelPortraitCapture. Unchanged pinned Shared retained.Camera overrides admitted.FrameCamera; original same-source retention and single camera/input ownership remain.",
+    "Only qualified thumbnail identities append the new profile/facing fields. Existing source, companion, occurrence, options and ordinary fallback fields remain; unrelated keys receive no recipe bump.",
+    "Physical native Granny 2 hashes already consumed model bytes once. Legacy/conversion retainSourceProvenance remains false. SHA256.HashData is synchronous/noncancellable; token checks surround it, without a constant cancellation-latency claim.",
+    "Provenance passes through existing preparation and immutable document initialization. Source reads/leases, texture precedence, cleanup, capability fallback and CLI export keep original owners. Token-last repair changes forwarding only."
+  ],
+  "externalCosts": [
+    "Inherited parser/texture/rig/animation/image/validation algorithms are delegated costs, not newly audited or assumed constant.",
+    "Pinned Shared composition/framing/cache/native services remain unchanged. No dependency adoption or renderer rewrite occurs.",
+    "Filesystem/runtime/JSON/hash/GC and existing synthetic helpers remain external; no measured performance or native/fidelity/release acceptance."
+  ],
+  "callableSpanRule": "Exact raw UTF-8 tree-sitter C# declaration slices from first modifier through brace/expression semicolon, excluding XML/attributes. Changed nodes are selected against exact baseline Git declarations after EOL normalization only. Every nested lambda in selected callables is separately bound; unchanged nested behavior remains an inherited cost, not an additional reviewed renderer algorithm.",
+  "sourceBindings": [
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Conversion/ModelPortraitFraming.cs",
+      "sha256": "084e1af61bce7c107312d319d2442e90e5a7b420a3e53474e05fe4e3b8f99d6e",
+      "bytes": 3106,
+      "baselineGitBlobSha256": "7750882b991a4828f6c9dddf8e968adba619314342c3f509dcfa89701ff17840",
+      "changedOrNewCallables": [
+        {
+          "name": "CreateFullModel(ModelDocument scene, Bounds3? bounds, float aspect, bool isCharacter = false)",
+          "kind": "method_declaration",
+          "line": 17,
+          "endLine": 25,
+          "byteOffset": 944,
+          "byteLength": 526,
+          "sha256": "e430c8466767c2be9c17837eff3184bf2a23a79537279544bc8c87d192aaf11f",
+          "costProfile": "sourceFrame"
+        }
+      ],
+      "nestedCallbackBindings": [],
+      "unchangedCallablesOutsideSlice": true
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Conversion/ModelSourceFacing.cs",
+      "sha256": "d4c5d01e2afb195ed66402cd901536cdb537a5f950033bd6fa8f934d1ffea1ac",
+      "bytes": 7948,
+      "baselineGitBlobSha256": null,
+      "changedOrNewCallables": [
+        {
+          "name": "Resolve(ModelDocument scene)",
+          "kind": "method_declaration",
+          "line": 20,
+          "endLine": 31,
+          "byteOffset": 1209,
+          "byteLength": 554,
+          "sha256": "df87c0de3f0e105bbdf06ccb3eed41ae2215a7549031fa77b4632a1f6fc19ae7",
+          "costProfile": "axisAdmission"
+        },
+        {
+          "name": "HasQualifiedBase(ModelDocument scene)",
+          "kind": "method_declaration",
+          "line": 34,
+          "endLine": 79,
+          "byteOffset": 1899,
+          "byteLength": 2297,
+          "sha256": "f1b15b8f095979673ddfda53212705ee6f64e980f6e9bc2906b9dfeb5072a5ec",
+          "costProfile": "compositionAuthority"
+        },
+        {
+          "name": "MatchesBaseSource(JsonElement binding, JsonElement source, JsonElement outfit)",
+          "kind": "method_declaration",
+          "line": 82,
+          "endLine": 88,
+          "byteOffset": 4310,
+          "byteLength": 672,
+          "sha256": "a89855e3dd3fa4ee6406931d356773fe9c0e3e12b00208ef8ca00a42cefc1015",
+          "costProfile": "metadataMatch"
+        },
+        {
+          "name": "HasIdentityPlacement(ModelDocument scene, JsonElement actor)",
+          "kind": "method_declaration",
+          "line": 91,
+          "endLine": 118,
+          "byteOffset": 5116,
+          "byteLength": 1111,
+          "sha256": "7f25c2024bbce3b641022c7150600272ee39b7f8a7bb170908249fcf16977384",
+          "costProfile": "basePlacement"
+        },
+        {
+          "name": "Property(JsonElement owner, string name, out JsonElement value)",
+          "kind": "method_declaration",
+          "line": 121,
+          "endLine": 125,
+          "byteOffset": 6338,
+          "byteLength": 217,
+          "sha256": "b9478f089f09773415a1be7bd85b06d017fcb9380d94209bc1b9fcdf1e4fd9c8",
+          "costProfile": "propertyRead"
+        },
+        {
+          "name": "Text(JsonElement owner, string name, string? expected)",
+          "kind": "method_declaration",
+          "line": 128,
+          "endLine": 130,
+          "byteOffset": 6664,
+          "byteLength": 242,
+          "sha256": "34379fb250048a9928847383382667e4bdc5d21cdd3d94917fa65a57dfb6f623",
+          "costProfile": "metadataMatch"
+        },
+        {
+          "name": "Number(JsonElement owner, string name, out int value)",
+          "kind": "method_declaration",
+          "line": 133,
+          "endLine": 137,
+          "byteOffset": 7000,
+          "byteLength": 229,
+          "sha256": "a227e9dc52fd8c1113e6f100c1127c01c07d6453032e2844588587b28d370376",
+          "costProfile": "numberRangeRead"
+        },
+        {
+          "name": "Range(JsonElement placement, string name, int limit, out int start, out int count)",
+          "kind": "method_declaration",
+          "line": 140,
+          "endLine": 148,
+          "byteOffset": 7347,
+          "byteLength": 598,
+          "sha256": "bb11ee80d67359c78873300f42b937282c3da87ef13f0a2edd96d406bdf6bd8c",
+          "costProfile": "numberRangeRead"
+        }
+      ],
+      "nestedCallbackBindings": [],
+      "unchangedCallablesOutsideSlice": true
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Conversion/NativeModelPreviewAdmission.cs",
+      "sha256": "3703e1df18ca427f2866e5b59521b93dcb1c3bfc308b56c95ce54a02475cae17",
+      "bytes": 12907,
+      "baselineGitBlobSha256": "3881a9415ab46ee97be31e88d670a177969726ae01d93911a06dc9387a940113",
+      "changedOrNewCallables": [
+        {
+          "name": "Frame(Bounds3 bounds, float aspect)",
+          "kind": "method_declaration",
+          "line": 132,
+          "endLine": 133,
+          "byteOffset": 10652,
+          "byteLength": 162,
+          "sha256": "af2379c6d4e95ff1cb2d913c243b99e93165819f6c4f9d9fd5225266c749c3b0",
+          "costProfile": "fixedFrame"
+        },
+        {
+          "name": "Frame(ModelDocument scene, Bounds3 bounds, float aspect)",
+          "kind": "method_declaration",
+          "line": 139,
+          "endLine": 148,
+          "byteOffset": 11281,
+          "byteLength": 479,
+          "sha256": "4d4424ef9aaabacbd084f36830efd54f2162c21480aee6e8a0e18708886ca344",
+          "costProfile": "sourceFrame"
+        },
+        {
+          "name": "FrameCore(Bounds3 bounds, float aspect, Vector3 direction, Vector3 up)",
+          "kind": "method_declaration",
+          "line": 151,
+          "endLine": 165,
+          "byteOffset": 11896,
+          "byteLength": 1006,
+          "sha256": "374b75d0864e904e8f1142dee12ae7ade50a2d02f3f35d5658cb1ed931bd1a82",
+          "costProfile": "fixedFrame"
+        }
+      ],
+      "nestedCallbackBindings": [],
+      "unchangedCallablesOutsideSlice": true
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/GrannyModelLoader.cs",
+      "sha256": "1cbbee75a7564258d161f97f7dec3885c3682bd13d4e62e90d54fb02d60cc98f",
+      "bytes": 34150,
+      "baselineGitBlobSha256": "c82e8557059249dd70ae21df0e3ac9736bd6de8be9318f3898ef1a30fdc46fbd",
+      "changedOrNewCallables": [
+        {
+          "name": "Load( string modelPath, GrannyTextureLibrary textureLibrary, bool animateOwnAnimation = false, string? animationPath = null, SourceReadFingerprint? content = null, CancellationToken cancellationToken = default)",
+          "kind": "method_declaration",
+          "line": 56,
+          "endLine": 68,
+          "byteOffset": 3227,
+          "byteLength": 829,
+          "sha256": "7a55b477a87a34b63739cf9dcf38fed3063ad5102cb704d4da04f10afc8097ec",
+          "costProfile": "legacyLoad"
+        },
+        {
+          "name": "LoadPrepared(string modelPath, GrannyTextureLibrary? textureLibrary = null, bool animateOwnAnimation = false, string? animationPath = null, SourceReadFingerprint? content = null, CancellationToken cancellationToken = default)",
+          "kind": "method_declaration",
+          "line": 80,
+          "endLine": 104,
+          "byteOffset": 5205,
+          "byteLength": 2055,
+          "sha256": "d80555369ae79bbca5870a687ec4bda983cc8797c39086785de2db310798dca0",
+          "costProfile": "preparedLoad"
+        },
+        {
+          "name": "LoadForConversion(string modelPath, GrannyTextureLibrary textures, bool animateOwnAnimation, string? animationPath, Gr2TypeTree? granny2Animation, Action<IReadOnlyList<GrannyTextureExportItem>>? observeTextures, CancellationToken cancellationToken)",
+          "kind": "method_declaration",
+          "line": 120,
+          "endLine": 146,
+          "byteOffset": 8842,
+          "byteLength": 1854,
+          "sha256": "3954083439934d485bd6674e30f8fd4cd73967899aafda58761102920ff4077f",
+          "costProfile": "legacyLoad"
+        },
+        {
+          "name": "LoadCore(string modelPath, bool animateOwnAnimation, string? animationPath, SourceReadFingerprint? content, Func<GrannyFile, GrannyFile?, T?> prepareGranny1, Func<Gr2TypeTree, Gr2TypeTree?, SceneSourceProvenance?, T?> prepareGranny2, Func<T, bool> hasAnimationChannels, bool conversion = false, Gr2TypeTree? preparedGranny2Animation = null, Func<Gr2TypeTree, IReadOnlyList<Gr2AnimationClip>, SceneSourceProvenance?, T?>? prepareGranny2Own = null, bool retainSourceProvenance = false, CancellationToken cancellationToken = default)",
+          "kind": "method_declaration",
+          "line": 164,
+          "endLine": 236,
+          "byteOffset": 12482,
+          "byteLength": 5419,
+          "sha256": "c6bbb86df8746a30cd43d4991788218ce946d1c8534d28bd15d1edb4a9820011",
+          "costProfile": "loadCore"
+        },
+        {
+          "name": "PrepareOwnGranny2(Gr2TypeTree model, IReadOnlyList<Gr2AnimationClip> clips, string path, GrannyTextureLibrary textures, SourceReadFingerprint? content, SceneSourceProvenance? sourceProvenance, CancellationToken cancellationToken)",
+          "kind": "method_declaration",
+          "line": 284,
+          "endLine": 300,
+          "byteOffset": 22118,
+          "byteLength": 1383,
+          "sha256": "47ec489139d9f3de9d6b471d4b0194c2125db81741570471a14adae3627dfe33",
+          "costProfile": "prepareAppearance",
+          "parserNote": "Exact enclosing AST boundaries; installed C# grammar has a zero-width recovery at an empty collection expression inside this declaration. No compiler acceptance is inferred."
+        }
+      ],
+      "nestedCallbackBindings": [
+        {
+          "name": "Load.callback1",
+          "kind": "lambda_expression",
+          "line": 64,
+          "endLine": 65,
+          "byteOffset": 3670,
+          "byteLength": 151,
+          "sha256": "dd815b0c54b39e66e661258098a424abd20e42ae2df1bcdc5f11657988693973",
+          "costProfile": "prepareCallback",
+          "enclosingCallableByteOffset": 3227
+        },
+        {
+          "name": "Load.callback2",
+          "kind": "lambda_expression",
+          "line": 66,
+          "endLine": 67,
+          "byteOffset": 3836,
+          "byteLength": 151,
+          "sha256": "785bb3aeb1757f7a913fb66f10e1902f79689d64de75b45c44157db60ef258c8",
+          "costProfile": "prepareCallback",
+          "enclosingCallableByteOffset": 3227
+        },
+        {
+          "name": "LoadPrepared.callback1",
+          "kind": "lambda_expression",
+          "line": 90,
+          "endLine": 94,
+          "byteOffset": 5880,
+          "byteLength": 532,
+          "sha256": "ef729d3899731c0f78aa43cfc0e4dddc21b637d33c2c046259c7dbdf5ee06211",
+          "costProfile": "prepareCallback",
+          "enclosingCallableByteOffset": 5205
+        },
+        {
+          "name": "LoadPrepared.callback2",
+          "kind": "lambda_expression",
+          "line": 92,
+          "endLine": 92,
+          "byteOffset": 6072,
+          "byteLength": 80,
+          "sha256": "fa6e383943e5b0e3dc820bf99d9248423f2faf0b59822d1efba79457647901b6",
+          "costProfile": "prepareCallback",
+          "enclosingCallableByteOffset": 5205
+        },
+        {
+          "name": "LoadPrepared.callback3",
+          "kind": "lambda_expression",
+          "line": 94,
+          "endLine": 94,
+          "byteOffset": 6321,
+          "byteLength": 90,
+          "sha256": "1c0f49b9e96423442e8b40c4826c22516b7eac9c6a0155203183d1ea9339c1df",
+          "costProfile": "prepareCallback",
+          "enclosingCallableByteOffset": 5205
+        },
+        {
+          "name": "LoadPrepared.callback4",
+          "kind": "lambda_expression",
+          "line": 95,
+          "endLine": 99,
+          "byteOffset": 6427,
+          "byteLength": 521,
+          "sha256": "30e9908678f69250cac27270240826f70ed06ea9437d7a677307310d806fe8e5",
+          "costProfile": "prepareCallback",
+          "enclosingCallableByteOffset": 5205
+        },
+        {
+          "name": "LoadPrepared.callback5",
+          "kind": "lambda_expression",
+          "line": 97,
+          "endLine": 97,
+          "byteOffset": 6631,
+          "byteLength": 87,
+          "sha256": "f3cf1708f08f9937cc7f97b106fd1749c3ab370deda1524f340615ca58914620",
+          "costProfile": "prepareCallback",
+          "enclosingCallableByteOffset": 5205
+        },
+        {
+          "name": "LoadPrepared.callback6",
+          "kind": "lambda_expression",
+          "line": 101,
+          "endLine": 102,
+          "byteOffset": 7025,
+          "byteLength": 145,
+          "sha256": "6c881dd73bcb74b6ec118bb957ab2ff43c82ad7245ad45eb1ded8bb0a4dd35d8",
+          "costProfile": "prepareCallback",
+          "enclosingCallableByteOffset": 5205
+        },
+        {
+          "name": "LoadForConversion.callback1",
+          "kind": "lambda_expression",
+          "line": 129,
+          "endLine": 130,
+          "byteOffset": 9528,
+          "byteLength": 195,
+          "sha256": "f6e2a8dea9447c76d305e4a153bc0c10b5dd51d3fb072f3d7e25c8ba04aace51",
+          "costProfile": "prepareCallback",
+          "enclosingCallableByteOffset": 8842
+        },
+        {
+          "name": "LoadForConversion.callback2",
+          "kind": "lambda_expression",
+          "line": 131,
+          "endLine": 139,
+          "byteOffset": 9738,
+          "byteLength": 513,
+          "sha256": "5a12dd143b8f97cff2fa4b9c37d98dfced72b9dbbb3eb7c23ee42703807a4796",
+          "costProfile": "prepareCallback",
+          "enclosingCallableByteOffset": 8842
+        },
+        {
+          "name": "PrepareOwnGranny2.callback1",
+          "kind": "lambda_expression",
+          "line": 289,
+          "endLine": 289,
+          "byteOffset": 22570,
+          "byteLength": 62,
+          "sha256": "1df5b700723625bbe947d6b951664a8937cfe76a321383bd11a3d9613211b1ae",
+          "costProfile": "prepareCallback",
+          "enclosingCallableByteOffset": 22118
+        }
+      ],
+      "unchangedCallablesOutsideSlice": true
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/Gr2ModelAppearanceBuilder.cs",
+      "sha256": "750e3364c5342dabe0eab1fbc0e6308647366261371308553c0546c74dc4c9d6",
+      "bytes": 25704,
+      "baselineGitBlobSha256": "337c0964631ddb23c40e17862d8ea7c8b3fe3d8cb5c211e3607d562ffad5bf15",
+      "changedOrNewCallables": [
+        {
+          "name": "Build(Gr2TypeTree model, string name, Func<string, ModelTexture?>? resolver = null, Func<Gr2Object, string, ModelTexture?>? proprietaryDecoder = null, IReadOnlyList<Gr2AnimationClip>? animations = null, string? sourceIdentity = null, string? animationSourceIdentity = null, Gr2MaterialTextureProfile? materialProfile = null, CancellationToken cancellationToken = default)",
+          "kind": "method_declaration",
+          "line": 37,
+          "endLine": 49,
+          "byteOffset": 2825,
+          "byteLength": 867,
+          "sha256": "3529d5b099611ca21e79a696072f9c57dd94f68386b02869f0d09df48e8fb915",
+          "costProfile": "prepareAppearance"
+        },
+        {
+          "name": "Inspect(Gr2TypeTree model, string name, Func<string, IReadOnlyList<SceneImage>> resolver, IReadOnlyList<Gr2AnimationClip>? animations, string? sourceIdentity, string? animationSourceIdentity, Gr2MaterialTextureProfile? materialProfile = null, CancellationToken cancellationToken = default)",
+          "kind": "method_declaration",
+          "line": 73,
+          "endLine": 83,
+          "byteOffset": 5885,
+          "byteLength": 747,
+          "sha256": "2346d28fdedcbc2f0e35495a28467cb825c8475887a7512f70ea9ddeaf543c2d",
+          "costProfile": "prepareAppearance"
+        },
+        {
+          "name": "Prepare(Gr2TypeTree model, Gr2TypeTree? animation, string name, Func<string, ModelTexture?>? resolver, string? sourceIdentity, string? animationSourceIdentity, CancellationToken cancellationToken)",
+          "kind": "method_declaration",
+          "line": 91,
+          "endLine": 94,
+          "byteOffset": 7297,
+          "byteLength": 382,
+          "sha256": "e6fa74c79378c79a56406f5755e6577e73e841609921437ccf2631916d77d8a4",
+          "costProfile": "prepareAppearance"
+        },
+        {
+          "name": "Prepare(Gr2TypeTree model, string name, Func<string, ModelTexture?>? resolver = null, Func<Gr2Object, string, ModelTexture?>? proprietaryDecoder = null, IReadOnlyList<Gr2AnimationClip>? animations = null, string? sourceIdentity = null, string? animationSourceIdentity = null, Gr2MaterialTextureProfile? materialProfile = null, SceneSourceProvenance? sourceProvenance = null, CancellationToken cancellationToken = default)",
+          "kind": "method_declaration",
+          "line": 108,
+          "endLine": 115,
+          "byteOffset": 8858,
+          "byteLength": 701,
+          "sha256": "69460af37afb55445a5e65719798723bbc1da33de0b78197cccd5c45337e075f",
+          "costProfile": "prepareAppearance"
+        },
+        {
+          "name": "Prepare(Gr2TypeTree model, Gr2TypeTree? animation, string name, Func<string, ModelTexture?>? resolver, string? sourceIdentity, string? animationSourceIdentity, Gr2MaterialTextureProfile? materialProfile = null, SceneSourceProvenance? sourceProvenance = null, CancellationToken cancellationToken = default)",
+          "kind": "method_declaration",
+          "line": 128,
+          "endLine": 138,
+          "byteOffset": 10630,
+          "byteLength": 783,
+          "sha256": "af9c9446cc6c138703bec8cf6121e873e8911c3ebbd0b8cef74f1e7f8a89bcb8",
+          "costProfile": "prepareAppearance"
+        },
+        {
+          "name": "PrepareCore(Gr2TypeTree model, Gr2TypeTree? animation, string name, Func<string, ModelTexture?>? resolver, Func<Gr2Object, string, ModelTexture?>? proprietaryDecoder, IReadOnlyList<Gr2AnimationClip>? animations, string? sourceIdentity, string? animationSourceIdentity, Gr2MaterialTextureProfile? materialProfile, SceneSourceProvenance? sourceProvenance, CancellationToken cancellationToken)",
+          "kind": "method_declaration",
+          "line": 157,
+          "endLine": 188,
+          "byteOffset": 13127,
+          "byteLength": 2033,
+          "sha256": "47d5fb101ef27eafb85bb0891394031a093a35d0b518d3256ad5049ef0fd2840",
+          "costProfile": "prepareAppearance"
+        },
+        {
+          "name": "Compose(Gr2PreparedModel parts, IReadOnlyList<SceneNativeState> nativeStates, SceneSourceProvenance? sourceProvenance, CancellationToken cancellationToken)",
+          "kind": "method_declaration",
+          "line": 222,
+          "endLine": 283,
+          "byteOffset": 17693,
+          "byteLength": 4905,
+          "sha256": "2eae570a30bf9e7c082dbb65e9cff03e8e11eacc187e664cf57a9b0ec46377b0",
+          "costProfile": "composeAppearance"
+        }
+      ],
+      "nestedCallbackBindings": [
+        {
+          "name": "PrepareCore.callback1",
+          "kind": "lambda_expression",
+          "line": 167,
+          "endLine": 168,
+          "byteOffset": 13905,
+          "byteLength": 129,
+          "sha256": "c1a70794a7c551159878165b6a758347cd69903242775a1dce8ed5a3d9983b18",
+          "costProfile": "countCallback",
+          "enclosingCallableByteOffset": 13127
+        },
+        {
+          "name": "PrepareCore.callback2",
+          "kind": "lambda_expression",
+          "line": 167,
+          "endLine": 167,
+          "byteOffset": 13932,
+          "byteLength": 26,
+          "sha256": "f713efc7c2c50a94a3ef71dc1bd349b08a8d9eb28316087d6ac77b3b93e0017c",
+          "costProfile": "countCallback",
+          "enclosingCallableByteOffset": 13127
+        },
+        {
+          "name": "PrepareCore.callback3",
+          "kind": "lambda_expression",
+          "line": 168,
+          "endLine": 168,
+          "byteOffset": 14006,
+          "byteLength": 26,
+          "sha256": "f713efc7c2c50a94a3ef71dc1bd349b08a8d9eb28316087d6ac77b3b93e0017c",
+          "costProfile": "countCallback",
+          "enclosingCallableByteOffset": 13127
+        },
+        {
+          "name": "PrepareCore.callback4",
+          "kind": "lambda_expression",
+          "line": 186,
+          "endLine": 186,
+          "byteOffset": 14969,
+          "byteLength": 36,
+          "sha256": "b8a17c682db585481d3a932703012a07bff3281a943f4c2013681ac3659f9294",
+          "costProfile": "encodeCallback",
+          "enclosingCallableByteOffset": 13127
+        },
+        {
+          "name": "PrepareCore.callback5",
+          "kind": "lambda_expression",
+          "line": 187,
+          "endLine": 187,
+          "byteOffset": 15096,
+          "byteLength": 36,
+          "sha256": "b8a17c682db585481d3a932703012a07bff3281a943f4c2013681ac3659f9294",
+          "costProfile": "encodeCallback",
+          "enclosingCallableByteOffset": 13127
+        },
+        {
+          "name": "Compose.callback1",
+          "kind": "lambda_expression",
+          "line": 244,
+          "endLine": 244,
+          "byteOffset": 19026,
+          "byteLength": 30,
+          "sha256": "c59fd537fde28b450247a8ce3009049382989b5443d31630c0b3ac7e295e8fe7",
+          "costProfile": "countCallback",
+          "enclosingCallableByteOffset": 17693
+        },
+        {
+          "name": "Compose.callback2",
+          "kind": "lambda_expression",
+          "line": 244,
+          "endLine": 245,
+          "byteOffset": 19062,
+          "byteLength": 90,
+          "sha256": "2d9c7f68d25c9d28f69f6e200a1e99447f1b00fd4fca16ecfd511cbbbf2336c8",
+          "costProfile": "countCallback",
+          "enclosingCallableByteOffset": 17693
+        }
+      ],
+      "unchangedCallablesOutsideSlice": true
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/ModelPortraitCapture.cs",
+      "sha256": "d1d9d802ce896abb30f3b74c868a52f426ed37c752c7e70d34acdf6af9d197bf",
+      "bytes": 4176,
+      "baselineGitBlobSha256": "2b2fa527a20c56f077469b0a7b16dcff6a98a5b7999d8b92fbc3328b3818d0ef",
+      "changedOrNewCallables": [
+        {
+          "name": "CreateRequest(int width, int height, ModelDocument scene, int? clipIndex, PortraitAnatomyBinding? portrait, double timeSeconds = 0, IReadOnlyList<SceneAnimationLayer>? animationLayers = null, bool isCharacter = false)",
+          "kind": "method_declaration",
+          "line": 28,
+          "endLine": 62,
+          "byteOffset": 1906,
+          "byteLength": 2263,
+          "sha256": "425d79dc04fe452f31277109925ea478f94d1c9ea684a0869b008920f0063620",
+          "costProfile": "captureDescriptor"
+        }
+      ],
+      "nestedCallbackBindings": [
+        {
+          "name": "CreateRequest.callback1",
+          "kind": "lambda_expression",
+          "line": 47,
+          "endLine": 51,
+          "byteOffset": 3162,
+          "byteLength": 231,
+          "sha256": "7cb643e9ba7164cc46f0671111dde2a5f10c94000d8dc4040bf5d988d0ec1d79",
+          "costProfile": "measureCallback",
+          "enclosingCallableByteOffset": 1906
+        },
+        {
+          "name": "CreateRequest.callback2",
+          "kind": "lambda_expression",
+          "line": 52,
+          "endLine": 56,
+          "byteOffset": 3422,
+          "byteLength": 401,
+          "sha256": "554fa43ec9d1bf912f483b1d03ce0cc22f9b4527c4b0c9d595bef987f4c0e793",
+          "costProfile": "sourceFrame",
+          "enclosingCallableByteOffset": 1906
+        }
+      ],
+      "unchangedCallablesOutsideSlice": true
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/NativeModelPresenter.cs",
+      "sha256": "e285e837cc5a110cae531c115705b045f5dc63bf86415082277f79564f162bcd",
+      "bytes": 29225,
+      "baselineGitBlobSha256": "57efc04d240065e94517057ef2bb20151e4e6231d4d0ac903b008e1859ab3919",
+      "changedOrNewCallables": [
+        {
+          "name": "CreateModelPresentation(LegacyModelDocument document, ModelDocument scene, int sceneIndex, BrowserSnapshot? snapshot, NativeCaptureCommand? captureCommand, MapCoordinateSpace? mapCoordinates)",
+          "kind": "method_declaration",
+          "line": 265,
+          "endLine": 284,
+          "byteOffset": 20205,
+          "byteLength": 1281,
+          "sha256": "09e430a536a5d16b83e4a48626968afa0b7c44b746c813c7c0f98935fb803152",
+          "costProfile": "presentationDescriptor"
+        },
+        {
+          "name": "PrepareSharedSceneAsync(ModelDocument scene, int sceneIndex, NativeCaptureCommand? captureCommand, MapCoordinateSpace? mapCoordinates, SceneAnimationTimeline? animationTimeline, CancellationToken cancellationToken)",
+          "kind": "method_declaration",
+          "line": 295,
+          "endLine": 309,
+          "byteOffset": 22538,
+          "byteLength": 931,
+          "sha256": "0ab25c9b13245f20724403c394a7044899d556c41a0b2e7c979cada60d385ec3",
+          "costProfile": "presentationDescriptor"
+        }
+      ],
+      "nestedCallbackBindings": [
+        {
+          "name": "CreateModelPresentation.callback1",
+          "kind": "lambda_expression",
+          "line": 267,
+          "endLine": 267,
+          "byteOffset": 20471,
+          "byteLength": 76,
+          "sha256": "4aefe8e646fffed41ad1aec5c3152332bc440aabd04584606fb5caa3e8b409f0",
+          "costProfile": "sourceFrame",
+          "enclosingCallableByteOffset": 20205
+        },
+        {
+          "name": "CreateModelPresentation.callback2",
+          "kind": "lambda_expression",
+          "line": 272,
+          "endLine": 283,
+          "byteOffset": 20782,
+          "byteLength": 692,
+          "sha256": "8783a09c20362b97323e2c142dbc774247cdf9aecb597447b23990ee9951df44",
+          "costProfile": "selectionCallback",
+          "enclosingCallableByteOffset": 20205
+        },
+        {
+          "name": "PrepareSharedSceneAsync.callback1",
+          "kind": "lambda_expression",
+          "line": 300,
+          "endLine": 300,
+          "byteOffset": 22956,
+          "byteLength": 76,
+          "sha256": "4aefe8e646fffed41ad1aec5c3152332bc440aabd04584606fb5caa3e8b409f0",
+          "costProfile": "sourceFrame",
+          "enclosingCallableByteOffset": 22538
+        },
+        {
+          "name": "PrepareSharedSceneAsync.callback2",
+          "kind": "lambda_expression",
+          "line": 306,
+          "endLine": 307,
+          "byteOffset": 23319,
+          "byteLength": 130,
+          "sha256": "395b02b4dd6cfcfcf8377fd5c588ea5f522a5c764992654023c9a088d9c5a598",
+          "costProfile": "selectionCallback",
+          "enclosingCallableByteOffset": 22538
+        }
+      ],
+      "unchangedCallablesOutsideSlice": true
+    },
+    {
+      "path": "src/AweMultitool/App/Helpers/ModelThumbnailSource.cs",
+      "sha256": "3c3a32364a626768df39a3192626e0e69f274fd66bb691e260c633748470e709",
+      "bytes": 21198,
+      "baselineGitBlobSha256": "1fb68506c078aadbfcde60792fff6c154f9e352917aabe59da320b4a87258ad9",
+      "changedOrNewCallables": [
+        {
+          "name": "CreateKey(ModelPreviewRequest request, ModelThumbnailPreparation prepared, int sceneIndex, int pixels)",
+          "kind": "method_declaration",
+          "line": 291,
+          "endLine": 341,
+          "byteOffset": 17943,
+          "byteLength": 3250,
+          "sha256": "dd273adcec5e61f8d4ce604e69e8832a15a5cdea2e8f12f5c98577defaa8f142",
+          "costProfile": "physicalKey"
+        }
+      ],
+      "nestedCallbackBindings": [],
+      "unchangedCallablesOutsideSlice": true
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/ArchiveModelThumbnailIdentity.cs",
+      "sha256": "715f54251c32ffdd236de4934222738b3898648e400add60b135d3189aca4f17",
+      "bytes": 5262,
+      "baselineGitBlobSha256": "a978ce35815131bdc04719304b3a9729cdde4a8e0093c3c1c4b29890f387bd71",
+      "changedOrNewCallables": [
+        {
+          "name": "Create(ArchiveModelPreviewRequest request, ModelThumbnailPreparation prepared, int sceneIndex, int pixels)",
+          "kind": "method_declaration",
+          "line": 23,
+          "endLine": 83,
+          "byteOffset": 1401,
+          "byteLength": 3858,
+          "sha256": "95fc6b97884873e7d8838f2ac4d24eafc0d7ed3f74ea95635fa4e0a35c43a92c",
+          "costProfile": "archiveKey"
+        }
+      ],
+      "nestedCallbackBindings": [
+        {
+          "name": "Create.callback1",
+          "kind": "lambda_expression",
+          "line": 71,
+          "endLine": 71,
+          "byteOffset": 4606,
+          "byteLength": 23,
+          "sha256": "9871749685c36540fc18381ed11b7009d65d16d7ce6bbb70cc1716077032189a",
+          "costProfile": "optionKeyCallback",
+          "enclosingCallableByteOffset": 1401
+        }
+      ],
+      "unchangedCallablesOutsideSlice": true
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/ModelSourceFacingTests.cs",
+      "sha256": "b75a60e97185315fc0df84aee5d0400746a49ee44a366b4a4860bd81ef076168",
+      "bytes": 12845,
+      "baselineGitBlobSha256": null,
+      "changedOrNewCallables": [
+        {
+          "name": "ExactConsumedSourceUsesDeclaredFrontDespiteFilename(string format)",
+          "kind": "method_declaration",
+          "line": 27,
+          "endLine": 36,
+          "byteOffset": 1186,
+          "byteLength": 450,
+          "sha256": "0874b610efafde1ab3f90156eebae92ad5525585fdfd5b4bbbd66bfdb21130b9",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "UnqualifiedInputsRetainNoFacingAuthority(string problem)",
+          "kind": "method_declaration",
+          "line": 46,
+          "endLine": 65,
+          "byteOffset": 2045,
+          "byteLength": 816,
+          "sha256": "100fab9ca0283c0d43512e3979db6a64756ad3e1489883791b6087ca22a4a50e",
+          "costProfile": "boundedSyntheticTest",
+          "reviewNote": "Two explicit fixed-size switches replace nested ternaries for the same digest/basis cases. Input attributes, Source arguments by case, assertions and cohort are unchanged; no execution acceptance is inferred."
+        },
+        {
+          "name": "CompositionUsesOnlyItsUniqueOriginalBase()",
+          "kind": "method_declaration",
+          "line": 69,
+          "endLine": 78,
+          "byteOffset": 3012,
+          "byteLength": 533,
+          "sha256": "ed3fd9ecef49767b0d110a27701e8c1b8ca8114c67e29a2033576fdc3104132d",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "InvalidExtrasAreRejectedByExistingDocumentAdmission()",
+          "kind": "method_declaration",
+          "line": 82,
+          "endLine": 88,
+          "byteOffset": 3691,
+          "byteLength": 324,
+          "sha256": "dcf8eafc51905238a43b2d4717d3a6823fd6fda85835acddf3d530d8fa27577d",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "MalformedOrUnrelatedCompositionDoesNotSupplyFacing(string problem)",
+          "kind": "method_declaration",
+          "line": 103,
+          "endLine": 124,
+          "byteOffset": 4642,
+          "byteLength": 1483,
+          "sha256": "a01245dbfc459d4b1afafe61bd1e689ec7944766da2c27f32b68fa08b607ba07",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "BothCameraProjectionsShowFrontFacingRight(bool perspective)",
+          "kind": "method_declaration",
+          "line": 131,
+          "endLine": 148,
+          "byteOffset": 6424,
+          "byteLength": 1197,
+          "sha256": "c9445eb1a6b6a0361d7f7814fe70a01e19556f31dd0c595987f04b094c6ddb20",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "UnqualifiedFramingRemainsByteForByteEquivalent(bool isCharacter)",
+          "kind": "method_declaration",
+          "line": 155,
+          "endLine": 171,
+          "byteOffset": 7930,
+          "byteLength": 1147,
+          "sha256": "04e38c483d670a9ac23ac23b51b6a4885787303a6238409a83b260d43acc7c43",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "LoaderRetainsDigestOfConsumedOriginalModel()",
+          "kind": "method_declaration",
+          "line": 175,
+          "endLine": 192,
+          "byteOffset": 9238,
+          "byteLength": 1003,
+          "sha256": "6691b5f4689f892a9878030359a17530fbda65a2c36f0397e46d5e41413cbdd2",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "Source(string format, string path, string? digest, SceneSourceBasis? basis = null)",
+          "kind": "method_declaration",
+          "line": 195,
+          "endLine": 198,
+          "byteOffset": 10379,
+          "byteLength": 459,
+          "sha256": "16b369ee0e88596101e098c6945af6e60792159c12caaf925f5039181dca8d87",
+          "costProfile": "boundedSyntheticTest",
+          "parserNote": "Exact enclosing AST boundaries; installed C# grammar has a zero-width recovery at an empty collection expression inside this declaration. No compiler acceptance is inferred."
+        },
+        {
+          "name": "Composed(ModelDocument body, ModelDocument outfit, Matrix4x4? placement = null)",
+          "kind": "method_declaration",
+          "line": 201,
+          "endLine": 213,
+          "byteOffset": 10994,
+          "byteLength": 900,
+          "sha256": "043733f744c65857b9d9a2e0fe4b0c9170f0761d4876164bfc846f0c8004b2b0",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "Copy(ModelDocument source, string extras, string format)",
+          "kind": "method_declaration",
+          "line": 216,
+          "endLine": 219,
+          "byteOffset": 12031,
+          "byteLength": 456,
+          "sha256": "ecb32f8286deb92a2e5b352780791430d483bc85b49b8fea064f0022d66901c4",
+          "costProfile": "boundedSyntheticTest"
+        },
+        {
+          "name": "Project(CameraFrame frame, Vector3 point)",
+          "kind": "method_declaration",
+          "line": 222,
+          "endLine": 226,
+          "byteOffset": 12622,
+          "byteLength": 220,
+          "sha256": "a9464c6b03e5da93424e37e0b2e80c87831038a695b026a35e9e49f9e1901582",
+          "costProfile": "boundedSyntheticTest"
+        }
+      ],
+      "nestedCallbackBindings": [
+        {
+          "name": "InvalidExtrasAreRejectedByExistingDocumentAdmission.callback1",
+          "kind": "lambda_expression",
+          "line": 86,
+          "endLine": 86,
+          "byteOffset": 3872,
+          "byteLength": 45,
+          "sha256": "b9c44566a057bc42284fe56e6b5af26f5b4492bfe735e6ce61db79c276021e38",
+          "costProfile": "boundedSyntheticTest",
+          "enclosingCallableByteOffset": 3691
+        },
+        {
+          "name": "InvalidExtrasAreRejectedByExistingDocumentAdmission.callback2",
+          "kind": "lambda_expression",
+          "line": 87,
+          "endLine": 87,
+          "byteOffset": 3961,
+          "byteLength": 46,
+          "sha256": "95a06a298f0fe3486a20c05da768ea81b1d7e4a534c25754f205c854bf9bb4a3",
+          "costProfile": "boundedSyntheticTest",
+          "enclosingCallableByteOffset": 3691
+        }
+      ],
+      "unchangedCallablesOutsideSlice": true
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2PortraitBindingTests.cs",
+      "sha256": "bc909322e398070991a564b59a952a3719c65acfb55ce3936a88c3deb9471f2f",
+      "bytes": 18955,
+      "baselineGitBlobSha256": "f31323acaec9bf9e663ac5d37e036b9455a4f0e4c6f1649723974f68485b9a8b",
+      "changedOrNewCallables": [
+        {
+          "name": "Metadata(IEnumerable<string> names)",
+          "kind": "method_declaration",
+          "line": 284,
+          "endLine": 300,
+          "byteOffset": 17333,
+          "byteLength": 604,
+          "sha256": "da47c45ecb17dbdbf9d15ec351880beb56db978d70986deb1a6be1925b011184",
+          "costProfile": "fixtureMetadata",
+          "reviewNote": "Explicit Utf8JsonWriter emits the same aweJointNames object property and ordered string array with default JSON escaping, without reflection. All existing methods/cases/assertions and runtime settings remain unchanged. No test execution is inferred."
+        }
+      ],
+      "nestedCallbackBindings": [],
+      "unchangedCallablesOutsideSlice": true
+    }
+  ],
+  "referencedContractBindings": [
+    {
+      "path": "shared/Multitool.Shared/src/Slfx77.Multitool.Core/Presentation/PortraitFraming.cs",
+      "sha256": "942f92c7da29978de68b11d29af81ae8dea816536b909d3d6b08e828020be182",
+      "scope": "Pinned dependency reference only; no whole-file review or new qualification."
+    },
+    {
+      "path": "shared/Multitool.Shared/src/Slfx77.Multitool.Core/Models/ModelDocument.cs",
+      "sha256": "56992962576c8d35591f04cb998ab32e8dd81f488c8f5f818ffefb423b443167",
+      "scope": "Pinned dependency reference only; no whole-file review or new qualification."
+    },
+    {
+      "path": "shared/Multitool.Shared/src/Slfx77.Multitool.Core/Models/Composition/ModelSceneComposer.cs",
+      "sha256": "c7c1982820b76b1971011a74c60fd518921da7149221344ccb68f66890322ecb",
+      "scope": "Pinned dependency reference only; no whole-file review or new qualification."
+    },
+    {
+      "path": "shared/Multitool.Shared/src/Slfx77.Multitool.Core/Caching/ThumbnailCacheKey.cs",
+      "sha256": "f29b68d93715dbd4b9070340b729a1bdbacbade1e83bf55d462d75f819c2d012",
+      "scope": "Pinned dependency reference only; no whole-file review or new qualification."
+    },
+    {
+      "path": "shared/Multitool.Shared/src/Slfx77.Multitool.WinUI.Direct3D12/Scenes/NativeScenePresenter.cs",
+      "sha256": "48ae089056eed4ec42778ae5b92c14957bc0fb9077aaf24a28b663658e2f2538",
+      "scope": "Pinned dependency reference only; no whole-file review or new qualification.",
+      "retainedCameraPrecedence": {
+        "name": "TryShowCoreAsync",
+        "kind": "method_declaration",
+        "line": 278,
+        "endLine": 423,
+        "byteOffset": 18424,
+        "byteLength": 7785,
+        "sha256": "ce1fd022d36edb723d52bf961ed0a026d8fc3ec77f474a57f013ce9d5317d25c",
+        "costProfile": "presentationDescriptor"
+      },
+      "precedenceEvidence": "retained = preserveCamera ? retainedCamera ?? CaptureCameraState() : null; camera = retained?.Camera ?? admitted.FrameCamera(bounds, aspect). Complete inherited C_native/S_native remain external."
+    }
+  ],
+  "newTests": {
+    "cases": 24,
+    "methods": 8,
+    "helpers": 4,
+    "executedByThisReview": false,
+    "scope": "Synthetic provenance/composition rejection and preservation; camera projection/fallback equality; physical loader with existing tiny synthetic GR2 input. No real BFBB or native renderer evidence."
+  },
+  "coverage": {
+    "sourceFiles": 11,
+    "changedOrNewCallables": 42,
+    "nestedCallbacks": 27,
+    "remainingBoundary": "Unchanged parser/renderer/lifetime callables, native/visual acceptance and whole-program M6 remain open."
+  }
+}

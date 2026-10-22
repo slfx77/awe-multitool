@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-22T06:52:05.568Z",
+  "scope": "One original BFBB static/rest model, registered preview, production fresh default viewer camera, native offscreen rendering.",
+  "sourceHead": "6a6b39a7bce6b1124095a7bd7922e9dcb21b8fc2",
+  "exactSharedPin": "961d172d91d25cc6adff7758d39ae64e3f98d3d6",
+  "sourceProfile": "bfbb-sb-27fccfd7-character-positive-z-v3",
+  "fixture": {
+    "path": "Sample/Builds/SpongeBob SquarePants Battle for Bikini Bottom (2003-9-17, PC - Final)/DATA1/Models/People/sb/SB_Model.GR2",
+    "sha256": "27fccfd74e8c26097cf6c3b9a87bc06108760a1de6f9c3ddfe47823b99b3bf65",
+    "bytes": 58292
+  },
+  "implementation": [
+    "ArchiveModelPreviewOperation.ExecuteAsync",
+    "NativeModelPreviewAdmission.Measure",
+    "NativeModelPreviewAdmission.Frame(scene,bounds,1)",
+    "NativeCapture.CaptureAsync -> NativeSceneCapture"
+  ],
+  "result": {
+    "nativeCapturePassed": true,
+    "rootPixelInspectionPassed": true,
+    "freshDefaultFacingAccepted": true,
+    "width": 512,
+    "height": 512,
+    "pngBytes": 31544,
+    "observedFrontAndFaceVisible": true,
+    "observedFacing": "image left and slightly toward the viewer",
+    "manualModelTransform": false,
+    "manualCameraTransform": false,
+    "payloadCopied": false,
+    "persistentCacheEnabled": false,
+    "guiStarted": false,
+    "allOwnersRetired": true,
+    "leaseReleased": true,
+    "processExitCode": 0,
+    "timeout": false,
+    "killed": false,
+    "cleanupFailures": []
+  },
+  "acceptanceStillOpen": [
+    "Live GUI initial/default view",
+    "Restored saved camera behavior",
+    "Gallery selection and delivery",
+    "Persistent thumbnail cache hits and invalidation",
+    "Equipped appearance and head portrait framing",
+    "Idle animation and gaze",
+    "Animated conversion/export fidelity",
+    "Full application and release acceptance"
+  ],
+  "evidence": [
+    {
+      "path": "../../../Multitool.Shared/TestOutput/awe-registered-portrait-aliases-20261021/review-native/plan.execution-r4.json",
+      "sha256": "3f5b9763c986d81a6eda268a749577a905129ef68f31d96488164772df265d79",
+      "bytes": 22218
+    },
+    {
+      "path": "../../../Multitool.Shared/TestOutput/awe-registered-portrait-aliases-20261021/review-native/outputs-r4/viewer-left.json",
+      "sha256": "fbf98e1cc2107eea0ceef40d87c027009c293297c464512acb6433c6a9c33d21",
+      "bytes": 4146
+    },
+    {
+      "path": "../../../Multitool.Shared/TestOutput/awe-registered-portrait-aliases-20261021/review-native/outputs-r4/capture-result.json",
+      "sha256": "74528b6689e4e6f9a257785a089ab6cc0f4ff17634aa732e1a964c9ad485efdc",
+      "bytes": 1687
+    },
+    {
+      "path": "../../../Multitool.Shared/TestOutput/awe-registered-portrait-aliases-20261021/review-native/supervisor-native-r4-result.json",
+      "sha256": "b711cbd672e5e561ddb85f7673a4521039a6c9bf67c19742628d2d71dc4deba4",
+      "bytes": 378
+    },
+    {
+      "path": "../../../Multitool.Shared/TestOutput/awe-registered-portrait-aliases-20261021/review-native/root-pixel-review-r4.json",
+      "sha256": "917d33c2a1b30d72a0b5b82993d23f88d0c9eeae28a6866e1d49d9af8a67dfea",
+      "bytes": 1417
+    },
+    {
+      "path": "../../../Multitool.Shared/TestOutput/awe-registered-portrait-aliases-20261021/review-native/outputs-r4/viewer-left.png",
+      "sha256": "08a338d9179ab3983c8fc702dadfc4abcedadcc3e328d72141f925a8721a0c77",
+      "bytes": 31544
+    }
+  ],
+  "priorAttempts": [
+    {
+      "name": "R2",
+      "outcome": "Outer-timeout ordering/budget failure before worker acknowledgement; no image."
+    },
+    {
+      "name": "R3",
+      "outcome": "Normal parent closure; reflection PSObject-to-String failure before native capture; no image."
+    }
+  ],
+  "note": "The R4 bridge changed only automation argument unwrapping and error-location metadata. No application, model, reader or camera source changed for this capture. Failed earlier receipts remain unchanged."
+}

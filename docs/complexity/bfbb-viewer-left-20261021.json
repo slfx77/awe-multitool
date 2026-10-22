@@ -1,0 +1,84 @@
+{
+  "schema": "callable-review-v1",
+  "scope": "Fresh source-qualified BFBB native viewer direction and four affected camera-test methods only. The pending registered Granny alias review remains separate and unchanged. Shared camera algorithms, thumbnail recipes/keys, source qualification and presenter camera-retention code are unchanged dependencies.",
+  "hashDefinition": "SHA-256 of complete exact current file bytes. The earlier v3 camera review retains its older test-source hash as historical evidence; this increment covers only the stated changed methods, not the entire class or whole application.",
+  "status": "Source-only candidate after owner feedback. No build, tests, native render, UI or cache delivery qualification is claimed.",
+  "sourceFiles": [
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Conversion/NativeModelPreviewAdmission.cs",
+      "sourceSha256": "1a3c9438d0ff5d38a0c4d022cd935546d2ef281f0226e78ab10ff4c54e5eedfb"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/ModelSourceFacingTests.cs",
+      "sourceSha256": "baca45234f1f498a55437cb053026565c88d878343be3b44eab263d93d5eb3ce"
+    }
+  ],
+  "ownerRequest": "Root reported live feedback on historical sample-awe-bfbb-gallery-r7-partial-facing-20261020: Looks fine, though I would like SpongeBob also to face left in the render. Both separate positive-front production thumbnail cards were rated Looks good. Only a fresh viewer preset changes; the old R7 screenshot and its feedback remain historical.",
+  "constraints": [
+    "The exact independently qualified original BFBB source and admitted base/outfit composition retain +Z facial front and +Y up. No mesh transform, rig, anatomy, idle or gaze inference is introduced.",
+    "Viewer derives the existing character-right center-to-eye direction, then reflects only its lateral component across the plane spanned by the measured front and up. With a normalized cross(front,up) plane normal, Reflect(v,n)=v-2*dot(v,n)*n preserves front/elevation components and negates the side component.",
+    "Unqualified sources return the identical preexisting Frame(bounds,aspect) path. Perspective lens, clipping, pivot and navigation limits still come from unchanged FrameCore.",
+    "ModelPortraitFraming, ModelPortraitCapture, ModelThumbnailSource, ArchiveModelThumbnailSource, ModelSourceFacing profile and both thumbnail key policies are unchanged by this viewer delta. NativeModelPreviewAdmission.Profile is intentionally unchanged because thumbnail identities consume it and admission semantics did not change.",
+    "Both production native model presenter adapters already pass the scene-aware Frame delegate. Retained/restored camera behavior stays in its original owner and is not overridden by this fresh-frame calculation.",
+    "Actual fresh-viewer visual acceptance remains open. Historical R7 images are not corrected by a source patch or CPU projection assertions; accepted cold thumbnail images remain right-facing full-model/rest evidence only."
+  ],
+  "files": [
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Conversion/NativeModelPreviewAdmission.cs",
+      "sourceSha256": "1a3c9438d0ff5d38a0c4d022cd935546d2ef281f0226e78ab10ff4c54e5eedfb",
+      "callable": "Frame(ModelDocument,Bounds3,float): qualified viewer direction delta",
+      "time": "O(1) added vector cross/normalize/reflection plus existing C_sourceQualification and two fixed eight-corner camera framing calls.",
+      "auxiliarySpace": "O(1) new vectors; existing fixed camera objects.",
+      "assumptionsAndExternalCosts": "Qualified axes are finite nonparallel +Z/+Y from unchanged ModelSourceFacing.Resolve. Reflects the camera offset only; no source mutation, payload access, GPU call, input injection or new lifetime. Source qualification may parse existing bounded composition metadata; unchanged algorithm remains separately reviewed.",
+      "status": "source-reviewed delta"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/ModelSourceFacingTests.cs",
+      "sourceSha256": "baca45234f1f498a55437cb053026565c88d878343be3b44eab263d93d5eb3ce",
+      "callable": "OuterAssetIdentityPreservesMeasuredFrontAndCameraRecipes: viewer projection sign assertion",
+      "time": "O(1) changed projection assertion plus inherited fixed source-composition/frame setup.",
+      "auxiliarySpace": "O(1) changed assertion state plus inherited fixed fixtures/framework.",
+      "assumptionsAndExternalCosts": "Preserves original outer-identity/internal-authority and both front-side camera checks. Viewer +Z projects left; thumbnail +Z still projects right.",
+      "status": "source-reviewed delta"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/ModelSourceFacingTests.cs",
+      "sourceSha256": "baca45234f1f498a55437cb053026565c88d878343be3b44eab263d93d5eb3ce",
+      "callable": "FreshViewerProjectionsFaceLeftWhileThumbnailsKeepRight(string,bool)",
+      "time": "Four fixed cases; O(1) camera math and assertions per geometry-free source fixture.",
+      "auxiliarySpace": "O(1) fixed scenes/cameras plus test framework reporting.",
+      "assumptionsAndExternalCosts": "Exact legacy and registered identities each exercise fresh perspective and the actual shared SetProjection-to-orthographic command. Eye/pivot stay unchanged through projection switch. Independent +Z front-side and screen-left assertions do not derive expected direction from the reflection implementation. Each case independently asserts the unchanged thumbnail stays right-facing. Source remains identity-transformed with no skins/animation/anatomy. Replaces the obsolete two-case same-direction test; no native pixels claimed.",
+      "status": "source-reviewed delta"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/ModelSourceFacingTests.cs",
+      "sourceSha256": "baca45234f1f498a55437cb053026565c88d878343be3b44eab263d93d5eb3ce",
+      "callable": "OriginalAtlasSurfacesAndBothCamerasAgreeOnFinalWorldFront: separate viewer/thumbnail horizontal assertions",
+      "time": "O(1) extra/separated assertions; unchanged optional fixture is O(F+I+V)+C_prepare+C_pose with F<=64KiB, I<=64KiB, V<=4096 and instances<=8.",
+      "auxiliarySpace": "O(1) changed assertions; inherited <=4MiB numeric pose workspace, <=64KiB atlas copy and existing immutable scene/decoder memory; not a total process-memory bound.",
+      "assumptionsAndExternalCosts": "Original pre-decode SHA256 stream check, post-load provenance, original atlas witness, front/back mean-Z observations and both camera-side conditions stay intact. The measured direction must project left in fresh viewer and right in thumbnail. The 15s cancellation token is cooperative; I/O/decoder/framework/native scheduling have external duration. No extra source copy or corpus case is added.",
+      "status": "source-reviewed delta"
+    }
+  ],
+  "focusedRegression": {
+    "unchangedMethod": "UnqualifiedFramingRemainsByteForByteEquivalent(bool)",
+    "cases": 2,
+    "reason": "Retain ordinary viewer and thumbnail byte-identical projection/limits for unrelated sources after qualified viewer-only change. Body unchanged; not claimed as new implementation review."
+  },
+  "qualification": {
+    "executed": false,
+    "pendingOriginalAliasCohort": {
+      "cases": 57,
+      "methods": 22
+    },
+    "addedAffectedFacingCohort": {
+      "cases": 8,
+      "methods": 4
+    },
+    "combinedExpected": {
+      "cases": 65,
+      "methods": 26
+    },
+    "ownedDiagnostics": "Pending current Full raw-log review; inherited diagnostic debt remains open."
+  }
+}

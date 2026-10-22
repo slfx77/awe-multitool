@@ -26,11 +26,16 @@ public sealed class Gr2ReporterPortraitBindingTests(TestPaths paths)
     ];
 
     /// <summary>The complete source profile binds a small synthetic mesh independently of filenames, presentation labels or vertex count.</summary>
-    [Fact]
-    public void MeasuredProfileSelectsHeadAndProximalShoulders()
+    /// <param name="sourceFormat">The exact legacy or registered Granny 2 reader identity.</param>
+    [Theory]
+    [InlineData("Granny2")]
+    [InlineData("awt.gr2")]
+    public void MeasuredProfileSelectsHeadAndProximalShoulders(string sourceFormat)
     {
-        var scene = Synthetic();
+        var scene = Synthetic(sourceFormat);
         var binding = Assert.IsType<PortraitAnatomyBinding>(Gr2PortraitBinding.TryCreate(scene, TestContext.Current.CancellationToken));
+        var dispatched = Assert.IsType<PortraitAnatomyBinding>(ModelPortraitBinding.TryCreate(scene, TestContext.Current.CancellationToken));
+        Assert.Equal(binding.RegionNodeIndices, dispatched.RegionNodeIndices);
         var joints = Joints(scene);
         foreach (var name in new[] { "Bip01 Head", "Bip01 Neck", "Box09", "Box08", "Box07", "Box06", "Box02", "Box03", "Box04", "Box05",
                      "Bip01 L Clavicle", "Bip01 L UpperArm", "Bip01 R Clavicle", "Bip01 R UpperArm" })
@@ -44,6 +49,12 @@ public sealed class Gr2ReporterPortraitBindingTests(TestPaths paths)
         Assert.Equal(new Vector3(3, 3, -1), frame.Region.FaceAnchor);
         Assert.Equal(Vector3.UnitZ, frame.Facing);
         Assert.Equal(Vector3.UnitY, frame.Up);
+        var dispatchedFrame = RestFrame(scene, dispatched);
+        Assert.Equal(frame.Region.FaceAnchor, dispatchedFrame.Region.FaceAnchor);
+        Assert.Equal(frame.Region.HeadAndShouldersBounds.Minimum, dispatchedFrame.Region.HeadAndShouldersBounds.Minimum);
+        Assert.Equal(frame.Region.HeadAndShouldersBounds.Maximum, dispatchedFrame.Region.HeadAndShouldersBounds.Maximum);
+        Assert.Equal(frame.Facing, dispatchedFrame.Facing);
+        Assert.Equal(frame.Up, dispatchedFrame.Up);
     }
 
     /// <summary>Node and palette permutations retain the measured semantic frame and posed region.</summary>
@@ -207,8 +218,9 @@ public sealed class Gr2ReporterPortraitBindingTests(TestPaths paths)
     }
 
     /// <summary>Builds the measured nearest-joint hierarchy with arbitrary bridge nodes and one small triangle per authored joint.</summary>
+    /// <param name="sourceFormat">The source identity to exercise without changing the measured fixture.</param>
     /// <returns>A single reporter mesh and rig with positive facial influences, independent of production vertex counts.</returns>
-    private static ModelDocument Synthetic()
+    private static ModelDocument Synthetic(string sourceFormat = "Granny2")
     {
         int[] parents = [-1, 0, 1, 2, 3, 4, 5, 5, 5, 5, 5, 10, 10, 10, 2, 14, 15, 16,
             2, 18, 19, 20, 4, 22, 23, 24, 25, 26, 27, 25, 29, 30, 4, 32, 33, 34, 35, 36, 37, 35, 39, 40];
@@ -239,7 +251,7 @@ public sealed class Gr2ReporterPortraitBindingTests(TestPaths paths)
         nodes.Add(new SceneNode("repeated display label", Matrix4x4.CreateTranslation(3, 1, -2), [0, instance]));
         var skin = new SceneSkin("unrelated rig label", Enumerable.Range(0, AuthoredNames.Length).Select(index => index * 2 + 1),
             points.Select(point => Matrix4x4.CreateTranslation(-point)), 0, Metadata(AuthoredNames));
-        return new ModelDocument("Granny2", "unrelated model filename", [new SceneDefinition("scene", [root])],
+        return new ModelDocument(sourceFormat, "unrelated model filename", [new SceneDefinition("scene", [root])],
             nodes, [new SceneMesh("reporter", [primitive])], skins: [skin]);
     }
 

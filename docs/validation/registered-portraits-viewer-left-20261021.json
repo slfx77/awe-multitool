@@ -1,0 +1,170 @@
+{
+  "schemaVersion": 1,
+  "qualifiedUtc": "2026-10-22T02:46:27.721Z",
+  "sourceHead": "9af9052d1069c34b9fdfbf9ee416d0422a89fe26",
+  "exactSharedPin": "961d172d91d25cc6adff7758d39ae64e3f98d3d6",
+  "scope": "Registered Granny portrait aliases/cache identity and qualified BFBB fresh viewer-left camera; independently qualified source policy, not full application or native visual acceptance.",
+  "sourceFiles": [
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Conversion/ModelPortraitBinding.cs",
+      "sha256": "2162c8ec3ddf0fbb956305a170be97480e7228a8ee5daa45859ba75712527615"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2PortraitBinding.cs",
+      "sha256": "38bf66ece75c23dd3151299d06e3ea6452e3e9391468dee29e5349721126d009"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/GrnPortraitBinding.cs",
+      "sha256": "d4cefa6dc2a175ba35bdf8e192a2877b7cfd5345c0f8befa1f7376ac966a6e48"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/ArchiveModelThumbnailOperation.cs",
+      "sha256": "db049bcfbfd4baff1dd5cdcca9779a402e4f9a5324ed0702fd9dd49221be4c81"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/ArchiveModelThumbnailIdentity.cs",
+      "sha256": "069d020bc535039c9bfb1fc397c5cc4fa03a3c3d99544478fc27dbd64b87b5df"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2PortraitBindingTests.cs",
+      "sha256": "b2039e87c8dfc7c77b2482afa914451e0e779e3afa370918b0d65588d5fee893"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2ReporterPortraitBindingTests.cs",
+      "sha256": "c2e332726fcb5ad71748cd05a1018afcdcd6ed3144c6eac91dcc2efef1603ce6"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/GrnPortraitBindingTests.cs",
+      "sha256": "4b8c7e40dc91b022814b0796f2440a8b8e14b0db2ab7226c9442c8df5d5f8656"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/ArchiveModelIdleResolverTests.cs",
+      "sha256": "60abcb414b5cb2ba26344b4ab8edf88ed1503e7d7bba20e89a7127cef09638d9"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/ArchiveModelThumbnailOperationTests.cs",
+      "sha256": "e14b8f1ca06051597aadc3bc37be276f147114a48f87335d6cae0f1ac427a466"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Conversion/NativeModelPreviewAdmission.cs",
+      "sha256": "1a3c9438d0ff5d38a0c4d022cd935546d2ef281f0226e78ab10ff4c54e5eedfb"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/ModelSourceFacingTests.cs",
+      "sha256": "baca45234f1f498a55437cb053026565c88d878343be3b44eab263d93d5eb3ce"
+    }
+  ],
+  "sourceCorrespondence": {
+    "distinctFiles": 12,
+    "phaseOccurrences": 18,
+    "pathComparison": "Windows-normalized absolute paths and exact SHA256; no basename matching"
+  },
+  "builds": [
+    {
+      "phase": "runtime",
+      "processReceipt": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-registered-portrait-aliases-20261021/actual-r1/runtime/process.json",
+        "sha256": "cbaf5f31520595d5c36adf709d2ef520ebdf9d949eddc2d0b2a87c89c3ee53b2"
+      },
+      "sourceBinding": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-registered-portrait-aliases-20261021/actual-r1/runtime-binding.json",
+        "sha256": "af6a4159200cb7fa3231e7fa9b6dd3ee831a076968c3cb539231659ab9d34841",
+        "physical": 638,
+        "generated": 35
+      },
+      "warnings": 11,
+      "errors": 0,
+      "affectedFindings": 0,
+      "changedCompiledSources": 6,
+      "passed": true
+    },
+    {
+      "phase": "tests",
+      "processReceipt": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-registered-portrait-aliases-20261021/actual-r2/tests/process.json",
+        "sha256": "5406e31200d74ec0d978aa6d21d7c0940714ea46e2b9367c45f27f345dd6c47d"
+      },
+      "sourceBinding": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-registered-portrait-aliases-20261021/actual-r2/tests-binding.json",
+        "sha256": "c90b36c2d34e326099db11193b4ec38017c22ed8cf7121b5b887cf31ebf8450d",
+        "physical": 540,
+        "generated": 15
+      },
+      "warnings": 23,
+      "errors": 0,
+      "affectedFindings": 0,
+      "changedCompiledSources": 6,
+      "passed": true
+    },
+    {
+      "phase": "windows",
+      "processReceipt": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-registered-portrait-aliases-20261021/actual-r3/windows/process.json",
+        "sha256": "a0898aaadca42d24533c271f79538a3af708b331bf0171c1024500e4f2a36a94"
+      },
+      "sourceBinding": {
+        "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-registered-portrait-aliases-20261021/actual-r3/windows-binding.json",
+        "sha256": "037ebbf4af78a4e22a456911aa58b417cdb95f9bc07426c15032e72ab1a650f5",
+        "physical": 766,
+        "generated": 66
+      },
+      "warnings": 42,
+      "errors": 0,
+      "affectedFindings": 0,
+      "changedCompiledSources": 6,
+      "passed": true
+    }
+  ],
+  "focusedTests": {
+    "cases": 65,
+    "methods": 26,
+    "passed": 65,
+    "failed": 0,
+    "skipped": 0,
+    "exactPerMethodCounts": true,
+    "corpusCases": 11,
+    "corpusMethods": 7,
+    "receipt": {
+      "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-registered-portrait-aliases-20261021/actual-r3/result.json",
+      "sha256": "5b0fe0b4208199b14f011872da9c89dbe63a7c677637f00c23c906a81fd431f0"
+    },
+    "reportSha256": "614564ebe37631a3c9f34bf0a5090a33bf415e233965a81a84c18c114946c7d6"
+  },
+  "retirement": {
+    "sdkAndTestProcessesTerminal": true,
+    "logsDrained": true,
+    "testLeaseReleased": true,
+    "outerNormalExit": true,
+    "outerKilled": false,
+    "supervisorReceipt": {
+      "path": "C:/dev/Multitool/Multitool.Shared/TestOutput/awe-registered-portrait-aliases-20261021/supervisor-r3-result.json",
+      "sha256": "55807351895f9bf4cdb1b6d2f55773599073b4a4353deedaeeb7122dd0c9f03b"
+    }
+  },
+  "historicalAttempts": [
+    {
+      "attempt": "R1",
+      "runtimeBuildPassed": true,
+      "batchPassed": false,
+      "reason": "Harness compared C:/ plan paths against backslash PDB paths; independent normalized lookups matched all six current compiled sources. No runtime rebuild."
+    },
+    {
+      "attempt": "R2",
+      "testsBuildPassed": true,
+      "wholeBatchPassed": false,
+      "reason": "Foreground execution session disappeared during remaining Windows stage. Exact batch92760 absent; no terminal or normal Windows lease receipt. Prior Windows products remained old; that stage was not accepted."
+    }
+  ],
+  "limits": {
+    "guiAccepted": false,
+    "nativeViewerPixelsAccepted": false,
+    "nativeRegisteredPortraitsAccepted": false,
+    "cacheGalleryAccepted": false,
+    "wholeAweAccepted": false,
+    "releaseReady": false,
+    "sourceInterpretation": "The registered aliases still require existing qualified anatomy. No BFBB anatomy, gaze, idle or inherited camera reset is invented.",
+    "cliDefaultsUnchanged": true,
+    "thumbnails": "Existing character-right and prop-lower-left rules stay unchanged.",
+    "unrelatedSourceFacingUnchanged": true
+  }
+}

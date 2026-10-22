@@ -61,7 +61,7 @@ internal sealed class GrnPortraitBinding
     internal static GrnPortraitBinding? TryCreate(ModelDocument scene)
     {
         ArgumentNullException.ThrowIfNull(scene);
-        if (scene.SourceFormat != "Granny1" || scene.Skins.Count != 1 ||
+        if (ModelPortraitBinding.GetSourceKind(scene) != ModelSourceKind.Granny1 || scene.Skins.Count != 1 ||
             scene.Skins[0].ExtrasJson is not { } extras) return null;
         using var metadata = JsonDocument.Parse(extras);
         if (!metadata.RootElement.TryGetProperty("aweJointNames", out var authored)) return null;

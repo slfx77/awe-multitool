@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 using System.Text.Json;
 using AweMultitool.Core.Browsing;
-using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Sources;
 using Slfx77.Multitool.Core.Assets;
@@ -84,7 +83,8 @@ internal sealed class ArchiveModelThumbnailOperation : IExecutableOperation<Arch
                 {
                     if (model.SharedScene is not { } actor || actor.Animations.Count != 1)
                         throw new InvalidDataException("A registered Granny idle must prepare one exact clip.");
-                    if (actor.SourceFormat == "Granny2" && Gr2PortraitBinding.TryCreate(actor, token) is null)
+                    if (ModelPortraitBinding.GetSourceKind(actor) == ModelSourceKind.Granny2 &&
+                        ModelPortraitBinding.TryCreate(actor, token) is null)
                         throw new InvalidDataException("The model does not retain the measured Granny 2 NPC anatomy for its default idle.");
                 }
             }

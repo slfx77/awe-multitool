@@ -22,11 +22,16 @@ public sealed class Gr2PortraitBindingTests(TestPaths paths)
     }
 
     /// <summary>The complete profile selects the head, accessories and proximal shoulders while excluding arms and legs.</summary>
-    [Fact]
-    public void CompleteProfileBindsWithoutUsingPresentationLabels()
+    /// <param name="sourceFormat">The exact legacy or registered Granny 2 reader identity.</param>
+    [Theory]
+    [InlineData("Granny2")]
+    [InlineData("awt.gr2")]
+    public void CompleteProfileBindsWithoutUsingPresentationLabels(string sourceFormat)
     {
-        var scene = Synthetic();
+        var scene = Synthetic(sourceFormat);
         var binding = Assert.IsType<PortraitAnatomyBinding>(Gr2PortraitBinding.TryCreate(scene, TestContext.Current.CancellationToken));
+        var dispatched = Assert.IsType<PortraitAnatomyBinding>(ModelPortraitBinding.TryCreate(scene, TestContext.Current.CancellationToken));
+        Assert.Equal(binding.RegionNodeIndices, dispatched.RegionNodeIndices);
         var joints = Joints(scene);
         foreach (var name in new[] { "Bone_11", "Bone_12", "Bone_13", "Bone_15", "Bone_17", "Bone_18",
                      "Bone_19", "Bone_20", "Bone_21", "Bone_22", "Bone_26", "Bone_27" })
@@ -37,6 +42,38 @@ public sealed class Gr2PortraitBindingTests(TestPaths paths)
         var frame = RestFrame(scene, binding);
         Assert.True(Vector3.Dot(frame.Facing, Vector3.UnitZ) > .999f);
         Assert.True(Vector3.Dot(frame.Up, Vector3.UnitY) > .999f);
+        var dispatchedFrame = RestFrame(scene, dispatched);
+        Assert.Equal(frame.Region.FaceAnchor, dispatchedFrame.Region.FaceAnchor);
+        Assert.Equal(frame.Region.HeadAndShouldersBounds.Minimum, dispatchedFrame.Region.HeadAndShouldersBounds.Minimum);
+        Assert.Equal(frame.Region.HeadAndShouldersBounds.Maximum, dispatchedFrame.Region.HeadAndShouldersBounds.Maximum);
+        Assert.Equal(frame.Facing, dispatchedFrame.Facing);
+        Assert.Equal(frame.Up, dispatchedFrame.Up);
+    }
+
+    /// <summary>Only exact Granny 2 identities can route the otherwise complete measured profile.</summary>
+    /// <param name="sourceFormat">An unknown, differently cased or other-family identity.</param>
+    [Theory]
+    [InlineData("unknown")]
+    [InlineData("AWT.GR2")]
+    [InlineData("awt.grn")]
+    [InlineData("awt.bfbb.appearance")]
+    public void OtherSourceFormatsDoNotAuthorizeTheMeasuredProfile(string sourceFormat)
+    {
+        var scene = Synthetic(sourceFormat);
+        Assert.Null(Gr2PortraitBinding.TryCreate(scene, TestContext.Current.CancellationToken));
+        Assert.Null(ModelPortraitBinding.TryCreate(scene, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>A registered reader identity does not replace the measured rig's required authored metadata.</summary>
+    [Fact]
+    public void RegisteredIdentityStillRequiresAuthoredAnatomy()
+    {
+        var scene = Synthetic("awt.gr2");
+        var skin = Assert.Single(scene.Skins);
+        var changed = Copy(scene, skins: [new SceneSkin(skin.Name, skin.JointNodeIndices,
+            skin.InverseBindMatrices, skin.SkeletonRootNodeIndex)]);
+        Assert.Null(Gr2PortraitBinding.TryCreate(changed, TestContext.Current.CancellationToken));
+        Assert.Null(ModelPortraitBinding.TryCreate(changed, TestContext.Current.CancellationToken));
     }
 
     /// <summary>Global node and skin palette permutations preserve the same measured face and crop geometry.</summary>
@@ -190,8 +227,9 @@ public sealed class Gr2PortraitBindingTests(TestPaths paths)
     }
 
     /// <summary>Creates an independent minimal source-profile fixture with arbitrary repeated presentation labels.</summary>
+    /// <param name="sourceFormat">The exact source identity to exercise without changing the rig or geometry.</param>
     /// <returns>One measured hierarchy, five simple skinned triangles and retained authored names.</returns>
-    private static ModelDocument Synthetic()
+    private static ModelDocument Synthetic(string sourceFormat = "Granny2")
     {
         var names = Enumerable.Range(0, 32).Select(index => $"Bone_{index:00}").Append("Bone28").ToArray();
         int[] parents = [-1, 0, 1, 2, 3, 4, 5, 2, 7, 8, 9, 2, 11, 12, 13, 13, 13,
@@ -234,7 +272,7 @@ public sealed class Gr2PortraitBindingTests(TestPaths paths)
             rootIndices.Concat(Enumerable.Range(names.Length * 2, meshes.Count))));
         var skin = new SceneSkin("arbitrary label", Enumerable.Range(0, names.Length).Select(index => index * 2 + 1),
             points.Select(point => Matrix4x4.CreateTranslation(-point)), 0, Metadata(names));
-        return new ModelDocument("Granny2", "unrelated filename", [new SceneDefinition("scene", [root])],
+        return new ModelDocument(sourceFormat, "unrelated filename", [new SceneDefinition("scene", [root])],
             nodes, meshes, skins: [skin]);
     }
 

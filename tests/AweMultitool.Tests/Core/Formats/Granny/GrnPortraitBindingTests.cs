@@ -10,6 +10,46 @@ namespace AweMultitool.Tests.Core.Formats.Granny;
 /// <summary>Checks authored facial anchors and posed portrait regions for the two verified Granny actor models.</summary>
 public sealed class GrnPortraitBindingTests(TestPaths paths)
 {
+    /// <summary>Both source identities dispatch the same complete authored head and shoulder region.</summary>
+    /// <param name="sourceFormat">The exact legacy or registered Granny 1 reader identity.</param>
+    [Theory]
+    [InlineData("Granny1")]
+    [InlineData("awt.grn")]
+    public void LegacyAndRegisteredIdentitiesRetainAuthoredRegion(string sourceFormat)
+    {
+        var scene = AuthoredRegionScene(sourceFormat);
+        var binding = Assert.IsType<GrnPortraitBinding>(GrnPortraitBinding.TryCreate(scene));
+        var dispatched = Assert.IsType<PortraitAnatomyBinding>(ModelPortraitBinding.TryCreate(scene, TestContext.Current.CancellationToken));
+        Assert.Equal(Enumerable.Range(1, 10), binding.RegionNodeIndices);
+        Assert.Equal(binding.RegionNodeIndices, dispatched.RegionNodeIndices);
+    }
+
+    /// <summary>Other identities cannot gain Granny 1 anatomy merely by carrying familiar authored names.</summary>
+    /// <param name="sourceFormat">An unknown, differently cased or other-family identity.</param>
+    [Theory]
+    [InlineData("unknown")]
+    [InlineData("AWT.GRN")]
+    [InlineData("awt.gr2")]
+    [InlineData("awt.bfbb.appearance")]
+    public void OtherSourceFormatsDoNotAuthorizeAuthoredRegion(string sourceFormat)
+    {
+        var scene = AuthoredRegionScene(sourceFormat);
+        Assert.Null(GrnPortraitBinding.TryCreate(scene));
+        Assert.Null(ModelPortraitBinding.TryCreate(scene, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>The registered alias does not bypass the existing authored ancestry requirements.</summary>
+    /// <param name="sourceFormat">The exact legacy or registered Granny 1 reader identity.</param>
+    [Theory]
+    [InlineData("Granny1")]
+    [InlineData("awt.grn")]
+    public void RecognizedIdentitiesStillRejectContradictoryAncestry(string sourceFormat)
+    {
+        var scene = AuthoredRegionScene(sourceFormat, misplacedEye: true);
+        Assert.Throws<InvalidDataException>(() => GrnPortraitBinding.TryCreate(scene));
+        Assert.Throws<InvalidDataException>(() => ModelPortraitBinding.TryCreate(scene, TestContext.Current.CancellationToken));
+    }
+
     /// <summary>Source anatomy determines the face center and front even though the two models face different source axes.</summary>
     /// <param name="actor">The exact known model and idle prefix.</param>
     [CorpusTheory]
@@ -131,6 +171,31 @@ public sealed class GrnPortraitBindingTests(TestPaths paths)
         ambiguous[0] = ambiguous[1];
         ReplaceNames(model, ambiguous);
         Assert.Throws<InvalidDataException>(() => GrnPortraitBinding.TryCreate(model, scene));
+    }
+
+    /// <summary>Builds only the documented authored-name and ancestry contract, without claiming posed geometry coverage.</summary>
+    /// <param name="sourceFormat">The exact source identity to exercise.</param>
+    /// <param name="misplacedEye">Moves one eye outside the head subtree while retaining a valid forest.</param>
+    /// <returns>A geometry-free anatomy-dispatch fixture; real posed crop coverage remains in the existing corpus tests.</returns>
+    private static ModelDocument AuthoredRegionScene(string sourceFormat, bool misplacedEye = false)
+    {
+        const string names = """
+            {"aweJointNames":["Bip01 Spine","Bip01 Neck","Bip01 Head","left-eyelid01","right-eyelid",
+            "upper-lip","lower-lip","Bip01 L Clavicle","Bip01 R Clavicle","Bip01 L UpperArm","Bip01 R UpperArm"]}
+            """;
+        SceneNode[] nodes =
+        [
+            new("repeated label", Matrix4x4.Identity, misplacedEye ? [1, 3] : [1]),
+            new("repeated label", Matrix4x4.Identity, [2, 7, 8]),
+            new("repeated label", Matrix4x4.Identity, misplacedEye ? [4, 5, 6] : [3, 4, 5, 6]),
+            new("repeated label", Matrix4x4.Identity), new("repeated label", Matrix4x4.Identity),
+            new("repeated label", Matrix4x4.Identity), new("repeated label", Matrix4x4.Identity),
+            new("repeated label", Matrix4x4.Identity, [9]), new("repeated label", Matrix4x4.Identity, [10]),
+            new("repeated label", Matrix4x4.Identity), new("repeated label", Matrix4x4.Identity)
+        ];
+        var joints = Enumerable.Range(0, nodes.Length).ToArray();
+        return new ModelDocument(sourceFormat, "unrelated filename", [new SceneDefinition("actor", [0])], nodes, [],
+            skins: [new SceneSkin("authored", joints, joints.Select(_ => Matrix4x4.Identity), 0, names)]);
     }
 
     /// <summary>Loads only the explicitly named known pair from the existing external corpus.</summary>

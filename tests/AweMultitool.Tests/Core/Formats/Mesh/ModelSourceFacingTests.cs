@@ -97,7 +97,7 @@ public sealed class ModelSourceFacingTests(TestPaths paths)
         var portrait = ModelPortraitFraming.CreateFullModel(identified, bounds, .75f);
         Assert.True(Vector3.Dot(viewer.Pose.Position - bounds.Center, Vector3.UnitZ) > 0);
         Assert.True(Vector3.Dot(portrait.Pose.Position - bounds.Center, Vector3.UnitZ) > 0);
-        Assert.True(Project(viewer, bounds.Center + Vector3.UnitZ).X > Project(viewer, bounds.Center).X);
+        Assert.True(Project(viewer, bounds.Center + Vector3.UnitZ).X < Project(viewer, bounds.Center).X);
         Assert.True(Project(portrait, bounds.Center + Vector3.UnitZ).X > Project(portrait, bounds.Center).X);
     }
 
@@ -155,24 +155,36 @@ public sealed class ModelSourceFacingTests(TestPaths paths)
         Assert.Null(ModelSourceFacing.Resolve(changed));
     }
 
-    /// <summary>Both actual framing paths show the qualified front from the correct side and project it toward screen-right.</summary>
-    /// <param name="perspective">Selects the viewer or full-model thumbnail projection.</param>
+    /// <summary>Fresh viewer projections face left while the independent thumbnail stays right-facing on the same facial side.</summary>
+    /// <param name="format">The physical or exact registered reader identity.</param>
+    /// <param name="perspective">Selects the fresh perspective viewer or its actual orthographic projection command.</param>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void BothCameraProjectionsShowFrontFacingRight(bool perspective)
+    [InlineData("Granny2", false)]
+    [InlineData("Granny2", true)]
+    [InlineData("awt.gr2", false)]
+    [InlineData("awt.gr2", true)]
+    public void FreshViewerProjectionsFaceLeftWhileThumbnailsKeepRight(string format, bool perspective)
     {
-        var scene = Source("Granny2", "actor.bin", OriginalDigest);
+        var scene = Source(format, "actor.bin", OriginalDigest);
         var bounds = new Bounds3(new Vector3(-4, -2, -3), new Vector3(3, 6, 2));
-        var frame = perspective ? NativeModelPreviewAdmission.Frame(scene, bounds, .75f).CreateFrame(.75f, 1)
-            : ModelPortraitFraming.CreateFullModel(scene, bounds, .75f);
+        var initial = NativeModelPreviewAdmission.Frame(scene, bounds, .75f);
+        var camera = perspective ? initial : CameraViewCommands.SetProjection(initial,
+            CameraProjection.Orthographic, initial.Lens.VerticalExtent);
+        var frame = camera.CreateFrame(.75f, 1);
         var center = Project(frame, bounds.Center);
         var front = Project(frame, bounds.Center + Vector3.UnitZ);
 
         Assert.Equal(perspective, frame.Lens.IsPerspective);
+        Assert.Equal(initial.Pose.Position, camera.Pose.Position);
+        Assert.Equal(initial.Pivot, camera.Pivot);
         Assert.True(Vector3.Dot(frame.Pose.Position - bounds.Center, Vector3.UnitZ) > 0, "The eye must be on the measured facial side.");
-        Assert.True(front.X > center.X, "The measured +Z facial front must point to screen-right.");
+        Assert.True(front.X < center.X, "The fresh viewer's measured +Z facial front must point to screen-left.");
         Assert.True(front.Y < center.Y, "The original slight downward projection of the front is retained.");
+        var portrait = ModelPortraitFraming.CreateFullModel(scene, bounds, .75f);
+        Assert.False(portrait.Lens.IsPerspective);
+        Assert.True(Vector3.Dot(portrait.Pose.Position - bounds.Center, Vector3.UnitZ) > 0);
+        Assert.True(Project(portrait, bounds.Center + Vector3.UnitZ).X > Project(portrait, bounds.Center).X,
+            "The independent thumbnail recipe must keep the character facing screen-right.");
         Assert.Empty(scene.Animations);
         Assert.Empty(scene.Skins);
         Assert.Null(ModelPortraitBinding.TryCreate(scene, TestContext.Current.CancellationToken));
@@ -304,9 +316,11 @@ public sealed class ModelSourceFacingTests(TestPaths paths)
         {
             Assert.True(Vector3.Dot(frame.Pose.Position - bounds.Center, measuredFacing) > 0,
                 "The camera eye must lie on the facial side established by the original atlas surfaces.");
-            Assert.True(Project(frame, bounds.Center + measuredFacing).X > Project(frame, bounds.Center).X,
-                "The independently measured facial direction must project toward screen-right.");
         }
+        Assert.True(Project(frames[0], bounds.Center + measuredFacing).X < Project(frames[0], bounds.Center).X,
+            "The independently measured facial direction must project left in the fresh viewer.");
+        Assert.True(Project(frames[1], bounds.Center + measuredFacing).X > Project(frames[1], bounds.Center).X,
+            "The independently measured facial direction must remain right-facing in the thumbnail.");
     }
 
     /// <summary>Rejects changed private fixture bytes before decoding without buffering another complete source.</summary>

@@ -421,6 +421,41 @@ public sealed class ArchiveModelThumbnailOperationTests
         Assert.NotEqual(key, ArchiveModelThumbnailIdentity.Create(collision, prepared, 0, 128));
     }
 
+    /// <summary>Registered aliases invalidate old full-model artwork while legacy and unrelated identities keep their keys.</summary>
+    /// <param name="sourceFormat">The exact reader identity, independent of source bytes and display labels.</param>
+    /// <param name="invalidate">Whether this reader previously bypassed anatomy dispatch.</param>
+    [Theory]
+    [InlineData("awt.grn", true)]
+    [InlineData("awt.gr2", true)]
+    [InlineData("Granny1", false)]
+    [InlineData("Granny2", false)]
+    [InlineData("awt.ase", false)]
+    [InlineData("awt.bfbb.appearance", false)]
+    [InlineData("AWT.GR2", false)]
+    [InlineData("unknown", false)]
+    public async Task RegisteredPortraitPolicyInvalidatesOnlyItsExactReaders(string sourceFormat, bool invalidate)
+    {
+        await using var source = new ArchiveModelTestSource();
+        var entry = source.Add("models", "unchanged.bin", [1]);
+        var request = new ArchiveModelPreviewRequest(AssetBrowserCatalog.FromArchive(source), entry.Reference);
+        var token = TestContext.Current.CancellationToken;
+        var previous = new ModelThumbnailPreparation(ModelPreviewPreparation.FromScene(IdentityScene("unknown"), 0, token), new byte[32]);
+        var current = previous with { Model = ModelPreviewPreparation.FromScene(IdentityScene(sourceFormat), 0, token) };
+
+        var oldKey = Assert.IsType<Slfx77.Multitool.Core.Caching.ThumbnailCacheKey>(ArchiveModelThumbnailIdentity.Create(request, previous, 0, 128));
+        var currentKey = Assert.IsType<Slfx77.Multitool.Core.Caching.ThumbnailCacheKey>(ArchiveModelThumbnailIdentity.Create(request, current, 0, 128));
+        Assert.Equal(invalidate, oldKey.Digest != currentKey.Digest);
+        Assert.Equal(currentKey, ArchiveModelThumbnailIdentity.Create(request, current, 0, 128));
+        Assert.Empty(source.Opened);
+    }
+
+    /// <summary>Retains identical source domains with contradictory portrait metadata to trap anatomy evaluation during key creation.</summary>
+    /// <param name="sourceFormat">Only this interpretation identity changes.</param>
+    /// <returns>A valid retained scene with no encoded images, payload opens or anatomical authority.</returns>
+    private static ModelDocument IdentityScene(string sourceFormat) => new(sourceFormat, "unchanged",
+        [new SceneDefinition("scene", [0])], [new SceneNode("root", Matrix4x4.Identity)], [],
+        skins: [new SceneSkin("metadata is not a key input", [0], [Matrix4x4.Identity], 0, "{\"aweJointNames\":1}")]);
+
     /// <summary>Invokes the real portable thumbnail operation with the caller's retained source lifetime.</summary>
     private static Task<ModelThumbnailPreparation> PrepareAsync(ArchiveModelPreviewRequest request, CancellationToken token) =>
         AweOperations.PrepareArchiveModelThumbnailAsync(request, token);

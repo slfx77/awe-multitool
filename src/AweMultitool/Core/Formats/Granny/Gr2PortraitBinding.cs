@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 using System.Text.Json;
+using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Presentation;
 
@@ -23,7 +24,8 @@ internal static class Gr2PortraitBinding
     {
         ArgumentNullException.ThrowIfNull(scene);
         cancellationToken.ThrowIfCancellationRequested();
-        if (scene.SourceFormat != "Granny2" || scene.Skins.Count != 1 || scene.Scenes.Count != 1) return null;
+        if (ModelPortraitBinding.GetSourceKind(scene) != ModelSourceKind.Granny2 ||
+            scene.Skins.Count != 1 || scene.Scenes.Count != 1) return null;
         var profile = Gr2PortraitProfile.Find(scene.Skins[0].JointNodeIndices.Count, scene.Meshes.Count);
         if (profile is null || !TryJoints(scene, profile, out var joints, cancellationToken)) return null;
         var parents = Parents(scene, cancellationToken);

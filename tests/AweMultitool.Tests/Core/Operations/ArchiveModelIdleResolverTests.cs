@@ -9,6 +9,7 @@ using AweMultitool.Core.Formats.Mesh.Sources;
 using AweMultitool.Core.Operations;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.Media.IO;
 
 namespace AweMultitool.Tests.Core.Operations;
@@ -248,8 +249,11 @@ public sealed class ArchiveModelIdleResolverTests(TestPaths paths)
         var models = ModelPreviewBuilder.PrepareThumbnail(new(ModelSource.Granny2,
             build.File(modelDirectory + "/" + modelName)!, profile), build.InstalledDir, token);
         Assert.NotNull(models.IdleBinding);
-        Assert.Equal(Positions(Assert.IsType<ModelDocument>(models.Model.SharedScene), token),
-            Positions(Assert.IsType<ModelDocument>(artwork.Model.SharedScene), token));
+        var modelsScene = Assert.IsType<ModelDocument>(models.Model.SharedScene);
+        var archiveScene = Assert.IsType<ModelDocument>(artwork.Model.SharedScene);
+        Assert.Equal("awt.gr2", archiveScene.SourceFormat);
+        Assert.IsType<PortraitAnatomyBinding>(ModelPortraitBinding.TryCreate(archiveScene, token));
+        Assert.Equal(Positions(modelsScene, token), Positions(archiveScene, token));
         Assert.Equal(0, source.ActiveStreams);
         Assert.False(source.Disposed);
         source.Add(modelDirectory, clipName, idleBytes!);

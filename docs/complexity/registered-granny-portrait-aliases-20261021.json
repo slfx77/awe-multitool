@@ -1,0 +1,197 @@
+{
+  "schema": "callable-review-v1",
+  "scope": "Registered Granny portrait alias delta only: dispatch/guards, archive idle-anatomy gate, registered-reader-only key suffix and changed/new tests. Earlier profile admission, pose/capture algorithms and unchanged regression methods are dependencies, not re-reviewed here. This is not whole-file or whole-application M6 completion.",
+  "hashDefinition": "SHA-256 of exact complete source-file bytes. Any edit invalidates all entries for that path. Historical source-hash reviews remain historical and do not qualify these current bytes.",
+  "status": "Source-only incremental review. No SDK, test, native, UI or decoder execution. Parent owns compiler diagnostics and qualification receipts.",
+  "sourceFiles": [
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Conversion/ModelPortraitBinding.cs",
+      "sourceSha256": "2162c8ec3ddf0fbb956305a170be97480e7228a8ee5daa45859ba75712527615"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2PortraitBinding.cs",
+      "sourceSha256": "38bf66ece75c23dd3151299d06e3ea6452e3e9391468dee29e5349721126d009"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/GrnPortraitBinding.cs",
+      "sourceSha256": "d4cefa6dc2a175ba35bdf8e192a2877b7cfd5345c0f8befa1f7376ac966a6e48"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/ArchiveModelThumbnailOperation.cs",
+      "sourceSha256": "db049bcfbfd4baff1dd5cdcca9779a402e4f9a5324ed0702fd9dd49221be4c81"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/ArchiveModelThumbnailIdentity.cs",
+      "sourceSha256": "069d020bc535039c9bfb1fc397c5cc4fa03a3c3d99544478fc27dbd64b87b5df"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2PortraitBindingTests.cs",
+      "sourceSha256": "b2039e87c8dfc7c77b2482afa914451e0e779e3afa370918b0d65588d5fee893"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2ReporterPortraitBindingTests.cs",
+      "sourceSha256": "c2e332726fcb5ad71748cd05a1018afcdcd6ed3144c6eac91dcc2efef1603ce6"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/GrnPortraitBindingTests.cs",
+      "sourceSha256": "4b8c7e40dc91b022814b0796f2440a8b8e14b0db2ab7226c9442c8df5d5f8656"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/ArchiveModelIdleResolverTests.cs",
+      "sourceSha256": "60abcb414b5cb2ba26344b4ab8edf88ed1503e7d7bba20e89a7127cef09638d9"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/ArchiveModelThumbnailOperationTests.cs",
+      "sourceSha256": "e14b8f1ca06051597aadc3bc37be276f147114a48f87335d6cae0f1ac427a466"
+    }
+  ],
+  "variables": {
+    "M": "Authored metadata bytes/characters examined by the unchanged anatomy binder.",
+    "N,E,J,D": "Scene nodes, child edges, joints and maximum parent depth.",
+    "P,I": "Primitives and indexed influence lanes examined by unchanged profile admission.",
+    "B,K": "Existing bounded serialized identity bytes and reader-option count.",
+    "C_bind": "Existing source binder work, conservatively O(M+N+E+J*D+P+I) expected hash-map work, with O(M+N+J+P) retained/temporary storage. Existing descendant validation may reject malformed forests earlier. This delta does not requalify the full binder algorithm.",
+    "C_prepare,C_pose": "Existing immutable scene admission and source/pose evaluation work; limits/cancellation stay unchanged.",
+    "F": "Existing fixed recipe-field count; one extra registered-only fixed-length field is appended.",
+    "R": "Fixed synthetic rig/geometry size: Biologist 33 joints/five simple meshes; Reporter 42 joints/one small mesh; Granny1 eleven geometry-free nodes; key fixture one node/one skin/no mesh."
+  },
+  "constraints": [
+    "Exact ordinal legacy Granny1/Granny2 and registered awt.grn/awt.gr2 identities select an existing adapter, never anatomical authority. Unknown, case variants, other families and awt.bfbb.appearance remain rejected.",
+    "Both direct binding guards and the archive Granny2 verified-idle guard use the same family classifier; measured profiles, positive indexed influences, hierarchy checks, explicit clip priority and existing rest fallback remain unchanged.",
+    "Only registered identities receive the new awt-registered-granny-portrait-v1:<reader> key field. Recipe v6, legacy/unrelated keys and independent exact-source BFBB suffix are retained. Key construction never opens payloads, parses anatomy, evaluates poses or encodes pixels.",
+    "Physical Models retains its legacy identity and unchanged key. Registered Files/outfit preparation shares ArchiveModelThumbnailIdentity. No global recipe bump, source payload copy or framework is introduced.",
+    "Synthetic Granny1 fixture tests metadata/dispatch/ancestry only; no geometry, posed crop, native rendering or anatomy has been inferred from it.",
+    "SpongeBob remains qualified only for the separate positive-front full-model/rest cold capture. This change does not claim BFBB head anatomy, idle/gaze, GUI/default-viewer or persistent-cache delivery acceptance."
+  ],
+  "files": [
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Conversion/ModelPortraitBinding.cs",
+      "sourceSha256": "2162c8ec3ddf0fbb956305a170be97480e7228a8ee5daa45859ba75712527615",
+      "callable": "GetSourceKind(ModelDocument)",
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Four fixed literal aliases; bounded string-length checks and fixed-length comparisons; no traversal or allocation.",
+      "status": "source-reviewed delta; execution pending"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Conversion/ModelPortraitBinding.cs",
+      "sourceSha256": "2162c8ec3ddf0fbb956305a170be97480e7228a8ee5daa45859ba75712527615",
+      "callable": "GetRegisteredProfile(ModelDocument)",
+      "time": "O(1)",
+      "auxiliarySpace": "O(1), at most one fixed-length string",
+      "assumptionsAndExternalCosts": "Two exact registered literals; no scene metadata/pose/payload work. Nonmatching formats return null.",
+      "status": "source-reviewed delta; execution pending"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Conversion/ModelPortraitBinding.cs",
+      "sourceSha256": "2162c8ec3ddf0fbb956305a170be97480e7228a8ee5daa45859ba75712527615",
+      "callable": "TryCreate(ModelDocument,CancellationToken): dispatch delta",
+      "time": "O(1)+C_bind for the selected existing binder",
+      "auxiliarySpace": "O(1)+existing binder storage",
+      "assumptionsAndExternalCosts": "Cancellation check and exact family dispatch; no recursive dispatch: each direct binder calls only GetSourceKind. Existing hierarchy/influence requirements retain authority.",
+      "status": "source-reviewed delta; execution pending"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/Gr2PortraitBinding.cs",
+      "sourceSha256": "38bf66ece75c23dd3151299d06e3ea6452e3e9391468dee29e5349721126d009",
+      "callable": "TryCreate(ModelDocument,CancellationToken): source guard delta",
+      "time": "O(1) extra family classification; remaining C_bind unchanged",
+      "auxiliarySpace": "O(1) extra; existing binder storage",
+      "assumptionsAndExternalCosts": "Registered awt.gr2 may now enter the same profile validation as legacy Granny2. Source shape/profile checks, loops, limits, exceptions and cancellation are untouched.",
+      "status": "source-reviewed delta; execution pending"
+    },
+    {
+      "path": "src/AweMultitool/Core/Formats/Granny/GrnPortraitBinding.cs",
+      "sourceSha256": "d4cefa6dc2a175ba35bdf8e192a2877b7cfd5345c0f8befa1f7376ac966a6e48",
+      "callable": "TryCreate(ModelDocument): source guard delta",
+      "time": "O(1) extra family classification; remaining C_bind unchanged",
+      "auxiliarySpace": "O(1) extra; existing binder storage",
+      "assumptionsAndExternalCosts": "Registered awt.grn may now enter authored-name parsing and existing strict ancestry validation. No universal bone-name heuristic added.",
+      "status": "source-reviewed delta; execution pending"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/ArchiveModelThumbnailOperation.cs",
+      "sourceSha256": "db049bcfbfd4baff1dd5cdcca9779a402e4f9a5324ed0702fd9dd49221be4c81",
+      "callable": "PrepareAsync(...): verified Granny2 idle-anatomy branch delta",
+      "time": "O(1)+C_bind when a retained verified Granny2 idle is present",
+      "auxiliarySpace": "O(1)+existing binder storage",
+      "assumptionsAndExternalCosts": "No second decode or new owner. The existing same-read preparation, one-clip requirement, catch/fallback, fingerprint and stream retirement remain unchanged. Newly recognized registered Granny2 can no longer bypass anatomy rejection; external decoder/I/O duration remains inherited.",
+      "status": "source-reviewed delta; execution pending"
+    },
+    {
+      "path": "src/AweMultitool/Core/Operations/ArchiveModelThumbnailIdentity.cs",
+      "sourceSha256": "069d020bc535039c9bfb1fc397c5cc4fa03a3c3d99544478fc27dbd64b87b5df",
+      "callable": "Create(...): registered-reader key suffix delta",
+      "time": "O(F)+O(1) for one fixed field; existing O(B+K log K) identity serialization/hashing unchanged",
+      "auxiliarySpace": "O(F) references+one short fixed string; existing bounded identity buffer unchanged",
+      "assumptionsAndExternalCosts": "Copies the existing small field array only for exact registered identities. Uses retained SourceFormat, not anatomy; strict UTF-8/cap rejection and content hash remain unchanged.",
+      "status": "source-reviewed delta; execution pending"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2PortraitBindingTests.cs",
+      "sourceSha256": "b2039e87c8dfc7c77b2482afa914451e0e779e3afa370918b0d65588d5fee893",
+      "callable": "CompleteProfileBindsWithoutUsingPresentationLabels; OtherSourceFormatsDoNotAuthorizeTheMeasuredProfile; RegisteredIdentityStillRequiresAuthoredAnatomy",
+      "time": "Fixed 2+4+1 cases; O(C_prepare+C_bind+C_pose) per admitted fixed rig, plus external assertion costs",
+      "auxiliarySpace": "Fixed R scene/pose allocations and assertion/framework storage",
+      "assumptionsAndExternalCosts": "Direct and dispatcher admission agree on authored region and semantic pose frame; rejects other formats and missing authored metadata. Complete-profile case adds one second binding/frame evaluation; no decoder or native device.",
+      "status": "source-reviewed delta; execution pending"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2PortraitBindingTests.cs",
+      "sourceSha256": "b2039e87c8dfc7c77b2482afa914451e0e779e3afa370918b0d65588d5fee893",
+      "callable": "Synthetic(string sourceFormat=\"Granny2\"): parameter delta",
+      "time": "O(1) changed identity assignment; existing O(R) fixture creation",
+      "auxiliarySpace": "O(1) delta; existing O(R) scene",
+      "assumptionsAndExternalCosts": "Only source identity changes; hierarchy, weights and geometry stay identical. Default parameter preserves existing tests.",
+      "status": "source-reviewed delta; execution pending"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/Gr2ReporterPortraitBindingTests.cs",
+      "sourceSha256": "c2e332726fcb5ad71748cd05a1018afcdcd6ed3144c6eac91dcc2efef1603ce6",
+      "callable": "MeasuredProfileSelectsHeadAndProximalShoulders; Synthetic(string sourceFormat=\"Granny2\"): alias/dispatcher delta",
+      "time": "Fixed 2 cases; O(C_prepare+C_bind+C_pose), plus assertions; helper identity assignment O(1)",
+      "auxiliarySpace": "Fixed R scene/pose and framework storage",
+      "assumptionsAndExternalCosts": "Both identities preserve independent measured Reporter front/face/region expectations. Direct-vs-dispatched semantic fields agree. Default synthetic source identity remains legacy.",
+      "status": "source-reviewed delta; execution pending"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Granny/GrnPortraitBindingTests.cs",
+      "sourceSha256": "4b8c7e40dc91b022814b0796f2440a8b8e14b0db2ab7226c9442c8df5d5f8656",
+      "callable": "LegacyAndRegisteredIdentitiesRetainAuthoredRegion; OtherSourceFormatsDoNotAuthorizeAuthoredRegion; RecognizedIdentitiesStillRejectContradictoryAncestry; AuthoredRegionScene",
+      "time": "Fixed 2+4+2 cases; O(C_prepare+C_bind), plus assertions; fixture O(11)",
+      "auxiliarySpace": "O(11) fixture/skin/metadata plus framework/exception storage",
+      "assumptionsAndExternalCosts": "Geometry-free eleven-node forest, one explicit authored-name object, no decoder or reflection JSON generation. Wrong ancestry remains a valid forest so rejection is specifically anatomical. No posed/crop proof claimed.",
+      "status": "source-reviewed delta; execution pending"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/ArchiveModelIdleResolverTests.cs",
+      "sourceSha256": "60abcb414b5cb2ba26344b4ab8edf88ed1503e7d7bba20e89a7127cef09638d9",
+      "callable": "VerifiedArchiveIdleMatchesModelsPoseAndRejectsDuplicateScene: registered scene/anatomy assertions delta",
+      "time": "Two existing corpus cases; extra O(1)+C_bind after existing preparation",
+      "auxiliarySpace": "O(1)+existing binding storage",
+      "assumptionsAndExternalCosts": "Retains the original exact idle-position equality, evidence/fingerprint, duplicate/retirement checks. Existing fixture reads/decodes/position arrays remain inherited; no new corpus payload copy is added by this delta. Local source presence/known revisions are separate execution gates.",
+      "status": "source-reviewed delta; execution pending"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/ArchiveModelThumbnailOperationTests.cs",
+      "sourceSha256": "e14b8f1ca06051597aadc3bc37be276f147114a48f87335d6cae0f1ac427a466",
+      "callable": "RegisteredPortraitPolicyInvalidatesOnlyItsExactReaders; IdentityScene",
+      "time": "Fixed 8 cases; O(C_prepare+B+K log K) per fixed fixture; helper O(1)",
+      "auxiliarySpace": "Fixed one-node scene, one skin, two preparations/keys and framework storage",
+      "assumptionsAndExternalCosts": "Uses identical original source/digest and geometry for unknown-baseline vs selected format. Verifies digest changes only for exact registered aliases, deterministic equality, and zero payload opens. Contradictory anatomy metadata traps any accidental parsing during key construction.",
+      "status": "source-reviewed delta; execution pending"
+    }
+  ],
+  "qualification": {
+    "authoredChangedPortableCases": 25,
+    "authoredChangedPortableMethods": 8,
+    "plannedFocusedCases": 57,
+    "plannedFocusedMethods": 22,
+    "plannedPortableCases": 46,
+    "plannedPortableMethods": 15,
+    "plannedCorpusCases": 11,
+    "plannedCorpusMethods": 7,
+    "executed": false,
+    "ownedDiagnostics": "Unverified until current Full logs are reviewed; inherited diagnostic debt is not cleared by this source review."
+  }
+}

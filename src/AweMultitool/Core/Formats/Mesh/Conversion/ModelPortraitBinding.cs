@@ -8,6 +8,9 @@ namespace AweMultitool.Core.Formats.Mesh.Conversion;
 /// <summary>Resolves supported source anatomy for the shared portrait measurement and framing pipeline.</summary>
 internal static class ModelPortraitBinding
 {
+    /// <summary>Invalidates registered-reader artwork whose source identity previously bypassed anatomy dispatch.</summary>
+    internal const string RegisteredProfile = "awt-registered-granny-portrait-v1";
+
     /// <summary>Resolves a source-specific head, face and shoulder region without changing the selected pose.</summary>
     /// <param name="scene">The exact retained normalized document used by the preview or capture.</param>
     /// <param name="cancellationToken">Cancellation while admitting source anatomy and indexed influences.</param>
@@ -17,11 +20,34 @@ internal static class ModelPortraitBinding
     {
         ArgumentNullException.ThrowIfNull(scene);
         cancellationToken.ThrowIfCancellationRequested();
-        return scene.SourceFormat switch
+        return GetSourceKind(scene) switch
         {
-            "Granny1" => GrnPortraitBinding.TryCreate(scene)?.Anatomy,
-            "Granny2" => Gr2PortraitBinding.TryCreate(scene, cancellationToken),
+            ModelSourceKind.Granny1 => GrnPortraitBinding.TryCreate(scene)?.Anatomy,
+            ModelSourceKind.Granny2 => Gr2PortraitBinding.TryCreate(scene, cancellationToken),
             _ => null
         };
+    }
+
+    /// <summary>Recognizes only the legacy and registered reader identities supported by the existing anatomy adapters.</summary>
+    /// <param name="scene">The exact document whose source identity selects an adapter, not anatomical authority.</param>
+    /// <returns>The declared Granny family, or null for other and composed source formats.</returns>
+    internal static ModelSourceKind? GetSourceKind(ModelDocument scene)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        return scene.SourceFormat switch
+        {
+            "Granny1" or "awt.grn" => ModelSourceKind.Granny1,
+            "Granny2" or "awt.gr2" => ModelSourceKind.Granny2,
+            _ => null
+        };
+    }
+
+    /// <summary>Versions only registered Granny artwork without evaluating its rig, pose or pixels.</summary>
+    /// <param name="scene">The already retained scene supplying its exact reader identity.</param>
+    /// <returns>The reader-specific policy field, or null to preserve other artwork identities.</returns>
+    internal static string? GetRegisteredProfile(ModelDocument scene)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        return scene.SourceFormat is "awt.grn" or "awt.gr2" ? RegisteredProfile + ":" + scene.SourceFormat : null;
     }
 }

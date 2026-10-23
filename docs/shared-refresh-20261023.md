@@ -1,45 +1,83 @@
-# Shared adoption and export metadata — October 23, 2026
+# AWE common-workflow handoff — October 23, 2026
 
-AWE now consumes exact canonical Shared `a8c1b056685f29e8dfcc7379baa23f87bd3bae6d`.
+Canonical AWE main `d96115d8913dad0ffe0d8d4cab68cd2a8cac1db1` consumes exact
+recorded and working Shared `a8c1b056685f29e8dfcc7379baa23f87bd3bae6d`.
+Applicable common controls, ownership and portable operations are adopted across
+all nine routes below. This completes the common implementation pass; it does
+not establish consolidated application acceptance or release readiness. The
+existing six milestones, original requirement identifiers and TB1–TB6 remain.
+
+## Route dispositions
+
+| Route | Implemented/adopted; retained application adapters | Remaining scope |
+| --- | --- | --- |
+| Files / Explore | Shared browser, Contents, images/media, native models, checks and export jobs; exact nested OMT shape selection and archive occurrence adapters. | Selector, replacement and checked-export interaction; broader model fidelity. |
+| Models | Shared native viewer, inspection, camera/animation controls, thumbnails and GUI/CLI model jobs; game readers and compatibility paths retained. | Advanced animation/export fidelity, verified portraits, cache and restored-camera acceptance. |
+| Levels | Shared native scene, plan map, inspector and `LevelExportOperation`; world/layer/story interpretation remains AWE-owned. | Broader game rendering and composed-export parity; picker, replacement and shutdown acceptance. |
+| Scenes / Gen4 | Shared map/layer presentation, catalog tables, details and export jobs; coordinates, chapters and collision remain adapters. | Keyboard/copy/resize, large-catalog lifecycle, DPI and game-specific visual acceptance. |
+| Textures | Shared gallery, checks, image/mip/frame/palette controls, scheduling and GUI/CLI `TextureExportOperation`. | Replacement, failed adoption, pending decode/shutdown and broader image/theme acceptance. |
+| Audio | Shared native transport/waveform, gallery/artwork, bounded preparation and GUI/CLI `AudioExportOperation`; existing reload-cancels-export policy retained. | Broader formats/artwork/loops, multichannel waveform and backend acceptance. |
+| Scripts | Shared tables, Contents, details and native dialogue playback; portable script/TSV/voice operations and explicit grammar/voice adapters. | Contents, picker/replacement/shutdown acceptance; additional verified voice bindings. |
+| Recovery | Independent inputs, shared results/gallery/previews and export ownership; portable carving and source adapters retained. | Recovered previews, cancellation and forced cleanup/retry acceptance. |
+| Game setup | Independent pane, shared workflow/results/progress/cancellation and portable `GameSetupOperation` through GUI/CLI adapters. | Picker/action/cancellation, source independence and shutdown acceptance. |
+
+No missing generic common extraction was identified in the current route review.
+Compatibility viewers and capture paths remain until their replacements qualify.
+Advanced fidelity and deferred acceptance continue independently of NMT migration.
+
+## Repairs and qualified evidence
+
 The former compatibility pin was `961d172d91d25cc6adff7758d39ae64e3f98d3d6`.
-All sixteen runtime files changed by its eleven unique compatibility commits have
-identical Git blobs at the canonical checkpoint, so their gallery, Copy,
-range-cancellation, source-retirement and export-cleanup fixes are preserved.
-
-The update includes centered waveform seeking, native help/statistics and
-inspection presentation, source-geometry bindings, media retirement repairs and
-bounded texture preparation. AWE retains declared sampling; the world presenter's
-optional distance filtering is not automatically enabled here. Package versions
-and lock contents are unchanged.
+All sixteen runtime files changed by its eleven unique commits have identical
+Git blobs at the canonical checkpoint. Gallery/Copy, range cancellation, source
+retirement and export cleanup behavior is preserved. Centered waveform seeking,
+native help/statistics, inspection, source-geometry bindings and bounded texture
+preparation are adopted. Optional distance filtering is not enabled automatically;
+package versions and lock contents are unchanged.
 
 Nine scalar JSON additions in five export-preparation files now create explicit
-JSON nodes. This removes a real exception when serialization reflection fallback
-is disabled, while preserving original indices, finite clock values and order.
+nodes, removing reflection-disabled exceptions without changing indices, clocks
+or ordering. The frozen GLB oracle uses its capture-era fingerprint only for empty
+`NativeStates`; nonempty declarations are refused. All 67 source and 67 deployed
+reference files retain their hashes; no expected GLB was generated or renamed.
 
-Frozen legacy GLB comparison also needed a test-only lookup repair: the public
-NativeStates property was added after the reference capture. Empty declarations
-now use the historical fingerprint schema; nonempty declarations are explicitly
-refused. All 67 original and 67 deployed reference files retain their exact hashes.
-No expected GLB was generated or renamed.
+Full runtime / Tests / Windows builds pass with 11 / 23 / 42 warnings, zero errors
+and no repaired-hunk findings; dependency diagnostic debt remains. All **287 scoped
+case executions** pass: 129 common/native-admission, 92 export regressions, one
+oracle refusal and 65 BFBB cases. Eighteen producer/deployment bindings and 3,375
+physical source documents qualify. Passed work was retained rather than repeated;
+earlier failures remain historical. [Exact qualification](validation/shared-refresh-20261023.json).
 
-Current portable runtime, Windows application and Tests Full builds pass with
-11, 42 and 23 warnings respectively, zero errors and no findings on the repaired
-hunks. The complete dependency builds are retained with their raw diagnostic debt.
-All 287 scoped cases pass: 129 common workflow/native-admission cases, 92 export
-regressions, one historical-oracle refusal and the original 65-case/26-method
-BFBB cohort. Successful builds and cases were retained rather than repeated.
-Eighteen current producer/deployment bindings and 3,375 distinct physical source
-documents match. Earlier failed attempts remain explicit in the evidence.
+**Current native pixels pass:** two production 512-square BFBB captures show the
+default viewer facing front/image-left and the cold base portrait facing
+front/image-right (69,179 PNG bytes). Owners, logs and lease retired normally.
+[Committed native receipt](../../Multitool.Shared/docs/validation/awe-current-native-20261023.json).
 
-[Qualification and exact scope](validation/shared-refresh-20261023.json).
-Canonical Shared documentation checkpoint:
-`5a92688b9f7348604a0363824bd77bbf51be764f`.
-Raw bounded evidence remains in
+**Named current GUI checks pass:** the original four-second mono MP3-in-WAVE shows
+the seekbar vertically centered over the waveform, halfseek and paused navigation;
+the original BFBB base viewer and gallery visibly face the intended directions.
+Three reviewed PNGs total 612,255 bytes. The first model attempt stopped on an
+inappropriate Audio-group automation fallback; the repaired selector waits for
+the actual model leaf. This was a test-runner repair, with no product change or
+repetition of passed audio/build/test work. All three temporary app processes
+closed normally; CLI/readers, leases and matching holds retired.
+[Committed GUI receipt](../../Multitool.Shared/docs/validation/awe-current-gui-20261023.json).
+
+These named checks do not qualify listening, other codecs/games/routes,
+multichannel waveforms, persistent-cache provenance/invalidation, restored cameras,
+anatomy/gaze/idle or outfit/scroll residuals. Consolidated GUI/lifecycle acceptance,
+advanced GLB/Blender fidelity, diagnostics/callable reviews, licensing, platform
+publishes and release readiness remain open. Raw bounded evidence remains under
 `../../Multitool.Shared/TestOutput/awe-shared-refresh-20261023/`.
 
-Current native captures have not run. Previous viewer-left and right-facing
-thumbnail images remain evidence for their recorded older pin. Fresh viewer and
-cold base-portrait pixels, gallery/cache delivery, restored cameras, inspection,
-picking and centered waveform interaction remain separate acceptance checks.
-Advanced animated export fidelity, whole-application acceptance, platform
-publishes, diagnostic debt and release readiness remain open.
+## Original requirement traceability
+
+The original brainstorming sources are
+[`BMT-NMT-AMT_Notes.txt`](../../Feedback/BMT-NMT-AMT_Notes.txt) and
+[`npc_thumbs.txt`](../../Feedback/npc_thumbs.txt), currently at
+`C:\dev\Multitool\Feedback\BMT-NMT-AMT_Notes.txt` and
+`C:\dev\Multitool\Feedback\npc_thumbs.txt`. Earlier request spellings
+`C:\dev\MultitoolFeedback\npc\_thumbs.txt` and
+`C:\dev\Multitool\Feedback\BMT-NMT-AMT\_Notes.txt` are retained as historical
+references, not current file locations. Accepted native UI, Windows-first codecs,
+programmable rendering and portrait-orientation corrections take precedence.

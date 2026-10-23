@@ -15,14 +15,18 @@ internal static class LegacyGltfBaseline
     /// <remarks>
     /// Tests only read checked-in baselines and fail when a fixture changes or its baseline is missing.
     /// The reader has no generation or update path; expected output remains independent of the current exporter.
+    /// The capture-era document had no NativeStates member; only its empty, subsequently added declaration is omitted.
     /// </remarks>
     /// <param name="source">The complete public prepared document used by the former independent writer.</param>
     /// <param name="disk">Whether the expected output used the disk export route instead of browser serialization.</param>
     /// <returns>The frozen GLB bytes, independent of the current production exporter.</returns>
+    /// <exception cref="NotSupportedException">The source declares native state absent from the frozen fixture schema.</exception>
     internal static byte[] Read(LegacyModelDocument source, bool disk)
     {
         var token = TestContext.Current.CancellationToken;
         token.ThrowIfCancellationRequested();
+        if (source.NativeStates.Count != 0)
+            throw new NotSupportedException("The frozen legacy GLB schema predates native-state declarations.");
         var fingerprint = Encoding.UTF8.GetBytes(new JsonObject
         {
             ["Disk"] = disk,
@@ -91,6 +95,8 @@ internal static class LegacyGltfBaseline
         var result = new JsonObject();
         foreach (var member in members)
         {
+            // Baselines were captured at 66e7c47b; d755a64a later added this public document member.
+            if (type == typeof(LegacyModelDocument) && member.Name == nameof(LegacyModelDocument.NativeStates)) continue;
             result.Add(member.Name, Snapshot(member.Value, token));
         }
         return result;

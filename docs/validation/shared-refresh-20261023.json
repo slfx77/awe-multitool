@@ -1,0 +1,399 @@
+{
+  "schemaVersion": 1,
+  "phase": "sourceProduct",
+  "passed": true,
+  "scope": "Current AWE Shared adoption component and nine scalar metadata repairs; not native/GUI/whole-application or release acceptance.",
+  "qualifiedUtc": "2026-10-23T09:58:49.627521+00:00",
+  "applicationHead": "db037d2117948856ec5154b36819ce3ba88c79c1",
+  "recordedSharedPin": "961d172d91d25cc6adff7758d39ae64e3f98d3d6",
+  "workingSharedPin": "a8c1b056685f29e8dfcc7379baa23f87bd3bae6d",
+  "sourceFileCount": 4972,
+  "verifiedDistinctPdbPhysicalDocuments": 3375,
+  "bindingReceipts": [
+    {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-shared-refresh-20261023\\actual-r2\\runtime-binding.json",
+      "sha256": "f964be61b3561b92583c593238eb45b8e6b81ec66a4e282931112c938cf878e4",
+      "bytes": 194460
+    },
+    {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-shared-refresh-20261023\\actual-r2\\runtime-Slfx77.Multitool.Core-binding.json",
+      "sha256": "23d182f5b7b4554e08392ad5aa62a00699594edce2354b8631446dc78af9547e",
+      "bytes": 448880
+    },
+    {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-shared-refresh-20261023\\actual-r2\\runtime-Slfx77.Multitool.Media-binding.json",
+      "sha256": "f37bfd08da10320c831aeb65d59a33a6f2d25898a46d13f3650903918edce815",
+      "bytes": 132046
+    },
+    {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-shared-refresh-20261023\\actual-r2\\runtime-Slfx77.Multitool.Media.Blender-binding.json",
+      "sha256": "45c235f7c31ce561b0630988e61333848c07bdc3a432679564fb8728e23c0a90",
+      "bytes": 128883
+    },
+    {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-shared-refresh-20261023\\actual-r2\\runtime-Slfx77.Multitool.Media.Processing-binding.json",
+      "sha256": "957982991446c4c1be972ab09fe95400ec70dddba242e95464e15de9e6733829",
+      "bytes": 15104
+    },
+    {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-shared-refresh-20261023\\actual-r2\\tests-Slfx77.Multitool.Core-binding.json",
+      "sha256": "cbb716b612f98f75a7a35e452970d62f659d67bc2ba8d45e8505644e5e8a0352",
+      "bytes": 448888
+    },
+    {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-shared-refresh-20261023\\actual-r2\\tests-Slfx77.Multitool.Media-binding.json",
+      "sha256": "1a93d6b4f6a96d8b0c6a55fb9ba2214648516b21f21fa71017f13745a7043a79",
+      "bytes": 132054
+    },
+    {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-shared-refresh-20261023\\actual-r2\\tests-Slfx77.Multitool.Media.Blender-binding.json",
+      "sha256": "b01de6400f907c5927ff4d2d3e4f035b48b3e234cce8e0d162f07f9ce14d138c",
+      "bytes": 128891
+    },
+    {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-shared-refresh-20261023\\actual-r2\\tests-Slfx77.Multitool.Media.Processing-binding.json",
+      "sha256": "70aeab12fd6872d7596cc00193b4844b0ead5d53ab8d8aa73da7994cd6ab980c",
+      "bytes": 15112
+    },
+    {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-shared-refresh-20261023\\actual-r2\\windows-binding.json",
+      "sha256": "9ec81b059cbce18c2b95db58e73247dd8dc72051ed30c1126b2748e37c7a92dd",
+      "bytes": 243939
+    },
+    {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-shared-refresh-20261023\\actual-r2\\windows-Slfx77.Multitool.Core-binding.json",
+      "sha256": "bb5d08b9b7152d671c8507112714688bee0c078fb1fc7efc87e830655cc68e80",
+      "bytes": 448909
+    },
+    {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-shared-refresh-20261023\\actual-r2\\windows-Slfx77.Multitool.Media-binding.json",
+      "sha256": "79d7f223804d85ae518ad666b0d02088fe00fc7f6a52a7c37cf3f582ae3ed18e",
+      "bytes": 132075
+    },
+    {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-shared-refresh-20261023\\actual-r2\\windows-Slfx77.Multitool.Media.Blender-binding.json",
+      "sha256": "dfd477ebcdce2de128857f8a3e7eedb134393e9273fd39b9c4c4e91f7a0d0313",
+      "bytes": 128912
+    },
+    {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-shared-refresh-20261023\\actual-r2\\windows-Slfx77.Multitool.Media.Processing-binding.json",
+      "sha256": "370cf8775338a26e67090f58aad52426aa6aba0b10bd21cb7ca068dd5a2d773a",
+      "bytes": 15133
+    },
+    {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-shared-refresh-20261023\\actual-r2\\windows-Slfx77.Multitool.WinUI-binding.json",
+      "sha256": "91e69c7a703e5d51f0f391f3ccb245f05e09809c026b039567c1296bcb327434",
+      "bytes": 105140
+    },
+    {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-shared-refresh-20261023\\actual-r2\\windows-Slfx77.Multitool.WinUI.Direct3D12-binding.json",
+      "sha256": "deef509188e47aed02d4c1fb9f7210b59bcca4929f2f73d6b097eddf839c3360",
+      "bytes": 49075
+    },
+    {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-shared-refresh-20261023\\actual-r2\\windows-Slfx77.Multitool.WinUI.Direct3D12.Shaders-binding.json",
+      "sha256": "c556794fb4648234be1258f837cfceb627145da7ff26559e372454e11a4a6771",
+      "bytes": 9821
+    },
+    {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-shared-refresh-20261023\\actual-r4\\tests-binding.json",
+      "sha256": "0b726fbdb6b9eaadbe832f5f186d12ae572b64034950be2c6a87455f2114eb75",
+      "bytes": 165286
+    }
+  ],
+  "currentProducts": [
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0\\AweMultitool.dll",
+      "sha256": "3914e347ba529acc421c01589a8bd78619990d97eb518922cb939cda8f3d41fb",
+      "bytes": 2414592
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0\\AweMultitool.pdb",
+      "sha256": "4e2db14653ccb81a18b0c116552e6e7660839fbcd06c22026de93a8275a1463b",
+      "bytes": 625556
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+      "sha256": "3fd1fbef92fffec59a9bc72559c14998ebe74b0686e51f61bf398d18db515210",
+      "bytes": 3007488
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.pdb",
+      "sha256": "c1bbe8889e6b2c251edc58cf5dd16d891066e552026e91002abb62a6774f0493",
+      "bytes": 1214276
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+      "sha256": "5ac0b7c0a9d7cb4eb900a6768ddd9a17cfc341747cb9a94c10e64e630d85d800",
+      "bytes": 1679360
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.pdb",
+      "sha256": "8422eefc30274d8edeb324089d4d8dad21ccc71ae90e1a0aa2e44eea4ef4a014",
+      "bytes": 424324
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Blender.dll",
+      "sha256": "c9ba26b6d56bc74ee39accd2eb6382275da5668b019b3064f3bba152360e0bef",
+      "bytes": 1597952
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Blender.pdb",
+      "sha256": "24e8055953c5135aff79e25b09fe64d4a29cc4e1adc19b41ec29685e459fe9c4",
+      "bytes": 516500
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+      "sha256": "7cb785edd3f415ae92f527d5edccdfe84f5052f1a748cb725420d943330d3ace",
+      "bytes": 134656
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.pdb",
+      "sha256": "74fb2cdc58d7f2ea95196fead91b19cb0eb7c5aeee8cb30c6c059edac5ca5458",
+      "bytes": 43276
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+      "sha256": "3fd1fbef92fffec59a9bc72559c14998ebe74b0686e51f61bf398d18db515210",
+      "bytes": 3007488
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.pdb",
+      "sha256": "c1bbe8889e6b2c251edc58cf5dd16d891066e552026e91002abb62a6774f0493",
+      "bytes": 1214276
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+      "sha256": "5ac0b7c0a9d7cb4eb900a6768ddd9a17cfc341747cb9a94c10e64e630d85d800",
+      "bytes": 1679360
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.pdb",
+      "sha256": "8422eefc30274d8edeb324089d4d8dad21ccc71ae90e1a0aa2e44eea4ef4a014",
+      "bytes": 424324
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Blender.dll",
+      "sha256": "c9ba26b6d56bc74ee39accd2eb6382275da5668b019b3064f3bba152360e0bef",
+      "bytes": 1597952
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Blender.pdb",
+      "sha256": "24e8055953c5135aff79e25b09fe64d4a29cc4e1adc19b41ec29685e459fe9c4",
+      "bytes": 516500
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+      "sha256": "7cb785edd3f415ae92f527d5edccdfe84f5052f1a748cb725420d943330d3ace",
+      "bytes": 134656
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.pdb",
+      "sha256": "74fb2cdc58d7f2ea95196fead91b19cb0eb7c5aeee8cb30c6c059edac5ca5458",
+      "bytes": 43276
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\AweMultitool.dll",
+      "sha256": "98db48d13a21ecdb262c4cd96192be90b0fabefe5d475b8bc29ccdd817c732e4",
+      "bytes": 3561984
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\AweMultitool.pdb",
+      "sha256": "5bbf05989bd3744a8e9191f7adba0cff91c821ece0152998f9ff44507fc56e06",
+      "bytes": 965620
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Slfx77.Multitool.Core.dll",
+      "sha256": "3fd1fbef92fffec59a9bc72559c14998ebe74b0686e51f61bf398d18db515210",
+      "bytes": 3007488
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Slfx77.Multitool.Core.pdb",
+      "sha256": "c1bbe8889e6b2c251edc58cf5dd16d891066e552026e91002abb62a6774f0493",
+      "bytes": 1214276
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Slfx77.Multitool.Media.dll",
+      "sha256": "5ac0b7c0a9d7cb4eb900a6768ddd9a17cfc341747cb9a94c10e64e630d85d800",
+      "bytes": 1679360
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Slfx77.Multitool.Media.pdb",
+      "sha256": "8422eefc30274d8edeb324089d4d8dad21ccc71ae90e1a0aa2e44eea4ef4a014",
+      "bytes": 424324
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Slfx77.Multitool.Media.Blender.dll",
+      "sha256": "c9ba26b6d56bc74ee39accd2eb6382275da5668b019b3064f3bba152360e0bef",
+      "bytes": 1597952
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Slfx77.Multitool.Media.Blender.pdb",
+      "sha256": "24e8055953c5135aff79e25b09fe64d4a29cc4e1adc19b41ec29685e459fe9c4",
+      "bytes": 516500
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Slfx77.Multitool.Media.Processing.dll",
+      "sha256": "7cb785edd3f415ae92f527d5edccdfe84f5052f1a748cb725420d943330d3ace",
+      "bytes": 134656
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Slfx77.Multitool.Media.Processing.pdb",
+      "sha256": "74fb2cdc58d7f2ea95196fead91b19cb0eb7c5aeee8cb30c6c059edac5ca5458",
+      "bytes": 43276
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Slfx77.Multitool.WinUI.dll",
+      "sha256": "56691de6e55fc44a181c2f580554b30d775d37845c57c4638f5558c8a3226cc3",
+      "bytes": 1267712
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Slfx77.Multitool.WinUI.pdb",
+      "sha256": "06d3c78216c66b6b39ae25baace91c46524b1fc854ff74f9c520988658ce4b11",
+      "bytes": 477492
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Slfx77.Multitool.WinUI.Direct3D12.dll",
+      "sha256": "3cf9e9bd1b440419426a49d962874fe16187c4a167f03516e089a6dc99887590",
+      "bytes": 780800
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Slfx77.Multitool.WinUI.Direct3D12.pdb",
+      "sha256": "8c5db72a522005cfe0e279874e624d684f78cca85a35a5270e734816b99e9f0c",
+      "bytes": 233884
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Slfx77.Multitool.WinUI.Direct3D12.Shaders.dll",
+      "sha256": "35642f9d7391c8feaafcb69667625e57eea408df385563284417be22998f4e4f",
+      "bytes": 72704
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\bin\\Release\\net10.0-windows10.0.26100.0\\win-x64\\Slfx77.Multitool.WinUI.Direct3D12.Shaders.pdb",
+      "sha256": "94fc534a9b76e4e7766fbe492b13781156aaa2b3cb6b7b6921f9fdaca45ee304",
+      "bytes": 30680
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.Tests.dll",
+      "sha256": "218132847b2f6a6b2bf2b922316667fa4ccff396fe968ec26ee3d639304e8f96",
+      "bytes": 4954624
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\bin\\Release\\net10.0\\AweMultitool.Tests.pdb",
+      "sha256": "88a3d070e8bff074e46818189742e405f1d4f015e898c77469eb7e21bb99867c",
+      "bytes": 1033860
+    }
+  ],
+  "builds": {
+    "retainedFullSharedGraph": "actual-r1 545/23/247 warnings,0 errors",
+    "currentAweRuntime": "actual-r2 runtime11warnings/0errors",
+    "currentAweWindows": "actual-r2 windows42warnings/0errors",
+    "currentTests": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-shared-refresh-20261023\\actual-r4\\tests\\process.json",
+      "sha256": "83580c7fb8a4a8e34fc6c9f7ec289ce2b28f5e835ee773fc59b80bb49ed8639a",
+      "bytes": 1276
+    }
+  },
+  "tests": {
+    "common": {
+      "cases": 129,
+      "methods": 81,
+      "receipt": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-shared-refresh-20261023\\actual-r2\\common-cases\\cases.json",
+        "sha256": "3c4ae08b131e543d1709dc1573710e0bb9a34d848a4a3b6069676a946a68c99f",
+        "bytes": 123111
+      }
+    },
+    "repairRetained": {
+      "cases": 63,
+      "receipt": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-shared-refresh-20261023\\actual-r2\\repair-cases\\cases.json",
+        "sha256": "192b8d53ec4d2555ca7283700c01b2acd405a397d7199090fd98a5a721fe5db3",
+        "bytes": 126469
+      },
+      "note": "Only63passedcases retained; original29lookup failures preserved."
+    },
+    "baselineRecovered": {
+      "cases": 29,
+      "methods": 9,
+      "receipt": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-shared-refresh-20261023\\actual-r4\\baseline-cases\\cases.json",
+        "sha256": "e9367458a62d483147364320c57c47f668143a9ce08d0d2f91725a7128c6b48c",
+        "bytes": 27604
+      }
+    },
+    "oracleRefusal": {
+      "cases": 1,
+      "receipt": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-shared-refresh-20261023\\actual-r4\\guard-cases\\cases.json",
+        "sha256": "9b2164978a56961e9596b3df571fda8e4002f9be8e491f0d8d4d019422f5e46f",
+        "bytes": 2271
+      }
+    },
+    "bfbb": {
+      "cases": 65,
+      "methods": 26,
+      "receipt": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\awe-shared-refresh-20261023\\actual-bfbb-r3\\bfbb-cases\\cases.json",
+        "sha256": "ff8ea845d1b53ca50f04afd2e736f627e1bcef79a80724e946fb3758daf8b5bd",
+        "bytes": 63021
+      }
+    },
+    "retainedPassingCaseExecutions": 287,
+    "failed": 0,
+    "skipped": 0
+  },
+  "frozenOracle": {
+    "fixtureCount": 67,
+    "sourceAndDeployedHashesVerified": 134,
+    "bytesPerSet": 183332,
+    "unchanged": true,
+    "captureCommit": "66e7c47b8d4dab0a91b6a542db2c6eb4a85048e6",
+    "memberAddition": "d755a64a3a2ea2e890a46bb26cd8e5fc9b6e2010",
+    "noGeneration": true
+  },
+  "sourceRepairs": [
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\Core\\Formats\\Mesh\\Conversion\\AweExportGeometry.cs",
+      "before": "587292ec1f345ac7ca7fd7a174c321892cab2ae531a4d83adac6c1face1ca144",
+      "after": "279925076e331ddc0dd26a11ccda096d44299996935bbec9d7864ea98d7fdb6f"
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\Core\\Formats\\Mesh\\Conversion\\AweExportMorphTiming.cs",
+      "before": "e5e06e6c8a5a7a53da1d75f33df9cc2fdf61d218149c7eb87eacdac8f0a013c1",
+      "after": "ab90c667bbda60d79e42c62c5df53e69173f181821cfd869812f175b681a0ce2"
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\Core\\Formats\\Mesh\\Conversion\\AweExportSceneUnion.cs",
+      "before": "c6f259a844ef6bc0b3ad79f5a660ef6e36c7ea77bb29ac60b8559f6d51f79897",
+      "after": "11556b6090ce540c7e33074da0aec997e2f0d2a3779002e8810cad076002d62c"
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\Core\\Formats\\Mesh\\Conversion\\AweExportSkinProjection.cs",
+      "before": "99a784a78c83aa34504fc64af2ea2dfaba4d772f2a0249aed7899aa9dd9bb84e",
+      "after": "3e865cb7ec55b3324b0a3a3652f1e7549202ab73e42a7d0ff27e75fa3a749be7"
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\src\\AweMultitool\\Core\\Formats\\Mesh\\Conversion\\AweRigidExportProjection.cs",
+      "before": "5b21691fb95173c23d34e47f4e8a5d8ca762fe972b8ff2a52aa1744714ab458d",
+      "after": "d20aa3da5d094b33a34660e3b03352a77a02219db0379b0bb01fdd44c253b415"
+    }
+  ],
+  "testOnlyRepairs": [
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\Core\\Formats\\Mesh\\LegacyGltfBaseline.cs",
+      "before": "9335a72a449ae08700f587b58bb9d884035a37d0e59db138e531a10737ae660a",
+      "after": "be967216bbde67e36cf9d058033dd0cfcdc0845cc1146a351e4eb7bfe35f211c"
+    },
+    {
+      "path": "C:\\dev\\Multitool\\AweMultitool\\tests\\AweMultitool.Tests\\Core\\Formats\\Mesh\\LegacyGltfBaselineTests.cs",
+      "sha256": "302827744a18646212097f3fc65043398c8db27061fec5c04f7ad49010aa6702",
+      "bytes": 1027
+    }
+  ],
+  "diagnosticDebtRemains": true,
+  "nativeAccepted": false,
+  "guiAccepted": false,
+  "applicationComplete": false,
+  "releaseReady": false,
+  "canonicalSharedQualificationCommit": "5a92688b9f7348604a0363824bd77bbf51be764f"
+}

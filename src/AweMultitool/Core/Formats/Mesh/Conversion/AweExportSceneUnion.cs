@@ -172,7 +172,7 @@ internal static class AweExportSceneUnion
         foreach (var index in indices)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            result.Add(index);
+            result.Add((JsonNode?)JsonValue.Create(index));
         }
         return result;
     }

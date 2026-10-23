@@ -166,7 +166,7 @@ internal static class AweExportSkinProjection
                     ["sourceChildren"] = HierarchyIndices(node.ChildNodeIndices, cancellationToken) });
             if (!retainedNodes.Contains(index))
             {
-                omittedNodes.Add(index);
+                omittedNodes.Add((JsonNode?)JsonValue.Create(index));
                 result.Nodes.Add(new ModelNode { Name = node.Name });
                 continue;
             }
@@ -233,7 +233,7 @@ internal static class AweExportSkinProjection
             {
                 var transform = new SharpGLTF.Transforms.AffineTransform(node.Transform).GetDecomposed();
                 localTrs = new ModelTrs(transform.Translation, transform.Rotation, transform.Scale);
-                decomposedNodes.Add(index);
+                decomposedNodes.Add((JsonNode?)JsonValue.Create(index));
             }
             result.Nodes.Add(CopyHierarchyNode(node, meshIndex, skinIndex, localTrs, children[index],
                 effectiveSky[index], cancellationToken));
@@ -362,7 +362,7 @@ internal static class AweExportSkinProjection
         foreach (var index in indices)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            result.Add(index);
+            result.Add((JsonNode?)JsonValue.Create(index));
         }
         return result;
     }
@@ -493,7 +493,7 @@ internal static class AweExportSkinProjection
         foreach (var primitive in source.Primitives)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            omittedTargets.Add(jointCount.HasValue ? primitive.MorphTargets.Count : 0);
+            omittedTargets.Add((JsonNode?)JsonValue.Create(jointCount.HasValue ? primitive.MorphTargets.Count : 0));
         }
         return new JsonObject
         {

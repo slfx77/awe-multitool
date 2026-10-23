@@ -233,7 +233,7 @@ internal static class AweExportMorphTiming
         foreach (var time in clock)
         {
             token.ThrowIfCancellationRequested();
-            if (float.IsFinite(time)) result.Add(time);
+            if (float.IsFinite(time)) result.Add((JsonNode?)JsonValue.Create(time));
             else result.Add(new JsonObject
             {
                 ["float32Bits"] = BitConverter.SingleToUInt32Bits(time).ToString("X8", CultureInfo.InvariantCulture)

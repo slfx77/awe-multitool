@@ -286,7 +286,7 @@ internal static class AweRigidExportProjection
         foreach (var value in values)
         {
             token.ThrowIfCancellationRequested();
-            result.Add(value);
+            result.Add((JsonNode?)JsonValue.Create(value));
         }
         return result;
     }

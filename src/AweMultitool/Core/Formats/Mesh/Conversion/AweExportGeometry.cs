@@ -166,7 +166,7 @@ internal static class AweExportGeometry
             var a = source.Indices[index]; var b = source.Indices[index + 1]; var c = source.Indices[index + 2];
             if ((uint)a >= (uint)source.Vertices.Length || (uint)b >= (uint)source.Vertices.Length ||
                 (uint)c >= (uint)source.Vertices.Length) continue;
-            sourceTriangles.Add(index / 3);
+            sourceTriangles.Add((JsonNode?)JsonValue.Create(index / 3));
             for (var corner = 0; corner < 3; corner++)
             {
                 var original = source.Indices[index + corner];
@@ -175,7 +175,7 @@ internal static class AweExportGeometry
                     mapped = vertices.Count;
                     vertexMap.Add(original, mapped);
                     vertices.Add(original);
-                    sourceVertices.Add(original);
+                    sourceVertices.Add((JsonNode?)JsonValue.Create(original));
                 }
                 indices.Add(mapped);
             }

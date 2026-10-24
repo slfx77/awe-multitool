@@ -35,6 +35,14 @@ license, warranty, and SPDX notices. The complete license is provided in
 The original FFmpeg Bink decoder is copyright (c) 2009 Konstantin Shishkov. FFmpeg and its
 contributors do not endorse this project.
 
+This decoder is compiled into the AWE executable. Modifying it requires rebuilding
+the application from the matching source; replacing an external Bink DLL does not
+replace this implementation. The source repository's `docs/modernization.md`, under
+"Rebuilding binaries and the Bink decoder", describes the required source inputs
+and rebuild procedure. A binary distribution must identify its exact corresponding
+source and tested rebuild instructions; this notice alone does not identify or
+qualify a particular distributed binary.
+
 ## Granny Oodle0 decoder
 
 `src/AweMultitool/Core/Formats/Granny/Gr2Oodle0Decoder.cs` adapts the clean-room implementations in

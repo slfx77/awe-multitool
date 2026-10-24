@@ -23,10 +23,92 @@ AWE's existing format readers, maps, media previews, and command-line converters
   `0.1.0-preview.20260909.4` without checked-in DLLs or project references into sibling repositories.
   The initial shell verification below used `.2`; later glTF and thumbnail adoption moved to `.4`.
 
+## Rebuilding binaries and the Bink decoder
+
+Current builds use the recorded `shared/Multitool.Shared` Git submodule and project
+references. The prerelease-package commands in the historical section below do not
+describe the current build. Use the .NET SDK selected by `global.json`, PowerShell 7,
+and the Windows SDK/WinUI prerequisites recorded for a Windows candidate.
+
+The adapted Bink decoder is compiled into the AWE executable. A modified decoder is
+used by rebuilding AWE; replacing a separate Bink DLL does not replace this code.
+Its source and retained notices are identified in
+[THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md#ffmpeg-bink-video-decoder).
+
+For each binary distribution, provide a matching source record that identifies:
+
+- The exact AWE commit, every recursive submodule commit, and any additional source
+  changes used to produce the binary. Include the modified source, not just a list
+  of changes or a link to a moving branch. A repository archive that omits submodule
+  contents is not the complete build input.
+- The application and pinned Shared source, including the Bink files and their
+  dependencies, embedded resources, project files, `global.json`, `Directory.*.props`
+  and targets, analyzer configuration, committed package lock files, and build
+  scripts. Record package sources and any additional build inputs required by the
+  tested recipe; keep genuine imported license and notice files with these sources.
+- The tested SDK/toolchain versions, operating system, framework, runtime identifier,
+  configuration and build/publish options, plus hashes of the delivered binaries
+  and corresponding source artifact. Identify where recipients obtain that exact
+  source alongside the binary; a statement that source exists in this repository
+  does not by itself identify the source used for a particular executable.
+
+In a source checkout at that recorded AWE commit, initialize its recorded submodules
+with `git submodule update --init --recursive`, without `--remote`. Check
+`git rev-parse HEAD` and `git submodule status --recursive` against the source record
+before making a decoder change. Retain any recipient changes separately from the
+original source identity. Game assets, proprietary game DLLs and private corpus
+directories are not build inputs and must not be added to the source delivery.
+
+Run the existing build wrapper from the repository root. The current source-build
+preparation uses `AnalyzerProfile=Fast` with locked restore. It does not qualify
+the Full-quality workflow or produce a publish candidate. On Windows:
+
+```powershell
+./tools/scripts/build.ps1 -Action build -Project src/AweMultitool/AweMultitool.csproj -Framework net10.0-windows10.0.26100.0 -Configuration Release -AnalyzerProfile Fast -Isolated -MaxNodes 1 -Property RestoreLockedMode=true
+```
+
+For the portable CLI, run this source build in PowerShell on Linux:
+
+```powershell
+./tools/scripts/build.ps1 -Action build -Project src/AweMultitool/AweMultitool.csproj -Framework net10.0 -Configuration Release -AnalyzerProfile Fast -Isolated -MaxNodes 1 -Property RestoreLockedMode=true,EnableWindowsTargeting=true
+```
+
+`EnableWindowsTargeting` permits restoration of the declared Windows targets; the
+selected build target is the portable CLI. These builds include their own locked
+restore. Do not rewrite package locks or drop declared frameworks to make restore
+pass. A failed restore remains a rebuild issue against the recorded inputs.
+
+Final publish instructions remain to be qualified after the outstanding Sonar/Full
+quality workflow is resolved; the coordinator requires `AnalyzerProfile=Full` for
+publishing. Record the actual successful restore and publish commands together. A
+`--no-restore` publish must use assets restored with matching runtime identifier,
+self-contained setting and other restore-affecting properties. In particular, a
+Linux self-contained publish selecting `RuntimeIdentifier=linux-x64` and
+`SelfContained=true` requires those settings in its qualified restore graph. The
+project's portable `RuntimeIdentifiers` list includes `linux-x64`, but that list and
+the source builds above do not establish that publish-specific assets are ready.
+The wrapper's separate restore action preserves the full declared framework graph
+and does not accept `-Framework`; the final platform recipe must account for that
+graph rather than adding runtime properties only at the publish step. No unexecuted
+publish recipe in these instructions is accepted as a qualified distribution build.
+
+Keep the readable `LICENSE`, `THIRD-PARTY-NOTICES.md`, `LICENSES/` and contributed
+`notices/` files from the publish output with the executable. Single-file publishing
+does not make the executable alone the complete distribution. Include these rebuild
+instructions in the matching source delivery and record any platform-specific
+adjustments actually required by the qualified build.
+
+Final qualification must rebuild from the delivered source inputs, execute the
+result on Windows and Linux, and demonstrate that a decoder modification can be
+built and used. Check that the unchanged inputs reproduce the intended behavior,
+that the modified decoder is exercised with an appropriate fixture, and that the
+published notices match those inputs. These instructions prepare that process;
+they do not establish final-artifact qualification or complete licensing acceptance.
+
 ## Building and validation
 
-The shared prerelease packages are currently local development artifacts. Pack `Multitool.Shared`
-first, then supply its package directory as an additional restore source:
+The September 9, 2026 candidate used local Shared prerelease packages. These historical
+commands supplied the package directory as an additional restore source:
 
 ```powershell
 ./tools/scripts/build.ps1 -Isolated -Property 'RestoreAdditionalProjectSources=C:/path/to/Multitool.Shared/TestOutput/packages' -BuildArgs '-v:minimal'

@@ -1,5 +1,6 @@
 <Project>
   <PropertyGroup>
+    <MultitoolEnableAnalyzerPackages Condition="$(MSBuildProjectName.StartsWith('AweMultitool'))">true</MultitoolEnableAnalyzerPackages>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
@@ -18,14 +19,4 @@
 
   <Import Project="shared/Multitool.Shared/build/Multitool.Analyzers.props" />
 
-  <ItemGroup Condition="$(MSBuildProjectName.StartsWith('AweMultitool'))">
-    <PackageReference Include="SonarAnalyzer.CSharp">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
-    <PackageReference Include="Roslynator.Analyzers">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
-  </ItemGroup>
 </Project>

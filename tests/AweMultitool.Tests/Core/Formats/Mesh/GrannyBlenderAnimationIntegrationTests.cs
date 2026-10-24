@@ -16,6 +16,9 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 public sealed class GrannyBlenderAnimationIntegrationTests
 {
     private static readonly float[] SampleTimes = [0, .25f, .75f, 1, 1.5f, 2, .5f];
+    private static readonly float[] SourceKnots = [0, 2];
+    private static readonly float[] SourcePositions = [0, 0, 0, 4, 0, 0];
+    private static readonly float[] SourceRotations = [0, 0, 0, 1, 0, 0, .70710677f, .70710677f];
 
     /// <summary>Converts original GR2 model and external animation occurrences, reopens the blend and compares evaluated vertices to the prepared Core scene.</summary>
     /// <remarks>Requires explicit test selection and MULTITOOL_BLENDER_PATH. All subprocesses are hidden, owned, canceled on timeout and memory bounded.</remarks>
@@ -116,7 +119,7 @@ public sealed class GrannyBlenderAnimationIntegrationTests
         }
     }
 
-    /// <summary>Requires real shared geometry, skin and transform channels instead of accepting native source packets as animation integration.</summary>
+    /// <summary>Requires real geometry and skin plus the original typed SRT curve, without replacing it with sampled TRS keys.</summary>
     private static void AssertPreparedFeatures(ModelDocument document)
     {
         Assert.Equal("awt.gr2", document.SourceFormat);
@@ -125,15 +128,46 @@ public sealed class GrannyBlenderAnimationIntegrationTests
         Assert.Equal(3, document.Meshes[0].Primitives[0].Vertices.Count);
         Assert.Equal(2, Assert.Single(document.Skins).JointNodeIndices.Count);
         var clip = Assert.Single(document.Animations);
-        Assert.Equal(2, clip.TransformTracks.Count);
-        Assert.Equal([SceneTransformProperty.Translation, SceneTransformProperty.Rotation], clip.TransformTracks.Select(track => track.Property));
-        Assert.All(clip.TransformTracks, track => Assert.Equal(SceneInterpolation.Linear, track.Interpolation));
-        Assert.Equal(clip.TransformTracks[0].NodeIndex, clip.TransformTracks[1].NodeIndex);
-        Assert.Empty(clip.MatrixTracks);
+        Assert.Empty(clip.TransformTracks);
+        var track = Assert.Single(clip.MatrixTracks);
+        Assert.Equal(SceneMatrixInterpolation.Granny2Srt, track.Interpolation);
+        Assert.Empty(track.Times);
+        Assert.Empty(track.Matrices);
+        Assert.Equal("Bone_00", document.Nodes[track.NodeIndex].Name);
+        Assert.Contains(track.NodeIndex, document.Skins[0].JointNodeIndices);
+        var curve = Assert.IsType<SceneGranny2SrtCurve>(track.Granny2Srt);
+        var translation = Assert.IsType<SceneGrannyCurve>(curve.Translation);
+        Assert.Equal(1, translation.Degree);
+        Assert.Equal(3, translation.ComponentCount);
+        Assert.Equal(SourceKnots, translation.Times);
+        Assert.Equal(SourcePositions, translation.ControlPoints);
+        var rotation = Assert.IsType<SceneGrannyCurve>(curve.Rotation);
+        Assert.Equal(1, rotation.Degree);
+        Assert.Equal(4, rotation.ComponentCount);
+        Assert.Equal(SourceKnots, rotation.Times);
+        Assert.Equal(SourceRotations, rotation.ControlPoints);
+        Assert.Empty(curve.ScaleRows);
         Assert.Empty(clip.TransformBases);
         Assert.Empty(clip.MorphTracks);
         Assert.Equal(2, clip.DurationSeconds);
-        Assert.Contains(document.Nodes, node => node.LocalTrs is null && Math.Abs(node.LocalTransform.M12 - 2) < .00001f);
+        var root = document.Nodes[track.NodeIndex];
+        Assert.Null(root.LocalTrs);
+        Assert.Null(root.LocalLinearTrs);
+        var frame = Assert.IsType<SceneGranny2Frame>(root.Granny2Transform);
+        Assert.Equal(SceneGranny2TransformComponents.Translation | SceneGranny2TransformComponents.Rotation |
+            SceneGranny2TransformComponents.ScaleShear, frame.Components);
+        Assert.Equal(SceneGranny2Precision.Pc24, frame.Precision);
+        Assert.Equal(Vector3.Zero, frame.Transform.Translation);
+        Assert.Equal(Quaternion.Identity, frame.Transform.Rotation);
+        // The fixture's native scale block is transposed once into the scene's row-vector convention.
+        var shear = new Matrix4x4(1, 0, 0, 0, 2, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+        Assert.Equal(shear, frame.Transform.ScaleShear);
+        Assert.Equal(shear, root.LocalTransform);
+        Assert.Equal(frame.Transform, curve.BindFrame);
+        Assert.Equal(SceneGranny2TransformComponents.Translation | SceneGranny2TransformComponents.Rotation,
+            curve.Components);
+        Assert.Equal(SceneGranny2Precision.Pc53, curve.BindingPrecision);
+        Assert.Equal(SceneGranny2Precision.Pc24, curve.SamplingPrecision);
     }
 
     /// <summary>Checks actual action metadata and document-space evaluated skin vertices after reopening the converted file.</summary>
@@ -144,8 +178,8 @@ public sealed class GrannyBlenderAnimationIntegrationTests
         Assert.Equal(1, receipt.GetProperty("armatureModifiers").GetInt32());
         var action = Assert.Single(receipt.GetProperty("actions").EnumerateArray());
         Assert.Equal(0, action.GetProperty("sourceIndex").GetInt32());
-        Assert.Equal(source.Animations[0].TransformTracks[0].NodeIndex, action.GetProperty("node").GetInt32());
-        Assert.Equal(["Translation", "Rotation"], action.GetProperty("properties").EnumerateArray().Select(value => value.GetString()));
+        Assert.Equal(source.Animations[0].MatrixTracks[0].NodeIndex, action.GetProperty("node").GetInt32());
+        Assert.Equal(["LocalMatrix"], action.GetProperty("properties").EnumerateArray().Select(value => value.GetString()));
         var evaluator = new ScenePoseEvaluator(source, token);
         var pose = evaluator.CreateWorkspace(0, token);
         Assert.Single(pose.Instances);

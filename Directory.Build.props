@@ -16,6 +16,8 @@
     <NuGetAudit>true</NuGetAudit>
   </PropertyGroup>
 
+  <Import Project="shared/Multitool.Shared/build/Multitool.Analyzers.props" />
+
   <ItemGroup Condition="$(MSBuildProjectName.StartsWith('AweMultitool'))">
     <PackageReference Include="SonarAnalyzer.CSharp">
       <PrivateAssets>all</PrivateAssets>

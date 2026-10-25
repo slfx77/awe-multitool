@@ -61,6 +61,10 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
         _context = context;
         var localization = context.Window.Localization;
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, localization);
+        foreach (var header in ResultTableHeader.Children.OfType<Button>())
+        {
+            localization.BindKeys(header, UiText.GetResources(header));
+        }
         foreach (var item in KindBox.Items.OfType<ComboBoxItem>())
             localization.BindChoice(item, "Recovery.Kind." + (string)item.Tag);
         _viewSettingsInitialization = InitializeRecoveryViewSettingsAsync(context);

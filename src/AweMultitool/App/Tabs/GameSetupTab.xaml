@@ -23,17 +23,17 @@
                                           SelectionChanged="ModeBox_SelectionChanged"
                                           AutomationProperties.AutomationId="GameSetup.Mode"
                                           local:UiText.Resources="Header=GameSetup.Mode">
-                                    <ComboBoxItem Tag="Apply" local:UiText.Resources="Content=GameSetup.Mode.Apply" />
-                                    <ComboBoxItem Tag="Restore" local:UiText.Resources="Content=GameSetup.Mode.Restore" />
+                                    <ComboBoxItem x:Name="ApplyModeItem" Tag="Apply" />
+                                    <ComboBoxItem x:Name="RestoreModeItem" Tag="Restore" />
                                 </ComboBox>
                                 <ContentControl x:Name="ApplyOptions" HorizontalContentAlignment="Stretch" IsTabStop="False">
                                     <StackPanel Spacing="8">
                                         <ComboBox x:Name="StepsBox" SelectedIndex="0" HorizontalAlignment="Stretch"
                                                   AutomationProperties.AutomationId="GameSetup.Steps"
                                                   local:UiText.Resources="Header=GameSetup.StepSelection">
-                                            <ComboBoxItem Tag="Complete" local:UiText.Resources="Content=GameSetup.CompleteSetup" />
-                                            <ComboBoxItem Tag="CdCheck" local:UiText.Resources="Content=GameSetup.DiscCheckOnly" />
-                                            <ComboBoxItem Tag="Launcher" local:UiText.Resources="Content=GameSetup.LauncherOnly" />
+                                            <ComboBoxItem x:Name="CompleteSetupItem" Tag="Complete" />
+                                            <ComboBoxItem x:Name="DiscCheckOnlyItem" Tag="CdCheck" />
+                                            <ComboBoxItem x:Name="LauncherOnlyItem" Tag="Launcher" />
                                         </ComboBox>
                                         <TextBlock TextWrapping="Wrap" local:UiText.Resources="Text=GameSetup.DefaultSteps" />
                                         <TextBox x:Name="WrapperPath" AutomationProperties.AutomationId="GameSetup.Wrapper"

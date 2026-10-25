@@ -25,15 +25,10 @@ public sealed partial class RecoveryTab
         FileTableBehavior.SetSource(ResultTableHost, Array.Empty<RecoveryAssetRow>());
     }
 
-    /// <summary>Retains horizontal table access while letting thumbnail tiles wrap to the current browser width.</summary>
+    /// <summary>Retains the logical selection while the gallery changes its own table or thumbnail layout.</summary>
     /// <param name="sender">The retained shared gallery.</param><param name="e">The completed mode change.</param>
     private void OnResultViewModeChanged(object? sender, EventArgs e)
     {
-        var list = RecoveryGallery.ViewMode == BrowserViewMode.List;
-        ResultTableHost.MinWidth = list ? 1000 : 0;
-        ResultHorizontalScroll.HorizontalScrollMode = list ? ScrollMode.Enabled : ScrollMode.Disabled;
-        ResultHorizontalScroll.HorizontalScrollBarVisibility = list ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
-        if (!list) ResultHorizontalScroll.ChangeView(0, null, null, disableAnimation: true);
         RestoreResultSelection();
     }
 

@@ -44,6 +44,11 @@ public sealed partial class GameSetupTab : UserControl, IAsyncDisposable
         if (_context is not null) throw new InvalidOperationException("Game setup is already bound to a window.");
         _context = context;
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
+        context.Window.Localization.BindChoice(ApplyModeItem, "GameSetup.Mode.Apply");
+        context.Window.Localization.BindChoice(RestoreModeItem, "GameSetup.Mode.Restore");
+        context.Window.Localization.BindChoice(CompleteSetupItem, "GameSetup.CompleteSetup");
+        context.Window.Localization.BindChoice(DiscCheckOnlyItem, "GameSetup.DiscCheckOnly");
+        context.Window.Localization.BindChoice(LauncherOnlyItem, "GameSetup.LauncherOnly");
         Workspace.Initialize(context.Window.Localization, "GameSetup.Options", null, "GameSetup");
         _jobs = new ExportJobPresenter<GameSetupInvocation, GameSetupResult>(new GameSetupInvocationOperation(),
             JobProgress, JobStatus, CancelButton, context.Window.Localization,

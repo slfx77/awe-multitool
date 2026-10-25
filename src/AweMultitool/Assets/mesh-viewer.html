@@ -608,12 +608,14 @@ let displayStrings = {
   'Viewer.Failed': 'Failed to load model',
   'Viewer.ContextLost': 'Graphics context lost, restoring...',
   'Viewer.Converting': 'Converting…',
+  'Viewer.NoDrawableGeometry': '{0} has no drawable geometry.',
   'Viewer.HintLevel': 'WASD move · Q/E down/up · Space jump · drag to look · F fly/walk · O orbit · P copy pose',
   'Viewer.HintModel': 'WASD move · Q/E down/up · drag to look · F fly/walk · O orbit · P copy pose',
   idle: 'Select a level to preview.'
 };
 let idlePrompt = displayStrings.idle;
 let statusResource = 'idle';
+let noGeometrySourceName = null;
 let displayedLevel = false;
 
 /** Replaces display strings without changing any scene, pose, camera or animation state. */
@@ -621,7 +623,11 @@ function setDisplayStrings(strings) {
   Object.assign(displayStrings, strings);
   document.title = displayStrings['Viewer.Title'];
   idlePrompt = displayStrings.idle;
-  if (statusResource) status.textContent = displayStrings[statusResource];
+  if (statusResource) {
+    status.textContent = displayStrings[statusResource];
+    if (statusResource === 'Viewer.NoDrawableGeometry')
+      status.textContent = status.textContent.replace('{0}', () => noGeometrySourceName);
+  }
   if (modelRoot) hint.textContent = displayStrings[displayedLevel ? 'Viewer.HintLevel' : 'Viewer.HintModel'];
 }
 
@@ -639,10 +645,13 @@ function setIdlePrompt(text) {
 
 // `reason` explains an empty viewport that the user did ask for — a mesh with nothing drawable —
 // as opposed to the idle state before any selection.
-function clearModel(reason) {
+function clearModel(reason, sourceName = null) {
   unloadCurrent();
-  statusResource = reason ? null : 'idle';
-  status.textContent = reason || idlePrompt;
+  noGeometrySourceName = sourceName;
+  statusResource = sourceName !== null ? 'Viewer.NoDrawableGeometry' : reason ? null : 'idle';
+  status.textContent = sourceName !== null
+    ? displayStrings[statusResource].replace('{0}', () => sourceName)
+    : reason || idlePrompt;
   status.classList.remove('hidden');
   hint.textContent = '';
 }

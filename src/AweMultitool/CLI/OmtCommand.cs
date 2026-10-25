@@ -1,3 +1,6 @@
+using System.Globalization;
+using AweMultitool.Core.Localization;
+using Slfx77.Multitool.Core.Localization;
 using System.CommandLine;
 using AweMultitool.Core.Formats.Omt;
 using Spectre.Console;
@@ -7,18 +10,20 @@ namespace AweMultitool.CLI;
 /// <summary>Read-only inspection of OMT containers: chunk-type census and per-chunk listing.</summary>
 public static class OmtCommand
 {
+    private static readonly IStringCatalog Strings = AppStrings.Create();
+
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "An .omt file, or a directory of them"
+            Description = Strings.GetString("Cli.Omt.Input.Description")
         };
         var listOption = new Option<bool>("-l", "--list")
         {
-            Description = "List every chunk rather than just the type census"
+            Description = Strings.GetString("Cli.Omt.List.Description")
         };
 
-        var command = new Command("omt", "Inspect OMT container structure");
+        var command = new Command("omt", Strings.GetString("Cli.Omt.Description"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(listOption);
 
@@ -45,13 +50,13 @@ public static class OmtCommand
         }
         else
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] Not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Omt.ErrorNotFound"), Markup.Escape(input)));
             return 1;
         }
 
         if (files.Length == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No .omt files found.[/]");
+            AnsiConsole.MarkupLine(Strings.GetString("Cli.Omt.NoOmtFilesFound"));
             return 0;
         }
 
@@ -81,8 +86,7 @@ public static class OmtCommand
                 var summary = string.Join(", ", byType.OrderBy(kv => kv.Key, StringComparer.Ordinal)
                     .Select(kv => $"{kv.Key}={kv.Value}"));
                 AnsiConsole.MarkupLine(
-                    $"[green]{Markup.Escape(Path.GetFileName(file))}[/] " +
-                    $"v{OmtFile.GetVersion(header)} [grey]{source.Length:N0} bytes[/]  {summary}");
+                    string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Omt.VBytes"), Markup.Escape(Path.GetFileName(file)), OmtFile.GetVersion(header), source.Length, summary));
 
                 if (list)
                 {
@@ -91,8 +95,7 @@ public static class OmtCommand
                         // Square brackets open a markup tag, so the id has to be escaped like any
                         // other literal text.
                         AnsiConsole.MarkupLine(
-                            $"    {Markup.Escape($"[{entry.Id}]")} {Markup.Escape(entry.FullName)} " +
-                            $"[grey]@{entry.Offset:N0} {entry.Size:N0} bytes[/]");
+                            string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Omt.Bytes"), Markup.Escape($"[{entry.Id}]"), Markup.Escape(entry.FullName), entry.Offset, entry.Size));
                     }
                 }
             }
@@ -107,8 +110,7 @@ public static class OmtCommand
         if (files.Length > 1)
         {
             AnsiConsole.MarkupLine(
-                $"\n[bold]{files.Length - failed}/{files.Length} file(s) parsed.[/] Chunk totals: " +
-                string.Join(", ", totals.Select(kv => $"{kv.Key}={kv.Value}")));
+                string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Omt.FileSParsedChunkTotals"), files.Length - failed, files.Length, string.Join(", ", totals.Select(kv => $"{kv.Key}={kv.Value}"))));
         }
 
         return failed > 0 ? 1 : 0;

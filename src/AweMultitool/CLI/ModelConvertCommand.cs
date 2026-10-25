@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: 0BSD
+using AweMultitool.Core.Localization;
+using Slfx77.Multitool.Core.Localization;
 using System.CommandLine;
 using AweMultitool.Core.Formats.Mesh.Sources;
 using Slfx77.Multitool.Core.Models.Export;
@@ -8,40 +10,42 @@ namespace AweMultitool.CLI;
 /// <summary>Exposes planned model conversion while keeping source, writer and job ownership in the workflow.</summary>
 public static class ModelConvertCommand
 {
+    private static readonly IStringCatalog Strings = AppStrings.Create();
+
     /// <summary>Registers conversion with explicit physical units and the shared writer names.</summary>
     /// <returns>The conversion subcommand; existing outputs are skipped unless overwrite is requested.</returns>
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "An ASE, Granny 1/2 file, selected OMT shape, or folder scanned recursively; folder batches expand all original OMT shapes" };
-        var output = new Argument<string>("output_path") { Description = "Output directory, or an exact matching-format filename for one input file" };
+        var input = new Argument<string>("input") { Description = Strings.GetString("Cli.ModelConvert.Input.Description") };
+        var output = new Argument<string>("output_path") { Description = Strings.GetString("Cli.ModelConvert.Output.Description") };
         var format = new Option<string>("--format")
         {
-            Description = "Shared output writer",
+            Description = Strings.GetString("Cli.ModelConvert.Format.Description"),
             DefaultValueFactory = _ => "glb"
         };
         format.AcceptOnlyFromAmong("glb", "blend");
         var scale = new Option<double>("--scale")
         {
-            Description = "Finite positive multiplier applied after conversion from declared source units to meters",
+            Description = Strings.GetString("Cli.ModelConvert.Scale.Description"),
             DefaultValueFactory = _ => 1d,
             Arity = ArgumentArity.ExactlyOne,
             CustomParser = result => ModelInfoCommand.ParsePositiveNumber(result, "--scale")
         };
-        var overwrite = new Option<bool>("--overwrite") { Description = "Replace existing model outputs; reports are never overwritten" };
+        var overwrite = new Option<bool>("--overwrite") { Description = Strings.GetString("Cli.ModelConvert.Overwrite.Description") };
         var units = ModelInfoCommand.CreateSourceUnitsOption(required: true);
         var shape = ModelInfoCommand.CreateOmtShapeOption();
         var sourceRoot = ModelInfoCommand.CreateSourceRootOption();
         var archive = new Option<bool>("--archive")
         {
-            Description = "Discover models in an OMT container, InstallShield cabinet or disc image; expand all original OMT shapes"
+            Description = Strings.GetString("Cli.ModelConvert.Archive.Description")
         };
-        var json = new Option<bool>("--json") { Description = "Write the detailed shared conversion report as JSON to standard output" };
+        var json = new Option<bool>("--json") { Description = Strings.GetString("Cli.ModelConvert.Json.Description") };
         var report = new Option<string>("--report")
         {
-            Description = "Write an independent detailed JSON report file; existing reports are never overwritten",
+            Description = Strings.GetString("Cli.ModelConvert.Report.Description"),
             Arity = ArgumentArity.ExactlyOne
         };
-        var command = new Command("convert", "Convert models through the shared GLB or Blender writer");
+        var command = new Command("convert", Strings.GetString("Cli.ModelConvert.Description"));
         command.Arguments.Add(input);
         command.Arguments.Add(output);
         command.Options.Add(format);
@@ -57,13 +61,13 @@ public static class ModelConvertCommand
         command.Validators.Add(result =>
         {
             if (result.GetValue(archive) && (result.GetValue(shape) is not null || result.GetValue(sourceRoot) is not null))
-                result.AddError("--archive owns its companions and expands every shape; it cannot be combined with --source-root or --omt-shape-ordinal.");
+                result.AddError(Strings.GetString("Cli.ModelConvert.ArchiveOwnsItsCompanionsAndExpandsEvery"));
             var reportResult = result.GetResult(report);
             if (reportResult is not { Implicit: false }) return;
             if (reportResult.Tokens.Count != 1 || string.IsNullOrWhiteSpace(reportResult.Tokens[0].Value) ||
                 command.Options.Any(option => option.Name == reportResult.Tokens[0].Value ||
                     option.Aliases.Contains(reportResult.Tokens[0].Value, StringComparer.Ordinal)))
-                result.AddError("--report requires a JSON report filename; use ./ for a filename matching an option.");
+                result.AddError(Strings.GetString("Cli.ModelConvert.ReportRequiresAJSONReportFilenameUse"));
         });
         command.SetAction((parse, token) => ExecuteAsync(parse.GetValue(input)!, parse.GetValue(output)!,
             parse.GetValue(format)!, parse.GetValue(scale), parse.GetValue(overwrite), parse.GetValue(units),
@@ -181,7 +185,7 @@ public static class ModelConvertCommand
         try
         {
             if (archive && (sourceRoot is not null || omtShapeOrdinal is not null))
-                throw new ArgumentException("--archive cannot be combined with --source-root or --omt-shape-ordinal.");
+                throw new ArgumentException(Strings.GetString("Cli.ModelConvert.ArchiveCannotBeCombinedWithSourceRoot"));
             var result = archive
                 ? await ModelWorkflow.ConvertArchiveAsync(input, output, format, scale, overwrite,
                     sourceMetersPerUnit, readerOptions, reportPath, jsonOutput, cancellationToken).ConfigureAwait(false)

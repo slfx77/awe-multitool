@@ -1,3 +1,5 @@
+using System.Globalization;
+using AweMultitool.Core.Localization;
 using System.Buffers.Binary;
 using System.CommandLine;
 using System.CommandLine.Parsing;
@@ -37,6 +39,8 @@ namespace AweMultitool.CLI;
 /// </remarks>
 public static class CaptureCommand
 {
+    private static readonly IStringCatalog Strings = AppStrings.Create();
+
     /// <summary>Selects the native renderer when the scene is supported, otherwise the web viewer.</summary>
     internal const string AutoRenderer = "auto";
     /// <summary>Requires the native Direct3D 12 renderer.</summary>
@@ -50,98 +54,93 @@ public static class CaptureCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "A level (.omt), mesh (.ASE/.grn/.gr2), or self-contained glTF binary (.glb)"
+            Description = Strings.GetString("Cli.Capture.Input.Description")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "The PNG to write",
+            Description = Strings.GetString("Cli.Capture.Output.Description"),
             DefaultValueFactory = _ => "capture.png"
         };
-        var cameraX = new Option<double?>("--camera-x") { Description = "Camera position, world units" };
+        var cameraX = new Option<double?>("--camera-x") { Description = Strings.GetString("Cli.Capture.CameraX.Description") };
         var cameraY = new Option<double?>("--camera-y");
         var cameraZ = new Option<double?>("--camera-z");
-        var yawOption = new Option<double>("--yaw") { Description = "Look yaw in degrees" };
-        var pitchOption = new Option<double>("--pitch") { Description = "Look pitch in degrees, positive up" };
+        var yawOption = new Option<double>("--yaw") { Description = Strings.GetString("Cli.Capture.Yaw.Description") };
+        var pitchOption = new Option<double>("--pitch") { Description = Strings.GetString("Cli.Capture.Pitch.Description") };
         var fovOption = new Option<double>("--fov")
         {
-            Description = "Vertical field of view in degrees",
+            Description = Strings.GetString("Cli.Capture.Fov.Description"),
             DefaultValueFactory = _ => 50
         };
         var widthOption = new Option<int>("--width") { DefaultValueFactory = _ => 1280 };
         var heightOption = new Option<int>("--height") { DefaultValueFactory = _ => 800 };
         var collisionOption = new Option<bool>("--collision")
         {
-            Description = "Include invisible collision volumes"
+            Description = Strings.GetString("Cli.Capture.Collision.Description")
         };
         var noEntitiesOption = new Option<bool>("--no-entities")
         {
-            Description = "Skip the sprites and entity meshes the level's .gam file places"
+            Description = Strings.GetString("Cli.Capture.NoEntities.Description")
         };
         var noSkyOption = new Option<bool>("--no-sky")
         {
-            Description = "Skip the sky selected by the level's loader"
+            Description = Strings.GetString("Cli.Capture.NoSky.Description")
         };
         var storyOption = new Option<int?>("--story")
         {
-            Description = "Show the level at this story progress (the scene task's counter, " +
-                          "0-550); omit to place every gated variant at once"
+            Description = Strings.GetString("Cli.Capture.Story.Description")
         };
         var iconsOption = new Option<bool>("--icons")
         {
-            Description = "Also place editor icons for logic objects"
+            Description = Strings.GetString("Cli.Capture.Icons.Description")
         };
         var scenarioOption = new Option<string?>("--scenario")
         {
-            Description = "Use this .gam entity-file stem when an OMT has multiple scenarios"
+            Description = Strings.GetString("Cli.Capture.Scenario.Description")
         };
         var shapeIdOption = new Option<int?>("--shape-id")
         {
-            Description = "Render only this 3DSh chunk from an OMT container"
+            Description = Strings.GetString("Cli.Capture.ShapeId.Description")
         };
         var shapeOrdinalOption = new Option<int?>("--shape-ordinal")
         {
-            Description = "Render the 3DSh occurrence at this zero-based OMT directory ordinal, counting all entries; excludes --shape-id"
+            Description = Strings.GetString("Cli.Capture.ShapeOrdinal.Description")
         };
         var animateOption = new Option<bool>("-a", "--animate")
         {
-            Description = "Apply a Granny model's own animation (Granny 2 requires native rendering)"
+            Description = Strings.GetString("Cli.Capture.Animate.Description")
         };
         var animationOption = new Option<string?>("--animation")
         {
-            Description = "Apply an explicit same-generation Granny .grn/.gr2 animation file"
+            Description = Strings.GetString("Cli.Capture.Animation.Description")
         };
         var animationTimeOption = new Option<double>("--animation-time")
         {
-            Description = "Freeze every animation at this absolute time in seconds",
+            Description = Strings.GetString("Cli.Capture.AnimationTime.Description"),
             DefaultValueFactory = _ => 0
         };
         var viewStateOption = new Option<SceneCaptureState?>("--view-state")
         {
-            Description = "Replay literal native viewport JSON, including camera, size, lighting and selected animation; " +
-                          "requires native rendering and excludes camera, width/height and animation-time overrides",
+            Description = Strings.GetString("Cli.Capture.ViewState.Description"),
             Arity = ArgumentArity.ExactlyOne,
             CustomParser = ParseViewState
         };
         var portraitOption = new Option<bool>("--portrait")
         {
-            Description = "Native gallery face crop for supported Granny 1/2 authored anatomy; " +
-                          "uses the first source clip, or rest when none is selected. Excludes camera options and --view-state; " +
-                          "auto requires native rendering without web fallback"
+            Description = Strings.GetString("Cli.Capture.Portrait.Description")
         };
         var forceOption = new Option<bool>("--force")
         {
-            Description = "Replace an existing PNG output"
+            Description = Strings.GetString("Cli.Capture.Force.Description")
         };
         var rendererOption = new Option<string>("--renderer")
         {
-            Description = "auto: native Direct3D 12 when the scene is supported, otherwise the web viewer; " +
-                          "native or web: require that renderer",
+            Description = Strings.GetString("Cli.Capture.Renderer.Description"),
             DefaultValueFactory = _ => AutoRenderer
         };
         rendererOption.AcceptOnlyFromAmong(AutoRenderer, NativeRenderer, WebRenderer);
 
         var command = new Command(
-            "capture", "Render a level, source model, or glTF binary to a PNG without the GUI");
+            "capture", Strings.GetString("Cli.Capture.Description"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(cameraX);
@@ -176,18 +175,18 @@ public static class CaptureCommand
         {
             if (result.GetResult(viewStateOption) is not { Implicit: false }) return;
             foreach (var option in viewOverrides.Where(option => result.GetResult(option) is { Implicit: false }))
-                result.AddError($"--view-state cannot be combined with {option.Name}.");
+                result.AddError(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.ViewStateCannotBeCombinedWith"), option.Name));
             if (result.GetValue(rendererOption) == WebRenderer)
-                result.AddError("--view-state requires native rendering and cannot be combined with --renderer web.");
+                result.AddError(Strings.GetString("Cli.Capture.ViewStateRequiresNativeRenderingAndCannot"));
         });
         Option[] portraitOverrides = [cameraX, cameraY, cameraZ, yawOption, pitchOption, fovOption, viewStateOption];
         command.Validators.Add(result =>
         {
             if (!result.GetValue(portraitOption)) return;
             foreach (var option in portraitOverrides.Where(option => result.GetResult(option) is { Implicit: false }))
-                result.AddError($"--portrait cannot be combined with {option.Name}.");
+                result.AddError(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.PortraitCannotBeCombinedWith"), option.Name));
             if (result.GetValue(rendererOption) == WebRenderer)
-                result.AddError("--portrait requires native rendering and cannot be combined with --renderer web.");
+                result.AddError(Strings.GetString("Cli.Capture.PortraitRequiresNativeRenderingAndCannotBe"));
         });
 
         command.SetAction((parseResult, cancellationToken) =>
@@ -238,7 +237,7 @@ public static class CaptureCommand
         try { return SceneCaptureStateJson.FromJson(result.Tokens[0].Value); }
         catch (FormatException exception)
         {
-            result.AddError($"Invalid --view-state JSON: {exception.Message}");
+            result.AddError(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.InvalidViewStateJSON"), exception.Message));
             return null;
         }
     }
@@ -293,12 +292,12 @@ public static class CaptureCommand
                 input, output, cameraX, cameraY, cameraZ, yaw, pitch, fov,
                 width, height, layers, animation, force, renderer, viewState, portrait) is { } requestError)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(requestError)}");
+            AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.Error"), Markup.Escape(requestError)));
             return 1;
         }
         if (ValidateOutfitRequest(input, renderer, sourceRoot, outfitOptions) is { } outfitError)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(outfitError)}");
+            AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.Error"), Markup.Escape(outfitError)));
             return 1;
         }
         renderer = outfitOptions.Count == 0 ? ResolveRenderer(renderer, viewState, portrait) : NativeRenderer;
@@ -321,12 +320,12 @@ public static class CaptureCommand
         _ = outfitOptions;
         _ = sourceRoot;
         _ = cancellationToken;
-        AnsiConsole.MarkupLine("[red]Error:[/] capture renders through Direct3D 12 or WebView2 and needs the Windows build.");
+        AnsiConsole.MarkupLine(Strings.GetString("Cli.Capture.ErrorCaptureRendersThroughDirect3DOrWebView2"));
         return 2;
 #else
         if (!File.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] Not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.ErrorNotFound"), Markup.Escape(input)));
             return 1;
         }
 
@@ -338,7 +337,7 @@ public static class CaptureCommand
                 return BfbbModelCapture.RunAsync(input, sourceRoot, readerOptions, (prepared, token) =>
                 {
                     var selected = new CaptureSource(null, null, false,
-                        $"{Path.GetFileName(input)}: {prepared.Triangles:N0} triangles",
+                        string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.Triangles"), Path.GetFileName(input), prepared.Triangles),
                         SharedScene: prepared.SharedScene, Prepared: prepared);
                     return Task.FromResult(ExecutePreparedCapture(selected, output, cameraX, cameraY, cameraZ,
                         yaw, pitch, fov, width, height, animation, force, NativeRenderer, viewState, portrait,
@@ -347,7 +346,7 @@ public static class CaptureCommand
             }
             catch (Exception failure) when (failure is not OperationCanceledException)
             {
-                Console.Error.WriteLine($"Capture failed: {failure}");
+                Console.Error.WriteLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.CaptureFailed"), failure));
                 return 1;
             }
         }
@@ -362,7 +361,7 @@ public static class CaptureCommand
             ex is InvalidDataException or InvalidOperationException or NotSupportedException or
             IOException or ArgumentException)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.Error"), Markup.Escape(ex.Message)));
             return 1;
         }
 
@@ -393,12 +392,12 @@ public static class CaptureCommand
     {
         if (source.Error is { } sourceError)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(sourceError)}");
+            AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.Error"), Markup.Escape(sourceError)));
             return 1;
         }
         if (portrait && source.IsLevel)
         {
-            AnsiConsole.MarkupLine("[red]Error:[/] --portrait requires supported model anatomy and cannot capture a level.");
+            AnsiConsole.MarkupLine(Strings.GetString("Cli.Capture.ErrorPortraitRequiresSupportedModelAnatomyAnd"));
             return 1;
         }
 
@@ -418,11 +417,11 @@ public static class CaptureCommand
             {
                 if (renderer == NativeRenderer)
                 {
-                    Console.Error.WriteLine($"Capture failed: the native renderer does not support this scene. {reason}");
+                    Console.Error.WriteLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.CaptureFailedTheNativeRendererDoesNot"), reason));
                     return 1;
                 }
 
-                Console.Error.WriteLine($"Native capture unavailable: {reason} Using the web viewer.");
+                Console.Error.WriteLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.NativeCaptureUnavailableUsingTheWebViewer"), reason));
             }
             else
             {
@@ -452,8 +451,8 @@ public static class CaptureCommand
             if (glb is null)
             {
                 AnsiConsole.MarkupLine(source.IsLevel
-                    ? "[red]Error:[/] The container has no drawable geometry."
-                    : "[red]Error:[/] The model has no drawable geometry.");
+                    ? Strings.GetString("Cli.Capture.ErrorTheContainerHasNoDrawableGeometry")
+                    : Strings.GetString("Cli.Capture.ErrorTheModelHasNoDrawableGeometry"));
                 return 1;
             }
         }
@@ -525,13 +524,13 @@ public static class CaptureCommand
         try
         {
             capture();
-            standardOutput.WriteLine($"Captured {Path.GetFullPath(output)}");
+            standardOutput.WriteLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.Captured"), Path.GetFullPath(output)));
             return 0;
         }
         catch (Exception exception) when (exception is not OperationCanceledException &&
                                            (!retainInputFailures || exception is not ModelSourceRetirementException))
         {
-            standardError.WriteLine($"Capture failed: {exception}");
+            standardError.WriteLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.CaptureFailed"), exception));
             return 1;
         }
     }
@@ -554,7 +553,7 @@ public static class CaptureCommand
     {
         if (!animation.AnimateOwn || scene?.SourceFormat != "Granny2") return renderer;
         if (renderer == WebRenderer)
-            throw new NotSupportedException("A Granny 2 model's own animation requires native rendering; use --renderer native or auto.");
+            throw new NotSupportedException(Strings.GetString("Cli.Capture.AGrannyModelSOwnAnimationRequires"));
         return NativeRenderer;
     }
 
@@ -594,18 +593,18 @@ public static class CaptureCommand
 
         if (renderer is not (AutoRenderer or NativeRenderer or WebRenderer))
         {
-            return "--renderer must be auto, native, or web.";
+            return Strings.GetString("Cli.Capture.RendererMustBeAutoNativeOrWeb");
         }
         if (viewState is not null && renderer == WebRenderer)
-            return "--view-state requires native rendering; --renderer web cannot replay it.";
+            return Strings.GetString("Cli.Capture.ViewStateRequiresNativeRenderingRendererWeb");
         if (portrait && renderer == WebRenderer)
-            return "--portrait requires native rendering; --renderer web cannot capture it.";
+            return Strings.GetString("Cli.Capture.PortraitRequiresNativeRenderingRendererWebCannot");
         if (portrait && viewState is not null)
-            return "--portrait cannot be combined with --view-state.";
+            return Strings.GetString("Cli.Capture.PortraitCannotBeCombinedWithViewState");
 #pragma warning disable S1244 // These are exact CLI default sentinels; a tolerance would accept camera overrides.
         if (portrait && (cameraX is not null || cameraY is not null || cameraZ is not null ||
                          yaw != 0 || pitch != 0 || fov != 50))
-            return "--portrait cannot be combined with camera position, --yaw, --pitch, or --fov overrides.";
+            return Strings.GetString("Cli.Capture.PortraitCannotBeCombinedWithCameraPosition");
 #pragma warning restore S1244
 
         var cameraComponents = (cameraX is null ? 0 : 1) +
@@ -613,7 +612,7 @@ public static class CaptureCommand
                                (cameraZ is null ? 0 : 1);
         if (cameraComponents is > 0 and < 3)
         {
-            return "--camera-x, --camera-y, and --camera-z must be supplied together.";
+            return Strings.GetString("Cli.Capture.CameraXCameraYAndCameraZ");
         }
 
         if ((cameraX is { } x && !double.IsFinite(x)) ||
@@ -621,12 +620,12 @@ public static class CaptureCommand
             (cameraZ is { } z && !double.IsFinite(z)) ||
             !double.IsFinite(yaw) || !double.IsFinite(pitch))
         {
-            return "Camera position, yaw, and pitch must be finite numbers.";
+            return Strings.GetString("Cli.Capture.CameraPositionYawAndPitchMustBe");
         }
 
         if (!double.IsFinite(fov) || fov <= 0 || fov >= 180)
         {
-            return "--fov must be a finite number greater than 0 and less than 180.";
+            return Strings.GetString("Cli.Capture.FovMustBeAFiniteNumberGreater");
         }
 
         const int maximumDimension = 8192;
@@ -637,43 +636,43 @@ public static class CaptureCommand
             (long)width * height > maximumPixels))
         {
             return
-                $"--width and --height must be positive, at most {maximumDimension}, and total at most {maximumPixels:N0} pixels.";
+                string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.WidthAndHeightMustBePositiveAt"), maximumDimension, maximumPixels);
         }
 
         if (layers.StoryProgress is < 0 or > 550)
         {
-            return "--story must be between 0 and 550.";
+            return Strings.GetString("Cli.Capture.StoryMustBeBetweenAnd");
         }
 
         if (layers.ShapeId is < 0)
         {
-            return "--shape-id must be non-negative.";
+            return Strings.GetString("Cli.Capture.ShapeIdMustBeNonNegative");
         }
 
         if (layers.ShapeOrdinal is < 0)
         {
-            return "--shape-ordinal must be non-negative.";
+            return Strings.GetString("Cli.Capture.ShapeOrdinalMustBeNonNegative");
         }
 
         if (layers.ShapeOrdinal is not null && layers.ShapeId is not null)
         {
-            return "--shape-id and --shape-ordinal are mutually exclusive.";
+            return Strings.GetString("Cli.Capture.ShapeIdAndShapeOrdinalAreMutually");
         }
 
         if (!double.IsFinite(animation.TimeSeconds) || animation.TimeSeconds < 0)
         {
-            return "--animation-time must be a finite, non-negative number.";
+            return Strings.GetString("Cli.Capture.AnimationTimeMustBeAFiniteNon");
         }
 
         if (animation.AnimateOwn && animation.AnimationPath is not null)
         {
-            return "--animate and --animation are mutually exclusive.";
+            return Strings.GetString("Cli.Capture.AnimateAndAnimationAreMutuallyExclusive");
         }
 
         if (animation.AnimationPath is not null &&
             string.IsNullOrWhiteSpace(animation.AnimationPath))
         {
-            return "--animation must name a Granny .grn/.gr2 file.";
+            return Strings.GetString("Cli.Capture.AnimationMustNameAGrannyGrnGr2");
         }
 
         var extension = Path.GetExtension(input);
@@ -681,10 +680,10 @@ public static class CaptureCommand
         var isGrn = extension.Equals(".grn", StringComparison.OrdinalIgnoreCase);
         var isGr2 = extension.Equals(".gr2", StringComparison.OrdinalIgnoreCase);
         if (portrait && isOmt && layers.ShapeId is null && layers.ShapeOrdinal is null)
-            return "--portrait requires supported model anatomy and cannot capture a level.";
+            return Strings.GetString("Cli.Capture.PortraitRequiresSupportedModelAnatomyAndCannot");
         if (!isOmt && layers.ShapeOrdinal is not null)
         {
-            return "--shape-ordinal can only be used with an OMT container.";
+            return Strings.GetString("Cli.Capture.ShapeOrdinalCanOnlyBeUsedWith");
         }
         var hasLevelOptions = layers.IncludeCollision || layers.NoEntities || layers.NoSky || layers.IncludeEditorIcons ||
                               layers.StoryProgress is not null || layers.ShapeId is not null ||
@@ -692,7 +691,7 @@ public static class CaptureCommand
         if (!isOmt && hasLevelOptions)
         {
             return
-                "--collision, --no-entities, --no-sky, --icons, --story, --shape-id, and --scenario can only be used with an OMT container.";
+                Strings.GetString("Cli.Capture.CollisionNoEntitiesNoSkyIconsStory");
         }
 
         if (isOmt && (layers.ShapeId is not null || layers.ShapeOrdinal is not null) &&
@@ -700,57 +699,57 @@ public static class CaptureCommand
              layers.Scenario is not null))
         {
             var shapeOption = layers.ShapeOrdinal is not null ? "--shape-ordinal" : "--shape-id";
-            return $"--no-entities, --no-sky, --icons, --story, and --scenario apply to assembled levels, not an OMT {shapeOption}.";
+            return string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.NoEntitiesNoSkyIconsStoryAnd"), shapeOption);
         }
 
         if (layers.Scenario is not null && string.IsNullOrWhiteSpace(layers.Scenario))
         {
-            return "--scenario must name an entity-file stem.";
+            return Strings.GetString("Cli.Capture.ScenarioMustNameAnEntityFileStem");
         }
 
         if (animation.AnimateOwn && !isGrn && !isGr2)
         {
-            return "--animate can only be used with a self-contained Granny .grn/.gr2 model.";
+            return Strings.GetString("Cli.Capture.AnimateCanOnlyBeUsedWithA");
         }
         if (animation.AnimateOwn && isGr2 && renderer == WebRenderer)
-            return "A Granny 2 model's own animation requires native rendering; use --renderer native or auto.";
+            return Strings.GetString("Cli.Capture.AGrannyModelSOwnAnimationRequires");
 
         if (animation.AnimationPath is not null && (!isGr2 && !isGrn ||
             !Path.GetExtension(animation.AnimationPath).Equals(extension, StringComparison.OrdinalIgnoreCase)))
         {
-            return "--animation requires matching generations: Granny 1 .grn or Granny 2 .gr2 model and clip.";
+            return Strings.GetString("Cli.Capture.AnimationRequiresMatchingGenerationsGrannyGrnOr");
         }
 
         try
         {
             if (SamePath(input, output))
             {
-                return "The output path must not overwrite the input model.";
+                return Strings.GetString("Cli.Capture.TheOutputPathMustNotOverwriteThe");
             }
 
             if (animation.AnimationPath is { } animationPath && SamePath(animationPath, output))
             {
-                return "The output path must not overwrite the animation source.";
+                return Strings.GetString("Cli.Capture.TheOutputPathMustNotOverwriteThe2");
             }
 
             if (!Path.GetExtension(output).Equals(".png", StringComparison.OrdinalIgnoreCase))
             {
-                return "The capture output must have a .png extension.";
+                return Strings.GetString("Cli.Capture.TheCaptureOutputMustHaveAPng");
             }
 
             if (Directory.Exists(output))
             {
-                return "The capture output names a directory, not a PNG file.";
+                return Strings.GetString("Cli.Capture.TheCaptureOutputNamesADirectoryNot");
             }
 
             if (!force && File.Exists(output))
             {
-                return "The output PNG already exists; pass --force to replace it.";
+                return Strings.GetString("Cli.Capture.TheOutputPNGAlreadyExistsPassForce");
             }
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
-            return $"Invalid capture path: {ex.Message}";
+            return string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.InvalidCapturePath"), ex.Message);
         }
 
         return null;
@@ -767,15 +766,15 @@ public static class CaptureCommand
         ArgumentNullException.ThrowIfNull(outfitOptions);
         if (outfitOptions.Count == 0)
         {
-            return sourceRoot is null ? null : "--source-root requires --bfbb-outfit-source for capture.";
+            return sourceRoot is null ? null : Strings.GetString("Cli.Capture.SourceRootRequiresBfbbOutfitSourceFor");
         }
         if (sourceRoot is not null && string.IsNullOrWhiteSpace(sourceRoot))
         {
-            return "--source-root requires a nonblank folder path.";
+            return Strings.GetString("Cli.Capture.SourceRootRequiresANonblankFolderPath");
         }
         if (BfbbModelCapture.ValidateSelection(input, outfitOptions) is { } error) { return error; }
         return renderer == WebRenderer
-            ? "An explicit BFBB outfit requires native rendering; --renderer web cannot replay this appearance."
+            ? Strings.GetString("Cli.Capture.AnExplicitBFBBOutfitRequiresNativeRendering")
             : null;
     }
 
@@ -837,19 +836,19 @@ public static class CaptureCommand
         if (layers.ShapeId is not null &&
             !extension.Equals(".omt", StringComparison.OrdinalIgnoreCase))
         {
-            return Failure("--shape-id can only be used with an OMT container.");
+            return Failure(Strings.GetString("Cli.Capture.ShapeIdCanOnlyBeUsedWith"));
         }
         if (layers.ShapeOrdinal is not null &&
             !extension.Equals(".omt", StringComparison.OrdinalIgnoreCase))
         {
-            return Failure("--shape-ordinal can only be used with an OMT container.");
+            return Failure(Strings.GetString("Cli.Capture.ShapeOrdinalCanOnlyBeUsedWith"));
         }
 
         if (extension.Equals(".glb", StringComparison.OrdinalIgnoreCase))
         {
             if (animation.AnimateOwn || animation.AnimationPath is not null)
             {
-                return Failure("--animate and --animation select source animations and cannot be used with a GLB.");
+                return Failure(Strings.GetString("Cli.Capture.AnimateAndAnimationSelectSourceAnimationsAnd"));
             }
 
             var glb = GlbSourceRead.Read(input, prepareNativeGlb, null, cancellationToken);
@@ -859,7 +858,7 @@ public static class CaptureCommand
             }
 
             var prepared = prepareNativeGlb ? ModelPreviewPreparation.FromGlb(glb, Path.GetFileName(input), input, cancellationToken) : null;
-            return new CaptureSource(null, glb, false, $"{Path.GetFileName(input)}: {glb.Length:N0} bytes",
+            return new CaptureSource(null, glb, false, string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.Bytes"), Path.GetFileName(input), glb.Length),
                 SharedScene: prepared?.SharedScene, NativeUnsupportedReason: prepared?.NativeUnsupportedReason);
         }
 
@@ -868,17 +867,17 @@ public static class CaptureCommand
         {
             var prepared = GrannyModelLoader.LoadPrepared(input, animateOwnAnimation: animation.AnimateOwn,
                 animationPath: animation.AnimationPath, cancellationToken: cancellationToken);
-            if (prepared is null) return Failure("The Granny file contains no drawable model.");
+            if (prepared is null) return Failure(Strings.GetString("Cli.Capture.TheGrannyFileContainsNoDrawableModel"));
             return prepared.Triangles == 0
-                ? Failure("The model has no drawable geometry.")
+                ? Failure(Strings.GetString("Cli.Capture.TheModelHasNoDrawableGeometry"))
                 : new CaptureSource(prepared.Document, null, false,
-                    $"{Path.GetFileName(input)}: {prepared.Triangles:N0} triangles",
+                    string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.Triangles"), Path.GetFileName(input), prepared.Triangles),
                     SharedScene: prepared.SharedScene, Prepared: prepared);
         }
 
         if (animation.AnimateOwn || animation.AnimationPath is not null)
         {
-            return Failure("--animate and --animation can only be used with Granny .grn/.gr2 models.");
+            return Failure(Strings.GetString("Cli.Capture.AnimateAndAnimationCanOnlyBeUsed"));
         }
 
         if (extension.Equals(".ase", StringComparison.OrdinalIgnoreCase))
@@ -889,21 +888,21 @@ public static class CaptureCommand
                 textures: GameTextureLibrary.ForFile(input, cancellationToken: cancellationToken), companions: new AseCompanionIndex(directory),
                 cancellationToken: cancellationToken);
             return prepared.Triangles == 0
-                ? Failure("The model has no drawable geometry.")
-                : new CaptureSource(null, null, false, $"{Path.GetFileName(input)}: {prepared.Triangles:N0} triangles",
+                ? Failure(Strings.GetString("Cli.Capture.TheModelHasNoDrawableGeometry"))
+                : new CaptureSource(null, null, false, string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.Triangles"), Path.GetFileName(input), prepared.Triangles),
                     SharedScene: prepared.SharedScene, Prepared: prepared);
         }
 
         if (!extension.Equals(".omt", StringComparison.OrdinalIgnoreCase))
         {
-            return Failure("Unsupported input. Expected .omt, .ASE, .grn, .gr2, or .glb.");
+            return Failure(Strings.GetString("Cli.Capture.UnsupportedInputExpectedOmtASEGrnGr2"));
         }
 
         if (layers.ShapeId is not null || layers.ShapeOrdinal is not null)
         {
             if (!OmtFile.IsOmt(input))
             {
-                return Failure($"{Path.GetFileName(input)} is not an OMT container.");
+                return Failure(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.IsNotAnOMTContainer"), Path.GetFileName(input)));
             }
 
             using var source = OmSceneSource.Open(input, cancellationToken: cancellationToken);
@@ -913,7 +912,7 @@ public static class CaptureCommand
                 if ((uint)ordinal < (uint)source.Entries.Count) shape = source.Entries[ordinal];
                 if (shape is null || shape.Directory != OmtFile.ShapeType)
                 {
-                    return Failure($"{Path.GetFileName(input)} has no 3DSh chunk at directory ordinal {ordinal}.");
+                    return Failure(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.HasNoDShChunkAtDirectoryOrdinal"), Path.GetFileName(input), ordinal));
                 }
             }
             else
@@ -922,7 +921,7 @@ public static class CaptureCommand
                     entry.Directory == OmtFile.ShapeType && entry.Id == layers.ShapeId);
                 if (shape is null)
                 {
-                    return Failure($"{Path.GetFileName(input)} has no 3DSh chunk with id {layers.ShapeId}.");
+                    return Failure(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.HasNoDShChunkWithId"), Path.GetFileName(input), layers.ShapeId));
                 }
             }
 
@@ -933,8 +932,8 @@ public static class CaptureCommand
             var prepared = ModelPreviewPreparation.FromScene(scene, 1, cancellationToken);
 
             return prepared.Triangles == 0
-                ? Failure("The model has no drawable geometry.")
-                : new CaptureSource(null, null, false, $"{Path.GetFileName(input)}: {prepared.Triangles:N0} triangles",
+                ? Failure(Strings.GetString("Cli.Capture.TheModelHasNoDrawableGeometry"))
+                : new CaptureSource(null, null, false, string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.Triangles"), Path.GetFileName(input), prepared.Triangles),
                     SharedScene: prepared.SharedScene, Prepared: prepared);
         }
 
@@ -946,9 +945,9 @@ public static class CaptureCommand
             {
                 var available = LevelAssembler.Scenarios(input, cancellationToken);
                 var suffix = available.Count == 0
-                    ? "this container has no entity scenarios"
-                    : $"available: {string.Join(", ", available.Select(static item => item.EntityStem))}";
-                return Failure($"Unknown scenario '{requestedScenario}' for {Path.GetFileName(input)}; {suffix}.", true);
+                    ? Strings.GetString("Cli.Capture.ThisContainerHasNoEntityScenarios")
+                    : string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.Available"), string.Join(", ", available.Select(static item => item.EntityStem)));
+                return Failure(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.UnknownScenarioFor"), requestedScenario, Path.GetFileName(input), suffix), true);
             }
         }
 
@@ -958,13 +957,10 @@ public static class CaptureCommand
         var levelPreparation = level.Preparation;
         var levelTriangles = levelPreparation.Document is { } legacyLevel
             ? TriangleCount(legacyLevel) : levelPreparation.Triangles;
-        if (levelTriangles == 0) return Failure("The container has no drawable geometry.", true);
-        var sky = level.SkyContainer is { } skyName ? $", sky {skyName}" : "";
+        if (levelTriangles == 0) return Failure(Strings.GetString("Cli.Capture.TheContainerHasNoDrawableGeometry"), true);
+        var sky = level.SkyContainer is { } skyName ? string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.Sky"), skyName) : "";
         return new CaptureSource(levelPreparation.Document, null, true,
-            $"{Path.GetFileName(input)}" +
-            (level.Scenario is { } selected ? $" [{selected.EntityStem}]" : "") +
-            $": {levelTriangles:N0} triangles, " +
-            $"{level.SpriteCount} sprite(s), {level.MeshCount} entity mesh(es){sky}",
+            string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.TrianglesSpriteSEntityMeshEs"), Path.GetFileName(input), (level.Scenario is { } selected ? $" [{selected.EntityStem}]" : ""), levelTriangles, level.SpriteCount, level.MeshCount, sky),
             SharedScene: levelPreparation.SharedScene, Prepared: levelPreparation);
     }
 
@@ -977,17 +973,17 @@ public static class CaptureCommand
     {
         if (data.Length < 12 || BinaryPrimitives.ReadUInt32LittleEndian(data) != 0x46546C67)
         {
-            return "not a glTF binary file.";
+            return Strings.GetString("Cli.Capture.NotAGlTFBinaryFile");
         }
 
         if (BinaryPrimitives.ReadUInt32LittleEndian(data[4..]) != 2)
         {
-            return "only glTF binary version 2 is supported.";
+            return Strings.GetString("Cli.Capture.OnlyGlTFBinaryVersionIsSupported");
         }
 
         if (BinaryPrimitives.ReadUInt32LittleEndian(data[8..]) != data.Length)
         {
-            return "the declared GLB length does not match the file length.";
+            return Strings.GetString("Cli.Capture.TheDeclaredGLBLengthDoesNotMatch");
         }
 
         return null;

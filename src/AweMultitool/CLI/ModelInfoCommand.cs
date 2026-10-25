@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: 0BSD
+using AweMultitool.Core.Localization;
+using Slfx77.Multitool.Core.Localization;
 using System.CommandLine;
 using System.CommandLine.Parsing;
 using System.Globalization;
@@ -11,17 +13,19 @@ namespace AweMultitool.CLI;
 /// <summary>Exposes the model inspection workflow through a thin text or JSON command.</summary>
 public static class ModelInfoCommand
 {
+    private static readonly IStringCatalog Strings = AppStrings.Create();
+
     /// <summary>Registers inspection without requiring an assumed physical scale or decoding texture pixels.</summary>
     /// <returns>The model info subcommand; source ownership remains with <see cref="ModelWorkflow"/>.</returns>
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "An ASE, Granny 1/2 file or an OMT container with one selected shape" };
+        var input = new Argument<string>("input") { Description = Strings.GetString("Cli.ModelInfo.Input.Description") };
         var units = CreateSourceUnitsOption(required: false);
         var shape = CreateOmtShapeOption();
         var sourceRoot = CreateSourceRootOption();
-        var json = new Option<bool>("--json") { Description = "Write the invariant model information JSON schema" };
-        var verbose = new Option<bool>("-v", "--verbose") { Description = "Include source metadata and individual writer fidelity rows" };
-        var command = new Command("info", "Inspect a model through the shared model workflow");
+        var json = new Option<bool>("--json") { Description = Strings.GetString("Cli.ModelInfo.Json.Description") };
+        var verbose = new Option<bool>("-v", "--verbose") { Description = Strings.GetString("Cli.ModelInfo.Verbose.Description") };
+        var command = new Command("info", Strings.GetString("Cli.ModelInfo.Description"));
         command.Arguments.Add(input);
         command.Options.Add(units);
         command.Options.Add(shape);
@@ -40,7 +44,7 @@ public static class ModelInfoCommand
     /// <returns>A nullable positive invariant number; omitted optional declarations stay unknown.</returns>
     internal static Option<double?> CreateSourceUnitsOption(bool required) => new("--source-meters-per-unit")
     {
-        Description = "Explicit meters per source unit; current AWE model sources do not establish a physical scale",
+        Description = Strings.GetString("Cli.ModelInfo.ExplicitMetersPerSourceUnitCurrentAWE"),
         Required = required,
         Arity = ArgumentArity.ExactlyOne,
         CustomParser = result => ParsePositiveNumber(result, "--source-meters-per-unit")
@@ -51,20 +55,20 @@ public static class ModelInfoCommand
     /// <remarks>The workflow validates that the root contains the one selected model. This option does not select a batch.</remarks>
     internal static Option<string> CreateSourceRootOption() => new("--source-root")
     {
-        Description = "Folder containing the selected model and companions; defaults to the model's containing folder. Input and output paths still resolve from the current directory.",
+        Description = Strings.GetString("Cli.ModelInfo.FolderContainingTheSelectedModelAndCompanions"),
         Arity = ArgumentArity.ExactlyOne
     };
 
     /// <summary>Creates an exact original OMT occurrence selector shared by info and convert.</summary>
     internal static Option<int?> CreateOmtShapeOption() => new("--omt-shape-ordinal")
     {
-        Description = "Zero-based original OMT directory entry ordinal; required when a container has several shapes",
+        Description = Strings.GetString("Cli.ModelInfo.ZeroBasedOriginalOMTDirectoryEntryOrdinal"),
         Arity = ArgumentArity.ExactlyOne,
         CustomParser = result =>
         {
             if (result.Tokens.Count == 1 && int.TryParse(result.Tokens[0].Value, NumberStyles.None,
                 CultureInfo.InvariantCulture, out var ordinal)) return ordinal;
-            result.AddError("--omt-shape-ordinal requires a nonnegative directory entry ordinal.");
+            result.AddError(Strings.GetString("Cli.ModelInfo.OmtShapeOrdinalRequiresANonnegativeDirectory"));
             return null;
         }
     };
@@ -78,7 +82,7 @@ public static class ModelInfoCommand
         if (result.Tokens.Count == 1 && double.TryParse(result.Tokens[0].Value, NumberStyles.Float,
                 CultureInfo.InvariantCulture, out var value) && double.IsFinite(value) && value > 0)
             return value;
-        result.AddError($"{optionName} requires a finite positive number using a decimal point.");
+        result.AddError(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.ModelInfo.RequiresAFinitePositiveNumberUsingA"), optionName));
         return 0;
     }
 

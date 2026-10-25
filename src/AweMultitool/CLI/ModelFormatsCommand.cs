@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: 0BSD
+using AweMultitool.Core.Localization;
+using Slfx77.Multitool.Core.Localization;
 using System.CommandLine;
 using System.Text.Json;
 using AweMultitool.Core.Formats.Mesh.Sources;
@@ -9,12 +11,14 @@ namespace AweMultitool.CLI;
 /// <summary>Lists actual model reader/writer registrations and their static conditions through Shared's catalog.</summary>
 public static class ModelFormatsCommand
 {
+    private static readonly IStringCatalog Strings = AppStrings.Create();
+
     /// <summary>Registers a metadata-only command that neither opens a source nor checks external tool installation.</summary>
     /// <returns>The formats command with optional invariant JSON output.</returns>
     public static Command Create()
     {
-        var json = new Option<bool>("--json") { Description = "Write the registered model format catalog as invariant JSON" };
-        var command = new Command("formats", "List registered model readers, unit policies and conditional writer admission");
+        var json = new Option<bool>("--json") { Description = Strings.GetString("Cli.ModelFormats.Json.Description") };
+        var command = new Command("formats", Strings.GetString("Cli.ModelFormats.Description"));
         command.Options.Add(json);
         command.SetAction((parse, token) => ExecuteAsync(parse.GetValue(json), Console.Out,
             Console.OpenStandardOutput(), Console.Error, token));

@@ -1,4 +1,5 @@
 using System.CommandLine;
+using AweMultitool.Core.Localization;
 using Slfx77.Multitool.Core.Settings;
 
 namespace AweMultitool.CLI;
@@ -9,9 +10,10 @@ public static class PreferencesCommand
     /// <summary>Creates the portable preferences command.</summary>
     public static Command Create()
     {
-        var theme = new Option<string?>("--theme") { Description = "Theme: system, light, or dark" };
-        var language = new Option<string?>("--language") { Description = "Language: system or en-US" };
-        var command = new Command("preferences", "Show or change application-wide theme and language preferences");
+        var strings = AppStrings.Create();
+        var theme = new Option<string?>("--theme") { Description = strings.GetString("Cli.Preferences.Theme.Description") };
+        var language = new Option<string?>("--language") { Description = strings.GetString("Cli.Preferences.Language.Description") };
+        var command = new Command("preferences", strings.GetString("Cli.Preferences.Description"));
         command.Options.Add(theme);
         command.Options.Add(language);
         command.SetAction(async (parse, cancellationToken) =>
@@ -43,14 +45,14 @@ public static class PreferencesCommand
             "system" => ThemeMode.System,
             "light" => ThemeMode.Light,
             "dark" => ThemeMode.Dark,
-            _ => throw new ArgumentException("Theme must be system, light, or dark.", nameof(theme))
+            _ => throw new ArgumentException(AppStrings.Create().GetString("Cli.Preferences.Theme.Invalid"), nameof(theme))
         };
         var parsedLanguage = language?.ToLowerInvariant() switch
         {
             null => null,
             "system" => "",
             "en-us" => "en-US",
-            _ => throw new ArgumentException("Language must be system or en-US.", nameof(language))
+            _ => throw new ArgumentException(AppStrings.Create().GetString("Cli.Preferences.Language.Invalid"), nameof(language))
         };
         var value = await store.LoadAsync(cancellationToken);
         if (parsedTheme is { } mode) value = value with { Theme = mode };

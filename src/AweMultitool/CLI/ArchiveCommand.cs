@@ -1,3 +1,6 @@
+using System.Globalization;
+using AweMultitool.Core.Localization;
+using Slfx77.Multitool.Core.Localization;
 using System.CommandLine;
 using System.Diagnostics;
 using AweMultitool.Core.Formats.Archives;
@@ -9,25 +12,27 @@ namespace AweMultitool.CLI;
 /// <summary>Extracts any supported container: InstallShield 5 cabinets and OMT databases.</summary>
 public static class ArchiveCommand
 {
+    private static readonly IStringCatalog Strings = AppStrings.Create();
+
     /// <summary>Creates the existing archive command, options and defaults with asynchronous operation execution.</summary>
     /// <returns>The command retaining its original input, output and verbose contracts.</returns>
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "Path to a DATA1.HDR/DATA1.CAB InstallShield cabinet or an .omt container"
+            Description = Strings.GetString("Cli.Archive.Input.Description")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory",
+            Description = Strings.GetString("Cli.Archive.Output.Description"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "List every extracted file"
+            Description = Strings.GetString("Cli.Archive.Verbose.Description")
         };
 
-        var command = new Command("archive", "Extract an InstallShield cabinet or OMT container");
+        var command = new Command("archive", Strings.GetString("Cli.Archive.Description"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);
@@ -63,7 +68,7 @@ public static class ArchiveCommand
 
         if (!File.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] File not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Archive.ErrorFileNotFound"), Markup.Escape(input)));
             return 1;
         }
 
@@ -79,14 +84,13 @@ public static class ArchiveCommand
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or NotSupportedException)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Archive.Error"), Markup.Escape(ex.Message)));
             return 1;
         }
 
         stopwatch.Stop();
         AnsiConsole.MarkupLine(
-            $"Extracted [green]{written}[/] file(s) to {Markup.Escape(output)} " +
-            $"in {stopwatch.Elapsed.TotalSeconds:F2}s");
+            string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Archive.ExtractedFileSToInS"), written, Markup.Escape(output), stopwatch.Elapsed.TotalSeconds));
         return 0;
     }
 
@@ -98,19 +102,17 @@ public static class ArchiveCommand
         switch (catalog.Kind)
         {
             case ArchiveExtractionKind.Disc:
-                AnsiConsole.MarkupLine($"CD image: [green]{catalog.Entries.Count}[/] file(s)");
+                AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Archive.CDImageFileS"), catalog.Entries.Count));
                 if (verbose)
                     foreach (var entry in catalog.Entries) WriteEntry(entry, entry.Size);
                 break;
             case ArchiveExtractionKind.Cabinet:
                 AnsiConsole.MarkupLine(
-                    $"InstallShield {catalog.MajorVersion} cabinet: [green]{catalog.Entries.Count}[/] file(s) in " +
-                    $"[green]{catalog.GroupCount}[/] directory(ies)");
+                    string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Archive.InstallShieldCabinetFileSInDirectoryIes"), catalog.MajorVersion, catalog.Entries.Count, catalog.GroupCount));
                 break;
             case ArchiveExtractionKind.Omt:
                 AnsiConsole.MarkupLine(
-                    $"OMT container: [green]{catalog.Entries.Count}[/] chunk(s) across " +
-                    $"[green]{catalog.GroupCount}[/] type(s)");
+                    string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Archive.OMTContainerChunkSAcrossTypeS"), catalog.Entries.Count, catalog.GroupCount));
                 break;
         }
     }
@@ -119,5 +121,5 @@ public static class ArchiveCommand
     /// <param name="entry">The exact output-relative name selected by the format adapter.</param>
     /// <param name="bytes">The decoded file size; Wave payloads already include their RIFF data.</param>
     private static void WriteEntry(ArchiveEntry entry, long bytes)
-        => AnsiConsole.MarkupLine($"  {Markup.Escape(entry.FullName)} [grey]{bytes:N0} bytes[/]");
+        => AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Archive.Bytes"), Markup.Escape(entry.FullName), bytes));
 }

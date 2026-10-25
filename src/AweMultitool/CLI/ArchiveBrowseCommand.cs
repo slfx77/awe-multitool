@@ -1,3 +1,5 @@
+using AweMultitool.Core.Localization;
+using Slfx77.Multitool.Core.Localization;
 using System.CommandLine;
 using System.Runtime.ExceptionServices;
 using System.Text.Json;
@@ -14,13 +16,15 @@ namespace AweMultitool.CLI;
 /// <summary>Catalogs loose files or archive records and exports explicitly selected original payloads as structured JSON.</summary>
 public static class ArchiveBrowseCommand
 {
+    private static readonly IStringCatalog Strings = AppStrings.Create();
+
     /// <summary>Registers exact record selection; the existing archive extraction verb is unchanged.</summary>
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Folder, InstallShield DATA1.HDR/DATA1.CAB (versions 5 and 7), OMT version 2 container, or ISO9660 disc image (.iso/.bin/.img/.cue)" };
-        var entries = new Option<string[]>("--entry") { Description = "Exact record identity from the catalog; repeat for multiple records", AllowMultipleArgumentsPerToken = true };
-        var output = new Option<string?>("-o", "--output") { Description = "Export selected originals below this directory; existing files are refused" };
-        var command = new Command("archive-browse", "Browse folder files, cabinet, OMT or disc image records and export explicit identities as JSON");
+        var input = new Argument<string>("input") { Description = Strings.GetString("Cli.ArchiveBrowse.Input.Description") };
+        var entries = new Option<string[]>("--entry") { Description = Strings.GetString("Cli.ArchiveBrowse.Entries.Description"), AllowMultipleArgumentsPerToken = true };
+        var output = new Option<string?>("-o", "--output") { Description = Strings.GetString("Cli.ArchiveBrowse.Output.Description") };
+        var command = new Command("archive-browse", Strings.GetString("Cli.ArchiveBrowse.Description"));
         command.Aliases.Add("asset-browse");
         command.Arguments.Add(input);
         command.Options.Add(entries);
@@ -62,7 +66,7 @@ public static class ArchiveBrowseCommand
         ArgumentNullException.ThrowIfNull(openSource);
         if (output is not null && identities.Count == 0)
         {
-            await standardError.WriteLineAsync("--output requires one or more explicit --entry identities from the catalog.");
+            await standardError.WriteLineAsync(Strings.GetString("Cli.ArchiveBrowse.OutputRequiresOneOrMoreExplicitEntry"));
             return 2;
         }
         IAssetSource? source = null;
@@ -103,10 +107,10 @@ public static class ArchiveBrowseCommand
                     {
                         await standardError.WriteLineAsync(source switch
                         {
-                            FolderAssetSource => "At least one --entry identity is absent from this folder. Use exact relative-path identifiers from the catalog.",
-                            IArchiveAssetSource { Kind: ArchiveSourceKind.InstallShield } => "At least one --entry identity is absent from this cabinet. Use exact records/00000000 identifiers.",
-                            IArchiveAssetSource { Kind: ArchiveSourceKind.DiscImage } => "At least one --entry identity is absent from this disc image. Use exact records/00000000 identifiers.",
-                            _ => "At least one --entry identity is absent from this OMT. Use exact records/00000000 identifiers."
+                            FolderAssetSource => Strings.GetString("Cli.ArchiveBrowse.AtLeastOneEntryIdentityIsAbsent"),
+                            IArchiveAssetSource { Kind: ArchiveSourceKind.InstallShield } => Strings.GetString("Cli.ArchiveBrowse.AtLeastOneEntryIdentityIsAbsent2"),
+                            IArchiveAssetSource { Kind: ArchiveSourceKind.DiscImage } => Strings.GetString("Cli.ArchiveBrowse.AtLeastOneEntryIdentityIsAbsent3"),
+                            _ => Strings.GetString("Cli.ArchiveBrowse.AtLeastOneEntryIdentityIsAbsent4")
                         });
                         exitCode = 2;
                         return;

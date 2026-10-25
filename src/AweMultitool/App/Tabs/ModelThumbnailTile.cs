@@ -30,8 +30,24 @@ public sealed class ModelThumbnailTile : ThumbnailItem<ModelPreviewRequest>
     /// <summary>Gets the original row used for list selection and container expansion.</summary>
     public ListRow Row { get; }
     /// <summary>Gets the list summary, retaining the source filename beside a character's identifier label.</summary>
-    public override string Caption => Row is ModelEntry { CharacterBinding: not null } model
-        ? $"{System.IO.Path.GetFileName(model.Path)} · {Row.Summary}" : Row.Summary;
+    public override string Caption
+    {
+        get
+        {
+            var summary = Row switch
+            {
+                ContainerEntry container => string.Format(CultureInfo.CurrentCulture,
+                    _text("Models.Thumbnail.ShapeSummary"), container.ShapeCount),
+                ModelEntry { Source: ModelSource.Ase, AnimationPaths.Count: > 1 } actor =>
+                    string.Format(CultureInfo.CurrentCulture, _text("Models.Thumbnail.AnimationSummary"), actor.AnimationPaths.Count),
+                ModelEntry { Source: ModelSource.Granny1, HasOwnAnimation: true } =>
+                    _text("Models.Thumbnail.OwnAnimationSummary"),
+                _ => Row.Summary
+            };
+            return Row is ModelEntry { CharacterBinding: not null } model
+                ? $"{System.IO.Path.GetFileName(model.Path)} · {summary}" : summary;
+        }
+    }
     /// <summary>Gets the existing provenance marker without creating a second interpretation.</summary>
     public override string Badge => Row.Badge;
     /// <summary>Requests geometry only for concrete models; container placeholders never reach a decoder.</summary>

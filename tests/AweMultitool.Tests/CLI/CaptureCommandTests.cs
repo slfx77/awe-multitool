@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.CommandLine;
+using System.Globalization;
 using AweMultitool.CLI;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Omt;
@@ -383,6 +384,26 @@ public sealed class CaptureCommandTests
             layers: new CaptureCommand.CaptureLayers(false, false, 0, null)));
         Assert.Contains("--animation-time", Validate(
             animation: new CaptureCommand.CaptureAnimation(false, null, -0.1)));
+    }
+
+    /// <summary>Localized prose must not replace the numeric culture used by the existing command output.</summary>
+    [Fact]
+    public void CaptureLimitsPreserveNumericCultureIndependentlyOfDisplayLanguage()
+    {
+        var originalCulture = CultureInfo.CurrentCulture;
+        var originalDisplayCulture = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+            Assert.Equal("--width and --height must be positive, at most 8192, and total at most 33.554.432 pixels.",
+                Validate(width: 8192, height: 8192));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = originalCulture;
+            CultureInfo.CurrentUICulture = originalDisplayCulture;
+        }
     }
 
     [Fact]

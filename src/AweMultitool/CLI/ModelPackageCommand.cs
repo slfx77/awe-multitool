@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: 0BSD
+using AweMultitool.Core.Localization;
+using Slfx77.Multitool.Core.Localization;
 using System.CommandLine;
 using AweMultitool.Core.Formats.Mesh.Sources;
 using Slfx77.Multitool.Media.Blender.Operations;
@@ -8,24 +10,26 @@ namespace AweMultitool.CLI;
 /// <summary>Prepares a portable Blender import package through Shared without finding or launching Blender.</summary>
 public static class ModelPackageCommand
 {
+    private static readonly IStringCatalog Strings = AppStrings.Create();
+
     /// <summary>Registers one original model, an exact ZIP destination and the existing source-selection options.</summary>
     /// <returns>The package command with explicit units, scale one and no replacement by default.</returns>
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "An ASE, Granny 1/2 file or an OMT container with one selected shape" };
-        var output = new Argument<string>("output_path") { Description = "Exact .zip filename for the portable Blender import package" };
+        var input = new Argument<string>("input") { Description = Strings.GetString("Cli.ModelPackage.Input.Description") };
+        var output = new Argument<string>("output_path") { Description = Strings.GetString("Cli.ModelPackage.Output.Description") };
         var scale = new Option<double>("--scale")
         {
-            Description = "Finite positive multiplier applied after conversion from declared source units to meters",
+            Description = Strings.GetString("Cli.ModelPackage.Scale.Description"),
             DefaultValueFactory = _ => 1d,
             Arity = ArgumentArity.ExactlyOne,
             CustomParser = result => ModelInfoCommand.ParsePositiveNumber(result, "--scale")
         };
-        var overwrite = new Option<bool>("--overwrite") { Description = "Replace an existing package; otherwise skip it" };
+        var overwrite = new Option<bool>("--overwrite") { Description = Strings.GetString("Cli.ModelPackage.Overwrite.Description") };
         var units = ModelInfoCommand.CreateSourceUnitsOption(required: true);
         var shape = ModelInfoCommand.CreateOmtShapeOption();
         var sourceRoot = ModelInfoCommand.CreateSourceRootOption();
-        var command = new Command("package", "Prepare a Blender import ZIP without requiring or launching Blender");
+        var command = new Command("package", Strings.GetString("Cli.ModelPackage.Description"));
         command.Arguments.Add(input);
         command.Arguments.Add(output);
         command.Options.Add(scale);

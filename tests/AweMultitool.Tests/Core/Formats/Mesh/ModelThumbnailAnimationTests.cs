@@ -91,6 +91,11 @@ public sealed class ModelThumbnailAnimationTests : IDisposable
         Assert.Equal(shared.GetString("Models.Thumbnail.FullModelFraming"), catalog.GetString("Models.Thumbnail.FullModelFraming"));
         Assert.Equal(application.GetString("Models.Thumbnail.SelectedPose"), catalog.GetString("Models.Thumbnail.SelectedPose"));
         Assert.Equal(application.GetString("Models.Thumbnail.EngineDefaultIdle"), catalog.GetString("Models.Thumbnail.EngineDefaultIdle"));
+        Assert.Equal(application.GetString("Models.Thumbnail.ShapeSummary"), catalog.GetString("Models.Thumbnail.ShapeSummary"));
+        Assert.Equal(application.GetString("Models.Thumbnail.AnimationSummary"), catalog.GetString("Models.Thumbnail.AnimationSummary"));
+        Assert.Equal(application.GetString("Models.Thumbnail.OwnAnimationSummary"), catalog.GetString("Models.Thumbnail.OwnAnimationSummary"));
+        Assert.Equal(application.GetString("Models.Thumbnail.DirectoryOrdinal"), catalog.GetString("Models.Thumbnail.DirectoryOrdinal"));
+        Assert.DoesNotContain("Models.Thumbnail", catalog.GetString("Models.Thumbnail.DirectoryOrdinal"), StringComparison.Ordinal);
         var selected = catalog.Format("Models.Thumbnail.SelectedPose", "capture-x", 1, 2);
         Assert.Equal(application.Format("Models.Thumbnail.SelectedPose", "capture-x", 1, 2), selected);
         Assert.Contains("capture-x", selected, StringComparison.Ordinal);

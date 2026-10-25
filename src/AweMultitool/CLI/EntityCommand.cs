@@ -1,3 +1,6 @@
+using System.Globalization;
+using AweMultitool.Core.Localization;
+using Slfx77.Multitool.Core.Localization;
 using System.CommandLine;
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Gen4;
@@ -9,30 +12,32 @@ namespace AweMultitool.CLI;
 /// <summary>Reads the generation-4 entity files — level files, class descriptions and scripts.</summary>
 public static class EntityCommand
 {
+    private static readonly IStringCatalog Strings = AppStrings.Create();
+
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "A level file, a .def, a .txt script, or a directory of them"
+            Description = Strings.GetString("Cli.Entity.Input.Description")
         };
         var outputOption = new Option<string?>("-o", "--output")
         {
-            Description = "Write each file's decoded contents as text into this directory"
+            Description = Strings.GetString("Cli.Entity.Output.Description")
         };
         var jsonOption = new Option<string?>("-j", "--json")
         {
-            Description = "Write each level file's objects as JSON into this directory"
+            Description = Strings.GetString("Cli.Entity.Json.Description")
         };
         var gridOption = new Option<string?>("-g", "--grid")
         {
-            Description = "Write each level's 512x512 walk grid as a PNG into this directory"
+            Description = Strings.GetString("Cli.Entity.Grid.Description")
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "List every object rather than a census"
+            Description = Strings.GetString("Cli.Entity.Verbose.Description")
         };
 
-        var command = new Command("entity", "Read generation-4 level files, class descriptions and scripts");
+        var command = new Command("entity", Strings.GetString("Cli.Entity.Description"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(jsonOption);
@@ -70,7 +75,7 @@ public static class EntityCommand
 
         if (!Directory.Exists(input) && !File.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] Not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Entity.ErrorNotFound"), Markup.Escape(input)));
             return 1;
         }
 
@@ -152,7 +157,7 @@ public static class EntityCommand
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+                AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Entity.Error"), Markup.Escape(ex.Message)));
                 Failed++;
                 return;
             }
@@ -172,26 +177,24 @@ public static class EntityCommand
             if (Levels > 0)
             {
                 AnsiConsole.MarkupLine(
-                    $"[green]{Levels}[/] level file(s), [green]{LevelsComplete}[/] consuming every byte, " +
-                    $"[green]{Objects}[/] object(s), [green]{Properties}[/] propertie(s)");
+                    string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Entity.LevelFileSConsumingEveryByteObject"), Levels, LevelsComplete, Objects, Properties));
             }
 
             if (Defs > 0)
             {
-                AnsiConsole.MarkupLine($"[green]{Defs}[/] class description(s)");
+                AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Entity.ClassDescriptionS"), Defs));
             }
 
             if (Scripts + Prose + EmptyScripts > 0)
             {
                 AnsiConsole.MarkupLine(
-                    $"[green]{Scripts}[/] script(s), [grey]{Prose}[/] prose, [grey]{EmptyScripts}[/] empty");
+                    string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Entity.ScriptSProseEmpty"), Scripts, Prose, EmptyScripts));
             }
 
             if (Levels > LevelsComplete)
             {
                 AnsiConsole.MarkupLine(
-                    $"[yellow]{Levels - LevelsComplete}[/] level file(s) stopped short — an object class " +
-                    $"with no tail the reader knows");
+                    string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Entity.LevelFileSStoppedShortAnObject"), Levels - LevelsComplete));
             }
         }
 
@@ -211,13 +214,13 @@ public static class EntityCommand
             catch (InvalidDataException ex)
             {
                 AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] {Markup.Escape(Path.GetFileName(file))}: {Markup.Escape(ex.Message)}");
+                    string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Entity.Error2"), Markup.Escape(Path.GetFileName(file)), Markup.Escape(ex.Message)));
                 Failed++;
                 return;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+                AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Entity.Error"), Markup.Escape(ex.Message)));
                 Failed++;
                 return;
             }
@@ -233,15 +236,11 @@ public static class EntityCommand
             if (verbose)
             {
                 AnsiConsole.MarkupLine(
-                    $"[green]{Markup.Escape(level.Name)}[/] [grey]{level.Objects.Count} object(s), " +
-                    $"{level.BytesConsumed} of {level.Length} byte(s), " +
-                    $"walk grid {(level.HasWalkGrid ? "marked" : "empty")}[/]");
+                    string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Entity.ObjectSOfByteSWalkGrid"), Markup.Escape(level.Name), level.Objects.Count, level.BytesConsumed, level.Length, (level.HasWalkGrid ? Strings.GetString("Cli.Entity.Marked") : Strings.GetString("Cli.Entity.Empty"))));
                 foreach (var entity in level.Objects)
                 {
                     AnsiConsole.MarkupLine(
-                        $"  [grey]{entity.Offset,8}[/] {Markup.Escape(entity.Code)} " +
-                        $"[grey]{entity.Properties.Count} prop(s), tail {entity.TailLength}[/] " +
-                        $"{Markup.Escape(entity.Name)}");
+                        string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Entity.PropSTail"), entity.Offset, Markup.Escape(entity.Code), entity.Properties.Count, entity.TailLength, Markup.Escape(entity.Name)));
                 }
             }
 
@@ -275,7 +274,7 @@ public static class EntityCommand
             if (verbose)
             {
                 AnsiConsole.MarkupLine(
-                    $"[green]{Markup.Escape(def.Name)}[/] [grey]{def.Resolved.Count} key(s)[/]");
+                    string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Entity.KeyS"), Markup.Escape(def.Name), def.Resolved.Count));
             }
 
             if (output is not null)
@@ -310,7 +309,7 @@ public static class EntityCommand
             if (verbose && !script.IsEmpty)
             {
                 AnsiConsole.MarkupLine(
-                    $"[green]{Markup.Escape(script.Name)}[/] [grey]{script.Lines.Count} line(s)[/]");
+                    string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Entity.LineS"), Markup.Escape(script.Name), script.Lines.Count));
             }
 
             if (output is not null && !script.IsEmpty)

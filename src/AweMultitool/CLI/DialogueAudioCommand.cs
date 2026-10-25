@@ -1,3 +1,5 @@
+using AweMultitool.Core.Localization;
+using Slfx77.Multitool.Core.Localization;
 using System.CommandLine;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -10,13 +12,15 @@ namespace AweMultitool.CLI;
 /// <summary>Inspects exact dialogue/audio identities and exports one explicitly selected matched source line.</summary>
 public static class DialogueAudioCommand
 {
+    private static readonly IStringCatalog Strings = AppStrings.Create();
+
     /// <summary>Registers JSON inspection and explicit source-row export options.</summary>
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "Original Dialogue/<scene>.sbt table" };
-        var row = new Option<int?>("--row") { Description = "Source line index from the report (header is line 0)" };
-        var output = new Option<string?>("-o", "--output") { Description = "Export the matched --row as original WAVE; existing files are refused" };
-        var command = new Command("dialogue-audio", "Resolve LCP PC scene dialogue/audio identities as JSON");
+        var input = new Argument<string>("input") { Description = Strings.GetString("Cli.DialogueAudio.Input.Description") };
+        var row = new Option<int?>("--row") { Description = Strings.GetString("Cli.DialogueAudio.Row.Description") };
+        var output = new Option<string?>("-o", "--output") { Description = Strings.GetString("Cli.DialogueAudio.Output.Description") };
+        var command = new Command("dialogue-audio", Strings.GetString("Cli.DialogueAudio.Description"));
         command.Arguments.Add(input);
         command.Options.Add(row);
         command.Options.Add(output);
@@ -31,7 +35,7 @@ public static class DialogueAudioCommand
     {
         if (output is not null && lineIndex is null)
         {
-            standardError.WriteLine("--output requires an explicit --row from the dialogue report.");
+            standardError.WriteLine(Strings.GetString("Cli.DialogueAudio.OutputRequiresAnExplicitRowFromThe"));
             return 2;
         }
         try
@@ -40,7 +44,7 @@ public static class DialogueAudioCommand
             var rows = lineIndex is null ? report.Rows : report.Rows.Where(row => row.LineIndex == lineIndex).ToArray();
             if (lineIndex is not null && rows.Count == 0)
             {
-                standardError.WriteLine("The requested source line does not exist in this table's dialogue report.");
+                standardError.WriteLine(Strings.GetString("Cli.DialogueAudio.TheRequestedSourceLineDoesNotExist"));
                 return 2;
             }
             string? exported = null;

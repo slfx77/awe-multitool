@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: 0BSD
+using AweMultitool.Core.Localization;
+using Slfx77.Multitool.Core.Localization;
 using System.CommandLine;
 using System.Text.Json;
 using AweMultitool.Core.Formats.Mesh.Sources;
@@ -9,21 +11,23 @@ namespace AweMultitool.CLI;
 /// <summary>Resolves one model writer's admission through the existing source-owned inspection operation.</summary>
 public static class ModelFidelityCommand
 {
+    private static readonly IStringCatalog Strings = AppStrings.Create();
+
     /// <summary>Registers a selected writer and explicit source units without accepting a model output path.</summary>
     /// <returns>The fidelity subcommand using existing source selection and shared report formats.</returns>
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "An ASE, Granny 1/2 file or an OMT container with one selected shape" };
+        var input = new Argument<string>("input") { Description = Strings.GetString("Cli.ModelFidelity.Input.Description") };
         var format = new Option<string>("--format")
         {
-            Description = "Shared writer whose complete admission rows will be resolved without writing a model",
+            Description = Strings.GetString("Cli.ModelFidelity.Format.Description"),
             Required = true,
             Arity = ArgumentArity.ExactlyOne
         };
         format.AcceptOnlyFromAmong("glb", "blend");
         var scale = new Option<double>("--scale")
         {
-            Description = "Finite positive multiplier applied after conversion from declared source units to meters",
+            Description = Strings.GetString("Cli.ModelFidelity.Scale.Description"),
             DefaultValueFactory = _ => 1d,
             Arity = ArgumentArity.ExactlyOne,
             CustomParser = result => ModelInfoCommand.ParsePositiveNumber(result, "--scale")
@@ -31,8 +35,8 @@ public static class ModelFidelityCommand
         var units = ModelInfoCommand.CreateSourceUnitsOption(required: true);
         var shape = ModelInfoCommand.CreateOmtShapeOption();
         var sourceRoot = ModelInfoCommand.CreateSourceRootOption();
-        var json = new Option<bool>("--json") { Description = "Write the shared model information JSON schema with all fidelity rows" };
-        var command = new Command("fidelity", "Resolve model writer admission without writing a model");
+        var json = new Option<bool>("--json") { Description = Strings.GetString("Cli.ModelFidelity.Json.Description") };
+        var command = new Command("fidelity", Strings.GetString("Cli.ModelFidelity.Description"));
         command.Arguments.Add(input);
         command.Options.Add(format);
         command.Options.Add(scale);

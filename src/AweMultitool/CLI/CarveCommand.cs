@@ -1,3 +1,6 @@
+using System.Globalization;
+using AweMultitool.Core.Localization;
+using Slfx77.Multitool.Core.Localization;
 using System.CommandLine;
 using System.Diagnostics;
 using AweMultitool.Core.Formats.Archives;
@@ -14,33 +17,35 @@ namespace AweMultitool.CLI;
 /// </summary>
 public static class CarveCommand
 {
+    private static readonly IStringCatalog Strings = AppStrings.Create();
+
     /// <summary>Creates the existing carving command and its input, filtering and output options.</summary>
     /// <returns>A portable command that retains its established arguments and defaults.</returns>
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "An .omt file or a directory of them"
+            Description = Strings.GetString("Cli.Carve.Input.Description")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for recovered assets",
+            Description = Strings.GetString("Cli.Carve.Output.Description"),
             DefaultValueFactory = _ => "TestOutput/carved"
         };
         var listOption = new Option<bool>("-l", "--list")
         {
-            Description = "Report findings without writing them"
+            Description = Strings.GetString("Cli.Carve.List.Description")
         };
         var kindOption = new Option<CarvedKind?>("-k", "--kind")
         {
-            Description = "Restrict to one kind of asset"
+            Description = Strings.GetString("Cli.Carve.Kind.Description")
         };
         var silentOption = new Option<bool>("-a", "--all")
         {
-            Description = "Include finds that only duplicate a live chunk or hold silence"
+            Description = Strings.GetString("Cli.Carve.Silent.Description")
         };
 
-        var command = new Command("carve", "Recover deleted assets from OMT free space");
+        var command = new Command("carve", Strings.GetString("Cli.Carve.Description"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(listOption);
@@ -83,7 +88,7 @@ public static class CarveCommand
         }
         else
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] Not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Carve.ErrorNotFound"), Markup.Escape(input)));
             return 1;
         }
 
@@ -148,7 +153,7 @@ public static class CarveCommand
         }
 
         AnsiConsole.MarkupLine(
-            $"[green]{Markup.Escape(Path.GetFileName(file))}[/] [grey]{assets.Count} recovered[/]");
+            string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Carve.Recovered"), Markup.Escape(Path.GetFileName(file)), assets.Count));
 
         if (list)
         {
@@ -170,13 +175,12 @@ public static class CarveCommand
     {
         run.Totals[asset.Kind] = run.Totals.GetValueOrDefault(asset.Kind) + 1;
         run.RecoveredBytes += asset.Length;
-        var origin = asset.Origin == CarvedOrigin.FreeBlock ? "free block" : "gap";
+        var origin = asset.Origin == CarvedOrigin.FreeBlock ? Strings.GetString("Cli.Carve.FreeBlock") : Strings.GetString("Cli.Carve.Gap");
         var tags = string.Concat(
-            asset.IsDuplicate ? " [yellow](duplicate)[/]" : "",
-            asset.IsSilent ? " [yellow](silent)[/]" : "");
+            asset.IsDuplicate ? Strings.GetString("Cli.Carve.Duplicate") : "",
+            asset.IsSilent ? Strings.GetString("Cli.Carve.Silent") : "");
         AnsiConsole.MarkupLine(
-            $"  [blue]{asset.Kind}[/] @{asset.Offset:N0} " +
-            $"[grey]{asset.Length:N0} bytes, {origin} — {Markup.Escape(asset.Description)}[/]{tags}");
+            string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Carve.Bytes"), asset.Kind, asset.Offset, asset.Length, origin, Markup.Escape(asset.Description), tags));
     }
 
     /// <summary>Runs original-order recovered exports through Shared while the scanned container remains open.</summary>
@@ -218,19 +222,19 @@ public static class CarveCommand
         var reasons = new List<string>();
         if (run.Duplicate > 0)
         {
-            reasons.Add($"{run.Duplicate} duplicated a live chunk");
+            reasons.Add(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Carve.DuplicatedALiveChunk"), run.Duplicate));
         }
 
         if (run.Silent > 0)
         {
-            reasons.Add($"{run.Silent} silent");
+            reasons.Add(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Carve.Silent2"), run.Silent));
         }
 
-        var skipped = reasons.Count > 0 ? $" [grey](skipped: {string.Join(", ", reasons)})[/]" : "";
+        var skipped = reasons.Count > 0 ? string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Carve.Skipped"), string.Join(", ", reasons)) : "";
 
         if (run.Recovered == 0)
         {
-            AnsiConsole.MarkupLine($"[yellow]No unique content found.[/]{skipped}");
+            AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Carve.NoUniqueContentFound"), skipped));
             return;
         }
 
@@ -239,18 +243,16 @@ public static class CarveCommand
             .Select(pair => $"{pair.Value} {pair.Key.ToString().ToLowerInvariant()}"));
 
         AnsiConsole.MarkupLine(
-            $"\n[bold]Recovered {run.Recovered}[/] unique asset(s) — {breakdown}{skipped}" +
-            $"{(run.Failed > 0 ? $", [red]{run.Failed} failed[/]" : "")}");
+            string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Carve.RecoveredUniqueAssetS"), run.Recovered, breakdown, skipped, (run.Failed > 0 ? string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Carve.Failed"), run.Failed) : "")));
         AnsiConsole.MarkupLine(
-            $"[grey]{run.RecoveredBytes:N0} of {run.OrphanedBytes:N0} unreferenced bytes identified " +
-            $"({(run.OrphanedBytes > 0 ? run.RecoveredBytes * 100.0 / run.OrphanedBytes : 0):F1}%)[/]");
+            string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Carve.OfUnreferencedBytesIdentified"), run.RecoveredBytes, run.OrphanedBytes, (run.OrphanedBytes > 0 ? run.RecoveredBytes * 100.0 / run.OrphanedBytes : 0)));
 
         if (!list)
         {
-            AnsiConsole.MarkupLine($"[grey]Written to {Markup.Escape(output)}[/]");
+            AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Carve.WrittenTo"), Markup.Escape(output)));
         }
 
-        AnsiConsole.MarkupLine($"[grey]in {elapsed.TotalSeconds:F2}s[/]");
+        AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Carve.InS"), elapsed.TotalSeconds));
     }
 
     /// <summary>Running counts for a whole invocation, threaded through the per-file work.</summary>

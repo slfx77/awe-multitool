@@ -1,3 +1,6 @@
+using System.Globalization;
+using AweMultitool.Core.Localization;
+using Slfx77.Multitool.Core.Localization;
 using System.CommandLine;
 using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Operations;
@@ -8,26 +11,28 @@ namespace AweMultitool.CLI;
 /// <summary>Inspects the <c>.gam</c> entity files that place objects in a level.</summary>
 public static class GamCommand
 {
+    private static readonly IStringCatalog Strings = AppStrings.Create();
+
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "A .gam file, or a directory of them"
+            Description = Strings.GetString("Cli.Gam.Input.Description")
         };
         var jsonOption = new Option<string?>("-j", "--json")
         {
-            Description = "Write one .json per level to this directory"
+            Description = Strings.GetString("Cli.Gam.Json.Description")
         };
         var classOption = new Option<string?>("-c", "--class")
         {
-            Description = "List only objects of this class code or object tag, with every property"
+            Description = Strings.GetString("Cli.Gam.Class.Description")
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Report every object rather than a class census"
+            Description = Strings.GetString("Cli.Gam.Verbose.Description")
         };
 
-        var command = new Command("gam", "Inspect level entity placement (.gam)");
+        var command = new Command("gam", Strings.GetString("Cli.Gam.Description"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(jsonOption);
         command.Options.Add(classOption);
@@ -68,7 +73,7 @@ public static class GamCommand
         }
         else
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] Not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Gam.ErrorNotFound"), Markup.Escape(input)));
             return 1;
         }
 
@@ -104,11 +109,10 @@ public static class GamCommand
             var length = new FileInfo(file).Length;
             var consumed = level.BytesConsumed == length
                 ? "[green]exact[/]"
-                : $"[yellow]{level.BytesConsumed:N0}/{length:N0} bytes[/]";
+                : string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Gam.Bytes"), level.BytesConsumed, length);
 
             AnsiConsole.MarkupLine(
-                $"[green]{Markup.Escape(Path.GetFileName(file))}[/] " +
-                $"id '{Markup.Escape(level.LevelId)}' {level.Objects.Count} object(s), {consumed}");
+                string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Gam.IdObjectS"), Markup.Escape(Path.GetFileName(file)), Markup.Escape(level.LevelId), level.Objects.Count, consumed));
 
             if (classFilter is not null)
             {
@@ -134,8 +138,7 @@ public static class GamCommand
         if (files.Length > 1)
         {
             AnsiConsole.MarkupLine(
-                $"\n[bold]{files.Length - failed}/{files.Length} file(s) parsed[/], " +
-                $"{totalObjects:N0} object(s) across {classTotals.Count} class(es).");
+                string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Gam.FileSParsedObjectSAcrossClass"), files.Length - failed, files.Length, totalObjects, classTotals.Count));
 
             foreach (var (classCode, count) in classTotals.OrderByDescending(kv => kv.Value).Take(12))
             {
@@ -152,9 +155,7 @@ public static class GamCommand
         {
             var position = entity.Position;
             AnsiConsole.MarkupLine(
-                $"    {Markup.Escape(entity.ClassCode)} {Markup.Escape(entity.Tag)} " +
-                $"[grey]({position.X:F0}, {position.Y:F0}, {position.Z:F0}) " +
-                $"{entity.Properties.Count} propert(ies)[/]");
+                string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Gam.PropertIes"), Markup.Escape(entity.ClassCode), Markup.Escape(entity.Tag), position.X, position.Y, position.Z, entity.Properties.Count));
         }
     }
 

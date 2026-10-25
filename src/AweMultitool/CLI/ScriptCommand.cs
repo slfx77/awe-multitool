@@ -1,3 +1,6 @@
+using System.Globalization;
+using AweMultitool.Core.Localization;
+using Slfx77.Multitool.Core.Localization;
 using System.CommandLine;
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Script;
@@ -11,6 +14,8 @@ namespace AweMultitool.CLI;
 /// </summary>
 public static class ScriptCommand
 {
+    private static readonly IStringCatalog Strings = AppStrings.Create();
+
     /// <summary>The extensions the five games use for the same container format.</summary>
     private static readonly string[] Extensions = ["*.sb2", "*.sb3", "*.sd2", "*.sbt"];
 
@@ -18,30 +23,30 @@ public static class ScriptCommand
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "A script table, or a directory of them"
+            Description = Strings.GetString("Cli.Script.Input.Description")
         };
         var outputOption = new Option<string?>("-o", "--output")
         {
-            Description = "Write each table as decoded text into this directory"
+            Description = Strings.GetString("Cli.Script.Output.Description")
         };
         var tsvOption = new Option<string?>("-t", "--tsv")
         {
-            Description = "Write every line of every table into one tab-separated file"
+            Description = Strings.GetString("Cli.Script.Tsv.Description")
         };
         var jsonOption = new Option<string?>("-j", "--json")
         {
-            Description = "Write each table as JSON into this directory"
+            Description = Strings.GetString("Cli.Script.Json.Description")
         };
         var dialogueOption = new Option<bool>("-d", "--dialogue")
         {
-            Description = "Only the conversation tables, skipping the gameplay scripts"
+            Description = Strings.GetString("Cli.Script.Dialogue.Description")
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "List every line rather than a census"
+            Description = Strings.GetString("Cli.Script.Verbose.Description")
         };
 
-        var command = new Command("script", "Decode script and dialogue tables");
+        var command = new Command("script", Strings.GetString("Cli.Script.Description"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(tsvOption);
@@ -99,7 +104,7 @@ public static class ScriptCommand
         }
         else
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] Not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Script.ErrorNotFound"), Markup.Escape(input)));
             return 1;
         }
 
@@ -128,7 +133,7 @@ public static class ScriptCommand
         {
             AweOperations.ExportScriptTsvAsync(ScriptTableTsvRequest.FromProducer(_ => ReadTables(), tsv),
                 cancellationToken).GetAwaiter().GetResult();
-            AnsiConsole.MarkupLine($"Wrote [green]{lines}[/] line(s) to {Markup.Escape(tsv)}");
+            AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Script.WroteLineSTo"), lines, Markup.Escape(tsv)));
         }
         else
         {
@@ -165,21 +170,21 @@ public static class ScriptCommand
                     if (verbose)
                     {
                         AnsiConsole.MarkupLine(
-                            $"  [grey]{Markup.Escape(Path.GetFileName(file))} — not a script table[/]");
+                            string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Script.NotAScriptTable"), Markup.Escape(Path.GetFileName(file))));
                     }
 
                     continue;
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+                    AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Script.Error"), Markup.Escape(ex.Message)));
                     failed++;
                     continue;
                 }
                 catch (NotSupportedException ex)
                 {
                     AnsiConsole.MarkupLine(
-                        $"[red]Error:[/] {Markup.Escape(Path.GetFileName(file))}: {Markup.Escape(ex.Message)}");
+                        string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Script.Error2"), Markup.Escape(Path.GetFileName(file)), Markup.Escape(ex.Message)));
                     failed++;
                     continue;
                 }
@@ -203,8 +208,7 @@ public static class ScriptCommand
                 if (verbose)
                 {
                     AnsiConsole.MarkupLine(
-                        $"[green]{Markup.Escape(table.Name)}[/] " +
-                        $"[grey]{table.Kind}, {table.Lines.Count} line(s)[/]");
+                        string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Script.LineS"), Markup.Escape(table.Name), table.Kind, table.Lines.Count));
                     foreach (var line in table.Lines)
                     {
                         AnsiConsole.MarkupLine($"  [grey]{line.Index,4}[/] {Markup.Escape(line.Text)}");
@@ -233,12 +237,11 @@ public static class ScriptCommand
         Dictionary<string, int> verbs, bool verbose)
     {
         AnsiConsole.MarkupLine(
-            $"[green]{tables}[/] table(s): [green]{dialogue}[/] dialogue, " +
-            $"[green]{tables - dialogue}[/] script, [green]{lines}[/] line(s)");
+            string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Script.TableSDialogueScriptLineS"), tables, dialogue, tables - dialogue, lines));
 
         if (skipped > 0)
         {
-            AnsiConsole.MarkupLine($"[grey]{skipped} file(s) skipped — not script tables[/]");
+            AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Script.FileSSkippedNotScriptTables"), skipped));
         }
 
         if (verbose || verbs.Count == 0)
@@ -246,7 +249,7 @@ public static class ScriptCommand
             return;
         }
 
-        AnsiConsole.MarkupLine($"[grey]{verbs.Count} distinct verb(s), most used:[/]");
+        AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Script.DistinctVerbSMostUsed"), verbs.Count));
         foreach (var (verb, count) in verbs.OrderByDescending(v => v.Value).ThenBy(v => v.Key).Take(12))
         {
             AnsiConsole.MarkupLine($"  {Markup.Escape(verb),-16} [grey]{count}[/]");

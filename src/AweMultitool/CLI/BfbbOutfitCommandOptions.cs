@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: 0BSD
+using AweMultitool.Core.Localization;
+using Slfx77.Multitool.Core.Localization;
 using System.CommandLine;
 using System.Collections.ObjectModel;
 using AweMultitool.Core.Formats.Mesh.Sources;
@@ -8,14 +10,16 @@ namespace AweMultitool.CLI;
 /// <summary>Shares explicit retained-source BFBB outfit registration between model workflows and native capture.</summary>
 internal sealed class BfbbOutfitCommandOptions
 {
+    private static readonly IStringCatalog Strings = AppStrings.Create();
+
     private readonly Option<string> _source = new("--bfbb-outfit-source")
     {
-        Description = "Explicit retained-source BFBB outfit path or companion name; use ./ for an exact root file",
+        Description = Strings.GetString("Cli.BfbbOutfitOptions.Source.Description"),
         Arity = ArgumentArity.ExactlyOne
     };
     private readonly Option<string> _occurrence = new("--bfbb-outfit-occurrence")
     {
-        Description = "Exact occurrence token for the explicitly selected retained BFBB outfit",
+        Description = Strings.GetString("Cli.BfbbOutfitOptions.Occurrence.Description"),
         Arity = ArgumentArity.ExactlyOne
     };
 
@@ -32,15 +36,15 @@ internal sealed class BfbbOutfitCommandOptions
             var occurrence = result.GetResult(_occurrence);
             if (occurrence is { Implicit: false } && source is not { Implicit: false })
             {
-                result.AddError("--bfbb-outfit-occurrence requires --bfbb-outfit-source.");
+                result.AddError(Strings.GetString("Cli.BfbbOutfitOptions.BfbbOutfitOccurrenceRequiresBfbbOutfitSource"));
             }
             if (source is { Implicit: false, Tokens.Count: 1 } && string.IsNullOrWhiteSpace(source.Tokens[0].Value))
             {
-                result.AddError("--bfbb-outfit-source requires a nonblank retained source path or companion name.");
+                result.AddError(Strings.GetString("Cli.BfbbOutfitOptions.BfbbOutfitSourceRequiresANonblankRetained"));
             }
             if (occurrence is { Implicit: false, Tokens.Count: 1 } && string.IsNullOrWhiteSpace(occurrence.Tokens[0].Value))
             {
-                result.AddError("--bfbb-outfit-occurrence requires a nonblank exact occurrence token.");
+                result.AddError(Strings.GetString("Cli.BfbbOutfitOptions.BfbbOutfitOccurrenceRequiresANonblankExact"));
             }
         });
     }

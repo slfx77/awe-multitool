@@ -1,3 +1,6 @@
+using System.Globalization;
+using AweMultitool.Core.Localization;
+using Slfx77.Multitool.Core.Localization;
 using System.CommandLine;
 using System.Diagnostics;
 using AweMultitool.Core.Formats.Audio;
@@ -14,33 +17,35 @@ namespace AweMultitool.CLI;
 /// </summary>
 public static class AudioCommand
 {
+    private static readonly IStringCatalog Strings = AppStrings.Create();
+
     /// <summary>Creates the audio command with its existing input, output, listing and metadata options.</summary>
     /// <returns>The command whose action invokes the synchronous listing or extraction workflow.</returns>
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "An .omt/.wav/.sbv file or directory; --include-encoded also admits loose audio filename hints"
+            Description = Strings.GetString("Cli.Audio.Input.Description")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for WAVE files and explicitly included original encoded candidates",
+            Description = Strings.GetString("Cli.Audio.Output.Description"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var listOption = new Option<bool>("-l", "--list")
         {
-            Description = "List sounds without extracting them"
+            Description = Strings.GetString("Cli.Audio.List.Description")
         };
         var metadataOption = new Option<bool>("-m", "--metadata")
         {
-            Description = "Show loop points, cue markers and INFO credits"
+            Description = Strings.GetString("Cli.Audio.Metadata.Description")
         };
         var includeEncodedOption = new Option<bool>("--include-encoded")
         {
-            Description = "Include loose audio filename hints as unprobed candidates; copy original bytes and suffix without decoding"
+            Description = Strings.GetString("Cli.Audio.IncludeEncoded.Description")
         };
 
-        var command = new Command("audio", "List or extract WAVE sounds and explicitly included original encoded candidates");
+        var command = new Command("audio", Strings.GetString("Cli.Audio.Description"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(listOption);
@@ -102,7 +107,7 @@ public static class AudioCommand
         }
         else
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] Not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Audio.ErrorNotFound"), Markup.Escape(input)));
             return 1;
         }
 
@@ -128,7 +133,7 @@ public static class AudioCommand
             {
                 var name = Path.GetFileNameWithoutExtension(file);
                 if (source.Length > int.MaxValue)
-                    throw new IOException("The audio payload exceeds the supported signed 32-bit length.");
+                    throw new IOException(Strings.GetString("Cli.Audio.TheAudioPayloadExceedsTheSupportedSigned"));
                 var reference = new AudioRef
                 {
                     Origin = AudioOrigin.LooseFile, SourcePath = file, Name = name,
@@ -148,7 +153,7 @@ public static class AudioCommand
                 if (includeEncoded && AudioCandidateFormats.IsEncodedCandidatePath(file))
                 {
                     if (source.Length > int.MaxValue)
-                        throw new IOException("The audio payload exceeds the supported signed 32-bit length.");
+                        throw new IOException(Strings.GetString("Cli.Audio.TheAudioPayloadExceedsTheSupportedSigned"));
                     var reference = new AudioRef
                     {
                         Origin = AudioOrigin.LooseFile, PayloadKind = AudioPayloadKind.EncodedCandidate,
@@ -156,8 +161,7 @@ public static class AudioCommand
                         RelativePath = Path.GetRelativePath(input, file), Length = (int)source.Length
                     };
                     var displayName = directoryInput ? reference.RelativePath : Path.GetFileName(file);
-                    AnsiConsole.MarkupLine($"  {Markup.Escape(displayName)} [grey]unprobed encoded candidate, " +
-                        $"{source.Length:N0} bytes; codec, duration and loops unknown[/]");
+                    AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Audio.UnprobedEncodedCandidateBytesCodecDurationAnd"), Markup.Escape(displayName), source.Length));
                     if (!list)
                         AudioExportOperation.Execute(directoryInput ? plan.Plan(reference) : plan.PlanDirectLoose(reference),
                             cancellationToken);
@@ -167,7 +171,7 @@ public static class AudioCommand
                 if (!directoryInput)
                 {
                     AnsiConsole.MarkupLine(
-                        $"[red]Error:[/] {Markup.Escape(input)} is not a RIFF WAVE or OMT file.");
+                        string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Audio.ErrorIsNotARIFFWAVEOr"), Markup.Escape(input)));
                     return 1;
                 }
 
@@ -184,7 +188,7 @@ public static class AudioCommand
             }
 
             AnsiConsole.MarkupLine(
-                $"[green]{Markup.Escape(Path.GetFileName(file))}[/] [grey]{entries.Count} sound(s)[/]");
+                string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Audio.SoundS"), Markup.Escape(Path.GetFileName(file)), entries.Count));
 
             plan.ReserveContainer(file);
             foreach (var entry in entries)
@@ -204,12 +208,9 @@ public static class AudioCommand
 
         stopwatch.Stop();
 
-        var verb = list ? "Listed" : "Extracted";
+        var verb = list ? Strings.GetString("Cli.Audio.Listed") : Strings.GetString("Cli.Audio.Extracted");
         AnsiConsole.MarkupLine(
-            $"\n{verb} [green]{total}[/] sound(s){(failed > 0 ? $", [red]{failed} failed[/]" : "")} — " +
-            $"[grey]{duration.TotalMinutes:F1} min total, {looping} looping[/] " +
-            (encoded > 0 ? $"[grey]+ {encoded} unprobed encoded candidate(s)[/] " : "") +
-            $"in {stopwatch.Elapsed.TotalSeconds:F2}s");
+            string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Audio.SoundSMinTotalLoopingInS"), verb, total, (failed > 0 ? string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Audio.Failed"), failed) : ""), duration.TotalMinutes, looping, (encoded > 0 ? string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Audio.UnprobedEncodedCandidateS"), encoded) : ""), stopwatch.Elapsed.TotalSeconds));
         return failed > 0 ? 1 : 0;
     }
 
@@ -251,8 +252,7 @@ public static class AudioCommand
         // everywhere, so it is worth calling out rather than passing over silently.
         var codec = wave.Format.IsPcm ? "" : $" [yellow]({wave.Format.Tag})[/]";
         AnsiConsole.MarkupLine(
-            $"  {Markup.Escape(displayName)} [grey]{wave.Format.Describe()}, " +
-            $"{wave.Duration.TotalSeconds:F2}s, {payload.Length:N0} bytes[/]{codec}");
+            string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Audio.SBytes"), Markup.Escape(displayName), wave.Format.Describe(), wave.Duration.TotalSeconds, payload.Length, codec));
 
         if (metadata)
         {
@@ -278,14 +278,13 @@ public static class AudioCommand
                 ? $" ({loop.Start / (double)wave.Format.SampleRate:F2}s–{loop.End / (double)wave.Format.SampleRate:F2}s)"
                 : "";
             AnsiConsole.MarkupLine(
-                $"      [blue]loop[/] {loop.Start:N0}–{loop.End:N0}{seconds}" +
-                $" {(loop.IsInfinite ? "forever" : $"x{loop.PlayCount}")}");
+                string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Audio.Loop"), loop.Start, loop.End, seconds, (loop.IsInfinite ? Strings.GetString("Cli.Audio.Forever") : $"x{loop.PlayCount}")));
         }
 
         foreach (var cue in wave.Cues)
         {
             var label = string.IsNullOrEmpty(cue.Label) ? "" : $" \"{Markup.Escape(cue.Label)}\"";
-            AnsiConsole.MarkupLine($"      [blue]cue[/] {cue.Id} @ {cue.Position:N0}{label}");
+            AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Audio.Cue"), cue.Id, cue.Position, label));
         }
 
         foreach (var (tag, value) in wave.Info)

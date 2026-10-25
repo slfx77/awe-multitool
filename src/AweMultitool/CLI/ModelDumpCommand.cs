@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: 0BSD
+using AweMultitool.Core.Localization;
+using Slfx77.Multitool.Core.Localization;
 using System.CommandLine;
 using AweMultitool.Core.Formats.Mesh.Sources;
 
@@ -7,16 +9,18 @@ namespace AweMultitool.CLI;
 /// <summary>Writes the normalized model document as Shared JSON while keeping diagnostics on the error channel.</summary>
 public static class ModelDumpCommand
 {
+    private static readonly IStringCatalog Strings = AppStrings.Create();
+
     /// <summary>Registers pixel-free document dumping with optional native payloads and existing source-selection choices.</summary>
     /// <returns>The dump command; it requires no writer, output file or assumed physical units.</returns>
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "An ASE, Granny 1/2 file or an OMT container with one selected shape" };
-        var native = new Option<bool>("--native") { Description = "Include full reader-retained native payloads in the JSON document" };
+        var input = new Argument<string>("input") { Description = Strings.GetString("Cli.ModelDump.Input.Description") };
+        var native = new Option<bool>("--native") { Description = Strings.GetString("Cli.ModelDump.Native.Description") };
         var units = ModelInfoCommand.CreateSourceUnitsOption(required: false);
         var shape = ModelInfoCommand.CreateOmtShapeOption();
         var sourceRoot = ModelInfoCommand.CreateSourceRootOption();
-        var command = new Command("dump", "Write the normalized model document as JSON without decoding pixels or running writers");
+        var command = new Command("dump", Strings.GetString("Cli.ModelDump.Description"));
         command.Arguments.Add(input);
         command.Options.Add(native);
         command.Options.Add(units);

@@ -30,11 +30,13 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     private const string VirtualHost = "model-viewer-assets";
     private const string PayloadHost = "model-viewer-payload";
     private static readonly string[] DisplayStringKeys =
-        ["Viewer.Title", "Viewer.Loading", "Viewer.Failed", "Viewer.ContextLost", "Viewer.Converting", "Viewer.HintLevel", "Viewer.HintModel"];
+        ["Viewer.Title", "Viewer.Loading", "Viewer.Failed", "Viewer.ContextLost", "Viewer.Converting", "Viewer.HintLevel", "Viewer.HintModel", "Viewer.NoDrawableGeometry"];
     private readonly ModelViewerPayloadNames _payloadNames = new();
     private IWindowWorkflowServices? _windowServices;
     private IWindowWorkflowServices? _loadStatus;
     private DisplayLanguage? _displayLanguage;
+    private string? _emptyViewReason;
+    private string? _emptyViewSourceName;
 
     /// <summary>
     ///     Brings the viewer back after the browser or GPU process dies, reloading the model that was on
@@ -105,7 +107,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(CameraViewsFlyout, localization);
         foreach (var item in CameraViewsFlyout.Items)
             Slfx77.Multitool.WinUI.Localization.Localization.SetContext(item, localization);
-        localization.Bind(PlaceholderText, TextBlock.TextProperty, _idlePromptKey);
+        RefreshEmptyPlaceholder();
         _windowServices = services;
         _displayLanguage = localization.Language;
         _displayLanguage.Changed += OnDisplayLanguageChanged;
@@ -164,6 +166,9 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     {
         ArgumentNullException.ThrowIfNull(glbBytes);
         var generation = Interlocked.Increment(ref _loadGeneration);
+        _emptyViewReason = null;
+        _emptyViewSourceName = null;
+        RefreshEmptyPlaceholder();
         _loadStatus = status;
         _lastGlb = glbBytes;
         _lastWasLevel = isLevel;
@@ -198,7 +203,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         {
             if (created) DeleteOwnedPayload(payloadPath);
             if (!_disposed && generation == Volatile.Read(ref _loadGeneration))
-                SetError($"Could not stage the model for the viewer: {ex.Message}");
+                SetErrorResource("Viewer.StageFailed", ex.Message);
             return;
         }
 
@@ -270,16 +275,20 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     ///     Explicit clearing also retires the cached recovery payload so a later browser-process failure cannot reload it.
     /// </remarks>
     /// <param name="reason">Optional empty-view explanation.</param>
+    /// <param name="noGeometrySourceName">Source display name retained for a localized no-geometry explanation; null keeps a raw reason unchanged.</param>
     /// <returns>The clear command, after synchronously retiring recovery payload and its status authority.</returns>
-    public Task ClearAsync(string? reason = null)
+    public Task ClearAsync(string? reason = null, string? noGeometrySourceName = null)
     {
+        _emptyViewReason = reason;
+        _emptyViewSourceName = noGeometrySourceName;
+        RefreshEmptyPlaceholder();
         _lastGlb = null;
         _loadStatus = null;
         _hasAnimation = false;
         AnimateButton.IsEnabled = false;
         Interlocked.Increment(ref _loadGeneration);
         return ExecuteScriptSafeAsync(
-            $"clearModel({JsonSerializer.Serialize(reason ?? string.Empty)})");
+            $"clearModel({JsonSerializer.Serialize(reason ?? string.Empty)}, {JsonSerializer.Serialize(noGeometrySourceName)})");
     }
 
     /// <summary>Sets an application-owned viewer status whose resource can refresh in place.</summary>
@@ -306,8 +315,19 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(resourceKey);
         _idlePromptKey = resourceKey;
         if (_disposed) return;
-        _windowServices?.Localization.Bind(PlaceholderText, TextBlock.TextProperty, resourceKey);
+        RefreshEmptyPlaceholder();
         _ = RefreshDisplayStringsAsync();
+    }
+
+    /// <summary>Shows the retained empty selection even before a compatibility browser is needed.</summary>
+    private void RefreshEmptyPlaceholder()
+    {
+        if (_emptyViewSourceName is { } sourceName)
+            UiText.Bind(PlaceholderText, TextBlock.TextProperty, "Viewer.NoDrawableGeometry", sourceName);
+        else if (!string.IsNullOrEmpty(_emptyViewReason))
+            UiText.SetValue(PlaceholderText, TextBlock.TextProperty, _emptyViewReason);
+        else
+            UiText.Bind(PlaceholderText, TextBlock.TextProperty, _idlePromptKey);
     }
 
     /// <summary>Sends display text only; the page keeps its model, camera, animation clock and selection.</summary>
@@ -326,8 +346,17 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
 
     public void SetError(string? message)
     {
-        ErrorText.Text = message ?? string.Empty;
+        UiText.SetValue(ErrorText, TextBlock.TextProperty, message ?? string.Empty);
         ErrorText.Visibility = string.IsNullOrEmpty(message) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>Retains an application error caption through display-language changes without reloading the model.</summary>
+    /// <param name="key">The application-owned display resource.</param>
+    /// <param name="arguments">Original source names or diagnostic details, retained without translation.</param>
+    public void SetErrorResource(string key, params object?[] arguments)
+    {
+        UiText.Bind(ErrorText, TextBlock.TextProperty, key, arguments);
+        ErrorText.Visibility = Visibility.Visible;
     }
 
     public void SetLoading(bool loading)
@@ -348,6 +377,8 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         Unloaded -= OnUnloaded;
         if (_displayLanguage is { } language) language.Changed -= OnDisplayLanguageChanged;
         _displayLanguage = null;
+        _emptyViewReason = null;
+        _emptyViewSourceName = null;
         _windowServices = null;
         _loadStatus = null;
 
@@ -444,6 +475,11 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
             // including when the pane has already become active again since its previous departure.
             if (AnimateButton.IsChecked != true) await ExecuteScriptSafeAsync("setAnimating(false)");
             await RefreshDisplayStringsAsync();
+            // Clearing may precede the first page or a renderer restart. Replay only its caption;
+            // a newer load already retired this empty state and owns its own status.
+            if (_lastGlb is null)
+                await ExecuteScriptSafeAsync(
+                    $"clearModel({JsonSerializer.Serialize(_emptyViewReason ?? string.Empty)}, {JsonSerializer.Serialize(_emptyViewSourceName)})");
             PlaceholderText.Visibility = Visibility.Collapsed;
         }
         catch (Exception ex)
@@ -451,7 +487,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
             // Deliberately broad: this runs under an async void caller, where an escaping exception
             // terminates the application instead of surfacing anywhere useful.
             Console.WriteLine($"[AweMultitool] viewer init failed: {ex}");
-            SetError($"3D viewer failed to start: {ex.Message}");
+            SetErrorResource("Viewer.StartFailed", ex.Message);
         }
     }
 
@@ -470,12 +506,12 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         if (_disposed || _recoveryAttempts >= MaxRecoveryAttempts)
         {
             SetLoading(false);
-            SetError("The 3D viewer stopped responding. Reselect a level to restart it.");
+            SetErrorResource("Viewer.StoppedResponding");
             return;
         }
 
         _recoveryAttempts++;
-        SetError($"The 3D viewer restarted after a {args.ProcessFailedKind} failure.");
+        SetErrorResource("Viewer.RestartedAfterFailure", args.ProcessFailedKind);
         var generation = Volatile.Read(ref _loadGeneration);
         var glb = _lastGlb;
         var status = _loadStatus;
@@ -496,7 +532,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         catch (Exception ex)
         {
             Console.WriteLine($"[AweMultitool] viewer recovery failed: {ex}");
-            SetError($"The 3D viewer could not restart: {ex.Message}");
+            SetErrorResource("Viewer.RestartFailed", ex.Message);
         }
     }
 
@@ -555,13 +591,14 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
                     // The page reports its own load failures; without this the control would keep
                     // showing a stale success message over a broken scene.
                     SetLoading(false);
-                    SetError(root.TryGetProperty("message", out var message)
-                        ? message.GetString()
-                        : "The viewer failed to load the model.");
+                    if (root.TryGetProperty("message", out var message))
+                        SetError(message.GetString());
+                    else
+                        SetErrorResource("Viewer.LoadFailed");
                     break;
 
                 case "contextlost":
-                    SetError("Graphics context lost; the viewer is restoring it.");
+                    SetErrorResource("Viewer.RestoringGraphicsContext");
                     break;
 
                 case "contextrestored":

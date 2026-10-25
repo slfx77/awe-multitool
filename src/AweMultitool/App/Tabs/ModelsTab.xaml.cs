@@ -2212,13 +2212,14 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         UpdateDetails(entry, path, result, snapshot);
         if (glb is null)
         {
-            var reason = $"{entry.DisplayName} has no drawable geometry.";
+            var reason = string.Format(CultureInfo.CurrentCulture,
+                Workflow.Window.Localization.Language.Catalog.GetString("Viewer.NoDrawableGeometry"), entry.DisplayName);
             ModelViewer.CaptureSource = null;
             ModelViewer.CaptureOptions = null;
-            ModelViewer.SetError(reason);
+            ModelViewer.SetErrorResource("Viewer.NoDrawableGeometry", entry.DisplayName);
             ModelViewer.SetInfo("");
             ResetPresentedCamera();
-            await ModelViewer.ClearAsync(reason);
+            await ModelViewer.ClearAsync(reason, entry.DisplayName);
             if (propagateFailure) throw new InvalidDataException(reason);
             return;
         }

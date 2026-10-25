@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: 0BSD
+using AweMultitool.Core.Localization;
+using Slfx77.Multitool.Core.Localization;
 using System.CommandLine;
 using System.Text.Json;
 using AweMultitool.Core.Formats.Mesh.Sources;
@@ -9,16 +11,18 @@ namespace AweMultitool.CLI;
 /// <summary>Reports normalized-document structural validation through the existing pixel-free inspection lifetime.</summary>
 public static class ModelValidateCommand
 {
+    private static readonly IStringCatalog Strings = AppStrings.Create();
+
     /// <summary>Registers validation without requiring physical units or selecting a writer.</summary>
     /// <returns>The validation subcommand with the existing source selection and metadata formats.</returns>
     public static Command Create()
     {
-        var input = new Argument<string>("input") { Description = "An ASE, Granny 1/2 file or an OMT container with one selected shape" };
+        var input = new Argument<string>("input") { Description = Strings.GetString("Cli.ModelValidate.Input.Description") };
         var units = ModelInfoCommand.CreateSourceUnitsOption(required: false);
         var shape = ModelInfoCommand.CreateOmtShapeOption();
         var sourceRoot = ModelInfoCommand.CreateSourceRootOption();
-        var json = new Option<bool>("--json") { Description = "Write validation results using the shared model information JSON schema" };
-        var command = new Command("validate", "Validate normalized model structure without decoding pixels or running writers");
+        var json = new Option<bool>("--json") { Description = Strings.GetString("Cli.ModelValidate.Json.Description") };
+        var command = new Command("validate", Strings.GetString("Cli.ModelValidate.Description"));
         command.Arguments.Add(input);
         command.Options.Add(units);
         command.Options.Add(shape);

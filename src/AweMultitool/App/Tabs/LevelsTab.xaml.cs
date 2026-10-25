@@ -973,10 +973,11 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
         if (!IsCurrent(entry, owner, snapshot, token)) return;
         if (output.Glb is null)
         {
-            var message = $"{entry.DisplayName} has no drawable geometry.";
+            var message = string.Format(CultureInfo.CurrentCulture,
+                Workflow.Window.Localization.Language.Catalog.GetString("Viewer.NoDrawableGeometry"), entry.DisplayName);
             _resumeBrowserPreview = null;
-            ModelViewer.SetError(message);
-            await ModelViewer.ClearAsync(message);
+            ModelViewer.SetErrorResource("Viewer.NoDrawableGeometry", entry.DisplayName);
+            await ModelViewer.ClearAsync(message, entry.DisplayName);
             if (propagateFailure) throw new InvalidDataException(message);
             return;
         }

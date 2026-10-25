@@ -38,7 +38,8 @@ function callback(name, marker, parameters) {
 }
 
 const declarations = ['setAnimating', 'setPresentationActive', 'setAnimationTime',
-  'cancelPointerInteraction', 'cancelAllPointerInteractions', 'endLookDrag', 'buttonMask', 'setControlMode'];
+  'cancelPointerInteraction', 'cancelAllPointerInteractions', 'endLookDrag', 'buttonMask', 'setControlMode',
+  'setDisplayStrings', 'clearModel', 'setStatusKey'];
 const extracted = declarations.map(declaration).join('\n') + '\n' + [
   callback('tick', 'renderer.setAnimationLoop(timestamp => {', 'timestamp'),
   callback('pointerDown', "canvas.addEventListener('pointerdown', e => {", 'e'),
@@ -78,6 +79,16 @@ const mixer = { time: 2, update(dt) { this.time += dt; }, setTime(value) { this.
 const renderer = { render() { counts.renders++; } };
 const scene = {};
 const camera = {};
+const document = {};
+const displayStrings = { idle: 'Select a model.', 'Viewer.NoDrawableGeometry': '{0} has no drawable geometry.' };
+let idlePrompt = displayStrings.idle;
+let statusResource = 'idle';
+let noGeometrySourceName = null;
+let modelRoot = null;
+let displayedLevel = false;
+const status = { textContent: '', classList: { remove() {} } };
+const hint = { textContent: '' };
+function unloadCurrent() { modelRoot = null; }
 const canvas = {
   dispatchEvent(event) { counts.cancels++; endLookDrag(event); },
   hasPointerCapture() { return true; },
@@ -151,7 +162,23 @@ assert.equal(run('animationTime'), 7.25);
 assert.equal(run('mixer.time'), 7.25);
 assert.equal(run('animating'), false);
 
-console.log(JSON.stringify({ suite: 'awt-model-viewer-activity-v1', cases: 5, status: 'passed',
+// 6. The visible empty-model reason follows language changes without translating the source name;
+// raw caller diagnostics and subsequent idle/loading states retain their own display authority.
+run(`setDisplayStrings({ 'Viewer.NoDrawableGeometry': 'Current language: {0}' });
+clearModel('BLOCKING_$&_{0} has no drawable geometry.', 'BLOCKING_$&_{0}');`);
+assert.equal(run('status.textContent'), 'Current language: BLOCKING_$&_{0}');
+run(`
+setDisplayStrings({ 'Viewer.NoDrawableGeometry': '[{0}] has no geometry (translated).' });`);
+assert.equal(run('status.textContent'), '[BLOCKING_$&_{0}] has no geometry (translated).');
+run(`clearModel('Raw source error {0}');
+setDisplayStrings({ 'Viewer.NoDrawableGeometry': 'Changed again: {0}' });`);
+assert.equal(run('status.textContent'), 'Raw source error {0}');
+run(`clearModel(); setDisplayStrings({ idle: 'Select a model (translated).' });`);
+assert.equal(run('status.textContent'), 'Select a model (translated).');
+run(`setStatusKey('Viewer.Loading'); setDisplayStrings({ 'Viewer.Loading': 'Loading (translated).' });`);
+assert.equal(run('status.textContent'), 'Loading (translated).');
+
+console.log(JSON.stringify({ suite: 'awt-model-viewer-activity-v1', cases: 6, status: 'passed',
   pageSha256: crypto.createHash('sha256').update(pageBytes).digest('hex'),
   node: process.version, nativeBrowserExecuted: false,
   limitation: 'Actual page functions with input/mixer doubles; no WebView2, GPU, decoder or screenshot parity.' }));

@@ -1,3 +1,6 @@
+using System.Globalization;
+using AweMultitool.Core.Localization;
+using Slfx77.Multitool.Core.Localization;
 using System.CommandLine;
 using AweMultitool.Core.Install;
 using AweMultitool.Core.Operations;
@@ -16,45 +19,47 @@ namespace AweMultitool.CLI;
 /// </remarks>
 public static class FixCommand
 {
+    private static readonly IStringCatalog Strings = AppStrings.Create();
+
     /// <summary>Creates the existing fix command with its unchanged options and defaults.</summary>
     /// <returns>The command that formats the common game setup operation's ordered outcomes.</returns>
     public static Command Create()
     {
         var gameDirectoryArgument = new Argument<string>("gamedir")
         {
-            Description = "The installed game directory (the folder holding Neutron.exe)"
+            Description = Strings.GetString("Cli.Fix.GameDirectory.Description")
         };
         var cdCheckOption = new Option<bool>("--cd-check")
         {
-            Description = "Only remove the disc check from the executables"
+            Description = Strings.GetString("Cli.Fix.CdCheck.Description")
         };
         var launcherOption = new Option<bool>("--launcher")
         {
-            Description = "Only write DDrawCompat.ini, controls.ini and the launcher"
+            Description = Strings.GetString("Cli.Fix.Launcher.Description")
         };
         var wrapperOption = new Option<string?>("--ddrawcompat")
         {
-            Description = "DDrawCompat release zip, or a ddraw.dll, to install as part of the fix"
+            Description = Strings.GetString("Cli.Fix.Wrapper.Description")
         };
         var hookOption = new Option<string?>("--jimmyhook")
         {
-            Description = "JimmyHook dinput8.dll to install (controls, widescreen, Alt-Tab)"
+            Description = Strings.GetString("Cli.Fix.Hook.Description")
         };
         var restoreOption = new Option<bool>("--restore")
         {
-            Description = "Undo everything: put the executables back and remove the added files"
+            Description = Strings.GetString("Cli.Fix.Restore.Description")
         };
         var dryRunOption = new Option<bool>("--dry-run")
         {
-            Description = "Report what would happen and write nothing"
+            Description = Strings.GetString("Cli.Fix.DryRun.Description")
         };
         var forceOption = new Option<bool>("--force")
         {
-            Description = "Patch an unrecognised build, and replace files that already exist"
+            Description = Strings.GetString("Cli.Fix.Force.Description")
         };
 
         var command = new Command(
-            "fix", "Prepare an installed Jimmy Neutron: Boy Genius to run on Windows 11");
+            "fix", Strings.GetString("Cli.Fix.Description"));
         command.Arguments.Add(gameDirectoryArgument);
         command.Options.Add(cdCheckOption);
         command.Options.Add(launcherOption);
@@ -107,13 +112,13 @@ public static class FixCommand
         if (!Directory.Exists(gameDirectory))
         {
             console.MarkupLine(
-                $"[red]Error:[/] Directory not found: {Markup.Escape(gameDirectory)}");
+                string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Fix.ErrorDirectoryNotFound"), Markup.Escape(gameDirectory)));
             return 1;
         }
 
         if (options.DryRun)
         {
-            console.MarkupLine("[yellow]Dry run[/] — nothing will be written.");
+            console.MarkupLine(Strings.GetString("Cli.Fix.DryRunNothingWillBeWritten"));
         }
 
         var request = new GameSetupRequest(gameDirectory, options.CdCheck, options.Launcher,
@@ -125,21 +130,21 @@ public static class FixCommand
         if (outcome.IsCanceled) throw new OperationCanceledException(cancellationToken);
         if (outcome.Error is { } error)
         {
-            console.MarkupLine($"[red]Error:[/] {Markup.Escape(error.Message)}");
+            console.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Fix.Error"), Markup.Escape(error.Message)));
             return 1;
         }
 
         if (options.Restore)
         {
             console.MarkupLine(options.DryRun
-                ? "\nDry run complete. The [grey].orig[/] backups are always kept."
-                : "\nRestored. The [grey].orig[/] backups were kept.");
+                ? Strings.GetString("Cli.Fix.DryRunCompleteTheOrigBackupsAre")
+                : Strings.GetString("Cli.Fix.RestoredTheOrigBackupsWereKept"));
         }
         else
         {
             console.MarkupLine(options.DryRun
-                ? "\nDry run complete. Re-run without [grey]--dry-run[/] to apply."
-                : "\nDone. Launch the game through [green]Play Jimmy Neutron.bat[/].");
+                ? Strings.GetString("Cli.Fix.DryRunCompleteReRunWithoutDry")
+                : Strings.GetString("Cli.Fix.DoneLaunchTheGameThroughPlayJimmy"));
         }
         return 0;
     }
@@ -154,24 +159,24 @@ public static class FixCommand
         {
             case GameSetupStepKind.MissingWrapper:
                 console.MarkupLine(
-                    $"  [yellow]![/] {LauncherAssets.WrapperFileName} is not installed. Download DDrawCompat from");
+                    string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Fix.IsNotInstalledDownloadDDrawCompatFrom"), LauncherAssets.WrapperFileName));
                 console.MarkupLine(
-                    "    https://github.com/narzoul/DDrawCompat/releases and re-run with --ddrawcompat <zip>.");
+                    Strings.GetString("Cli.Fix.HttpsGithubComNarzoulDDrawCompatReleasesAnd"));
                 break;
             case GameSetupStepKind.MissingHook:
                 console.MarkupLine(
-                    $"  [yellow]![/] {LauncherAssets.HookFileName} (JimmyHook) is not installed, so controls.ini");
+                    string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Fix.JimmyHookIsNotInstalledSoControlsIni"), LauncherAssets.HookFileName));
                 console.MarkupLine(
-                    "    will not be read. Build it with [grey]src/native/JimmyHook/build.ps1[/] and re-run");
-                console.MarkupLine("    with --jimmyhook <path to dinput8.dll>.");
+                    Strings.GetString("Cli.Fix.WillNotBeReadBuildItWith"));
+                console.MarkupLine(Strings.GetString("Cli.Fix.WithJimmyhookPathToDinput8Dll"));
                 break;
             case GameSetupStepKind.File:
                 var appliedVerb = step.Action switch
                 {
-                    GameSetupAction.Write => "written",
-                    GameSetupAction.Install => "installed",
-                    GameSetupAction.Restore => "restored",
-                    _ => "patched"
+                    GameSetupAction.Write => Strings.GetString("Cli.Fix.Written"),
+                    GameSetupAction.Install => Strings.GetString("Cli.Fix.Installed"),
+                    GameSetupAction.Restore => Strings.GetString("Cli.Fix.Restored"),
+                    _ => Strings.GetString("Cli.Fix.Patched")
                 };
                 Report(console, step.FileName, step.Result!, dryRun, appliedVerb);
                 break;
@@ -197,10 +202,10 @@ public static class FixCommand
     {
         var (marker, verb) = result.Action switch
         {
-            InstallAction.Applied => ("[green]+[/]", dryRun ? $"would be {appliedVerb}" : appliedVerb),
-            InstallAction.AlreadyApplied => ("[grey]=[/]", "already done"),
-            InstallAction.Removed => ("[green]-[/]", dryRun ? "would be removed" : "removed"),
-            _ => ("[grey]-[/]", "skipped")
+            InstallAction.Applied => ("[green]+[/]", dryRun ? string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Fix.WouldBe"), appliedVerb) : appliedVerb),
+            InstallAction.AlreadyApplied => ("[grey]=[/]", Strings.GetString("Cli.Fix.AlreadyDone")),
+            InstallAction.Removed => ("[green]-[/]", dryRun ? Strings.GetString("Cli.Fix.WouldBeRemoved") : Strings.GetString("Cli.Fix.Removed")),
+            _ => ("[grey]-[/]", Strings.GetString("Cli.Fix.Skipped"))
         };
 
         console.MarkupLine(

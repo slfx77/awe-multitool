@@ -1,3 +1,6 @@
+using System.Globalization;
+using AweMultitool.Core.Localization;
+using Slfx77.Multitool.Core.Localization;
 using System.CommandLine;
 using System.Diagnostics;
 using AweMultitool.Core.Formats.Level;
@@ -11,31 +14,33 @@ namespace AweMultitool.CLI;
 /// <summary>Exports the game's 3ds Max ASCII character and prop meshes to glTF binary.</summary>
 public static class AseCommand
 {
+    private static readonly IStringCatalog Strings = AppStrings.Create();
+
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "An .ASE file, or a directory of them"
+            Description = Strings.GetString("Cli.Ase.Input.Description")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for .glb files",
+            Description = Strings.GetString("Cli.Ase.Output.Description"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var noTexturesOption = new Option<bool>("--no-textures")
         {
-            Description = "Skip texture lookup, exporting untextured geometry"
+            Description = Strings.GetString("Cli.Ase.NoTextures.Description")
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Report every exported model"
+            Description = Strings.GetString("Cli.Ase.Verbose.Description")
         };
         var groupsOption = new Option<bool>("-g", "--groups")
         {
-            Description = "List the characters the meshes group into, and exit without exporting"
+            Description = Strings.GetString("Cli.Ase.Groups.Description")
         };
 
-        var command = new Command("ase", "Export 3ds Max ASCII meshes (.ASE) to glTF (.glb)");
+        var command = new Command("ase", Strings.GetString("Cli.Ase.Description"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(noTexturesOption);
@@ -61,7 +66,7 @@ public static class AseCommand
         var directory = Directory.Exists(input) ? input : Path.GetDirectoryName(Path.GetFullPath(input));
         if (directory is null || !Directory.Exists(directory))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] Not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Ase.ErrorNotFound"), Markup.Escape(input)));
             return 1;
         }
 
@@ -73,7 +78,7 @@ public static class AseCommand
         }
         catch (InvalidDataException ex)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Ase.Error"), Markup.Escape(ex.Message)));
             return 1;
         }
 
@@ -88,7 +93,7 @@ public static class AseCommand
                 .FirstOrDefault(static t => t is not null);
             AnsiConsole.MarkupLine(
                 $"[green]{Markup.Escape(character.Name)}[/] " +
-                $"[grey]{Markup.Escape(owner ?? "unclaimed")}" +
+                $"[grey]{Markup.Escape(owner ?? Strings.GetString("Cli.Ase.Unclaimed"))}" +
                 (texture is null ? "" : $" · {Markup.Escape(texture)}") + "[/]");
 
             foreach (var file in character.AnimationPaths.Prepend(character.BasePath))
@@ -102,8 +107,7 @@ public static class AseCommand
         var grouped = characters.Sum(c => c.AnimationPaths.Count + 1);
         AnsiConsole.WriteLine();
         AnsiConsole.MarkupLine(
-            $"[bold]{characters.Count} character(s)[/] over {grouped} file(s); " +
-            $"{characters.Count(c => c.AnimationPaths.Count > 0)} have more than one animation.");
+            string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Ase.CharacterSOverFileSHaveMore"), characters.Count, grouped, characters.Count(c => c.AnimationPaths.Count > 0)));
         return 0;
     }
 
@@ -124,7 +128,7 @@ public static class AseCommand
         }
         else
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] Not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Ase.ErrorNotFound"), Markup.Escape(input)));
             return 1;
         }
 
@@ -190,12 +194,10 @@ public static class AseCommand
 
                 if (verbose)
                 {
-                    var frames = document.Animation is { } a ? $", {a.FrameTimes.Count} frame(s)" : "";
-                    var from = donor is null ? "" : $", surface from {donor.Name}";
+                    var frames = document.Animation is { } a ? string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Ase.FrameS"), a.FrameTimes.Count) : "";
+                    var from = donor is null ? "" : string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Ase.SurfaceFrom"), donor.Name);
                     AnsiConsole.MarkupLine(
-                        $"[green]{Markup.Escape(scene.Name)}[/] {scene.Objects.Count} object(s), " +
-                        $"{document.Textures.Count} texture(s), {triangles:N0} triangles{frames}" +
-                        Markup.Escape(from));
+                        string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Ase.ObjectSTextureSTriangles"), Markup.Escape(scene.Name), scene.Objects.Count, document.Textures.Count, triangles, frames, Markup.Escape(from)));
                 }
             }
             catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or IOException)
@@ -208,18 +210,13 @@ public static class AseCommand
 
         stopwatch.Stop();
         AnsiConsole.MarkupLine(
-            $"Exported [green]{exported}[/] mesh(es), {animated} animated, " +
-            $"{borrowed} textured from a sibling, {totalTriangles:N0} triangles" +
-            (failed > 0 ? $", [red]{failed} failed[/]" : "") +
-            $" in {stopwatch.Elapsed.TotalSeconds:F2}s");
+            string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Ase.ExportedMeshEsAnimatedTexturedFromA"), exported, animated, borrowed, totalTriangles, (failed > 0 ? string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Ase.Failed"), failed) : ""), stopwatch.Elapsed.TotalSeconds));
 
         if (textures is { Missing.Count: > 0 })
         {
             // These are the artist's working textures; they were never included in the build.
             AnsiConsole.MarkupLine(
-                $"[yellow]{textures.Missing.Count} texture(s) referenced but not shipped:[/] " +
-                Markup.Escape(string.Join(", ", textures.Missing.Order(StringComparer.OrdinalIgnoreCase).Take(12))) +
-                (textures.Missing.Count > 12 ? ", …" : ""));
+                string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Ase.TextureSReferencedButNotShipped"), textures.Missing.Count, Markup.Escape(string.Join(", ", textures.Missing.Order(StringComparer.OrdinalIgnoreCase).Take(12))), (textures.Missing.Count > 12 ? ", …" : "")));
         }
 
         return failed > 0 ? 1 : 0;

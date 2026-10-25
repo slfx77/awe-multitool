@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: 0BSD
+using AweMultitool.Core.Localization;
+using Slfx77.Multitool.Core.Localization;
 using System.CommandLine;
 using System.Collections.ObjectModel;
 using AweMultitool.Core.Operations;
@@ -8,24 +10,26 @@ namespace AweMultitool.CLI;
 /// <summary>Registers explicit Granny animation and BFBB outfit choices for the existing model workflows.</summary>
 internal sealed class GrannyModelCommandOptions
 {
+    private static readonly IStringCatalog Strings = AppStrings.Create();
+
     /// <summary>An omitted choice remains distinct from an explicitly requested bind pose.</summary>
     private readonly Option<bool?> _ownAnimation = new("--granny-own-animation")
     {
-        Description = "Explicit true or false to select a Granny model's own animation; omitted means bind pose",
+        Description = Strings.GetString("Cli.GrannyModelOptions.OwnAnimation.Description"),
         Arity = ArgumentArity.ExactlyOne
     };
 
     /// <summary>The source-owned clip name or exact root-relative path, retained without rewriting.</summary>
     private readonly Option<string> _animationSource = new("--granny-animation-source")
     {
-        Description = "Retained source-relative Granny clip path or companion name; use ./ for an exact root file",
+        Description = Strings.GetString("Cli.GrannyModelOptions.AnimationSource.Description"),
         Arity = ArgumentArity.ExactlyOne
     };
 
     /// <summary>The optional exact occurrence of the selected source-owned clip.</summary>
     private readonly Option<string> _animationOccurrence = new("--granny-animation-occurrence")
     {
-        Description = "Exact occurrence token for the selected retained Granny animation source",
+        Description = Strings.GetString("Cli.GrannyModelOptions.AnimationOccurrence.Description"),
         Arity = ArgumentArity.ExactlyOne
     };
 
@@ -47,9 +51,9 @@ internal sealed class GrannyModelCommandOptions
             var occurrenceResult = result.GetResult(_animationOccurrence);
             if (ownResult is { Tokens.Count: 1 } && bool.TryParse(ownResult.Tokens[0].Value, out var own) && own &&
                 sourceResult is { Implicit: false })
-                result.AddError("--granny-own-animation true cannot be combined with --granny-animation-source.");
+                result.AddError(Strings.GetString("Cli.GrannyModelOptions.GrannyOwnAnimationTrueCannotBeCombined"));
             if (occurrenceResult is { Implicit: false } && sourceResult is not { Implicit: false })
-                result.AddError("--granny-animation-occurrence requires --granny-animation-source.");
+                result.AddError(Strings.GetString("Cli.GrannyModelOptions.GrannyAnimationOccurrenceRequiresGrannyAnimationSource"));
         });
         _outfit = new BfbbOutfitCommandOptions(command);
     }

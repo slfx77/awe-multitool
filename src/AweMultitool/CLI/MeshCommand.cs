@@ -1,3 +1,6 @@
+using System.Globalization;
+using AweMultitool.Core.Localization;
+using Slfx77.Multitool.Core.Localization;
 using System.CommandLine;
 using System.Diagnostics;
 using AweMultitool.Core.Formats.Level;
@@ -12,49 +15,51 @@ namespace AweMultitool.CLI;
 /// <summary>Exports OMT geometry to glTF binary (GLB).</summary>
 public static class MeshCommand
 {
+    private static readonly IStringCatalog Strings = AppStrings.Create();
+
     /// <summary>Creates the established mesh command and its source-processing subcommands.</summary>
     /// <returns>The command with unchanged option spellings and defaults.</returns>
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "An .omt file, or a directory of them"
+            Description = Strings.GetString("Cli.Mesh.Input.Description")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for .glb files",
+            Description = Strings.GetString("Cli.Mesh.Output.Description"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var splitOption = new Option<bool>("-s", "--split")
         {
-            Description = "Write one .glb per shape instead of one merged scene per container"
+            Description = Strings.GetString("Cli.Mesh.Split.Description")
         };
         var preserveSceneOption = new Option<bool>("--preserve-scene")
         {
-            Description = "Retain complete placed scenes, actor clips and viewer metadata; ordinary glTF viewers may not reproduce independent loops or effects. Incompatible with --split."
+            Description = Strings.GetString("Cli.Mesh.PreserveScene.Description")
         };
         var collisionOption = new Option<bool>("-c", "--collision")
         {
-            Description = "Include invisible collision volumes (BLOCKING_* shapes the engine never draws)"
+            Description = Strings.GetString("Cli.Mesh.Collision.Description")
         };
         var noEntitiesOption = new Option<bool>("--no-entities")
         {
-            Description = "Skip the sprite billboards and 3D bodies placed by the level's .gam file"
+            Description = Strings.GetString("Cli.Mesh.NoEntities.Description")
         };
         var iconsOption = new Option<bool>("--icons")
         {
-            Description = "Also place editor icons for logic objects (cameras, patrol points, triggers)"
+            Description = Strings.GetString("Cli.Mesh.Icons.Description")
         };
         var scenarioOption = new Option<string?>("--scenario")
         {
-            Description = "Use this .gam entity-file stem when a single OMT has multiple scenarios"
+            Description = Strings.GetString("Cli.Mesh.Scenario.Description")
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Report every exported model"
+            Description = Strings.GetString("Cli.Mesh.Verbose.Description")
         };
 
-        var command = new Command("mesh", "Export OMT level and prop geometry to glTF (.glb)");
+        var command = new Command("mesh", Strings.GetString("Cli.Mesh.Description"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(splitOption);
@@ -150,7 +155,7 @@ public static class MeshCommand
         cancellationToken.ThrowIfCancellationRequested();
         if (split && preserveScene)
         {
-            console.MarkupLine("[red]Error:[/] --preserve-scene cannot be combined with --split; complete scenes require merged level export.");
+            console.MarkupLine(Strings.GetString("Cli.Mesh.ErrorPreserveSceneCannotBeCombinedWith"));
             return 1;
         }
 
@@ -161,7 +166,7 @@ public static class MeshCommand
             if (scenarioName is not null)
             {
                 console.MarkupLine(
-                    "[red]Error:[/] --scenario can only be used with one OMT file; directory export expands every scenario.");
+                    Strings.GetString("Cli.Mesh.ErrorScenarioCanOnlyBeUsedWith"));
                 return 1;
             }
 
@@ -173,13 +178,13 @@ public static class MeshCommand
         }
         else
         {
-            console.MarkupLine($"[red]Error:[/] Not found: {Markup.Escape(input)}");
+            console.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Mesh.ErrorNotFound"), Markup.Escape(input)));
             return 1;
         }
 
         if (split && scenarioName is not null)
         {
-            console.MarkupLine("[red]Error:[/] --scenario applies to assembled levels, not --split shape export.");
+            console.MarkupLine(Strings.GetString("Cli.Mesh.ErrorScenarioAppliesToAssembledLevelsNot"));
             return 1;
         }
 
@@ -240,7 +245,7 @@ public static class MeshCommand
                                 ? "none"
                                 : string.Join(", ", available.Select(static item => item.EntityStem));
                             throw new InvalidOperationException(
-                                $"Unknown scenario '{scenarioName}' for {Path.GetFileName(file)}; available: {names}.");
+                                string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Mesh.UnknownScenarioForAvailable"), scenarioName, Path.GetFileName(file), names));
                         }
 
                         selections = [selected];
@@ -282,10 +287,7 @@ public static class MeshCommand
 
         stopwatch.Stop();
         console.MarkupLine(
-            $"Exported [green]{exported}[/] model(s), {totalTriangles:N0} triangles" +
-            (skipped > 0 ? $", {skipped} container(s) without geometry" : "") +
-            (failed > 0 ? $", [red]{failed} failed[/]" : "") +
-            $" in {stopwatch.Elapsed.TotalSeconds:F2}s");
+            string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Mesh.ExportedModelSTrianglesInS"), exported, totalTriangles, (skipped > 0 ? string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Mesh.ContainerSWithoutGeometry"), skipped) : ""), (failed > 0 ? string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Mesh.Failed"), failed) : ""), stopwatch.Elapsed.TotalSeconds));
 
         return failed > 0 ? 1 : 0;
     }
@@ -297,14 +299,11 @@ public static class MeshCommand
     private static void ReportAssembly(IAnsiConsole console, string label, LevelExportSummary summary)
     {
         var entities = summary.SpriteCount + summary.MeshCount > 0
-            ? $", {summary.SpriteCount} sprite(s) + {summary.MeshCount} mesh(es) " +
-              $"of {summary.EntityCount} entit(ies)"
+            ? string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Mesh.SpriteSMeshEsOfEntitIes"), summary.SpriteCount, summary.MeshCount, summary.EntityCount)
             : "";
-        if (summary.SkyContainer is { } skyName) entities += $", sky {skyName}";
+        if (summary.SkyContainer is { } skyName) entities += string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Mesh.Sky"), skyName);
         console.MarkupLine(
-            $"[green]{Markup.Escape(label)}[/] {summary.ShapeCount} shape(s), " +
-            $"{summary.MaterialCount} material(s), {summary.TextureCount} texture(s), " +
-            $"{summary.TriangleCount:N0} triangles{entities}");
+            string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Mesh.ShapeSMaterialSTextureSTriangles"), Markup.Escape(label), summary.ShapeCount, summary.MaterialCount, summary.TextureCount, summary.TriangleCount, entities));
         foreach (var warning in summary.Warnings)
             console.MarkupLine($"  [yellow]{Markup.Escape(warning)}[/]");
     }
@@ -343,7 +342,7 @@ public static class MeshCommand
         exported++;
         if (verbose)
         {
-            console.MarkupLine($"  {Markup.Escape(Path.GetFileName(result.OutputPath))} [grey]{result.Triangles:N0} triangles[/]");
+            console.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Mesh.Triangles"), Markup.Escape(Path.GetFileName(result.OutputPath)), result.Triangles));
         }
 
         return result.Triangles;

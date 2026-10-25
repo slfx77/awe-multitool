@@ -1,3 +1,5 @@
+using AweMultitool.Core.Localization;
+using Slfx77.Multitool.Core.Localization;
 using System.CommandLine;
 using System.Diagnostics;
 using System.Globalization;
@@ -14,38 +16,40 @@ namespace AweMultitool.CLI;
 /// <summary>Decodes OMT canvas chunks to PNG.</summary>
 public static class CanvasCommand
 {
+    private static readonly IStringCatalog Strings = AppStrings.Create();
+
     /// <summary>Creates the canvas command with unchanged batch defaults and optional single-image frame or mip selection.</summary>
     /// <returns>The executable command using the shared texture operation.</returns>
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "An .omt file, a directory of them, a raw OmCv payload, or one loose image with --frame/--mip"
+            Description = Strings.GetString("Cli.Canvas.Input.Description")
         };
         var outputOption = new Option<string>("-o", "--output")
         {
-            Description = "Output directory for PNG files",
+            Description = Strings.GetString("Cli.Canvas.Output.Description"),
             DefaultValueFactory = _ => "TestOutput"
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "Report every canvas"
+            Description = Strings.GetString("Cli.Canvas.Verbose.Description")
         };
         var looseOption = new Option<bool?>("-l", "--loose")
         {
             Description =
-                "Also decode loose image files. Defaults on when the directory holds no containers"
+                Strings.GetString("Cli.Canvas.Loose.Description")
         };
         var frameOption = new Option<int?>("--frame")
         {
-            Description = "Export one loose image's zero-based stored frame; omitted --mip is zero"
+            Description = Strings.GetString("Cli.Canvas.Frame.Description")
         };
         var mipOption = new Option<int?>("--mip")
         {
-            Description = "Export one loose DDS image's zero-based authored mip; omitted --frame is zero"
+            Description = Strings.GetString("Cli.Canvas.Mip.Description")
         };
 
-        var command = new Command("canvas", "Decode game images to PNG");
+        var command = new Command("canvas", Strings.GetString("Cli.Canvas.Description"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);
@@ -57,10 +61,10 @@ public static class CanvasCommand
             // Preserve parser errors for missing or nonnumeric values instead of reading a failed conversion.
             if (result.GetResult(frameOption) is { Tokens.Count: 1 } frameResult &&
                 int.TryParse(frameResult.Tokens[0].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var frame) && frame < 0)
-                result.AddError("--frame must be zero or greater.");
+                result.AddError(Strings.GetString("Cli.Canvas.FrameMustBeZeroOrGreater"));
             if (result.GetResult(mipOption) is { Tokens.Count: 1 } mipResult &&
                 int.TryParse(mipResult.Tokens[0].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var mip) && mip < 0)
-                result.AddError("--mip must be zero or greater.");
+                result.AddError(Strings.GetString("Cli.Canvas.MipMustBeZeroOrGreater"));
         });
 
         command.SetAction((parseResult, cancellationToken) =>
@@ -92,12 +96,12 @@ public static class CanvasCommand
         cancellationToken.ThrowIfCancellationRequested();
         if (Directory.Exists(input))
         {
-            AnsiConsole.MarkupLine("[red]Error:[/] --frame and --mip require one loose image file, not a directory.");
+            AnsiConsole.MarkupLine(Strings.GetString("Cli.Canvas.ErrorFrameAndMipRequireOneLoose"));
             return 1;
         }
         if (!File.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] Not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Canvas.ErrorNotFound"), Markup.Escape(input)));
             return 1;
         }
         var stopwatch = Stopwatch.StartNew();
@@ -110,7 +114,7 @@ public static class CanvasCommand
             var image = TextureExportOperation.ExecuteLooseSubresource(input, name, output, frameIndex, mipLevel, cancellationToken);
             decoded++;
             if (verbose)
-                AnsiConsole.MarkupLine($"  {Markup.Escape(outputName)} [grey]{image.Width}x{image.Height} {image.Depth}bpp[/]");
+                AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Canvas.XBpp"), Markup.Escape(outputName), image.Width, image.Height, image.Depth));
         }
         catch (Exception error) when (LooseImageFile.IsDecodeFailure(error))
         {
@@ -119,8 +123,7 @@ public static class CanvasCommand
         }
         stopwatch.Stop();
         AnsiConsole.MarkupLine(
-            $"Decoded [green]{decoded}[/] image(s){(failed > 0 ? $", [red]{failed} failed[/]" : "")} " +
-            $"in {stopwatch.Elapsed.TotalSeconds:F2}s");
+            string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Canvas.DecodedImageSInS"), decoded, (failed > 0 ? string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Canvas.Failed"), failed) : ""), stopwatch.Elapsed.TotalSeconds));
         return failed > 0 ? 1 : 0;
     }
 
@@ -144,7 +147,7 @@ public static class CanvasCommand
         }
         else
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] Not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Canvas.ErrorNotFound"), Markup.Escape(input)));
             return 1;
         }
 
@@ -163,8 +166,7 @@ public static class CanvasCommand
 
         stopwatch.Stop();
         AnsiConsole.MarkupLine(
-            $"Decoded [green]{decoded}[/] image(s){(failed > 0 ? $", [red]{failed} failed[/]" : "")} " +
-            $"in {stopwatch.Elapsed.TotalSeconds:F2}s");
+            string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Canvas.DecodedImageSInS"), decoded, (failed > 0 ? string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Canvas.Failed"), failed) : ""), stopwatch.Elapsed.TotalSeconds));
         return failed > 0 ? 1 : 0;
     }
 
@@ -272,7 +274,7 @@ public static class CanvasCommand
                 if (verbose)
                 {
                     var image = result.Value;
-                    AnsiConsole.MarkupLine($"  {Markup.Escape(name)} [grey]{image.Width}x{image.Height} {image.Depth}bpp[/]");
+                    AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Canvas.XBpp"), Markup.Escape(name), image.Width, image.Height, image.Depth));
                 }
                 return 0;
             }

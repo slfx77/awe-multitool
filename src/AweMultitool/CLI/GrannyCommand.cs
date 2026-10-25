@@ -1,3 +1,6 @@
+using System.Globalization;
+using AweMultitool.Core.Localization;
+using Slfx77.Multitool.Core.Localization;
 using System.CommandLine;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Operations;
@@ -8,39 +11,41 @@ namespace AweMultitool.CLI;
 /// <summary>Reads Granny 1 and Granny 2 models and exports them as glTF.</summary>
 public static class GrannyCommand
 {
+    private static readonly IStringCatalog Strings = AppStrings.Create();
+
     /// <summary>Creates the existing Granny inspection/conversion command and its explicit source options.</summary>
     /// <returns>A command whose processing delegates to the portable operation registry.</returns>
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "A .grn/.gr2 model or a directory of them"
+            Description = Strings.GetString("Cli.Granny.Input.Description")
         };
         var outputOption = new Option<string?>("-o", "--output")
         {
-            Description = "Write each model as a .glb into this directory"
+            Description = Strings.GetString("Cli.Granny.Output.Description")
         };
         var texturesOption = new Option<string?>("--textures")
         {
             Description =
-                "Write decoded textures as PNG beneath this directory (unsupported GR2 Bink revisions are skipped)"
+                Strings.GetString("Cli.Granny.Textures.Description")
         };
         var animateOption = new Option<bool>("-a", "--animate")
         {
-            Description = "Play a self-contained Granny 1 model's own animation"
+            Description = Strings.GetString("Cli.Granny.Animate.Description")
         };
         var animationOption = new Option<string?>("--animation")
         {
-            Description = "Apply this explicit .grn or .gr2 animation file to one model of the same Granny generation"
+            Description = Strings.GetString("Cli.Granny.Animation.Description")
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "List every model rather than a census"
+            Description = Strings.GetString("Cli.Granny.Verbose.Description")
         };
 
         var command = new Command(
             "granny",
-            "Read Granny 1/2 models and export them as glTF, with optional explicit animation");
+            Strings.GetString("Cli.Granny.Description"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(texturesOption);
@@ -109,7 +114,7 @@ public static class GrannyCommand
 
         if (!Directory.Exists(input) && !File.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] Not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Granny.ErrorNotFound"), Markup.Escape(input)));
             return 1;
         }
 
@@ -120,14 +125,14 @@ public static class GrannyCommand
             if (animate)
             {
                 AnsiConsole.MarkupLine(
-                    "[red]Error:[/] --animate and --animation cannot be used together.");
+                    Strings.GetString("Cli.Granny.ErrorAnimateAndAnimationCannotBeUsed"));
                 return 1;
             }
 
             if (Directory.Exists(input))
             {
                 AnsiConsole.MarkupLine(
-                    "[red]Error:[/] --animation requires one Granny model file, not a directory.");
+                    Strings.GetString("Cli.Granny.ErrorAnimationRequiresOneGrannyModelFile"));
                 return 1;
             }
 
@@ -135,22 +140,22 @@ public static class GrannyCommand
             if (!externalGranny1Animation && !Path.GetExtension(input).Equals(".gr2", StringComparison.OrdinalIgnoreCase))
             {
                 AnsiConsole.MarkupLine(
-                    "[red]Error:[/] --animation can only be applied to a Granny 1 .grn or Granny 2 .gr2 model.");
+                    Strings.GetString("Cli.Granny.ErrorAnimationCanOnlyBeAppliedTo"));
                 return 1;
             }
 
             if (!File.Exists(animationPath))
             {
                 AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] Animation not found: {Markup.Escape(animationPath)}");
+                    string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Granny.ErrorAnimationNotFound"), Markup.Escape(animationPath)));
                 return 1;
             }
 
             if (!Path.GetExtension(animationPath).Equals(externalGranny1Animation ? ".grn" : ".gr2", StringComparison.OrdinalIgnoreCase))
             {
                 AnsiConsole.MarkupLine(externalGranny1Animation
-                    ? "[red]Error:[/] --animation must name a Granny 1 .grn file."
-                    : "[red]Error:[/] --animation must name a Granny 2 .gr2 file.");
+                    ? Strings.GetString("Cli.Granny.ErrorAnimationMustNameAGrannyGrn")
+                    : Strings.GetString("Cli.Granny.ErrorAnimationMustNameAGrannyGr2"));
                 return 1;
             }
 
@@ -165,11 +170,11 @@ public static class GrannyCommand
                 {
                     var animationName = Path.GetFileName(animationPath);
                     var diagnostic = ex.Message.StartsWith(animationName + ":", StringComparison.Ordinal) ||
-                        string.Equals(ex.Message, $"{animationName} is not a Granny 2 file.", StringComparison.Ordinal)
+                        string.Equals(ex.Message, string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Granny.IsNotAGrannyFile"), animationName), StringComparison.Ordinal)
                         ? ex.Message
                         : $"{animationName}: {ex.Message}";
                     AnsiConsole.MarkupLine(
-                        $"[red]Error:[/] {Markup.Escape(diagnostic)}");
+                        string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Granny.Error"), Markup.Escape(diagnostic)));
                     return 1;
                 }
             }
@@ -231,8 +236,7 @@ public static class GrannyCommand
                 {
                     var bones = document.Skins.Sum(skin => skin.JointNodeIndices.Length);
                     AnsiConsole.MarkupLine(
-                        $"[green]{Markup.Escape(document.Name)}[/] [grey]{bones} bone(s), " +
-                        $"{document.TriangleCount} triangle(s)[/]");
+                        string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Granny.BoneSTriangleS"), Markup.Escape(document.Name), bones, document.TriangleCount));
                 }
 
                 if (output is not null)
@@ -259,7 +263,7 @@ public static class GrannyCommand
                     ? ex.Message
                     : $"{modelName}: {ex.Message}";
                 AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] {Markup.Escape(diagnostic)}");
+                    string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Granny.Error"), Markup.Escape(diagnostic)));
                 failed++;
             }
         }
@@ -267,21 +271,16 @@ public static class GrannyCommand
         var textureSummary = "";
         if (textureOutput is not null)
         {
-            textureSummary = $", [green]{texturesExported}[/] texture(s) exported, " +
-                             $"[yellow]{proprietaryBinkSkipped}[/] proprietary Bink skipped";
+            textureSummary = string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Granny.TextureSExportedProprietaryBinkSkipped"), texturesExported, proprietaryBinkSkipped);
             if (unsupportedTexturesSkipped > 0)
             {
                 textureSummary +=
-                    $", [yellow]{unsupportedTexturesSkipped}[/] unsupported skipped";
+                    string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Granny.UnsupportedSkipped"), unsupportedTexturesSkipped);
             }
         }
 
         AnsiConsole.MarkupLine(
-            $"[green]{models}[/] model(s), [green]{meshes}[/] mesh(es), [green]{textured}[/] textured" +
-            (animate || animationPath is not null ? $", [green]{animated}[/] animated" : "") +
-            $", [green]{triangles}[/] triangle(s)" +
-            (output is not null ? $", [green]{exported}[/] exported" : "") +
-            textureSummary);
+            string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Granny.ModelSMeshEsTexturedTriangleS"), models, meshes, textured, (animate || animationPath is not null ? string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Granny.Animated"), animated) : ""), triangles, (output is not null ? string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Granny.Exported"), exported) : ""), textureSummary));
         return failed > 0 ? 1 : 0;
     }
 
@@ -314,7 +313,7 @@ public static class GrannyCommand
                     if (verbose)
                     {
                         AnsiConsole.MarkupLine(
-                            $"  [green]{Markup.Escape(Path.GetFileName(output))}[/] [grey]texture[/]");
+                            string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Granny.Texture"), Markup.Escape(Path.GetFileName(output))));
                     }
 
                     break;

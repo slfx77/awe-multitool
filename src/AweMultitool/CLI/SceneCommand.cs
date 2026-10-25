@@ -1,3 +1,6 @@
+using System.Globalization;
+using AweMultitool.Core.Localization;
+using Slfx77.Multitool.Core.Localization;
 using System.CommandLine;
 using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Scene;
@@ -10,39 +13,41 @@ namespace AweMultitool.CLI;
 /// <summary>Reads the scene files of the two generations that have them.</summary>
 public static class SceneCommand
 {
+    private static readonly IStringCatalog Strings = AppStrings.Create();
+
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
         {
-            Description = "A scene file, a chapter index, or a directory of them"
+            Description = Strings.GetString("Cli.Scene.Input.Description")
         };
         var outputOption = new Option<string?>("-o", "--output")
         {
-            Description = "Write each scene's records as text into this directory"
+            Description = Strings.GetString("Cli.Scene.Output.Description")
         };
         var jsonOption = new Option<string?>("-j", "--json")
         {
-            Description = "Write each scene as JSON into this directory"
+            Description = Strings.GetString("Cli.Scene.Json.Description")
         };
         var gridOption = new Option<string?>("-g", "--grid")
         {
-            Description = "Write each walk grid and minigame tile map as a PNG into this directory"
+            Description = Strings.GetString("Cli.Scene.Grid.Description")
         };
         var renderOption = new Option<string?>("-r", "--render")
         {
-            Description = "Composite each room to a PNG in this directory. Wants the install root"
+            Description = Strings.GetString("Cli.Scene.Render.Description")
         };
         var smallestFrontOption = new Option<bool>("--depth-smallest-front")
         {
             Description =
-                "Read the depth key the other way round, with the smallest value nearest the camera"
+                Strings.GetString("Cli.Scene.SmallestFront.Description")
         };
         var verboseOption = new Option<bool>("-v", "--verbose")
         {
-            Description = "List every record rather than a census"
+            Description = Strings.GetString("Cli.Scene.Verbose.Description")
         };
 
-        var command = new Command("scene", "Read scene files and chapter indexes");
+        var command = new Command("scene", Strings.GetString("Cli.Scene.Description"));
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(jsonOption);
@@ -99,7 +104,7 @@ public static class SceneCommand
 
         if (!Directory.Exists(input) && !File.Exists(input))
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] Not found: {Markup.Escape(input)}");
+            AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Scene.ErrorNotFound"), Markup.Escape(input)));
             return 1;
         }
 
@@ -258,7 +263,7 @@ public static class SceneCommand
         /// <param name="error">The original read or access failure.</param>
         private void ReportReadFailure(Exception error)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(error.Message)}");
+            AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Scene.Error"), Markup.Escape(error.Message)));
             Failed++;
         }
 
@@ -267,34 +272,31 @@ public static class SceneCommand
             if (Scenes > 0)
             {
                 AnsiConsole.MarkupLine(
-                    $"[green]{Scenes}[/] scene(s), [green]{Complete}[/] consuming every byte, " +
-                    $"[green]{Records}[/] record(s)");
+                    string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Scene.SceneSConsumingEveryByteRecordS"), Scenes, Complete, Records));
             }
 
             if (Chapters > 0)
             {
                 AnsiConsole.MarkupLine(
-                    $"[green]{Chapters}[/] chapter index(es), [green]{ChapterScenes}[/] entry(s)");
+                    string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Scene.ChapterIndexEsEntryS"), Chapters, ChapterScenes));
             }
 
             if (Grids + TileMaps > 0)
             {
                 AnsiConsole.MarkupLine(
-                    $"[green]{Grids}[/] walk grid(s), [green]{TileMaps}[/] minigame tile map(s)");
+                    string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Scene.WalkGridSMinigameTileMapS"), Grids, TileMaps));
             }
 
             if (Rendered > 0)
             {
                 AnsiConsole.MarkupLine(
-                    $"[green]{Rendered}[/] room(s) composited, [green]{LayersDrawn}[/] layer(s) drawn" +
-                    (LayersMissing > 0 ? $", [yellow]{LayersMissing}[/] naming art that is not there" : ""));
+                    string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Scene.RoomSCompositedLayerSDrawn"), Rendered, LayersDrawn, (LayersMissing > 0 ? string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Scene.NamingArtThatIsNotThere"), LayersMissing) : "")));
             }
 
             if (Scenes > Complete)
             {
                 AnsiConsole.MarkupLine(
-                    $"[yellow]{Scenes - Complete}[/] scene(s) stopped short — a record class the " +
-                    $"table has no length for");
+                    string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Scene.SceneSStoppedShortARecordClass"), Scenes - Complete));
             }
 
             if (verbose || _codes.Count == 0)
@@ -302,7 +304,7 @@ public static class SceneCommand
                 return;
             }
 
-            AnsiConsole.MarkupLine($"[grey]{_codes.Count} distinct record code(s), most used:[/]");
+            AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Scene.DistinctRecordCodeSMostUsed"), _codes.Count));
             foreach (var (code, count) in _codes.OrderByDescending(c => c.Value).ThenBy(c => c.Key).Take(12))
             {
                 AnsiConsole.MarkupLine($"  {Markup.Escape(code),-8} [grey]{count}[/]");
@@ -324,7 +326,7 @@ public static class SceneCommand
             catch (InvalidDataException ex)
             {
                 AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] {Markup.Escape(Path.GetFileName(file))}: {Markup.Escape(ex.Message)}");
+                    string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Scene.Error2"), Markup.Escape(Path.GetFileName(file)), Markup.Escape(ex.Message)));
                 Failed++;
                 return;
             }
@@ -424,10 +426,8 @@ public static class SceneCommand
                     .Where(placement => placement.Resolved)
                     .Select(placement => $"{placement.Body.Art}@{placement.Body.Depth:0}"));
                 AnsiConsole.MarkupLine(
-                    $"  [grey]rendered {composite.Image.Width}x{composite.Image.Height}, " +
-                    $"{composite.Drawn} layer(s)" +
-                    $"{(composite.MissingArt > 0 ? $", {composite.MissingArt} without art" : "")}[/]");
-                AnsiConsole.MarkupLine($"  [grey]back to front: {Markup.Escape(drawn)}[/]");
+                    string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Scene.RenderedXLayerS"), composite.Image.Width, composite.Image.Height, composite.Drawn, (composite.MissingArt > 0 ? string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Scene.WithoutArt"), composite.MissingArt) : "")));
+                AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Scene.BackToFront"), Markup.Escape(drawn)));
             }
         }
 
@@ -489,7 +489,7 @@ public static class SceneCommand
             catch (InvalidDataException ex)
             {
                 AnsiConsole.MarkupLine(
-                    $"[red]Error:[/] {Markup.Escape(Path.GetFileName(file))}: {Markup.Escape(ex.Message)}");
+                    string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Scene.Error2"), Markup.Escape(Path.GetFileName(file)), Markup.Escape(ex.Message)));
                 Failed++;
                 return;
             }
@@ -506,7 +506,7 @@ public static class SceneCommand
             if (verbose)
             {
                 AnsiConsole.MarkupLine(
-                    $"[green]{Markup.Escape(chapter.Name)}[/] [grey]{chapter.Scenes.Count} scene(s)[/]");
+                    string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Scene.SceneS"), Markup.Escape(chapter.Name), chapter.Scenes.Count));
                 foreach (var entry in chapter.Scenes)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -527,14 +527,13 @@ public static class SceneCommand
         private static void Describe(SceneDocument scene)
         {
             AnsiConsole.MarkupLine(
-                $"[green]{Markup.Escape(scene.Name)}[/] [grey]generation {(int)scene.Generation}, " +
-                $"{scene.Records.Count} record(s), {scene.BytesConsumed} of {scene.Length} byte(s)[/]");
+                string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Scene.GenerationRecordSOfByteS"), Markup.Escape(scene.Name), (int)scene.Generation, scene.Records.Count, scene.BytesConsumed, scene.Length));
 
             foreach (var record in scene.Records)
             {
-                var blocks = record.ExtraBlocks > 0 ? $" +{record.ExtraBlocks} block(s)" : "";
+                var blocks = record.ExtraBlocks > 0 ? string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Scene.BlockS"), record.ExtraBlocks) : "";
                 var trailing = record.TrailingLength > 0
-                    ? $" +{record.TrailingLength} owner byte(s)"
+                    ? string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Scene.OwnerByteS"), record.TrailingLength)
                     : "";
                 AnsiConsole.MarkupLine(
                     $"  [grey]{record.Offset,8}[/] {Markup.Escape(record.Code)} " +

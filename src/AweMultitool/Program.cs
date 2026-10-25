@@ -1,3 +1,5 @@
+using AweMultitool.Core.Localization;
+using Slfx77.Multitool.Core.Localization;
 using System.CommandLine;
 using AweMultitool.CLI;
 using Spectre.Console;
@@ -6,6 +8,8 @@ namespace AweMultitool;
 
 public static class Program
 {
+    private static readonly IStringCatalog Strings = AppStrings.Create();
+
     /// <summary>
     ///     Every CLI verb, in registration order. Adding a verb means adding its factory here and nowhere
     ///     else — the name is picked up automatically by <see cref="IsCliMode" />.
@@ -49,7 +53,7 @@ public static class Program
                 return GuiEntryPoint.Run(args, options);
 #else
                 _ = Core.CommandLine.ViewerParityOptions.Parse(args);
-                Console.Error.WriteLine("--viewer-parity requires the Windows GUI build and a native Direct3D12 viewport.");
+                Console.Error.WriteLine(Strings.GetString("Cli.Root.ViewerParityRequiresTheWindowsGUIBuild"));
                 return 1;
 #endif
             }
@@ -82,11 +86,11 @@ public static class Program
 
     internal static RootCommand BuildRootCommand()
     {
-        var rootCommand = new RootCommand("AWE Games asset extraction utilities");
+        var rootCommand = new RootCommand(Strings.GetString("Cli.Root.Description"));
 
         rootCommand.Options.Add(new Option<bool>("-n", "--no-gui")
         {
-            Description = "Run in CLI mode without launching the GUI"
+            Description = Strings.GetString("Cli.Root.RunInCLIModeWithoutLaunchingThe")
         });
 
         foreach (var commandFactory in CliCommandFactories)

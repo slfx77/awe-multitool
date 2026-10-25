@@ -5,14 +5,15 @@ using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Resolves display axes for the independently captured BFBB actor without changing model coordinates.</summary>
+/// <summary>Resolves display axes for independently captured SpongeBob actors without changing model coordinates.</summary>
 /// <remarks>The exact consumed source digest qualifies a character role, not anatomy, gaze or an idle clip.
-/// The original atlas and evaluated world geometry establish positive Z as this exact sample's facial front.
+/// The BFBB atlas/world geometry and EOM native capture establish positive Z as these exact samples' facial front.
 /// Other sources retain their existing framing. Composition admission follows the unique original base placement.</remarks>
 internal static class ModelSourceFacing
 {
     /// <summary>Versions the source-qualified display policy in model thumbnail identities.</summary>
-    internal const string Profile = "bfbb-sb-27fccfd7-character-positive-z-v3";
+    internal const string Profile = "awe-sb-source-qualified-character-positive-z-v4";
+    private const string EmployeeSpongeBobSource = "a1be9efc1424332c27e4631019fed61006f6bfc058e755f5afa21d20b3cb0877";
     private const string SpongeBobSource = "27fccfd74e8c26097cf6c3b9a87bc06108760a1de6f9c3ddfe47823b99b3bf65";
 
     /// <summary>Uses the measured positive-Z facial front only for the exact actor under its declared normalized basis.</summary>
@@ -26,8 +27,12 @@ internal static class ModelSourceFacing
         {
             return null;
         }
-        var standalone = (scene.SourceFormat is "Granny2" or "awt.gr2") &&
-            scene.SourceProvenance?.Sha256 == SpongeBobSource;
+        var standalone = scene.SourceFormat switch
+        {
+            "Granny2" or "awt.gr2" => scene.SourceProvenance?.Sha256 == SpongeBobSource,
+            "Granny1" or "awt.grn" => scene.SourceProvenance?.Sha256 == EmployeeSpongeBobSource,
+            _ => false
+        };
         return standalone || HasQualifiedBase(scene) ? (basisForward, up) : null;
     }
 

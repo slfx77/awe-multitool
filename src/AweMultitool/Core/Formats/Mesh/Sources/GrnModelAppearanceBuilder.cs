@@ -108,12 +108,13 @@ internal static class GrnModelAppearanceBuilder
     /// <param name="sourceIdentity">Exact model identity.</param>
     /// <param name="animationSourceIdentity">Exact external clip identity.</param>
     /// <param name="resolveMaterial">Optional exact-name OMT companion resolver, released before preview publication.</param>
+    /// <param name="sourceProvenance">Digest of the already-consumed original model, independent of animation and companions.</param>
     /// <param name="cancellationToken">Cancels parsing boundaries, construction and publication.</param>
     /// <returns>Owned preview content; unsupported native curves retain their existing explicit legacy fallback.</returns>
     internal static ModelPreviewPreparation? Prepare(GrannyFile grn, GrannyFile? animation, string name,
         Func<string, ModelTexture?>? resolveTexture, bool animate, string? sourceIdentity,
         string? animationSourceIdentity, CancellationToken cancellationToken,
-        Func<string, GrnOmtMaterialBinding?>? resolveMaterial = null)
+        Func<string, GrnOmtMaterialBinding?>? resolveMaterial = null, SceneSourceProvenance? sourceProvenance = null)
     {
         var parts = GrnModelBuilder.PrepareModel(grn, name, resolveTexture, animate, sourceIdentity,
             animation, animationSourceIdentity, resolveMaterial, cancellationToken);
@@ -130,7 +131,7 @@ internal static class GrnModelAppearanceBuilder
         ModelDocument scene;
         try
         {
-            scene = Compose(parts, retained, cancellationToken);
+            scene = Compose(parts, retained, cancellationToken, sourceProvenance);
         }
         catch (Exception exception) when (parts.Animation.SrtSources is not null &&
             exception is NotSupportedException or ArithmeticException)
@@ -172,11 +173,12 @@ internal static class GrnModelAppearanceBuilder
     /// <summary>Copies prepared rig and geometry once, preserving source ordinals, full influences and absolute animation.</summary>
     /// <param name="parts">Owned format preparation used by both native and compatibility consumers.</param>
     /// <param name="nativeStates">Independently retained parsed source records.</param>
+    /// <param name="sourceProvenance">Optional same-read original-model digest for native display policy.</param>
     /// <param name="cancellationToken">Cancels bounded copying, normal repair and validation.</param>
     /// <returns>An immutable, source-independent Shared document.</returns>
     /// <exception cref="NotSupportedException">The existing source curve profile cannot retain native behavior.</exception>
     private static ModelDocument Compose(GrnPreparedModel parts, IReadOnlyList<SceneNativeState> nativeStates,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, SceneSourceProvenance? sourceProvenance = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (parts.Animation.SrtLimitations.Count > 0)
@@ -231,7 +233,8 @@ internal static class GrnModelAppearanceBuilder
                 evidence: "Prepared presentation retains source-local geometry and exact skin binds under the existing skeleton Z-up to Y-up parent rotation. Physical source units remain unknown."),
             nativeStates: nativeStates.Concat(parts.Materials.NativeStates), extrasJson: extras.ToJsonString(), diagnostics:
             parts.Materials.Diagnostics.Append(new SceneDiagnostic("awt.grn.derived-appearance", DocumentText.Raw(
-                "Prepared appearance preserves existing skin palettes, authored scale/shear, selected animation and texture-slot rules. Parsed source records remain separate from derived presentation; encoded file layout is not reconstructed."))));
+                "Prepared appearance preserves existing skin palettes, authored scale/shear, selected animation and texture-slot rules. Parsed source records remain separate from derived presentation; encoded file layout is not reconstructed."))))
+            { SourceProvenance = sourceProvenance };
         if (parts.Materials.IsInspection) SceneValidation.ValidateStructure(result, cancellationToken);
         else SceneValidation.Validate(result, cancellationToken);
         return result;

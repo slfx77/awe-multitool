@@ -61,7 +61,7 @@ public static class GrannyModelLoader
     {
         ArgumentNullException.ThrowIfNull(textureLibrary);
         return LoadCore(modelPath, animateOwnAnimation, animationPath, content,
-            (model, animation) => BuildGranny1(model, animation, modelPath, textureLibrary,
+            (model, animation, _) => BuildGranny1(model, animation, modelPath, textureLibrary,
                 animateOwnAnimation, animationPath, cancellationToken),
             (model, animation, _) => BuildGranny2(model, animation, modelPath, textureLibrary,
                 animationPath, cancellationToken, content: content), HasAnimationChannels, cancellationToken: cancellationToken);
@@ -87,11 +87,11 @@ public static class GrannyModelLoader
         textureLibrary ??= new GrannyTextureLibrary(FindInstallRoot(modelPath, cancellationToken), content);
         textureLibrary.ResetMaterialContext();
         return LoadCore(modelPath, animateOwnAnimation, animationPath, content,
-            (model, animation) => AweMultitool.Core.Formats.Mesh.Sources.GrnModelAppearanceBuilder.Prepare(model, animation,
+            (model, animation, provenance) => AweMultitool.Core.Formats.Mesh.Sources.GrnModelAppearanceBuilder.Prepare(model, animation,
                 Path.GetFileNameWithoutExtension(modelPath),
                 textureName => textureLibrary.Resolve(modelPath, textureName, cancellationToken), animateOwnAnimation,
                 Path.GetFullPath(modelPath), animationPath is null ? null : Path.GetFullPath(animationPath),
-                cancellationToken, materialName => textureLibrary.ResolveMaterial(modelPath, materialName, cancellationToken)),
+                cancellationToken, materialName => textureLibrary.ResolveMaterial(modelPath, materialName, cancellationToken), provenance),
             (model, animation, provenance) => AweMultitool.Core.Formats.Mesh.Sources.Gr2ModelAppearanceBuilder.Prepare(model, animation,
                 Path.GetFileNameWithoutExtension(modelPath),
                 textureName => textureLibrary.Resolve(modelPath, textureName, false, cancellationToken),
@@ -126,7 +126,7 @@ public static class GrannyModelLoader
             throw new ArgumentException("A prepared animation requires its original source path.", nameof(animationPath));
         var granny2 = false;
         var document = LoadCore(modelPath, animateOwnAnimation, animationPath, null,
-            (model, animation) => BuildGranny1(model, animation, modelPath, textures,
+            (model, animation, _) => BuildGranny1(model, animation, modelPath, textures,
                 animateOwnAnimation, animationPath, cancellationToken, includeSourceIdentity: animationPath is not null),
             (model, animation, _) =>
             {
@@ -158,11 +158,11 @@ public static class GrannyModelLoader
     /// <param name="conversion">Retains conversion diagnostics and permits Granny 1's absent self-contained clip.</param>
     /// <param name="preparedGranny2Animation">An explicitly prevalidated Granny 2 tree, or null to use normal companion reading.</param>
     /// <param name="prepareGranny2Own">Optional native-only capability consuming own clips from the same parsed model; legacy callers omit it.</param>
-    /// <param name="retainSourceProvenance">Hashes the already-read Granny 2 model for native preview provenance only.</param>
+    /// <param name="retainSourceProvenance">Hashes the already-read model for native preview provenance only.</param>
     /// <returns>Prepared content, or null for absent model geometry.</returns>
     /// <exception cref="InvalidDataException">The selected source generation or animation channels do not match.</exception>
     private static T? LoadCore<T>(string modelPath, bool animateOwnAnimation, string? animationPath,
-        SourceReadFingerprint? content, Func<GrannyFile, GrannyFile?, T?> prepareGranny1,
+        SourceReadFingerprint? content, Func<GrannyFile, GrannyFile?, SceneSourceProvenance?, T?> prepareGranny1,
         Func<Gr2TypeTree, Gr2TypeTree?, SceneSourceProvenance?, T?> prepareGranny2, Func<T, bool> hasAnimationChannels,
         bool conversion = false, Gr2TypeTree? preparedGranny2Animation = null,
         Func<Gr2TypeTree, IReadOnlyList<Gr2AnimationClip>, SceneSourceProvenance?, T?>? prepareGranny2Own = null,
@@ -173,6 +173,11 @@ public static class GrannyModelLoader
         ValidateAnimationSelection(animateOwnAnimation, animationPath);
         var modelData = SourceFileRead.ReadAllBytes(modelPath,
             conversion ? Array.MaxLength : MaximumSourceBytes, content, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        // Hash the already consumed original model, never a texture/companion aggregate or a reopened file.
+        var provenance = retainSourceProvenance
+            ? new SceneSourceProvenance(Path.GetFileName(modelPath), Convert.ToHexStringLower(SHA256.HashData(modelData)))
+            : null;
         cancellationToken.ThrowIfCancellationRequested();
         if (preparedGranny2Animation is not null && !Gr2Container.IsGranny2(modelData))
             throw new InvalidDataException($"Model '{Path.GetFileName(modelPath)}' is not a Granny 2 file.");
@@ -187,11 +192,6 @@ public static class GrannyModelLoader
                     nameof(animateOwnAnimation));
             }
             var modelTree = ParseGranny2(modelData, modelPath);
-            // Hash the already consumed original model, never a texture/companion aggregate or a reopened file.
-            var provenance = retainSourceProvenance
-                ? new SceneSourceProvenance(Path.GetFileName(modelPath), Convert.ToHexStringLower(SHA256.HashData(modelData)))
-                : null;
-            cancellationToken.ThrowIfCancellationRequested();
             if (animateOwnAnimation)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -226,7 +226,7 @@ public static class GrannyModelLoader
         cancellationToken.ThrowIfCancellationRequested();
         var animationFile = animationPath is null ? null : ReadGranny1Animation(animationPath, content, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        var result = prepareGranny1(modelFile, animationFile);
+        var result = prepareGranny1(modelFile, animationFile, provenance);
         if ((!conversion && animateOwnAnimation || animationPath is not null) && (result is null || !hasAnimationChannels(result)))
             throw new InvalidDataException(animationPath is null
                 ? $"{Path.GetFileName(modelPath)} does not contain a usable self-contained animation."

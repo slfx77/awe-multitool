@@ -8,6 +8,7 @@ using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Operations;
 using AweMultitool.Tests.Core.Formats.Mesh.Sources;
 using AweMultitool.Tests.Core.Operations;
+using SixLabors.ImageSharp.PixelFormats;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Models.Composition;
@@ -19,16 +20,20 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 public sealed class ModelSourceFacingTests(TestPaths paths)
 {
     private const string OriginalDigest = "27fccfd74e8c26097cf6c3b9a87bc06108760a1de6f9c3ddfe47823b99b3bf65";
+    private const string EmployeeDigest = "a1be9efc1424332c27e4631019fed61006f6bfc058e755f5afa21d20b3cb0877";
     private const string OtherDigest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
     /// <summary>The original byte digest, not an SB-like filename, qualifies its measured character front.</summary>
-    /// <param name="format">The existing physical or registered Granny 2 identifier.</param>
+    /// <param name="format">The existing physical or registered Granny identifier.</param>
+    /// <param name="digest">The independently captured actor's original byte identity.</param>
     [Theory]
-    [InlineData("Granny2")]
-    [InlineData("awt.gr2")]
-    public void ExactConsumedSourceUsesMeasuredFrontDespiteFilename(string format)
+    [InlineData("Granny2", OriginalDigest)]
+    [InlineData("awt.gr2", OriginalDigest)]
+    [InlineData("Granny1", EmployeeDigest)]
+    [InlineData("awt.grn", EmployeeDigest)]
+    public void ExactConsumedSourceUsesMeasuredFrontDespiteFilename(string format, string digest)
     {
-        var scene = Source(format, "completely-renamed.bin", OriginalDigest);
+        var scene = Source(format, "completely-renamed.bin", digest);
 
         var axes = Assert.IsType<(Vector3 Facing, Vector3 Up)>(ModelSourceFacing.Resolve(scene));
 
@@ -65,6 +70,17 @@ public sealed class ModelSourceFacingTests(TestPaths paths)
 
         Assert.Null(ModelSourceFacing.Resolve(scene));
     }
+
+    /// <summary>A digest under the wrong Granny generation cannot borrow another source's framing policy.</summary>
+    /// <param name="format">The incompatible physical or registered source format.</param>
+    /// <param name="digest">The exact actor bytes from the other generation.</param>
+    [Theory]
+    [InlineData("Granny1", OriginalDigest)]
+    [InlineData("awt.grn", OriginalDigest)]
+    [InlineData("Granny2", EmployeeDigest)]
+    [InlineData("awt.gr2", EmployeeDigest)]
+    public void KnownDigestRequiresItsActualSourceFormat(string format, string digest) =>
+        Assert.Null(ModelSourceFacing.Resolve(Source(format, "SB_Model.grn", digest)));
 
     /// <summary>Existing composition metadata follows the unique base source; an outfit's digest cannot substitute for it.</summary>
     [Fact]
@@ -158,14 +174,19 @@ public sealed class ModelSourceFacingTests(TestPaths paths)
     /// <summary>Fresh viewer projections face left while the independent thumbnail stays right-facing on the same facial side.</summary>
     /// <param name="format">The physical or exact registered reader identity.</param>
     /// <param name="perspective">Selects the fresh perspective viewer or its actual orthographic projection command.</param>
+    /// <param name="digest">The independently captured actor's original byte identity.</param>
     [Theory]
-    [InlineData("Granny2", false)]
-    [InlineData("Granny2", true)]
-    [InlineData("awt.gr2", false)]
-    [InlineData("awt.gr2", true)]
-    public void FreshViewerProjectionsFaceLeftWhileThumbnailsKeepRight(string format, bool perspective)
+    [InlineData("Granny2", false, OriginalDigest)]
+    [InlineData("Granny2", true, OriginalDigest)]
+    [InlineData("awt.gr2", false, OriginalDigest)]
+    [InlineData("awt.gr2", true, OriginalDigest)]
+    [InlineData("Granny1", false, EmployeeDigest)]
+    [InlineData("Granny1", true, EmployeeDigest)]
+    [InlineData("awt.grn", false, EmployeeDigest)]
+    [InlineData("awt.grn", true, EmployeeDigest)]
+    public void FreshViewerProjectionsFaceLeftWhileThumbnailsKeepRight(string format, bool perspective, string digest)
     {
-        var scene = Source(format, "actor.bin", OriginalDigest);
+        var scene = Source(format, "actor.bin", digest);
         var bounds = new Bounds3(new Vector3(-4, -2, -3), new Vector3(3, 6, 2));
         var initial = NativeModelPreviewAdmission.Frame(scene, bounds, .75f);
         var camera = perspective ? initial : CameraViewCommands.SetProjection(initial,
@@ -235,6 +256,38 @@ public sealed class ModelSourceFacingTests(TestPaths paths)
         Assert.Equal(bytes, await File.ReadAllBytesAsync(path, token));
     }
 
+    /// <summary>The real EOM loader carries the original model digest through native preparation and the thumbnail camera.</summary>
+    /// <remarks>The retained native EOM capture independently shows its front from positive world Z. This test checks
+    /// same-read provenance and camera admission; native pixels and cache retirement are checked by GUI acceptance.</remarks>
+    [Fact]
+    public void OriginalEmployeeModelRetainsMeasuredFacingThroughNativePreparation()
+    {
+        var build = paths.Build(AweGame.EmployeeOfTheMonth);
+        var path = build?.File("models/people/SB_Model.grn");
+        Assert.SkipUnless(path is not null, "The original EOM SpongeBob model fixture is not staged.");
+        using (var original = File.OpenRead(path))
+        {
+            Assert.InRange(original.Length, 1, 256 * 1024);
+            Assert.Equal(EmployeeDigest, Convert.ToHexStringLower(SHA256.HashData(original)));
+        }
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cancellation.CancelAfter(TimeSpan.FromSeconds(15));
+        var token = cancellation.Token;
+        var prepared = GrannyModelLoader.LoadPrepared(path, new GrannyTextureLibrary(build!.InstalledDir), cancellationToken: token);
+        var scene = Assert.IsType<ModelDocument>(prepared?.SharedScene);
+
+        Assert.Equal(EmployeeDigest, scene.SourceProvenance?.Sha256);
+        Assert.Equal("SB_Model.grn", scene.SourceProvenance?.RelativePath);
+        Assert.Equal((Vector3.UnitZ, Vector3.UnitY), Assert.IsType<(Vector3, Vector3)>(ModelSourceFacing.Resolve(scene)));
+        Assert.Empty(scene.Animations);
+        Assert.Null(ModelPortraitBinding.TryCreate(scene, token));
+        var bounds = NativeModelPreviewAdmission.Measure(scene, token);
+        var viewer = NativeModelPreviewAdmission.Frame(scene, bounds, 1).CreateFrame(1, 1);
+        var portrait = ModelPortraitFraming.CreateFullModel(scene, bounds, 1);
+        Assert.True(Vector3.Dot(viewer.Pose.Position - bounds.Center, Vector3.UnitZ) > 0);
+        Assert.True(Vector3.Dot(portrait.Pose.Position - bounds.Center, Vector3.UnitZ) > 0);
+    }
+
     /// <summary>The original face and back atlas patches locate the facial side in evaluated world geometry, independently of the display profile.</summary>
     /// <remarks>This single optional local fixture uses a 64 KiB source cap, a 15-second cancellation deadline,
     /// a 4 MiB pose workspace, at most eight draw instances and 4,096 total vertices. It checks CPU framing,
@@ -256,8 +309,14 @@ public sealed class ModelSourceFacingTests(TestPaths paths)
         Assert.Empty(scene.Animations);
         var image = Assert.Single(scene.Images).CopyContent();
         Assert.InRange(image.Length, 1, 64 * 1024);
-        Assert.Equal("d27d977fa72d99ec06e4fc93ab7b29aa9a4f2f7685b3db9d16a37d97817eef2b",
-            Convert.ToHexStringLower(SHA256.HashData(image)));
+        // Pin the independently retained original atlas pixels; PNG compression is not a display invariant.
+        using var decoded = SixLabors.ImageSharp.Image.Load<Rgba32>(image);
+        Assert.Equal(256, decoded.Width);
+        Assert.Equal(256, decoded.Height);
+        var pixels = new byte[256 * 256 * 4];
+        decoded.CopyPixelDataTo(pixels);
+        Assert.Equal("b23de641f42c5d77262dedb74944a4f332e6ef2b9fec7089e9bf209cf2066575",
+            Convert.ToHexStringLower(SHA256.HashData(pixels)));
 
         var evaluator = new ScenePoseEvaluator(scene, token);
         var pose = evaluator.CreateWorkspace(scene.DefaultSceneIndex, 4L * 1024 * 1024, token);

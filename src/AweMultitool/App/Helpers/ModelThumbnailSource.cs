@@ -310,6 +310,11 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
         {
             fields = [.. fields, ModelSourceFacing.Profile, "role:character-facing-right;front:+Z,up:+Y;framing:qualified-region-or-full-model"];
         }
+        // The EOM studio light changes only this source-qualified actor, including its prior cached artwork.
+        if (prepared.Model.SharedScene is { } lightScene && ModelSourceFacing.ResolvePreviewLightDirection(lightScene) is not null)
+        {
+            fields = [.. fields, ModelSourceFacing.ThumbnailLightProfile];
+        }
         try
         {
             long length = 128;

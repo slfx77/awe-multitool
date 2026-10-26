@@ -449,6 +449,42 @@ public sealed class ArchiveModelThumbnailOperationTests
         Assert.Empty(source.Opened);
     }
 
+    /// <summary>The new EOM key cannot reuse the former facing-only artwork shared by the unchanged legacy profile.</summary>
+    [Fact]
+    public async Task EomFrontLightInvalidatesOnlyItsQualifiedArtwork()
+    {
+        await using var source = new ArchiveModelTestSource();
+        var entry = source.Add("models", "unchanged.bin", [1]);
+        var request = new ArchiveModelPreviewRequest(AssetBrowserCatalog.FromArchive(source), entry.Reference);
+        var token = TestContext.Current.CancellationToken;
+        const string eomDigest = "a1be9efc1424332c27e4631019fed61006f6bfc058e755f5afa21d20b3cb0877";
+        const string bfbbDigest = "27fccfd74e8c26097cf6c3b9a87bc06108760a1de6f9c3ddfe47823b99b3bf65";
+        ModelThumbnailPreparation Prepare(string format, string digest)
+        {
+            var scene = new ModelDocument(format, "unchanged", [new SceneDefinition("scene", [0])],
+                [new SceneNode("root", Matrix4x4.Identity)], [],
+                sourceBasis: new SceneSourceBasis(Vector3.UnitY, Vector3.UnitZ, normalizedByReader: true))
+            { SourceProvenance = new SceneSourceProvenance("unchanged.bin", digest) };
+            return new ModelThumbnailPreparation(ModelPreviewPreparation.FromSourceScene(scene, 0,
+                _ => throw new InvalidOperationException("Cache identity must not export source geometry."), token), new byte[32]);
+        }
+        // Keep the source fingerprint, path, dimensions and legacy facing recipe identical. Before the light
+        // change these two synthetic preparations intentionally shared a key; only EOM adds direct front light.
+        var eom = Prepare("Granny1", eomDigest);
+        var bfbb = Prepare("Granny2", bfbbDigest);
+        Assert.Equal(ModelSourceFacing.Resolve(bfbb.Model.SharedScene!), ModelSourceFacing.Resolve(eom.Model.SharedScene!));
+        var eomKey = Assert.IsType<Slfx77.Multitool.Core.Caching.ThumbnailCacheKey>(ArchiveModelThumbnailIdentity.Create(request, eom, 0, 128));
+        var unchangedFacingKey = Assert.IsType<Slfx77.Multitool.Core.Caching.ThumbnailCacheKey>(ArchiveModelThumbnailIdentity.Create(request, bfbb, 0, 128));
+        Assert.NotEqual(unchangedFacingKey, eomKey);
+        Assert.Equal(eomKey, ArchiveModelThumbnailIdentity.Create(request, eom, 0, 128));
+        // An EOM-like digest under the wrong generation still has no lighting or facing authority.
+        var wrongGeneration = Prepare("Granny2", eomDigest);
+        var unrelated = Prepare("Granny1", new string('a', 64));
+        Assert.Equal(ArchiveModelThumbnailIdentity.Create(request, unrelated, 0, 128),
+            ArchiveModelThumbnailIdentity.Create(request, wrongGeneration, 0, 128));
+        Assert.Empty(source.Opened);
+    }
+
     /// <summary>Retains identical source domains with contradictory portrait metadata to trap anatomy evaluation during key creation.</summary>
     /// <param name="sourceFormat">Only this interpretation identity changes.</param>
     /// <returns>A valid retained scene with no encoded images, payload opens or anatomical authority.</returns>

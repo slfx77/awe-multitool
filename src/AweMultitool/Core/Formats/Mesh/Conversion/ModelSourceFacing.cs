@@ -13,6 +13,9 @@ internal static class ModelSourceFacing
 {
     /// <summary>Versions the source-qualified display policy in model thumbnail identities.</summary>
     internal const string Profile = "awe-sb-source-qualified-character-positive-z-v4";
+
+    /// <summary>Invalidates only the exact EOM actor artwork whose studio key now lights its measured front.</summary>
+    internal const string ThumbnailLightProfile = "awe-eom-portrait-front-studio-key-v1";
     private const string EmployeeSpongeBobSource = "a1be9efc1424332c27e4631019fed61006f6bfc058e755f5afa21d20b3cb0877";
     private const string SpongeBobSource = "27fccfd74e8c26097cf6c3b9a87bc06108760a1de6f9c3ddfe47823b99b3bf65";
 
@@ -20,7 +23,7 @@ internal static class ModelSourceFacing
     /// <param name="scene">The normalized source whose original digest and axes qualify the measured front.</param>
     /// <returns>A surface-to-light direction, or null to retain Shared's existing default for every other source.</returns>
     /// <remarks>This retains the existing side/elevation proportions; it does not reconstruct original game lighting.
-    /// Thumbnail artwork has an independent appearance recipe and does not consume this viewer-only policy.</remarks>
+    /// Viewer and portrait artwork share this direction; callers provide their intensity and ambient recipe.</remarks>
     internal static Vector3? ResolvePreviewLightDirection(ModelDocument scene)
     {
         ArgumentNullException.ThrowIfNull(scene);

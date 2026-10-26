@@ -37,8 +37,13 @@ internal static class ModelPortraitCapture
             throw new ArgumentOutOfRangeException(nameof(timeSeconds));
         (PortraitRegion Region, Vector3 Facing, Vector3 Up)? measured = null;
         var headRegion = portrait is null ? GrnEomPortraitBinding.ResolveNodes(scene) : null;
+        var previewLight = ModelSourceFacing.ResolvePreviewLightDirection(scene);
+        // Match the approved EOM preview's complete studio light, not just its direction.
+        // Every other source retains the existing thumbnail illumination.
         var appearance = new NativeSceneAppearance(new CameraPose(new(0, 0, -5), Vector3.UnitZ, Vector3.UnitY),
-            CameraLens.Orthographic(2, .01f, 100), new Vector3(.04f), Vector3.UnitY, 1, Vector3.One);
+            CameraLens.Orthographic(2, .01f, 100), new Vector3(.04f),
+            previewLight ?? Vector3.UnitY, previewLight.HasValue ? .75f : 1,
+            previewLight.HasValue ? new Vector3(.2f) : Vector3.One);
         return new NativeSceneCaptureRequest(width, height, appearance)
         {
             BackgroundAlpha = 0,

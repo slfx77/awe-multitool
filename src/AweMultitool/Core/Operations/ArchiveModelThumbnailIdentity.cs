@@ -48,6 +48,11 @@ internal static class ArchiveModelThumbnailIdentity
         {
             fields = [.. fields, ModelSourceFacing.Profile, "role:character-facing-right;front:+Z,up:+Y,full-model"];
         }
+        // Match the shared portrait capture recipe without invalidating unrelated source artwork.
+        if (prepared.Model.SharedScene is { } lightScene && ModelSourceFacing.ResolvePreviewLightDirection(lightScene) is not null)
+        {
+            fields = [.. fields, ModelSourceFacing.ThumbnailLightProfile];
+        }
         try
         {
             long length = 128;

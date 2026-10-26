@@ -55,7 +55,9 @@ internal static class BfbbOutfitModelSource
             if (!GrannyModelSourceOptions.IsOption(key)) childOptions.Add(key, value);
         }
         var lifetime = parent.CreateCompanionRead();
+#pragma warning disable CA2000 // The parent companion-read lifetime retains this cache before resource acquisition and retires it after the child reader, including failures.
         var cache = new AseModelReadCache();
+#pragma warning restore CA2000
         // Parent-cache retirement closes this child after reader/consumer work, including every failure path.
         var child = lifetime.ReadAsync(outfit, new Gr2ModelSourceReader(), () => cache,
             candidate => ReferenceEquals(candidate, cache), context.NativeDetail, childOptions,

@@ -53,6 +53,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private InspectionTarget? _modelDetailsTarget;
     private bool _updatingModelProjection;
     private ApplicationThumbnailCache? _thumbnailCache;
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2213",
+        Justification = "RetireModelThumbnails detaches and asynchronously disposes the loader; _thumbnailCleanup retains failed retirement for explicit retry.")]
     private ThumbnailLoader<ModelPreviewRequest>? _thumbnailSession;
     private Task _thumbnailRetirement = Task.CompletedTask;
     private readonly RetainedAsyncDisposal _thumbnailCleanup = new();
@@ -1149,7 +1151,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             lease = _modelRoot is not null ? _folder?.AcquireCurrent() : null;
             if (_modelRoot is not null && (lease is null || lease.Snapshot.CancellationToken != token)) return;
             var scale = XamlRoot is { RasterizationScale: > 0 } xaml ? xaml.RasterizationScale : 1;
+#pragma warning disable CA2000 // The loader takes the producer; the finally block retires any unadopted producer through _thumbnailCleanup.
             producer = new ModelThumbnailSource(root, _thumbnailCache, lease?.Snapshot);
+#pragma warning restore CA2000
             loader = new ThumbnailLoader<ModelPreviewRequest>(DispatcherQueue,
                 Math.Max(1, (int)Math.Round(ThumbnailGallery.ThumbnailCellDips * scale)), scale,
                 decoderOwner: producer, inputOwner: lease);
@@ -1863,8 +1867,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 }
                 if (IsCurrentPreviewRequest(entry, revision, sourceSnapshot, sourceLifetime))
                 {
+#pragma warning disable CA2000 // The retained preview job consumes this fresh owner even on rejected admission and retains failed cleanup for retry.
                     var previewOwner = sourceSnapshot is null ? new ModelExportInputOwner()
                         : new ModelExportInputOwner(sourceSnapshot.AcquireLease());
+#pragma warning restore CA2000
                     preparation = _previewJobs.RunOwnedRetainedOnContextAsync(async token =>
                     {
                         try
@@ -2448,11 +2454,15 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             }
             var root = Workflow.Workspace.Folder;
             var lease = _modelRoot is not null ? _folder?.AcquireCurrent() : null;
+#pragma warning disable CA2000 // The export path takes this owner; the finally block retires any untransferred owner, retaining failed cleanup for retry.
             if (lease is not null) inputOwner = new ModelExportInputOwner(lease);
+#pragma warning restore CA2000
             if (_modelRoot is not null && (lease is null || root is null ||
                 lease.Snapshot.CancellationToken != _modelSourceCancellation)) return;
+#pragma warning disable CA2000 // The input owner takes the folder; export takes the owner, or the finally block retires it and retains failed cleanup.
             var independent = lease is null ? new FolderAssetSource(Path.GetDirectoryName(selectedPath)!) : null;
             if (independent is not null) inputOwner = new ModelExportInputOwner(independent);
+#pragma warning restore CA2000
             var source = lease?.Snapshot.Source ?? independent!;
             var physicalRoot = lease is null ? Path.GetDirectoryName(selectedPath)! : root!;
             var input = ModelWorkflow.CreateFileInput(source, physicalRoot, selectedPath);
@@ -2707,7 +2717,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         try
         {
             var sourceLease = _modelRoot is not null ? _folder?.AcquireCurrent() : null;
+#pragma warning disable CA2000 // ExportModelsAsync takes this owner; the finally block retires any untransferred owner, retaining failed cleanup for retry.
             if (sourceLease is not null) inputOwner = new ModelExportInputOwner(sourceLease);
+#pragma warning restore CA2000
             if (_modelRoot is not null && (sourceLease is null ||
                 sourceLease.Snapshot.CancellationToken != _modelSourceCancellation)) return;
             var models = _all.OfType<ModelEntry>().Select(CaptureBatchModel).ToArray();

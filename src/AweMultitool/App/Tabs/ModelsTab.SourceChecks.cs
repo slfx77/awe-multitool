@@ -13,6 +13,8 @@ namespace AweMultitool;
 /// <summary>Runs original-source inspection, validation and writer assessment independently of preview preparation and export jobs.</summary>
 public sealed partial class ModelsTab
 {
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2213",
+        Justification = "This field borrows the using-scoped cancellation source in RunSourceCheckCoreAsync; its finally block clears the field before the local owner is disposed.")]
     private CancellationTokenSource? _sourceCheckCancellation;
     private long _sourceCheckRevision;
 
@@ -148,7 +150,9 @@ public sealed partial class ModelsTab
         var lease = _modelRoot is not null ? _folder?.AcquireCurrent() : null;
         if (_modelRoot is not null && lease is null) return;
         var independent = lease is null ? new FolderAssetSource(Path.GetDirectoryName(path)!) : null;
+#pragma warning disable CA2000 // _auxiliarySourceCleanup owns this input; the finally block awaits its retirement lease and retains failed cleanup for retry.
         var inputOwner = new ModelExportInputOwner((IAsyncDisposable?)lease ?? independent!);
+#pragma warning restore CA2000
         var sourceRetirement = _auxiliarySourceCleanup.Own(inputOwner)!;
         var revision = _sourceCheckRevision;
         Exception? failure = null;

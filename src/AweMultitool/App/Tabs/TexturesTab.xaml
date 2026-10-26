@@ -36,9 +36,10 @@
         </StackPanel>
 
         <layout:BrowserWorkspace x:Name="Workspace" Grid.Row="1"
+                                 FillPanel="Inspector"
                                  InitialBrowserWidth="260" BrowserMinimumWidth="200"
-                                 PreviewMinimumWidth="320"
-                                 InitialInspectorWidth="400" InspectorMinimumWidth="300">
+                                 InitialPreviewWidth="340" PreviewMinimumWidth="240"
+                                 InitialInspectorWidth="*" InspectorMinimumWidth="300">
             <layout:BrowserWorkspace.BrowserContent>
                 <ListView x:Name="SourceList"
                           AutomationProperties.AutomationId="Textures.Sources"

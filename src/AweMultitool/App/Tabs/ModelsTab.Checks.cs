@@ -215,7 +215,9 @@ public sealed partial class ModelsTab
             var independent = lease is null ? new FolderAssetSource(physicalRoot) : null;
             inputOwner = new ModelExportInputOwner((IAsyncDisposable?)lease ?? independent!);
             var source = new CheckedModelConversionSource(lease?.Snapshot.Source ?? independent!);
+#pragma warning disable CA2000 // The export job takes the ordered adapter/source owner; the finally block retires it if transfer does not occur.
             inputOwner = new ModelExportInputOwner(source, inputOwner);
+#pragma warning restore CA2000
             var inputs = await Task.Run(() => CheckedModelConversion.Capture(source, physicalRoot, selected,
                 catalogCancellation), catalogCancellation);
             if (catalogCancellation.IsCancellationRequested ||
@@ -271,7 +273,9 @@ public sealed partial class ModelsTab
         {
             if (!HasCurrentModelChecks) return;
             var lease = _modelCheckSnapshot?.AcquireLease();
+#pragma warning disable CA2000 // ExportModelsAsync takes this owner; the finally block retires any untransferred owner, retaining failed cleanup for retry.
             if (lease is not null) inputOwner = new ModelExportInputOwner(lease);
+#pragma warning restore CA2000
             var requests = _modelChecks!.CaptureSelected();
             if (requests.Count == 0) return;
             var root = _modelRoot;

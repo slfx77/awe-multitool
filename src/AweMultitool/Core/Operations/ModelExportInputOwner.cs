@@ -12,6 +12,8 @@ namespace AweMultitool.Core.Operations;
 internal sealed class ModelExportInputOwner : IAsyncDisposable
 {
     private readonly Lock _gate = new();
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2213",
+        Justification = "DisposeAsync retires _sources through the ordered _retirement owner after dependent readers and caches, retaining failed cleanup for retry.")]
     private readonly MediaInputOwner _sources;
     private MediaInputOwner? _retirement;
     private bool _captured;

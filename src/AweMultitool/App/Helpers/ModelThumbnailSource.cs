@@ -32,9 +32,13 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
     private readonly string _root;
     private readonly BrowserSnapshot? _snapshot;
     private readonly NativeSceneThumbnailProducer _producer;
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2213",
+        Justification = "This managed-only semaphore never exposes AvailableWaitHandle. Retaining it lets admitted requests, concurrent DisposeAsync callers and failed native-retirement retries release the same gate safely.")]
     private readonly SemaphoreSlim _gate = new(1, 1);
     private volatile bool _stopping;
     private bool _disposed;
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2213",
+        Justification = "DisposeAsync retires this input after the native producer; a failed retirement preserves the owner for explicit retry.")]
     private MediaInputOwner? _failedAcquisition;
     private AssetBrowserCatalog? _outfitCatalog;
 
@@ -251,7 +255,9 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
         try
         {
             var lease = _snapshot?.AcquireLease();
+#pragma warning disable CA2000 // NativeSceneInput takes this owner; failed acquisition disposes it or retains it in _failedAcquisition for retry.
             if (lease is not null) inputOwner = new MediaInputOwner(lease);
+#pragma warning restore CA2000
             token.ThrowIfCancellationRequested();
             return new NativeSceneInput(scene, sceneIndex, inputOwner);
         }

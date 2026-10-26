@@ -414,8 +414,11 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         };
         UiText.Bind(group, ContentControl.ContentProperty, "Recovery.NavigationGroup");
         AutomationProperties.SetAutomationId(group, "Navigation.Recovery");
-        _recoveryNavigationItem = new NavigationViewItem { Icon = new SymbolIcon(Symbol.Document) };
-        UiText.Bind(_recoveryNavigationItem, ContentControl.ContentProperty, "Recovery.NavigationTitle");
+        var caption = UiText.Label("Recovery.NavigationTitle");
+        caption.TextWrapping = TextWrapping.Wrap;
+        _recoveryNavigationItem = new NavigationViewItem { Icon = new SymbolIcon(Symbol.Document), Content = caption };
+        UiText.Bind(_recoveryNavigationItem, AutomationProperties.NameProperty, "Recovery.NavigationTitle");
+        UiText.Bind(_recoveryNavigationItem, ToolTipService.ToolTipProperty, "Recovery.NavigationTitle");
         AutomationProperties.SetAutomationId(_recoveryNavigationItem, "Navigation.Recovery.Omt");
         group.MenuItems.Add(_recoveryNavigationItem);
         AppNavigation.MenuItems.Add(group);

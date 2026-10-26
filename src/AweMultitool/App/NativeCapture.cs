@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.ExceptionServices;
+using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Sources;
 using Slfx77.Multitool.Core.Media;
@@ -74,7 +75,7 @@ internal static class NativeCapture
             overwrite, cancellationToken);
     }
 
-    /// <summary>Captures supported authored anatomy through the same native face-framing request as the model gallery.</summary>
+    /// <summary>Captures supported authored face or head-region anatomy through the model gallery's native framing request.</summary>
     /// <param name="scene">The exact admitted prepared document retaining its authored anatomy and selected source clips.</param>
     /// <param name="width">Validated output width.</param>
     /// <param name="height">Validated output height.</param>
@@ -94,8 +95,9 @@ internal static class NativeCapture
     {
         ArgumentNullException.ThrowIfNull(scene);
         cancellationToken.ThrowIfCancellationRequested();
-        var portrait = ModelPortraitBinding.TryCreate(scene, cancellationToken) ??
-            throw new NotSupportedException("--portrait requires supported Granny 1/2 authored portrait anatomy; this source has no supported binding.");
+        var portrait = ModelPortraitBinding.TryCreate(scene, cancellationToken);
+        if (portrait is null && GrnEomPortraitBinding.ResolveNodes(scene, cancellationToken) is null)
+            throw new NotSupportedException("--portrait requires supported Granny 1/2 authored face or head-region anatomy; this source has no supported binding.");
         int? clipIndex = scene.Animations.Count > 0 ? 0 : null;
         var request = ModelPortraitCapture.CreateRequest(width, height, scene, clipIndex, portrait, animationTime);
         return CaptureAsync(scene, scene.DefaultSceneIndex, request, outputPath, overwrite, cancellationToken);

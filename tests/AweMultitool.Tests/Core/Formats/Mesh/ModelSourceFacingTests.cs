@@ -23,6 +23,63 @@ public sealed class ModelSourceFacingTests(TestPaths paths)
     private const string EmployeeDigest = "a1be9efc1424332c27e4631019fed61006f6bfc058e755f5afa21d20b3cb0877";
     private const string OtherDigest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
+    /// <summary>The EOM studio key supplies direct light to the independently measured front without moving the source.</summary>
+    /// <param name="format">Either original-reader identity that retains the same consumed model digest.</param>
+    [Theory]
+    [InlineData("Granny1")]
+    [InlineData("awt.grn")]
+    public void EomViewerKeyLightsMeasuredFrontWithoutChangingSource(string format)
+    {
+        var scene = Source(format, "renamed.bin", EmployeeDigest);
+        var originalTransform = scene.Nodes[0].LocalTransform;
+        var light = Assert.IsType<Vector3>(ModelSourceFacing.ResolvePreviewLightDirection(scene));
+        var before = Vector3.Normalize(new Vector3(-0.4f, 0.8f, -0.6f));
+        var after = Vector3.Normalize(light);
+
+        Assert.Equal(0, MathF.Max(Vector3.Dot(Vector3.UnitZ, before), 0));
+        Assert.InRange(Vector3.Dot(Vector3.UnitZ, after), 0.55f, 0.56f);
+        Assert.Equal(before.X, after.X);
+        Assert.Equal(before.Y, after.Y);
+        Assert.Equal(originalTransform, scene.Nodes[0].LocalTransform);
+        Assert.Equal(EmployeeDigest, scene.SourceProvenance!.Sha256);
+    }
+
+    /// <summary>Known other actors and incomplete source evidence retain the existing Shared default direction.</summary>
+    /// <param name="problem">The missing, incompatible or independently scoped source evidence.</param>
+    [Theory]
+    [InlineData("different-bytes")]
+    [InlineData("missing-digest")]
+    [InlineData("bfbb")]
+    [InlineData("wrong-generation")]
+    [InlineData("different-format")]
+    [InlineData("unknown-axes")]
+    [InlineData("different-front")]
+    [InlineData("unnormalized")]
+    public void OtherSourcesKeepDefaultViewerIllumination(string problem)
+    {
+        var format = problem switch
+        {
+            "bfbb" or "wrong-generation" => "Granny2",
+            "different-format" => "glTF2",
+            _ => "Granny1"
+        };
+        var digest = problem switch
+        {
+            "different-bytes" => OtherDigest,
+            "missing-digest" => null,
+            "bfbb" => OriginalDigest,
+            _ => EmployeeDigest
+        };
+        var basis = problem switch
+        {
+            "unknown-axes" => SceneSourceBasis.Unknown,
+            "different-front" => new SceneSourceBasis(Vector3.UnitY, -Vector3.UnitZ, normalizedByReader: true),
+            "unnormalized" => new SceneSourceBasis(Vector3.UnitY, Vector3.UnitZ, normalizedByReader: false),
+            _ => null
+        };
+        Assert.Null(ModelSourceFacing.ResolvePreviewLightDirection(Source(format, "SB_Model.grn", digest, basis)));
+    }
+
     /// <summary>The original byte digest, not an SB-like filename, qualifies its measured character front.</summary>
     /// <param name="format">The existing physical or registered Granny identifier.</param>
     /// <param name="digest">The independently captured actor's original byte identity.</param>
@@ -279,6 +336,8 @@ public sealed class ModelSourceFacingTests(TestPaths paths)
         Assert.Equal(EmployeeDigest, scene.SourceProvenance?.Sha256);
         Assert.Equal("SB_Model.grn", scene.SourceProvenance?.RelativePath);
         Assert.Equal((Vector3.UnitZ, Vector3.UnitY), Assert.IsType<(Vector3, Vector3)>(ModelSourceFacing.Resolve(scene)));
+        Assert.InRange(Vector3.Dot(Vector3.UnitZ, Vector3.Normalize(
+            Assert.IsType<Vector3>(ModelSourceFacing.ResolvePreviewLightDirection(scene)))), 0.55f, 0.56f);
         Assert.Empty(scene.Animations);
         Assert.Null(ModelPortraitBinding.TryCreate(scene, token));
         var bounds = NativeModelPreviewAdmission.Measure(scene, token);

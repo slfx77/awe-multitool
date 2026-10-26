@@ -11,7 +11,7 @@ namespace AweMultitool.Core.Operations;
 internal static class ArchiveModelThumbnailIdentity
 {
     private static readonly UTF8Encoding IdentityEncoding = new(false, true);
-    private const string Recipe = "awt-files-model:portrait-source-verified-idle-v6";
+    private const string Recipe = "awt-files-model:portrait-eom-idle-head-region-v7";
 
     /// <summary>Hashes bounded, length-delimited source, occurrence, appearance and rendering inputs without localized labels.</summary>
     /// <param name="request">Exact retained source catalog, original occurrence and model interpretation options.</param>

@@ -28,6 +28,18 @@ internal static class ModelPortraitBinding
         };
     }
 
+    /// <summary>Describes the actual supported crop without calling a head-only region a resolved facial-landmark binding.</summary>
+    /// <param name="scene">The exact scene used by capture.</param>
+    /// <param name="hasFaceAnatomy">Whether the caller already resolved its ordinary facial binding.</param>
+    /// <param name="cancellationToken">Cancellation during EOM hierarchy admission.</param>
+    /// <returns>The existing full/face caption or the application-owned head-region caption.</returns>
+    internal static string FramingCaption(ModelDocument scene, bool hasFaceAnatomy, CancellationToken cancellationToken = default)
+    {
+        if (hasFaceAnatomy) return "Models.Thumbnail.FaceFraming";
+        return GrnEomPortraitBinding.ResolveNodes(scene, cancellationToken) is not null
+            ? "Models.Thumbnail.HeadFraming" : "Models.Thumbnail.FullModelFraming";
+    }
+
     /// <summary>Recognizes only the legacy and registered reader identities supported by the existing anatomy adapters.</summary>
     /// <param name="scene">The exact document whose source identity selects an adapter, not anatomical authority.</param>
     /// <returns>The declared Granny family, or null for other and composed source formats.</returns>

@@ -267,6 +267,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
         new(scene, document, (bounds, aspect) => NativeModelPreviewAdmission.Frame(scene, bounds, aspect), sceneIndex)
         {
             ResolveVisualWalls = true,
+            InitialLightDirection = ModelSourceFacing.ResolvePreviewLightDirection(scene),
             CreateCaptureCommand = captureCommand is null ? null : captureCommand.Format,
             MapCoordinates = mapCoordinates,
             PrepareSceneAsync = (index, token) =>
@@ -300,6 +301,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
         return Task.FromResult(new NativeScenePresentation(scene, scene, (bounds, aspect) => NativeModelPreviewAdmission.Frame(scene, bounds, aspect), sceneIndex)
         {
             ResolveVisualWalls = true,
+            InitialLightDirection = ModelSourceFacing.ResolvePreviewLightDirection(scene),
             CreateCaptureCommand = captureCommand is null ? null : captureCommand.Format,
             MapCoordinates = mapCoordinates,
             AnimationTimeline = animationTimeline,

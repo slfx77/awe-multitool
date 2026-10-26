@@ -65,6 +65,8 @@ internal static class ModelPreviewBuilder
                 : GamClassTable.FindVerifiedIdleForModel(request.Path, content, cancellationToken);
             if (registration is not null)
                 idle = ModelIdleBinding.FromRegistration(request.AnimationPath ?? request.Path, registration);
+            if (idle is null && request.AnimationPath is null)
+                idle = GrnEomIdleBinding.Find(request.Path, content, cancellationToken);
             if (idle is not null && request.AnimationPath is null)
                 selected = selected with { AnimationPath = idle.AnimationPath };
         }

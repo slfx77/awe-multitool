@@ -20,7 +20,7 @@ internal sealed class ModelThumbnailStringCatalog(IStringCatalog application, IS
 
     /// <summary>Selects the known message owner without testing localized output for an untranslated key.</summary>
     private IStringCatalog Catalog(string key) => key is "Models.Thumbnail.SelectedPose" or "Models.Thumbnail.EngineDefaultIdle"
-        or "Models.Thumbnail.DirectoryOrdinal"
+        or "Models.Thumbnail.DirectoryOrdinal" or "Models.Thumbnail.HeadFraming"
         or "Models.Thumbnail.ShapeSummary" or "Models.Thumbnail.AnimationSummary" or "Models.Thumbnail.OwnAnimationSummary"
         ? application : shared;
 }

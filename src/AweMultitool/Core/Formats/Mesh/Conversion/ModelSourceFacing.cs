@@ -16,6 +16,22 @@ internal static class ModelSourceFacing
     private const string EmployeeSpongeBobSource = "a1be9efc1424332c27e4631019fed61006f6bfc058e755f5afa21d20b3cb0877";
     private const string SpongeBobSource = "27fccfd74e8c26097cf6c3b9a87bc06108760a1de6f9c3ddfe47823b99b3bf65";
 
+    /// <summary>Places the initial studio key on the measured EOM actor's facial side without changing its materials.</summary>
+    /// <param name="scene">The normalized source whose original digest and axes qualify the measured front.</param>
+    /// <returns>A surface-to-light direction, or null to retain Shared's existing default for every other source.</returns>
+    /// <remarks>This retains the existing side/elevation proportions; it does not reconstruct original game lighting.
+    /// Thumbnail artwork has an independent appearance recipe and does not consume this viewer-only policy.</remarks>
+    internal static Vector3? ResolvePreviewLightDirection(ModelDocument scene)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        if (scene.SourceFormat is not ("Granny1" or "awt.grn") ||
+            scene.SourceProvenance?.Sha256 != EmployeeSpongeBobSource || Resolve(scene) is not { } axes)
+        {
+            return null;
+        }
+        return axes.Facing * 0.6f + axes.Up * 0.8f + Vector3.Cross(axes.Facing, axes.Up) * 0.4f;
+    }
+
     /// <summary>Uses the measured positive-Z facial front only for the exact actor under its declared normalized basis.</summary>
     /// <param name="scene">The already prepared immutable scene with same-read source provenance.</param>
     /// <returns>Qualified character front/up, or null to retain the existing unqualified fallback.</returns>

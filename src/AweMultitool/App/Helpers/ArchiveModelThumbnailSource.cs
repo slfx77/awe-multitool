@@ -65,7 +65,7 @@ internal sealed class ArchiveModelThumbnailSource : IAsyncDisposable
         IEnumerable<DocumentText> pose = layers is null ? prepared.PoseMessages()
             : [DocumentText.Resource("Archive.ModelThumbnailTimeline", layers.Length)];
         return new ThumbnailContent(image, pose
-            .Append(DocumentText.Resource(portrait is not null ? "Models.Thumbnail.FaceFraming" : "Models.Thumbnail.FullModelFraming"))
+            .Append(DocumentText.Resource(ModelPortraitBinding.FramingCaption(scene, portrait is not null, token)))
             .Concat(scene.Diagnostics.Select(static value => value.Message)));
     }
 

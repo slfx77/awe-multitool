@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 using System.Numerics;
+using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Presentation;
@@ -35,6 +36,7 @@ internal static class ModelPortraitCapture
         if (!double.IsFinite(timeSeconds) || timeSeconds < 0)
             throw new ArgumentOutOfRangeException(nameof(timeSeconds));
         (PortraitRegion Region, Vector3 Facing, Vector3 Up)? measured = null;
+        var headRegion = portrait is null ? GrnEomPortraitBinding.ResolveNodes(scene) : null;
         var appearance = new NativeSceneAppearance(new CameraPose(new(0, 0, -5), Vector3.UnitZ, Vector3.UnitY),
             CameraLens.Orthographic(2, .01f, 100), new Vector3(.04f), Vector3.UnitY, 1, Vector3.One);
         return new NativeSceneCaptureRequest(width, height, appearance)
@@ -44,9 +46,10 @@ internal static class ModelPortraitCapture
             AnimationLayers = animationLayers,
             TimeSeconds = timeSeconds,
             LoopClip = false,
-            MeasureBounds = portrait is null ? null : (pose, token) =>
+            MeasureBounds = portrait is null && headRegion is null ? null : (pose, token) =>
             {
-                measured = portrait.MeasureFrame(pose, token);
+                measured = portrait is not null ? portrait.MeasureFrame(pose, token)
+                    : GrnEomPortraitBinding.MeasureFrame(pose, headRegion!, token);
                 return new ScenePresentationWorkspace(scene, pose.SceneIndex, token).MeasurePreviewBounds(pose, token);
             },
             FrameCamera = (bounds, aspect) => measured is { } region

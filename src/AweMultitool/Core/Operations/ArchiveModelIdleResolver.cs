@@ -34,7 +34,9 @@ internal static class ArchiveModelIdleResolver
         {
             await using var source = new ArchiveModelAssetSource(request.Source, token, observeRead);
             var model = source.GetItem(request.Reference).Reference.Path;
-            if (extension.Equals(".grn", StringComparison.OrdinalIgnoreCase))
+            var eom = extension.Equals(".grn", StringComparison.OrdinalIgnoreCase) &&
+                GrnEomIdleBinding.TryGetSourceEvidence(model, out _, out _);
+            if (extension.Equals(".grn", StringComparison.OrdinalIgnoreCase) && !eom)
             {
                 var candidate = GamClassTable.GetSourceModelIdleCandidate(model);
                 if (candidate is null || GamClassTable.SourceModelIdleExecutableLength is not { } expectedLength) return null;
@@ -44,14 +46,21 @@ internal static class ArchiveModelIdleResolver
                 var verified = GamClassTable.MatchVerifiedIdleForSourceModel(model, digest);
                 return verified is null ? null : ModelIdleBinding.FromSourceRegistration(model, verified);
             }
-            if (!Gr2ModelIdleBinding.TryGetSourceEvidence(model, out var executablePath, out var scenePath)) return null;
+            string executablePath;
+            string scenePath;
+            if (!(eom
+                    ? GrnEomIdleBinding.TryGetSourceEvidence(model, out executablePath, out scenePath)
+                    : Gr2ModelIdleBinding.TryGetSourceEvidence(model, out executablePath, out scenePath))) return null;
+            var engineLength = eom ? GrnEomIdleBinding.ExecutableLength : Gr2ModelIdleBinding.ExecutableLength;
+            var engineRevision = eom ? GrnEomIdleBinding.ExecutableRevision : Gr2ModelIdleBinding.ExecutableRevision;
+            var maximumSceneBytes = eom ? GrnEomIdleBinding.MaximumSceneBytes : Gr2ModelIdleBinding.MaximumSceneBytes;
             var engine = await FindUniqueAsync(source, executablePath, token).ConfigureAwait(false);
-            if (engine?.Length != Gr2ModelIdleBinding.ExecutableLength) return null;
-            var engineDigest = await HashAsync(source, engine, Gr2ModelIdleBinding.ExecutableLength, token).ConfigureAwait(false);
-            if (!Convert.ToHexString(engineDigest).Equals(Gr2ModelIdleBinding.ExecutableRevision, StringComparison.OrdinalIgnoreCase))
+            if (engine?.Length != engineLength) return null;
+            var engineDigest = await HashAsync(source, engine, engineLength, token).ConfigureAwait(false);
+            if (!Convert.ToHexString(engineDigest).Equals(engineRevision, StringComparison.OrdinalIgnoreCase))
                 return null;
             var sceneEntry = await FindUniqueAsync(source, scenePath, token).ConfigureAwait(false);
-            if (sceneEntry?.Length is not (> 0 and <= Gr2ModelIdleBinding.MaximumSceneBytes)) return null;
+            if (sceneEntry?.Length is not > 0 || sceneEntry.Length > maximumSceneBytes) return null;
             var bytes = new byte[checked((int)sceneEntry.Length.Value)];
             await using (var input = await source.OpenReadAsync(sceneEntry.Reference, token).ConfigureAwait(false))
             {
@@ -64,7 +73,8 @@ internal static class ArchiveModelIdleResolver
                 await RequireEndAsync(input, token).ConfigureAwait(false);
             }
             using var scene = SceneFile.Parse(bytes, scenePath, token);
-            return Gr2ModelIdleBinding.MatchSource(model, engineDigest, scene, token);
+            return eom ? GrnEomIdleBinding.MatchSource(model, engineDigest, scene, token)
+                : Gr2ModelIdleBinding.MatchSource(model, engineDigest, scene, token);
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or InvalidDataException or
             NotSupportedException or ArgumentException)

@@ -286,6 +286,41 @@ Static evidence is tied to the retained EOM Windows binaries:
 | `sb2.exe` | `726d7eac5af42d47fb4737e1178264d01795f638bd20db69c772422df7c85120` | `0x403848–0x403884`: same-stem sources; `0x403E63–0x403EBB`: material lookup |
 | `OMT.dll` | `1eb51abe5662068425acc31b916822beef14ed06bf4dc2d3aae07b05eb73d78b` | `0x10035213`: Shaded branch; `0x1003523E–0x1003577F`: lit RGB16 kernel |
 
+## EOM initial idle and head-region artwork
+
+The measured EOM SpongeBob profile requires the original `sb2.exe` revision above
+and a complete same-installation `scenes/c1l0s1.scn` with one unambiguous `CHAR`
+version-32 declaration whose authored prefix is `sb`. The selected source must be
+`models/people/SB_Model.grn`; a similarly named file or sibling clip alone does not
+establish an idle role. Both loose-file and retained-source thumbnail preparation
+include the exact consumed executable and scene bytes in their artwork identity.
+Explicit animation selections take precedence, and unavailable automatic clips
+retain the original rest model with an explanation.
+
+The engine reader at `0x431BF0` reads the prefix into its component+`0x1E4`, which
+is actor+`0x2C4`, and formats `models\people\%s_model` at `0x431FE3`.
+The actor vtable at `0x44E358` maps initialization slot `0x118` to `0x431AF0`;
+the reader invokes it at `0x4320D8`. That initialization selects `idle1` at
+`0x431BDA–0x431BE1`. Loader slot `0xB0` is `0x4041D0`, which combines the same
+authored prefix with the selected suffix as `models\people\%s_%s.grn`.
+This establishes the initial `SB_idle1.grn`, not later randomized or scripted
+gameplay transitions. The original opening scene has SHA-256
+`e389ad0389d7543576a0e69f5091705eb21aac56576e18a1c578d71c542a64e5`.
+
+The original model's `Bip01 Head` descends from `Bip01 Neck` and `Bip01 Spine`.
+Its head subtree contributes positive weights to 315 of the 641 indexed source
+positions; four unreferenced positions do not participate. The source Z-up region
+spans X −43.40359 to 43.37362, Y −36.52013 to 34.44965 and Z 65.18706 to
+135.47597. This supports a measured head-region crop without humanoid body ratios
+or assigning eye/mouth semantics to the numbered `Box` controls. Capture measures
+the selected pose through the existing indexed-vertex API, centers those region
+bounds, retains the qualified facial-front axes and uses the complete actor for
+depth clipping. Geometry and skin weights remain unchanged. This is a head-region
+crop, not an eye-gaze or facial-landmark binding.
+
+These changes do not reproduce original game lighting. Native pixel and persistent
+thumbnail acceptance remain separate from source interpretation and CPU checks.
+
 ## Product paths and verification
 
 The registered `mesh info` reader also has a no-pixel inspection path. It shares

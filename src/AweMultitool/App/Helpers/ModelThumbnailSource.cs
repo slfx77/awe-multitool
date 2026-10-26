@@ -27,7 +27,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
 {
     private const int MaximumPixels = 2048;
     /// <summary>Versions application import, default-scene selection, framing and fixed appearance; shared capture versions renderer pixels.</summary>
-    private const string Recipe = "awt-native-model-thumbnail-shared-face-gr2-default-idle-v16";
+    private const string Recipe = "awt-native-model-thumbnail-eom-idle-head-region-v17";
     private static readonly UTF8Encoding IdentityEncoding = new(false, true);
     private readonly string _root;
     private readonly BrowserSnapshot? _snapshot;
@@ -133,7 +133,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
                 isCharacter: prepared.IsCharacter);
             var image = await _producer.GetAsync(key, captureToken => AcquireAsync(scene, sceneIndex, captureToken), capture, token)
                 .ConfigureAwait(false);
-            return new ThumbnailContent(image, PoseMessages(prepared, portrait is not null)
+            return new ThumbnailContent(image, PoseMessages(prepared, ModelPortraitBinding.FramingCaption(scene, portrait is not null, token))
                 .Concat(scene.Diagnostics.Select(static diagnostic => diagnostic.Message)));
         }
         finally { _gate.Release(); }
@@ -274,12 +274,12 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
 
     /// <summary>Publishes the actual sampled pose and crop with the pixels, including bounded live-localizable registration evidence.</summary>
     /// <param name="prepared">The source reads and idle outcome represented by the cache identity.</param>
-    /// <param name="portrait">Whether the native capture uses the resolved facial region.</param>
+    /// <param name="framingCaption">The resolved face, head-region or full-model display key.</param>
     /// <returns>Immutable display expressions consumed by the existing shared thumbnail metadata lifecycle.</returns>
-    private static IEnumerable<DocumentText> PoseMessages(ModelThumbnailPreparation prepared, bool portrait)
+    private static IEnumerable<DocumentText> PoseMessages(ModelThumbnailPreparation prepared, string framingCaption)
     {
         foreach (var message in prepared.PoseMessages()) yield return message;
-        yield return DocumentText.Resource(portrait ? "Models.Thumbnail.FaceFraming" : "Models.Thumbnail.FullModelFraming");
+        yield return DocumentText.Resource(framingCaption);
     }
 
     /// <summary>Builds bounded persistent identity from exact primary/companion reads and the complete rendering recipe.</summary>
@@ -304,11 +304,11 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
                 ModelSource.Granny2 => AweMultitool.Core.Formats.Mesh.Sources.Gr2ModelAppearanceBuilder.Profile,
                 _ => ""
             },
-            "time:0;transparent;light:+Y,1;ambient:1;selected:first-source-clip;anatomy:gr1-authored-or-gr2-winthorp-reporter-v2;fallback:front:-Z,up:+Y,full-model"];
+            "time:0;transparent;light:+Y,1;ambient:1;selected:first-source-clip;anatomy:gr1-authored-or-eom-indexed-head-or-gr2-winthorp-reporter;fallback:front:-Z,up:+Y,full-model"];
         // Only qualified actors receive a new artwork identity; unrelated model cache keys stay unchanged.
         if (prepared.Model.SharedScene is { } scene && ModelSourceFacing.Resolve(scene) is not null)
         {
-            fields = [.. fields, ModelSourceFacing.Profile, "role:character-facing-right;front:+Z,up:+Y,full-model"];
+            fields = [.. fields, ModelSourceFacing.Profile, "role:character-facing-right;front:+Z,up:+Y;framing:qualified-region-or-full-model"];
         }
         try
         {

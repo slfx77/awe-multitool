@@ -38,7 +38,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private const int LogicalHeight = 940;
     private static readonly string[] ArchiveHiddenViews = ["maps"];
     private static readonly string[] StatusPaneIds = ["Scripts", "Levels", "Scenes", "Gen4", "Models", "Textures", "Audio", "Archive", "Recovery", "GameSetup"];
-    private ThemeLanguageSettings? _sharedSettings;
+    private SettingsView? _sharedSettings;
     private DisplayLanguage _strings => DisplayLanguage;
     private ExploreShell? _shell;
     private SourceToolbar? _sourceToolbar;
@@ -436,7 +436,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     /// <summary>Routes native navigation to retained Explore, independent workflows or application Settings.</summary>
     /// <param name="sender">The application-owned navigation control.</param>
     /// <param name="args">The newly selected destination.</param>
-    private void OnNavigationSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    private async void OnNavigationSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
         if (_shell is null || _closed || _synchronizingNavigation) return;
         try
@@ -453,6 +453,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                     _workflowStatus.SetWindowMessage(null);
                     _workflowStatus.SetActivePane(null);
                 }
+                if (_sharedSettings is not null) await _sharedSettings.RefreshAsync();
                 return;
             }
 
@@ -550,8 +551,11 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
 
     /// <summary>Mounts the common preference view without replacing the Explore workspace.</summary>
     /// <returns>The shared settings control.</returns>
-    private ThemeLanguageSettings BuildSettingsPanel()
-        => _sharedSettings = new ThemeLanguageSettings(Localization, "AweMultitool", WindowRoot);
+    private SettingsView BuildSettingsPanel()
+        => _sharedSettings = new SettingsView(Localization, "AweMultitool", WindowRoot)
+            .AddAppearance()
+            .AddLanguage()
+            .AddThumbnailCache(ThumbnailCache);
 
     /// <summary>Refreshes labels only; existing navigation, sources and previews remain mounted.</summary>
     private void OnDisplayLanguageChanged(object? sender, EventArgs args) => RefreshDisplayLanguage();

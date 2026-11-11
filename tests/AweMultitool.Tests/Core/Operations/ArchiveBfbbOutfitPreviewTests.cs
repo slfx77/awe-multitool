@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: 0BSD
+using System.Buffers.Binary;
 using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Formats.Mesh.Sources;
 using AweMultitool.Core.Operations;
@@ -59,10 +60,13 @@ public sealed class ArchiveBfbbOutfitPreviewTests
 
     /// <summary>Read failures remain primary while failed child cleanup retains the source ahead of explicit ordered retries.</summary>
     /// <param name="failRead">Whether the child read fails independently of its disposal.</param>
+    /// <param name="preflight">Whether the fault belongs to the bounded header cursor instead of the admitted child payload.</param>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task FailedChildRetirementKeepsSourceUntilExplicitOwnerRetry(bool failRead)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task FailedChildRetirementKeepsSourceUntilExplicitOwnerRetry(bool failRead, bool preflight)
     {
         var token = TestContext.Current.CancellationToken;
         await using var source = new ArchiveModelTestSource();
@@ -75,6 +79,7 @@ public sealed class ArchiveBfbbOutfitPreviewTests
             readerOptions: Options("1"), readLifetime: lifetime);
         var readFailure = failRead ? new IOException("original outfit read failure") : null;
         ArchiveBfbbPreviewStream? child = null;
+        var outfitOpens = 0;
         try
         {
             IOException failure;
@@ -84,6 +89,7 @@ public sealed class ArchiveBfbbOutfitPreviewTests
                     (reference, input) =>
                     {
                         if (reference != outfit.Reference) { return input; }
+                        if (++outfitOpens != (preflight ? 1 : 2)) { return input; }
                         child = new ArchiveBfbbPreviewStream(input, 2, readFailure);
                         return child;
                     }, AmpleGate()));
@@ -119,9 +125,9 @@ public sealed class ArchiveBfbbOutfitPreviewTests
         }
     }
 
-    /// <summary>Admission observation failure precedes outfit decoding and preserves its original failure identity.</summary>
+    /// <summary>Admission failure permits only the bounded complete header, never outfit decoding, and preserves its original identity.</summary>
     [Fact]
-    public async Task AdmissionFailureDoesNotOpenOutfit()
+    public async Task AdmissionFailureReadsOnlyBoundedOutfitHeader()
     {
         var token = TestContext.Current.CancellationToken;
         await using var source = new ArchiveModelTestSource();
@@ -133,15 +139,99 @@ public sealed class ArchiveBfbbOutfitPreviewTests
             readerOptions: Options("1"), readLifetime: lifetime);
         var failure = new IOException("memory observation unavailable");
         var gate = new ModelMemoryGate(() => throw failure);
+        var outfitReads = new List<ArchiveBfbbPreviewStream>();
 
         var observed = await Assert.ThrowsAsync<IOException>(() => ArchiveModelPreviewOperation.PrepareAsync(
-            request, token, memoryGate: gate));
+            request, token, (reference, input) =>
+            {
+                if (reference != outfit.Reference) return input;
+                var tracked = new ArchiveBfbbPreviewStream(input, 0, null);
+                outfitReads.Add(tracked);
+                return tracked;
+            }, gate));
 
         Assert.Same(failure, observed);
-        Assert.DoesNotContain(outfit.Reference, source.Opened);
+        var header = Assert.Single(outfitReads);
+        Assert.Equal(BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(0x10, 4)), header.BytesRead);
+        Assert.True(header.BytesRead < bytes.Length);
         Assert.Equal(0, source.ActiveStreams);
         Assert.Null(lifetime.UnretiredInput);
         Assert.Null(lifetime.UnretiredCache);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>Small exact original inputs compose within realistic capacity while retaining Shared's fixed reserve.</summary>
+    [Fact]
+    public async Task BoundedOutfitPreviewFitsEightGiBWithExistingReserve()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var source = new ArchiveModelTestSource();
+        var bytes = BfbbOutfitModelSourceTests.ModelBytes();
+        var body = source.Add("models", "body.gr2", bytes);
+        source.Add("outfits", "coat.gr2", bytes);
+        var lifetime = new ModelReadLifetime();
+        var request = new ArchiveModelPreviewRequest(AssetBrowserCatalog.FromArchive(source), body.Reference,
+            readerOptions: Options("1"), readLifetime: lifetime);
+
+        var result = await ArchiveModelPreviewOperation.PrepareAsync(request, token,
+            memoryGate: new ModelMemoryGate(static () => new ModelMemorySample(8L * 1024 * 1024 * 1024)));
+
+        Assert.Equal("awt.bfbb.appearance", result.SharedScene!.SourceFormat);
+        Assert.Equal(2, result.Triangles);
+        Assert.Equal(0, source.ActiveStreams);
+        Assert.Null(lifetime.UnretiredInput);
+        Assert.Null(lifetime.UnretiredCache);
+    }
+
+    /// <summary>A source expansion-header change after admission is rejected before decoding or composing that outfit.</summary>
+    [Fact]
+    public async Task ChangedOutfitHeaderAfterAdmissionIsRejectedAndRetired()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var source = new ArchiveModelTestSource();
+        var body = source.Add("models", "body.gr2", BfbbOutfitModelSourceTests.ModelBytes());
+        var outfitBytes = BfbbOutfitModelSourceTests.ModelBytes();
+        source.Add("outfits", "coat.gr2", outfitBytes);
+        var lifetime = new ModelReadLifetime();
+        var request = new ArchiveModelPreviewRequest(AssetBrowserCatalog.FromArchive(source), body.Reference,
+            readerOptions: Options("1"), readLifetime: lifetime);
+        var changed = 0;
+        var gate = new ModelMemoryGate(() =>
+        {
+            if (Interlocked.Exchange(ref changed, 1) == 0)
+            {
+                var sectionStart = checked(32 + (int)BinaryPrimitives.ReadUInt32LittleEndian(outfitBytes.AsSpan(0x2c, 4)));
+                BinaryPrimitives.WriteUInt32LittleEndian(outfitBytes.AsSpan(sectionStart + 12, 4), 512 * 1024 * 1024);
+            }
+            return new ModelMemorySample(8L * 1024 * 1024 * 1024);
+        });
+
+        var failure = await Assert.ThrowsAsync<IOException>(() => ArchiveModelPreviewOperation.PrepareAsync(request, token,
+            memoryGate: gate));
+
+        Assert.Contains("changed after memory admission", failure.Message, StringComparison.Ordinal);
+        Assert.Equal(0, source.ActiveStreams);
+        Assert.Null(lifetime.UnretiredInput);
+        Assert.Null(lifetime.UnretiredCache);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>The bounded path never acquires retryable header cursors without a caller able to retain them.</summary>
+    [Fact]
+    public async Task GatedPreviewWithoutCallerLifetimeDoesNotAcquireHeaderCursors()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var source = new ArchiveModelTestSource();
+        var body = source.Add("models", "body.gr2", BfbbOutfitModelSourceTests.ModelBytes());
+        var request = new ArchiveModelPreviewRequest(AssetBrowserCatalog.FromArchive(source), body.Reference);
+        var failure = new IOException("memory observation unavailable");
+
+        var observed = await Assert.ThrowsAsync<IOException>(() => ArchiveModelPreviewOperation.PrepareAsync(request, token,
+            memoryGate: new ModelMemoryGate(() => throw failure)));
+
+        Assert.Same(failure, observed);
+        Assert.Equal(body.Reference, Assert.Single(source.Opened));
+        Assert.Equal(0, source.ActiveStreams);
         Assert.False(source.Disposed);
     }
 

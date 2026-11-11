@@ -305,10 +305,13 @@ public sealed class ArchiveBfbbOutfitThumbnailTests
 
     /// <summary>The real observed thumbnail reader preserves a failed child and its source through explicit retirement retries.</summary>
     /// <param name="failRead">Whether the original child also fails before parsing.</param>
+    /// <param name="preflight">Whether the failing cursor is the bounded header or the admitted outfit payload.</param>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task FailedChildRetirementRemainsAheadOfSourceUntilActualRetrySucceeds(bool failRead)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task FailedChildRetirementRemainsAheadOfSourceUntilActualRetrySucceeds(bool failRead, bool preflight)
     {
         var token = TestContext.Current.CancellationToken;
         await using var source = new ArchiveModelTestSource();
@@ -320,9 +323,11 @@ public sealed class ArchiveBfbbOutfitThumbnailTests
             readerOptions: BfbbOutfitModelSourceTests.Options("./outfits/coat.gr2", "1"), readLifetime: lifetime);
         var readFailure = failRead ? new IOException("original thumbnail outfit read failed") : null;
         ArchiveBfbbPreviewStream? child = null;
+        var outfitOpens = 0;
         source.WrapRead = (reference, input) =>
         {
             if (reference != outfit.Reference) { return input; }
+            if (++outfitOpens != (preflight ? 1 : 2)) return input;
             child = new ArchiveBfbbPreviewStream(input, 2, readFailure);
             return child;
         };

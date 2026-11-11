@@ -42,16 +42,21 @@ public sealed class Gr2ModelSourceReader : IModelSourceReader, IModelSourceForma
         var units = GrannyModelSourceRead.Validate(item, context, cancellationToken);
         BfbbOutfitModelSource.ValidateOptions(context);
         var own = GrannyModelSourceOptions.OwnAnimation(context);
-        var bytes = GrannyModelSourceRead.ReadBytes(context.Input, cancellationToken);
-        var source = GrannyModelSourceRead.ParseGr2(bytes, item.Reference.Path, cancellationToken);
+        var memoryPlan = (context.CacheScope as AseModelReadCache)?.PreviewMemoryPlan;
+        var footprint = memoryPlan?.Require(item);
+        var bytes = GrannyModelSourceRead.ReadBytes(context.Input, cancellationToken, footprint);
+        var source = GrannyModelSourceRead.ParseGr2(bytes, item.Reference.Path, cancellationToken,
+            footprint?.ExpandedBytes ?? GrannyModelSourceRead.MaximumExpandedBytes);
         var census = GrannyModelSourceRead.CensusGr2(source, cancellationToken);
         var animationItem = GrannyModelSourceOptions.ResolveAnimation(context, cancellationToken);
         byte[]? animationBytes = null;
         Gr2TypeTree? animation = null;
         if (animationItem is not null)
         {
-            animationBytes = GrannyModelSourceRead.ReadCompanion(animationItem, cancellationToken);
-            animation = GrannyModelSourceRead.ParseGr2(animationBytes, animationItem.Reference.Path, cancellationToken);
+            var animationFootprint = memoryPlan?.Require(animationItem);
+            animationBytes = GrannyModelSourceRead.ReadCompanion(animationItem, cancellationToken, animationFootprint);
+            animation = GrannyModelSourceRead.ParseGr2(animationBytes, animationItem.Reference.Path, cancellationToken,
+                animationFootprint?.ExpandedBytes ?? GrannyModelSourceRead.MaximumExpandedBytes);
         }
         var clips = own || animation is not null ? Gr2AnimationReader.Read(animation ?? source) : null;
         if (clips is { Count: 0 }) throw new InvalidDataException("The selected Granny 2 source contains no supported animation clips.");

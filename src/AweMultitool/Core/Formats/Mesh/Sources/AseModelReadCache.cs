@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: 0BSD
+using System.Runtime.ExceptionServices;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Models.Sources;
@@ -14,6 +15,37 @@ public sealed class AseModelReadCache : IModelReadCacheScope
     private long _retainedBytes;
     private bool _disposed;
     private ModelReadLifetime? _companionRead;
+    private readonly List<Stream> _preflightInputs = [];
+    private bool _memoryPlanAssigned;
+
+    /// <summary>Creates the unchanged per-read companion cache.</summary>
+    public AseModelReadCache() { }
+
+    /// <summary>Shares immutable original-source admission bounds with the existing outfit child read.</summary>
+    internal AseModelReadCache(GrannyPreviewMemoryPlan? memoryPlan)
+    {
+        PreviewMemoryPlan = memoryPlan;
+        _memoryPlanAssigned = true;
+    }
+
+    /// <summary>The exact immutable original-source bounds for this admitted preview, or null for conservative admission.</summary>
+    internal GrannyPreviewMemoryPlan? PreviewMemoryPlan { get; private set; }
+
+    /// <summary>Assigns the completed original-source observation once, before any model payload preparation.</summary>
+    internal void SetPreviewMemoryPlan(GrannyPreviewMemoryPlan? plan)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_memoryPlanAssigned) throw new InvalidOperationException("This read already captured its preview memory plan.");
+        PreviewMemoryPlan = plan;
+        _memoryPlanAssigned = true;
+    }
+
+    /// <summary>Retains each opened header cursor before reading so failed cleanup remains on the caller's existing lifetime.</summary>
+    internal void RetainPreflightInput(Stream input)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _preflightInputs.Add(input);
+    }
 
     /// <summary>Returns a previously owned encoded image or copies one bounded borrowed companion stream.</summary>
     internal SceneImage ReadImage(ModelSourceItem item, SceneImageOrigin origin, CancellationToken cancellationToken)
@@ -53,12 +85,30 @@ public sealed class AseModelReadCache : IModelReadCacheScope
         _disposed = true;
         _images.Clear();
         _retainedBytes = 0;
+        List<Exception>? failures = null;
         if (_companionRead is { } companion)
         {
             await companion.RetireAsync().ConfigureAwait(false);
             if (companion.UnretiredInput is not null || companion.UnretiredCache is not null)
-                throw new IOException("Explicit outfit companion retirement remains pending: " + companion.CleanupFailure);
-            _companionRead = null;
+                (failures ??= []).Add(new IOException("Explicit outfit companion retirement remains pending: " + companion.CleanupFailure));
+            else _companionRead = null;
         }
+        // Header cursors are independent of the completed child read. Retire healthy cursors even if another
+        // cursor or child remains pending; only failed handles remain reachable for the caller's next retry.
+        for (var index = 0; index < _preflightInputs.Count;)
+        {
+            try
+            {
+                await _preflightInputs[index].DisposeAsync().ConfigureAwait(false);
+                _preflightInputs.RemoveAt(index);
+            }
+            catch (Exception error) when (error is not (OutOfMemoryException or StackOverflowException or AccessViolationException))
+            {
+                (failures ??= []).Add(error);
+                index++;
+            }
+        }
+        if (failures is { Count: 1 }) ExceptionDispatchInfo.Capture(failures[0]).Throw();
+        if (failures is not null) throw new AggregateException("Model companion and header retirement remain pending.", failures);
     }
 }

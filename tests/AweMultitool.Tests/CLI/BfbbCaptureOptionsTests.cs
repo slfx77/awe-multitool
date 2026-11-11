@@ -214,6 +214,14 @@ public sealed class BfbbCaptureOptionsTests
         else { options.Add(GrannyModelSourceOptions.AnimationSourceOption, "./clips/missing.gr2"); }
         await using var owner = new ModelExportInputOwner(source);
         var called = false;
+        var outfitReads = new List<ArchiveBfbbPreviewStream>();
+        source.WrapRead = (reference, input) =>
+        {
+            if (reference != outfit.Reference) return input;
+            var tracked = new ArchiveBfbbPreviewStream(input, 0, null);
+            outfitReads.Add(tracked);
+            return tracked;
+        };
 
         var failure = await Assert.ThrowsAsync<InvalidDataException>(() => BfbbModelCapture.RunOwnedAsync(
             AssetBrowserCatalog.FromArchive(source), body.Reference, owner, options,
@@ -222,7 +230,13 @@ public sealed class BfbbCaptureOptionsTests
         Assert.Contains(ownAnimation ? "no supported animation clips" : "was not found in the retained source",
             failure.Message, StringComparison.Ordinal);
         Assert.False(called);
-        Assert.DoesNotContain(outfit.Reference, source.Opened);
+        if (ownAnimation)
+        {
+            var header = Assert.Single(outfitReads);
+            Assert.Equal(System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(0x10, 4)), header.BytesRead);
+            Assert.True(header.BytesRead < bytes.Length);
+        }
+        else Assert.Empty(outfitReads);
         Assert.True(source.Disposed);
         Assert.Equal(0, source.ActiveStreams);
     }

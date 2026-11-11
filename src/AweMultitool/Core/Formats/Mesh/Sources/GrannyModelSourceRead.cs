@@ -34,19 +34,25 @@ internal static class GrannyModelSourceRead
     }
 
     /// <summary>Reads one original payload within the encoded budget, leaving the caller's stream open.</summary>
-    internal static byte[] ReadBytes(Stream input, CancellationToken token)
+    internal static byte[] ReadBytes(Stream input, CancellationToken token, Gr2SourceFootprint? footprint = null)
     {
         token.ThrowIfCancellationRequested();
-        if (input.CanSeek && input.Length - input.Position > GrannyModelLoader.MaximumSourceBytes)
+        var maximum = footprint?.EncodedBytes ?? GrannyModelLoader.MaximumSourceBytes;
+        if (footprint is not null && input.CanSeek && input.Length - input.Position != maximum)
+            throw new IOException("The Granny encoded extent changed after memory admission.");
+        if (input.CanSeek && input.Length - input.Position > maximum)
             throw new NotSupportedException("Granny encoded input exceeds 512 MiB.");
-        return AseModelSourceReader.ReadBytes(input, GrannyModelLoader.MaximumSourceBytes, token);
+        var bytes = AseModelSourceReader.ReadBytes(input, maximum, token);
+        footprint?.ValidateBytes(bytes, token);
+        return bytes;
     }
 
     /// <summary>Reads an explicit animation once and closes only its borrowed source's newly opened stream.</summary>
-    internal static byte[] ReadCompanion(ModelSourceItem item, CancellationToken token)
+    internal static byte[] ReadCompanion(ModelSourceItem item, CancellationToken token, Gr2SourceFootprint? footprint = null)
     {
+        footprint?.ValidateIdentity(item);
         using var input = item.OpenReadAsync(token).AsTask().GetAwaiter().GetResult();
-        return ReadBytes(input, token);
+        return ReadBytes(input, token, footprint);
     }
 
     /// <summary>Inventories original Granny 1 tag tables before the appearance builder can choose successful meshes.</summary>
@@ -91,7 +97,8 @@ internal static class GrannyModelSourceRead
     }
 
     /// <summary>Checks the full declared section expansion before entering existing synchronous compression codecs.</summary>
-    internal static Gr2TypeTree ParseGr2(byte[] bytes, string name, CancellationToken token)
+    internal static Gr2TypeTree ParseGr2(byte[] bytes, string name, CancellationToken token,
+        int maximumExpandedBytes = MaximumExpandedBytes)
     {
         token.ThrowIfCancellationRequested();
         if (bytes.Length >= 0x34 && UInt32(bytes, 0x30) > ModelSourceCoverage.MaximumElements - 2)
@@ -104,8 +111,10 @@ internal static class GrannyModelSourceRead
         {
             token.ThrowIfCancellationRequested();
             expanded += section.ExpandedDataSize;
-            if (expanded > MaximumExpandedBytes)
-                throw new NotSupportedException("Granny 2 expanded sections exceed 512 MiB.");
+            if (expanded > maximumExpandedBytes)
+                throw new NotSupportedException(maximumExpandedBytes == MaximumExpandedBytes
+                    ? "Granny 2 expanded sections exceed 512 MiB."
+                    : "Granny 2 expanded sections exceed the admitted working budget.");
         }
         var tree = Gr2TypeTree.Parse(source);
         token.ThrowIfCancellationRequested();

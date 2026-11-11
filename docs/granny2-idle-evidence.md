@@ -191,3 +191,59 @@ and one second, exit zero and show the initial idle moving with the face visible
 The separate outfit is absent from this base-model check. GUI acceptance, a
 qualified BFBB face crop, complete actor appearance and animated export fidelity
 remain open. The unchanged Shared pin is `1776b376`.
+
+### Authored initial outfit (source investigation, November 10, 2026)
+
+The same complete BBPL18 `sb` record supplies a separate outfit field at
+record bytes 72 through 103. Its bounded NUL-terminated value is `outfit1`.
+Bytes after the terminator contain unrelated padding, so zero-filled padding
+is not a valid admission requirement. The engine serializer reads this
+32-byte field at `0x415edc` through `0x415ee9` into the actor's `this+0x400`.
+After loading the base and initial idle, `0x415fa3` through `0x415fd5` checks
+that the outfit string is nonempty, formats `models\people\%s\%s_model`
+(string at `0x499c74`) from actor ID `sb` and the authored outfit, and calls
+virtual slot `+0x118`. BBPL vtable `0x48d334` resolves that slot to `0x45f1a0`.
+The loader appends `%s.omt` (`0x49c338`) and `%s.gr2` (`0x49c330`), then calls
+`GrannyReadEntireFile` at `0x45f20c` and `GrannyGetFileInfo` at `0x45f21d`.
+These are static MSVC disassembly observations from the same hashed engine,
+not REA engine evidence or a runtime capture.
+
+The selected original is `Models/People/sb/outfit1_Model.GR2`, 32,248 bytes,
+SHA-256 `450af7786f3b8ba981b901ea1258a853e590d252f19ca82b92c63a5cbcb920f6`.
+Its original sibling `outfit1_Model.omt` is 93,838 bytes, SHA-256
+`3f5bc9c50d836383349b0da1864893989522d1d1390ca5a6cac6d8057a9cb089`.
+This establishes the serialized initial selection only; later gameplay or
+script changes, complete animated outfit deformation and automatic thumbnail
+integration remain unqualified. The existing explicit outfit composition
+path retains original meshes, inverse binds and exact joint-name mapping;
+no new anatomy, outfit geometry or runtime equivalence is inferred here.
+
+### Explicit outfit preview admission (November 10, 2026)
+
+The existing explicit outfit-plus-idle native capture initially refused admission:
+the generic estimate reserved about 12.5 GiB for these inputs. The original body,
+idle and outfit occupy 58,292 / 18,116 / 32,248 encoded bytes and declare
+106,108 / 26,020 / 46,192 expanded bytes respectively. A preview with a
+caller-retained read lifetime now observes complete bounded headers and reserves
+eight times the larger encoded/expanded extent for each actual read role, plus
+the existing derived geometry, animation, image and companion budgets. This
+case requires about 6.501 GiB including the unchanged Shared execution reserve.
+Every actual read must retain the same source object, exact occurrence, encoded
+extent and section header; expansion is checked before decompression. Unknown
+or unsupported headers keep the generic estimate. Exports and previews without
+a caller-retained lifetime retain their previous admission path.
+
+Locked Fast portable and Windows builds pass with 20 and 51 warnings respectively,
+zero errors. The focused batch covers 187 distinct cases: the initial run passed
+183 of 185; two old cursor-count assumptions were corrected to distinguish
+header preflight from payload reads, with 39 affected cases then passing,
+including two added cleanup cases. No tests are skipped. Existing dependency
+advisories and unrelated diagnostics remain open.
+
+The actual native CLI captures in
+`TestOutput/resume-camera-20261110/bfbb-native-outfit1-admitted-idle-t0.png`
+and `bfbb-native-outfit1-admitted-idle-t1.png` are 1920 by 1080, exit zero,
+and show the shirt, tie and pants following the body at zero and one second.
+They exercise explicitly selected originals and the existing prepared deformation
+policy. Automatic outfit selection, thumbnail integration, GUI acceptance,
+original-runtime deformation parity and animated-file export fidelity remain open.

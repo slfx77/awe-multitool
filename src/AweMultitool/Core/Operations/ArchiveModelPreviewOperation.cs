@@ -52,7 +52,7 @@ internal sealed class ArchiveModelPreviewOperation : IExecutableOperation<Archiv
     /// <param name="request">Captured original identity and format choices.</param>
     /// <param name="token">The caller's source and selected-preview lifetime.</param>
     /// <param name="observeRead">Optional stream ownership wrapper recording the exact primary and companion reads.</param>
-    /// <param name="memoryGate">Optional admission/monitoring gate spanning the owned read and its initial retirement; it is not a transferable reservation.</param>
+    /// <param name="memoryGate">Optional admission/monitoring gate spanning payload preparation; the existing outer lifetime retains all input retirement and it is not a transferable reservation.</param>
     /// <returns>Owned scene preparation with original record identity and explicit source interpretation diagnostics.</returns>
     internal static async Task<ModelPreviewPreparation> PrepareAsync(ArchiveModelPreviewRequest request, CancellationToken token,
         Func<AssetReference, Stream, Stream>? observeRead = null, ModelMemoryGate? memoryGate = null)
@@ -110,15 +110,23 @@ internal sealed class ArchiveModelPreviewOperation : IExecutableOperation<Archiv
                     ? ModelInputItem.DirectoryFile(item, request.Source.SourcePath, selected.OriginalPath, true)
                     : ModelInputItem.ContainerEntry(item, request.Source.SourcePath, selected.OriginalPath, true))
                     .WithReaderOptions(request.ReaderOptions);
-                var run = await memoryGate.RunAsync(ModelWorkflow.EstimateMemory(mapped),
-                    readToken => ReadGrannyAsync(request, item, reader, readToken), token).ConfigureAwait(false);
-                if (run.Failure is { } failure) { ExceptionDispatchInfo.Capture(failure).Throw(); }
-                token.ThrowIfCancellationRequested();
-                if (run.MemoryPressure || !run.Admitted)
+                var estimate = ModelWorkflow.EstimateMemory(mapped);
+                if (reader is Gr2ModelSourceReader && request.ReadLifetime is not null)
                 {
-                    throw new IOException("The selected model appearance could not retain the existing memory admission reserve.");
+                    // The lifetime owns the cache before preflight opens any bounded header cursor.
+                    scene = await ReadGrannyAsync(request, item,
+                        new GrannyPreviewMemoryReader(reader, memoryGate, estimate), token).ConfigureAwait(false);
                 }
-                scene = run.Result ?? throw new OperationCanceledException("Model appearance preparation stopped before completion.", token);
+                else
+                {
+                    var run = await memoryGate.RunAsync(estimate,
+                        readToken => ReadGrannyAsync(request, item, reader, readToken), token).ConfigureAwait(false);
+                    if (run.Failure is { } failure) { ExceptionDispatchInfo.Capture(failure).Throw(); }
+                    token.ThrowIfCancellationRequested();
+                    if (run.MemoryPressure || !run.Admitted)
+                        throw new IOException("The selected model appearance could not retain the existing memory admission reserve.");
+                    scene = run.Result ?? throw new OperationCanceledException("Model appearance preparation stopped before completion.", token);
+                }
             }
         }
         else throw new NotSupportedException("The selected model reader does not provide Files appearance preparation.");

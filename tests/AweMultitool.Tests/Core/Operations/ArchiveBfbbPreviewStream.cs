@@ -17,6 +17,8 @@ internal sealed class ArchiveBfbbPreviewStream : Stream
 
     /// <summary>Counts actual retirement attempts; failures retain the original cursor.</summary>
     internal int DisposalAttempts { get; private set; }
+    /// <summary>Counts bytes actually consumed, distinguishing bounded header preflight from payload decoding.</summary>
+    internal long BytesRead { get; private set; }
     /// <inheritdoc />
     public override bool CanRead => _input.CanRead;
     /// <inheritdoc />
@@ -41,14 +43,18 @@ internal sealed class ArchiveBfbbPreviewStream : Stream
     public override int Read(Span<byte> buffer)
     {
         if (_readFailure is not null) throw _readFailure;
-        return _input.Read(buffer);
+        var read = _input.Read(buffer);
+        BytesRead += read;
+        return read;
     }
     /// <summary>Honors the actual request token and the same deterministic child read failure.</summary>
-    public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (_readFailure is not null) throw _readFailure;
-        return _input.ReadAsync(buffer, cancellationToken);
+        var read = await _input.ReadAsync(buffer, cancellationToken);
+        BytesRead += read;
+        return read;
     }
     /// <summary>Keeps the original stream open until the configured retirement failures have been observed.</summary>
     /// <param name="disposing">Whether managed stream ownership is being retired.</param>

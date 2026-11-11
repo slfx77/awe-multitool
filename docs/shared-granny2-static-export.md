@@ -1,6 +1,38 @@
 # Static Granny 2 conversion and source animation selection
 
-Current application source is AWE `dc10e59`, with test-comment correction
+## November 11, 2026: restored runtime adoption
+
+The exact Shared pin is `765d29a9f6d45dc93af05bafb18564c44dba57fb`, including
+`bef3846d` qualification of Blender 5.1.1 build `b70da489d7f4`, executable SHA-256
+`1a74baefdff10661368a2a544a90a8a41273fea268baccbc7e86c02423501abb`.
+Matching version text alone does not qualify another executable. The existing
+numerical domain, fidelity tolerances and work limits remain unchanged.
+
+The clean portable application/test build passes with 69 warnings, zero errors
+in 1m41.64s. PDB/source checks bind AWE, Core and Blender to this clean consumer
+checkout; the three deployed Blender scripts match it. One ordinary CLI Reporter
+model plus selected idle conversion, explicitly at one meter per unit, refuses
+in 12.63s: `Complete Blender hierarchy preparation exhausted its persistent work
+allowance.` It reports Unsupported, 144 pending fidelity rows and zero bytes
+written. It did not time out or stop for memory, and published no Blender file.
+The existing native Blender executable was selected through the conversion
+child's PATH; no application or Windows settings changed.
+
+The earlier passing original-point query (0.205755096mm against 0.500mm) also used
+inherited common-normalization changes absent from this clean pin. It does not
+qualify the whole clip or explain this earlier preparation failure. The next
+step is to isolate the hierarchy work exhaustion through an existing reduced
+diagnostic; do not increase its allowance or repeat this complete run unchanged.
+Saved-file GLB and Blender acceptance remain independent and open. The affected
+Windows build and final platform qualification remain open for this pin.
+
+Command, exact inputs, compiled artifacts and terminal result are retained under
+`TestOutput/reporter-qualified-runtime-20261111/attempt-r1`; the report SHA-256 is
+`cd670faaa0324ba9c6a4ac065bd7f4b620de15a0dd42d921bedba7bd8e166756`.
+
+## Historical conversion checkpoints
+
+At the historical checkpoint, application source was AWE `dc10e59`, with test-comment correction
 `330d533`, retaining exact Shared `535f8b87` adopted at `62bb92c`.
 The registered GLB and Blender writers have independent tests for the original
 Reporter model and external idle clip. The latest original-file check at

@@ -1,6 +1,29 @@
 # Static Granny 2 conversion and source animation selection
 
-## November 11, 2026: restored runtime adoption
+## November 11, 2026: clean normalization-bound adoption
+
+Shared `fee94feb96ec10d26d1966a4dcebf225fa032939` contains the bounded sampler
+cubic contraction and common-factor point residual. The four changed Core
+production files preserve native rounding/store errors, tolerances and work caps.
+The inherited formatter changes and five experimental SSE-product files are not
+part of this clean pin.
+
+Clean locked Fast builds pass: Core tests 62 warnings/0 errors (1m09.18),
+portable AWE/tests 20/0 (50.60s), Blender tests 0/0 (12.88s). The focused managed
+runs pass 258 Core, 40 AWE and 10 Blender cases without skips. PE/PDB/source
+checks bind the actual AWE/Core/Blender binaries to this clean checkout; all three
+test consumers load the same Core binary. Logs and compact source summary are in
+`TestOutput/resume-canonical-pin-20261111/reporter-fee94-r1`.
+
+This is numerical and portable integration acceptance. The unchanged Windows
+shell/rendering source is not rebuilt solely for these portable private changes;
+current payload/GUI/Linux qualification and independent saved animated exports
+remain open. Earlier dirty-graph measurements (0.678mm covering interval versus
+0.277mm at its first clock) are diagnostic scope, not proof of a complete clip at
+this pin. No full conversion was repeated.
+
+
+## Preceding November 11 restored runtime adoption
 
 The exact Shared pin is `765d29a9f6d45dc93af05bafb18564c44dba57fb`, including
 `bef3846d` qualification of Blender 5.1.1 build `b70da489d7f4`, executable SHA-256

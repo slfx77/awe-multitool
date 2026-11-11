@@ -284,9 +284,18 @@ compiler and production model admission policies remain unchanged. Logs are in
 the preview/export distinction and passes JSON validation; it does not change
 the compiled behavior exercised by this batch.
 
-Default native captures remain pending: available commit headroom was about
-3.6 GiB against the model operation's approximately 6.501 GiB requirement. The
-earlier explicit outfit captures remain evidence only for their recorded source
-and explicit selection. This slice does not qualify actual GUI/cache behavior,
-later scripted outfit changes, anatomy cropping, original-runtime deformation
-equivalence or animated exports.
+Native CLI captures of `72bef91` completed on November 11 without explicit
+animation, outfit or source-root options. The zero- and one-second captures both
+returned exit code zero and produced 1920 by 1080 PNGs in
+`TestOutput/resume-appearance-20261111`:
+
+- `bfbb-default-native-t0.png`: 164,296 bytes, SHA-256
+  `ca5d09f19bce1a0b49143f56f8428e87b23ad69237f1d110d07f1c9505d52232`.
+- `bfbb-default-native-t1.png`: 166,525 bytes, SHA-256
+  `4c3e4e9b95cbd934925adac6fec745bfd45cbea46d25d25bae5afba29d435fba`.
+
+Each is byte-identical to its earlier explicitly selected outfit-plus-idle
+capture at the same time; adjacent stdout/stderr logs record the native runs.
+This qualifies the automatic initial appearance for these source captures. This
+slice does not qualify actual GUI/cache behavior, later scripted outfit changes,
+anatomy cropping, original-runtime deformation equivalence or animated exports.

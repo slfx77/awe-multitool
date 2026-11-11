@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
@@ -193,7 +194,10 @@ public sealed class LooseImageThumbnailProducerTests
     [Fact]
     public void OversizedEncodedFilePreservesUncachedStreamingPath()
     {
-        using var fixture = new LooseImageThumbnailFixture(CabinetThumbnailImages.Bmp());
+        var payload = CabinetThumbnailImages.Bmp();
+        // The padded file remains a valid BMP, rather than relying on a decoder to ignore bfSize.
+        BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(2), LooseImageThumbnailProducer.MaximumCachedPayloadBytes + 1);
+        using var fixture = new LooseImageThumbnailFixture(payload);
         using (var stream = new FileStream(fixture.SourcePath, FileMode.Open, FileAccess.Write, FileShare.None))
             stream.SetLength(LooseImageThumbnailProducer.MaximumCachedPayloadBytes + 1L);
         var producer = new LooseImageThumbnailProducer(LooseTextureSource.Instance,

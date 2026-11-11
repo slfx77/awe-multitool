@@ -104,8 +104,8 @@ public sealed class NativeGlbInputBudgetTests
         if (!unsupportedExtension) return bytes;
         var previousLength = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(12)));
         var json = JsonNode.Parse(Encoding.UTF8.GetString(bytes, 20, previousLength))!.AsObject();
-        json["extensionsUsed"]!.AsArray().Add("MULTITOOL_unknown_required");
-        json["extensionsRequired"] = new JsonArray("MULTITOOL_unknown_required");
+        json["extensionsUsed"]!.AsArray().Add((JsonNode)JsonValue.Create("MULTITOOL_unknown_required")!);
+        json["extensionsRequired"] = new JsonArray(JsonValue.Create("MULTITOOL_unknown_required"));
         json["extensions"] = new JsonObject { ["MULTITOOL_unknown_required"] = new JsonObject() };
         var encoded = Encoding.UTF8.GetBytes(json.ToJsonString());
         var alignedLength = (encoded.Length + 3) & ~3;

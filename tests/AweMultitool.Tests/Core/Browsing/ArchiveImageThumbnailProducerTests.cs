@@ -453,6 +453,8 @@ public sealed class ArchiveImageThumbnailProducerTests
     {
         const int length = 8 * 1024 * 1024;
         var prefix = CabinetThumbnailImages.Bmp();
+        // The virtual stream's trailing bytes belong to the declared BMP file, not an inconsistent tail.
+        BinaryPrimitives.WriteUInt32LittleEndian(prefix.AsSpan(2), length);
         using var fixture = new Is7CabinetExportFixture(("image.png", prefix, (ulong)length));
         await using var archive = new InstallShieldAssetSource(fixture.Header);
         await using var source = new StreamingThumbnailSource(archive, prefix, length);
@@ -479,10 +481,13 @@ public sealed class ArchiveImageThumbnailProducerTests
         var token = TestContext.Current.CancellationToken;
 
         var first = producer.Produce(reference, 2, token);
+        Assert.NotNull(first);
+        Assert.Equal(1, decodes);
+        Assert.Single(source.Opened);
+        Assert.Single(Directory.GetFiles(Path.Combine(fixture.Root, "cache"), "*.thumb", SearchOption.AllDirectories));
         AssertPreparedFileRetired(preparedPath);
         var hit = producer.Produce(reference, 2, token);
 
-        Assert.NotNull(first);
         Assert.NotNull(hit);
         Assert.Equal<byte>([255, 0, 0, 255, 0, 0, 255, 255], first.Pixels.ToArray());
         Assert.Equal(first.Pixels.ToArray(), hit.Pixels.ToArray());

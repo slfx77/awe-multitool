@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
 using AweMultitool.Core.Browsing;
@@ -18,13 +19,20 @@ public sealed class LooseImageThumbnailStreamingTests
     [InlineData(true)]
     public void LargeEncodedMissAndHitKeepManagedAllocationBounded(bool cacheHit)
     {
-        using var fixture = new LooseImageThumbnailFixture(CabinetThumbnailImages.Bmp());
+        const int encodedLength = 8 * 1024 * 1024;
+        var payload = CabinetThumbnailImages.Bmp();
+        using var fixture = new LooseImageThumbnailFixture(payload);
         var cache = new ApplicationThumbnailCache("AweMultitool", fixture.CacheDirectory);
         var token = TestContext.Current.CancellationToken;
         var producer = new LooseImageThumbnailProducer(LooseTextureSource.Instance, cache);
         var expected = producer.Produce(fixture.Reference, 2, token);
         using (var input = File.Open(fixture.SourcePath, FileMode.Open, FileAccess.Write, FileShare.None))
-            input.SetLength(8L * 1024 * 1024);
+        {
+            input.SetLength(encodedLength);
+            // Keep the tiny pixel surface while declaring the complete padded BMP file length.
+            BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(2), encodedLength);
+            input.Write(payload);
+        }
         if (cacheHit)
         {
             producer.Produce(fixture.Reference, 2, token);
@@ -35,7 +43,7 @@ public sealed class LooseImageThumbnailStreamingTests
         var before = GC.GetAllocatedBytesForCurrentThread();
         var actual = producer.Produce(fixture.Reference, 2, token);
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        TestContext.Current.TestOutputHelper?.WriteLine($"Loose thumbnail snapshot: cacheHit={cacheHit}, encodedBytes={8L * 1024 * 1024}, allocatedBytes={allocated}.");
+        TestContext.Current.TestOutputHelper?.WriteLine($"Loose thumbnail snapshot: cacheHit={cacheHit}, encodedBytes={encodedLength}, allocatedBytes={allocated}.");
 
         Assert.InRange(allocated, 0, 1024 * 1024);
         Assert.Equal(expected.Pixels.ToArray(), actual.Pixels.ToArray());

@@ -81,3 +81,24 @@ The original brainstorming sources are
 `C:\dev\Multitool\Feedback\BMT-NMT-AMT\_Notes.txt` are retained as historical
 references, not current file locations. Accepted native UI, Windows-first codecs,
 programmable rendering and portrait-orientation corrections take precedence.
+
+## Canonical Shared adoption — November 11, 2026
+
+AWE now consumes canonical Shared `1733868e9acce5af76b8e813e53f2ebd9c292db7`.
+The previous consumer-only changes were reconciled with their canonical
+implementations before advancing the pin. This adopts the shared native-image
+codec and independent GLB scalar-texture preparation without changing AWE's
+application routing or introducing a separate foundation branch.
+
+The initial focused run passed 199 of 204 cases. Five failures exposed invalid
+padded-BMP file-length fields and a reflection-dependent JSON test fixture.
+Those fixtures now describe their actual lengths and construct explicit JSON
+nodes; cache hits, bounded allocations, stream retirement and unknown-required-
+extension refusal retain their original assertions. The four affected classes
+then passed all 59 cases with no skips. The corrected locked portable/test build
+passed with 20 warnings and zero errors; the Windows build passed with 52 warnings
+and zero errors. Existing dependency/analyzer warnings remain open.
+
+Logs are under `TestOutput/resume-canonical-pin-20261111`. This checkpoint does
+not extend the earlier named GUI or visual receipts to the new build; integrated
+GUI, animated export fidelity and final Windows/Linux delivery remain open.

@@ -166,7 +166,8 @@ internal sealed class ArchiveModelPreviewOperation : IExecutableOperation<Archiv
         ModelReadResult read;
         try
         {
-            read = await lifetime.ReadAsync(item, reader, static () => new AseModelReadCache(),
+            read = await lifetime.ReadAsync(item, reader, () => new AseModelReadCache
+                { InitialAppearanceBinding = request.InitialAppearanceBinding, UseInitialIdle = request.UseInitialIdle },
                 static _ => true, ModelNativeDetail.Metadata, request.ReaderOptions, null, ModelReadPurpose.Preview, token)
                 .ConfigureAwait(false);
         }

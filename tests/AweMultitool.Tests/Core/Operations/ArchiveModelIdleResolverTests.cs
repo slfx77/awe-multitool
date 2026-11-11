@@ -9,6 +9,8 @@ using AweMultitool.Core.Formats.Mesh.Sources;
 using AweMultitool.Core.Operations;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Models.Export;
+using Slfx77.Multitool.Core.Models.Sources;
 using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.Media.IO;
 
@@ -217,6 +219,66 @@ public sealed class ArchiveModelIdleResolverTests(TestPaths paths)
         Assert.False(source.Disposed);
     }
 
+    /// <summary>BFBB discovers both measured defaults without replacing explicit role choices or opening actor payloads.</summary>
+    /// <param name="option">The independent explicit role, or null for source defaults.</param>
+    /// <param name="value">The caller's choice, preserved for the operation to apply.</param>
+    [CorpusTheory]
+    [InlineData(null, null)]
+    [InlineData(GrannyModelSourceOptions.OwnAnimationOption, "false")]
+    [InlineData(GrannyModelSourceOptions.AnimationSourceOption, "chosen.gr2")]
+    [InlineData(GrannyModelSourceOptions.BfbbOutfitSourceOption, "chosen-outfit.gr2")]
+    public async Task BfbbDiscoveryKeepsDefaultsAvailableForIndependentExplicitRoles(string? option, string? value)
+    {
+        var build = paths.Build(AweGame.BattleForBikiniBottom);
+        Assert.SkipUnless(build is not null, "The measured BFBB installation is not staged.");
+        var enginePath = build.File("sb3.exe");
+        var scenePath = build.File("Scenes/bbmga01.scn3");
+        Assert.SkipUnless(enginePath is not null && scenePath is not null, "The measured BFBB evidence is unavailable.");
+        var token = TestContext.Current.CancellationToken;
+        await using var source = new ArchiveModelTestSource { ForwardOnly = true };
+        var model = source.Add("installation/" + BfbbModelDirectory, BfbbModelName, [1]);
+        var engine = source.Add("installation", "sb3.exe", await File.ReadAllBytesAsync(enginePath, token));
+        var scene = source.Add("installation/Scenes", "bbmga01.scn3", await File.ReadAllBytesAsync(scenePath, token));
+        var outfit = source.Add("installation/" + BfbbModelDirectory, "outfit1_Model.GR2", [2]);
+        var options = option is null ? null : new Dictionary<string, string> { [option] = value! };
+        var request = new ArchiveModelPreviewRequest(AssetBrowserCatalog.FromArchive(source), model.Reference,
+            readerOptions: options, readLifetime: new ModelReadLifetime());
+
+        var binding = Assert.IsType<ModelIdleBinding>(await ArchiveModelIdleResolver.ResolveAsync(request, null, token));
+
+        Assert.Equal("installation/Models/People/sb/SB_Idle1.GR2", binding.AnimationPath);
+        Assert.Equal("installation/Models/People/sb/outfit1_Model.GR2", binding.InitialOutfitPath);
+        Assert.Equal(Gr2ModelIdleBinding.BfbbProfile, binding.OwnerIdentity);
+        if (option is not null) Assert.Equal(value, request.ReaderOptions[option]);
+        Assert.Equal(new[] { engine.Reference, scene.Reference }, source.Opened);
+        Assert.DoesNotContain(model.Reference, source.Opened);
+        Assert.DoesNotContain(outfit.Reference, source.Opened);
+        Assert.Equal(0, source.ActiveStreams);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>The correct BFBB engine cannot borrow a qualifying player scene from another retained installation.</summary>
+    [CorpusFact]
+    public async Task BfbbOutfitEvidenceCannotCrossInstallationPrefix()
+    {
+        var build = paths.Build(AweGame.BattleForBikiniBottom);
+        Assert.SkipUnless(build is not null, "The measured BFBB installation is not staged.");
+        var enginePath = build.File("sb3.exe");
+        var scenePath = build.File("Scenes/bbmga01.scn3");
+        Assert.SkipUnless(enginePath is not null && scenePath is not null, "The measured BFBB evidence is unavailable.");
+        var token = TestContext.Current.CancellationToken;
+        await using var source = new ArchiveModelTestSource();
+        var model = source.Add("installation-a/" + BfbbModelDirectory, BfbbModelName, [1]);
+        var engine = source.Add("installation-a", "sb3.exe", await File.ReadAllBytesAsync(enginePath, token));
+        source.Add("installation-b/Scenes", "bbmga01.scn3", await File.ReadAllBytesAsync(scenePath, token));
+
+        Assert.Null(await ArchiveModelIdleResolver.ResolveAsync(
+            new(AssetBrowserCatalog.FromArchive(source), model.Reference), null, token));
+        Assert.Equal(engine.Reference, Assert.Single(source.Opened));
+        Assert.Equal(0, source.ActiveStreams);
+        Assert.False(source.Disposed);
+    }
+
     /// <summary>Real measured executable and scene bytes authorize a source-relative idle; duplicate scene evidence remains ambiguous.</summary>
     /// <param name="game">The original installation supplying the retained evidence.</param>
     /// <param name="executableName">The exact engine basename.</param>
@@ -243,8 +305,12 @@ public sealed class ArchiveModelIdleResolverTests(TestPaths paths)
         byte[]? sceneEvidence = null;
         byte[]? idleBytes = null;
         var idlePath = modelDirectory + "/" + clipName;
-        foreach (var relative in new[] { executableName, modelDirectory + "/" + modelName, idlePath,
-                     sceneDirectory + "/" + sceneName })
+        var originals = new List<string> { executableName, modelDirectory + "/" + modelName, idlePath,
+            sceneDirectory + "/" + sceneName };
+        if (game == AweGame.BattleForBikiniBottom)
+            originals.AddRange([modelDirectory + "/outfit1_Model.GR2", modelDirectory + "/outfit1_Model.omt",
+                modelDirectory + "/SB_Model.omt"]);
+        foreach (var relative in originals)
         {
             var path = build.File(relative);
             Assert.SkipUnless(path is not null, "The measured executable, model, idle or scene is unavailable.");
@@ -254,14 +320,17 @@ public sealed class ArchiveModelIdleResolverTests(TestPaths paths)
             if (relative == sceneDirectory + "/" + sceneName) sceneEvidence = bytes;
             if (relative == idlePath) idleBytes = bytes;
         }
-        var request = new ArchiveModelPreviewRequest(AssetBrowserCatalog.FromArchive(source), selected!.Reference);
+        var lifetime = new ModelReadLifetime();
+        var request = new ArchiveModelPreviewRequest(AssetBrowserCatalog.FromArchive(source), selected!.Reference,
+            readLifetime: lifetime);
         var binding = Assert.IsType<ModelIdleBinding>(await ArchiveModelIdleResolver.ResolveAsync(request, null, token));
         Assert.Equal(idlePath, binding.AnimationPath.Replace('\\', '/'));
         Assert.False(Path.IsPathFullyQualified(binding.AnimationPath));
         Assert.Equal(profile, binding.OwnerIdentity);
         Assert.Equal(game == AweGame.BattleForBikiniBottom ? Gr2ModelIdleBinding.BfbbExecutableRevision : Gr2ModelIdleBinding.ExecutableRevision,
             binding.ExecutableSha256);
-        var artwork = await new ArchiveModelThumbnailOperation().ExecuteAsync(request, token);
+        var operation = new ArchiveModelThumbnailOperation(new ModelMemoryGate(static () => new ModelMemorySample(64L * 1024 * 1024 * 1024)));
+        var artwork = await operation.ExecuteAsync(request, token);
         var artworkBinding = Assert.IsType<ModelIdleBinding>(artwork.IdleBinding);
         Assert.Equal(binding.AnimationPath, artworkBinding.AnimationPath);
         Assert.Equal(binding.OwnerIdentity, artworkBinding.OwnerIdentity);
@@ -274,10 +343,16 @@ public sealed class ArchiveModelIdleResolverTests(TestPaths paths)
         Assert.NotNull(models.IdleBinding);
         var modelsScene = Assert.IsType<ModelDocument>(models.Model.SharedScene);
         var archiveScene = Assert.IsType<ModelDocument>(artwork.Model.SharedScene);
-        Assert.Equal("awt.gr2", archiveScene.SourceFormat);
+        Assert.Equal(game == AweGame.BattleForBikiniBottom ? "awt.bfbb.appearance" : "awt.gr2", archiveScene.SourceFormat);
         if (game == AweGame.BattleForBikiniBottom)
         {
-            Assert.Equal(Gr2ModelIdleBinding.BfbbModelRevision, archiveScene.SourceProvenance?.Sha256);
+            Assert.Equal(modelDirectory + "/outfit1_Model.GR2", artworkBinding.InitialOutfitPath);
+            using var metadata = JsonDocument.Parse(archiveScene.ExtrasJson!);
+            var composition = metadata.RootElement.GetProperty("multitoolComposition");
+            var basePlacement = Assert.Single(composition.GetProperty("placements").EnumerateArray(),
+                placement => placement.GetProperty("identity").GetString() == "base");
+            var baseSource = composition.GetProperty("sources")[basePlacement.GetProperty("source").GetInt32()];
+            Assert.Equal(Gr2ModelIdleBinding.BfbbModelRevision, baseSource.GetProperty("sourceProvenance").GetProperty("sha256").GetString());
             Assert.Null(ModelPortraitBinding.TryCreate(archiveScene, token));
             foreach (var native in new[] { modelsScene, archiveScene })
             {
@@ -294,11 +369,16 @@ public sealed class ArchiveModelIdleResolverTests(TestPaths paths)
         var physicalPositions = Positions(modelsScene, token);
         Assert.NotEmpty(physicalPositions);
         Assert.All(physicalPositions, position => Assert.True(float.IsFinite(position.X) && float.IsFinite(position.Y) && float.IsFinite(position.Z)));
-        Assert.Equal(physicalPositions, Positions(archiveScene, token));
+        Assert.Equal(physicalPositions, Positions(archiveScene, token, game == AweGame.BattleForBikiniBottom ? "base" : null));
+        if (game == AweGame.BattleForBikiniBottom)
+            Assert.NotEmpty(Positions(archiveScene, token, "outfit"));
         Assert.Equal(0, source.ActiveStreams);
+        Assert.Null(lifetime.UnretiredInput);
+        Assert.Null(lifetime.UnretiredCache);
         Assert.False(source.Disposed);
         source.Add(modelDirectory, clipName, idleBytes!);
-        var ambiguousClip = await new ArchiveModelThumbnailOperation().ExecuteAsync(request, token);
+        var ambiguousClip = await operation.ExecuteAsync(new(request.Source, request.Reference,
+            readLifetime: new ModelReadLifetime()), token);
         Assert.Null(ambiguousClip.IdleBinding);
         Assert.Equal(idlePath, ambiguousClip.UnavailableIdlePath);
         Assert.Null(ambiguousClip.Animation);
@@ -314,12 +394,26 @@ public sealed class ArchiveModelIdleResolverTests(TestPaths paths)
     /// <summary>Evaluates all actual idle vertices in stable placed-instance order without capture or rendering approximations.</summary>
     /// <param name="scene">The complete retained model and single verified idle clip.</param>
     /// <param name="token">Cancellation during pose preparation and evaluation.</param>
+    /// <param name="placement">Optional exact composition placement whose original node range is compared.</param>
     /// <returns>Every world-space vertex at the cached idle's initial time.</returns>
-    private static Vector3[] Positions(ModelDocument scene, CancellationToken token)
+    private static Vector3[] Positions(ModelDocument scene, CancellationToken token, string? placement = null)
     {
+        var nodeOffset = 0;
+        var nodeCount = scene.Nodes.Count;
+        if (placement is not null)
+        {
+            using var metadata = JsonDocument.Parse(scene.ExtrasJson!);
+            var map = Assert.Single(metadata.RootElement.GetProperty("multitoolComposition").GetProperty("placements").EnumerateArray(),
+                candidate => candidate.GetProperty("identity").GetString() == placement);
+            var nodes = map.GetProperty("ranges").GetProperty("nodes");
+            nodeOffset = nodes[0].GetInt32();
+            nodeCount = nodes[1].GetInt32();
+        }
         var evaluator = new ScenePoseEvaluator(scene, token);
         var pose = evaluator.CreateWorkspace(scene.DefaultSceneIndex, token);
         evaluator.EvaluateClip(pose, 0, 0, token);
-        return Enumerable.Range(0, pose.Instances.Count).SelectMany(index => pose.GetWorldPositions(index).ToArray()).ToArray();
+        return Enumerable.Range(0, pose.Instances.Count)
+            .Where(index => pose.Instances[index].NodeIndex >= nodeOffset && pose.Instances[index].NodeIndex - nodeOffset < nodeCount)
+            .SelectMany(index => pose.GetWorldPositions(index).ToArray()).ToArray();
     }
 }

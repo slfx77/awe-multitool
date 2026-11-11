@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 using System.Runtime.ExceptionServices;
 using AweMultitool.Core.Browsing;
+using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Sources;
 using AweMultitool.Core.Operations;
@@ -12,11 +13,41 @@ using Slfx77.Multitool.Media.Processing.Models;
 
 namespace AweMultitool.Core.CommandLine;
 
-/// <summary>Runs one explicit outfit capture through the ordinary model preview and source-last input retirement.</summary>
+/// <summary>Runs a selected outfit or source-qualified initial appearance through source-last input retirement.</summary>
 /// <remarks>Only the path entry point admits loose files. The capture continuation must await every renderer and
-/// deferred consumer before returning. No writer or GLB intermediary, source-unit assumption or outfit inference is added.</remarks>
+/// deferred consumer before returning. The existing preview owns revision checks and authored appearance selection.</remarks>
 internal static class BfbbModelCapture
 {
+    /// <summary>Locates the existing BFBB profile's installation boundary without admitting its source contents.</summary>
+    /// <param name="input">The physical model path, resolved from the current directory.</param>
+    /// <param name="sourceRoot">The profile's installation folder on success, or empty otherwise.</param>
+    /// <returns>Whether the measured model path is a candidate for retained-source evidence checks.</returns>
+    internal static bool TryGetDefaultSourceRoot(string input, out string sourceRoot)
+    {
+        sourceRoot = string.Empty;
+        try
+        {
+            var fullPath = Path.GetFullPath(input);
+            var volume = Path.GetPathRoot(fullPath)!;
+            var relative = Path.GetRelativePath(volume, fullPath).Replace('\\', '/');
+            if (!Gr2ModelIdleBinding.TryGetSourceEvidence(relative, out var executable, out _, out var profile) ||
+                profile.Identity != Gr2ModelIdleBinding.BfbbProfile) return false;
+            sourceRoot = Path.GetDirectoryName(Path.Combine(volume, executable.Replace('/', Path.DirectorySeparatorChar)))!;
+            return true;
+        }
+        catch (Exception failure) when (failure is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Checks the catalog path against the existing profile before scheduling any source evidence reads.</summary>
+    /// <param name="path">The original canonical source-relative model path.</param>
+    /// <returns>Whether source-qualified BFBB appearance discovery applies to this candidate.</returns>
+    private static bool IsDefaultCandidate(string path) =>
+        Gr2ModelIdleBinding.TryGetSourceEvidence(path, out _, out _, out var profile) &&
+        profile.Identity == Gr2ModelIdleBinding.BfbbProfile;
+
     /// <summary>Rejects options a loose-folder capture cannot represent before opening or decoding inputs.</summary>
     /// <param name="input">The explicitly selected model path; its extension is only preliminary admission.</param>
     /// <param name="readerOptions">The original bounded source-relative reader choices.</param>
@@ -24,14 +55,18 @@ internal static class BfbbModelCapture
     internal static string? ValidateSelection(string input, IReadOnlyDictionary<string, string> readerOptions)
     {
         ArgumentNullException.ThrowIfNull(readerOptions);
-        if (!readerOptions.TryGetValue(GrannyModelSourceOptions.BfbbOutfitSourceOption, out var outfit) ||
-            string.IsNullOrWhiteSpace(outfit))
-        {
-            return "--bfbb-outfit-source requires a nonblank retained source path or companion name.";
-        }
         if (readerOptions.ContainsKey(GrannyModelSourceOptions.BfbbOutfitOccurrenceOption))
         {
             return "--bfbb-outfit-occurrence is not supported by loose-folder capture; select a loose source path without an occurrence token.";
+        }
+        if (!readerOptions.TryGetValue(GrannyModelSourceOptions.BfbbOutfitSourceOption, out var outfit))
+        {
+            return IsDefaultCandidate(input) || TryGetDefaultSourceRoot(input, out _) ? null
+                : "--bfbb-outfit-source requires a nonblank retained source path or companion name.";
+        }
+        if (string.IsNullOrWhiteSpace(outfit))
+        {
+            return "--bfbb-outfit-source requires a nonblank retained source path or companion name.";
         }
         if (!Path.GetExtension(input).Equals(".gr2", StringComparison.OrdinalIgnoreCase))
         {
@@ -50,7 +85,7 @@ internal static class BfbbModelCapture
 
     /// <summary>Opens the existing declared folder source and retains it until preparation and capture have drained.</summary>
     /// <param name="input">One existing loose Granny 2 model, resolved from the current directory.</param>
-    /// <param name="sourceRoot">The explicit companion boundary, or null for the model's containing folder.</param>
+    /// <param name="sourceRoot">The explicit companion boundary, or null for the measured installation or ordinary model folder.</param>
     /// <param name="readerOptions">Captured outfit and animation choices inside that same source boundary.</param>
     /// <param name="capture">The complete native render/output/retirement continuation over owned prepared geometry.</param>
     /// <param name="cancellationToken">Cancels admission, catalog reads, preparation and rendering, but not retirement.</param>
@@ -65,6 +100,7 @@ internal static class BfbbModelCapture
         cancellationToken.ThrowIfCancellationRequested();
         var options = ModelOptionBag.Copy(readerOptions);
         if (ValidateSelection(input, options) is { } error) { throw new ArgumentException(error, nameof(readerOptions)); }
+        if (sourceRoot is null && TryGetDefaultSourceRoot(input, out var installation)) sourceRoot = installation;
         var file = await ModelFileSource.OpenAsync(input, sourceRoot, cancellationToken).ConfigureAwait(false);
         var owner = new ModelExportInputOwner(file);
         AssetBrowserCatalog catalog;
@@ -108,11 +144,21 @@ internal static class BfbbModelCapture
         {
             cancellationToken.ThrowIfCancellationRequested();
             var options = ModelOptionBag.Copy(readerOptions);
-            if (ValidateSelection(catalog.GetEntry(reference).OriginalPath, options) is { } error) { throw new ArgumentException(error, nameof(readerOptions)); }
+            var path = catalog.GetEntry(reference).OriginalPath;
+            if (ValidateSelection(path, options) is { } error) { throw new ArgumentException(error, nameof(readerOptions)); }
             var request = new ArchiveModelPreviewRequest(catalog, reference, readerOptions: options, readLifetime: lifetime);
-            var prepared = memoryGate is null
-                ? await AweOperations.PrepareArchiveModelPreviewAsync(request, cancellationToken).ConfigureAwait(false)
-                : await new ArchiveModelPreviewOperation(memoryGate).ExecuteAsync(request, cancellationToken).ConfigureAwait(false);
+            ModelPreviewPreparation prepared;
+            if (IsDefaultCandidate(path))
+            {
+                var artwork = await new ArchiveModelThumbnailOperation(memoryGate).ExecuteAsync(request, cancellationToken).ConfigureAwait(false);
+                prepared = artwork.Model;
+            }
+            else
+            {
+                prepared = memoryGate is null
+                    ? await AweOperations.PrepareArchiveModelPreviewAsync(request, cancellationToken).ConfigureAwait(false)
+                    : await new ArchiveModelPreviewOperation(memoryGate).ExecuteAsync(request, cancellationToken).ConfigureAwait(false);
+            }
             cancellationToken.ThrowIfCancellationRequested();
             result = await capture(prepared, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();

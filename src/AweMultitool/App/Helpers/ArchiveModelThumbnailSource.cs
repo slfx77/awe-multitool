@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: 0BSD
+using System.Runtime.ExceptionServices;
 using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using AweMultitool.Core.Formats.Mesh.Sources;
 using AweMultitool.Core.Operations;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Models.Sources;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 using Slfx77.Multitool.WinUI.Images;
 
@@ -20,6 +24,10 @@ internal sealed class ArchiveModelThumbnailSource : IAsyncDisposable
     private readonly AssetBrowserCatalog _source;
     private readonly BrowserSnapshot? _snapshot;
     private readonly NativeSceneThumbnailProducer _capture;
+    private bool _stopping;
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2213",
+        Justification = "DisposeAsync retries the retained failed input owner before the caller releases its source lease.")]
+    private MediaInputOwner? _failedPreparation;
 
     /// <summary>Borrows the worker's catalog and source snapshot without opening a graphics device or reading files.</summary>
     /// <param name="source">The exact catalog retained through worker and capture retirement.</param>
@@ -40,8 +48,10 @@ internal sealed class ArchiveModelThumbnailSource : IAsyncDisposable
     /// <returns>Owned static pixels and current diagnostics, or explicit unsupported-content diagnostics.</returns>
     internal async Task<ThumbnailContent> ProduceAsync(AssetReference reference, int pixels, CancellationToken token)
     {
-        var request = new ArchiveModelPreviewRequest(_source, reference);
-        var prepared = await AweOperations.PrepareArchiveModelThumbnailAsync(request, token).ConfigureAwait(false);
+        ObjectDisposedException.ThrowIf(_stopping, this);
+        var lifetime = new ModelReadLifetime();
+        var request = new ArchiveModelPreviewRequest(_source, reference, readLifetime: lifetime);
+        var prepared = await PrepareAsync(request, lifetime, token).ConfigureAwait(false);
         var scene = ModelThumbnailSource.Admit(prepared.Model, out var sceneIndex, out var reason, token);
         if (scene is null)
         {
@@ -67,6 +77,37 @@ internal sealed class ArchiveModelThumbnailSource : IAsyncDisposable
         return new ThumbnailContent(image, pose
             .Append(DocumentText.Resource(ModelPortraitBinding.FramingCaption(scene, portrait is not null, token)))
             .Concat(scene.Diagnostics.Select(static value => value.Message)));
+    }
+
+    /// <summary>Keeps unsuccessful reader retirement on this worker until its original source lease may retire.</summary>
+    private async Task<ModelThumbnailPreparation> PrepareAsync(ArchiveModelPreviewRequest request,
+        ModelReadLifetime lifetime, CancellationToken token)
+    {
+        Exception? failure = null;
+        ModelThumbnailPreparation? prepared = null;
+        try { prepared = await AweOperations.PrepareArchiveModelThumbnailAsync(request, token).ConfigureAwait(false); }
+        catch (Exception error) { failure = error; }
+        var resources = new List<IAsyncDisposable>(2);
+        if (lifetime.UnretiredInput is { } input) resources.Add(input);
+        if (lifetime.UnretiredCache is { } cache) resources.Add(cache);
+        if (resources.Count > 0)
+        {
+            var owner = new MediaInputOwner([.. resources]);
+            _failedPreparation = owner;
+            try
+            {
+                await owner.DisposeAsync().ConfigureAwait(false);
+                _failedPreparation = null;
+            }
+            catch (Exception cleanup)
+            {
+                _stopping = true;
+                throw new ModelSourceRetirementException("Files model thumbnail inputs could not be retired.", owner, cleanup, failure);
+            }
+        }
+        if (failure is not null) ExceptionDispatchInfo.Capture(failure).Throw();
+        token.ThrowIfCancellationRequested();
+        return prepared ?? throw new InvalidOperationException("Files model thumbnail preparation returned no result.");
     }
 
     /// <summary>Retains the source independently while the shared capture owns native work, including failed retirement.</summary>
@@ -100,5 +141,14 @@ internal sealed class ArchiveModelThumbnailSource : IAsyncDisposable
 
     /// <summary>Drains and releases native capture after the caller has drained its thumbnail worker.</summary>
     /// <returns>Completion after all capture resources retire; cleanup failures remain observable and retryable.</returns>
-    public ValueTask DisposeAsync() => _capture.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        _stopping = true;
+        await _capture.DisposeAsync().ConfigureAwait(false);
+        if (_failedPreparation is { } owner)
+        {
+            await owner.DisposeAsync().ConfigureAwait(false);
+            _failedPreparation = null;
+        }
+    }
 }

@@ -247,3 +247,46 @@ and show the shirt, tie and pants following the body at zero and one second.
 They exercise explicitly selected originals and the existing prepared deformation
 policy. Automatic outfit selection, thumbnail integration, GUI acceptance,
 original-runtime deformation parity and animated-file export fidelity remain open.
+
+### Automatic initial appearance (November 11, 2026)
+
+The measured BFBB profile now carries the bounded `outfit1` declaration into
+the existing retained-source thumbnail operation. Source-default animation and
+outfit are separate choices: selecting a clip or rest leaves the authored outfit
+available, and an explicit outfit leaves the registered idle available. No
+unrecognized outfit name is guessed. The exact base-model revision is checked
+before composition changes its format and provenance.
+
+Automatic idle failure is handled inside one caller-owned model read and cache.
+An absent, ambiguous or invalid automatic idle can produce the complete outfit
+in the rest pose. The operation retains that unavailable-idle identity for cache
+invalidation. Required outfit failure, explicit clip failure and unfinished
+reader retirement prevent publication; none permits body-only fallback. All
+original source owners remain borrowed until their read resources retire.
+
+Models and Files previews and thumbnails now use the same retained operation.
+Ordinary native CLI capture also selects the qualified initial appearance without
+requiring an outfit or animation path. Explicit `--bind-pose` keeps the outfit
+and suppresses automatic idle; it is Granny-only and conflicts with explicit
+animation selection. Source exports continue to compose only explicitly selected
+outfits. Original-corpus operation cases use the existing corpus without copying
+payloads to disk.
+
+Locked Fast portable and Windows builds pass with 20 and 51 warnings respectively,
+zero errors. The focused run passed 363 of 365 cases; two existing tests reused a
+single-use read cache across independent reads. After giving each read its own
+cache without changing the assertions, all seven cases in that class pass. This
+qualifies 365 distinct affected cases, with no skips. The corrected test assembly
+build has 20 warnings and zero errors. The small seven-case rerun used a 512 MiB
+managed-heap cap and 2 GiB commit admission instead of the compiler's 4 GiB gate;
+compiler and production model admission policies remain unchanged. Logs are in
+`TestOutput/resume-appearance-20261111`. A final resource-text correction clarifies
+the preview/export distinction and passes JSON validation; it does not change
+the compiled behavior exercised by this batch.
+
+Default native captures remain pending: available commit headroom was about
+3.6 GiB against the model operation's approximately 6.501 GiB requirement. The
+earlier explicit outfit captures remain evidence only for their recorded source
+and explicit selection. This slice does not qualify actual GUI/cache behavior,
+later scripted outfit changes, anatomy cropping, original-runtime deformation
+equivalence or animated exports.

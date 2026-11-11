@@ -4,6 +4,7 @@ using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using AweMultitool.Core.Formats.Mesh.Sources;
 using AweMultitool.Core.Formats.Scene;
 using Slfx77.Multitool.Core.Assets;
 
@@ -26,7 +27,15 @@ internal static class ArchiveModelIdleResolver
         ArgumentNullException.ThrowIfNull(request);
         token.ThrowIfCancellationRequested();
         var selected = request.Source.GetEntry(request.Reference);
-        if (request.ReaderOptions.Count != 0 || selected.OmtEntry is not null) return null;
+        if (selected.OmtEntry is not null) return null;
+        // BFBB's independently selected default clip and outfit can fill whichever explicit axis is absent.
+        // Other engines retain their existing explicit-choice suppression.
+        if (request.ReaderOptions.Count != 0 &&
+            !(Gr2ModelIdleBinding.TryGetSourceEvidence(selected.OriginalPath, out _, out _, out var candidateProfile) &&
+              candidateProfile?.InitialOutfitFile is not null && request.ReaderOptions.Keys.All(key =>
+                  key is GrannyModelSourceOptions.OwnAnimationOption or GrannyModelSourceOptions.AnimationSourceOption or
+                      GrannyModelSourceOptions.AnimationOccurrenceOption or GrannyModelSourceOptions.BfbbOutfitSourceOption or
+                      GrannyModelSourceOptions.BfbbOutfitOccurrenceOption))) return null;
         var extension = Path.GetExtension(selected.OriginalPath);
         if (!extension.Equals(".grn", StringComparison.OrdinalIgnoreCase) &&
             !extension.Equals(".gr2", StringComparison.OrdinalIgnoreCase)) return null;

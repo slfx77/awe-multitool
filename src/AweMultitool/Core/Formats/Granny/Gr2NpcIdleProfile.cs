@@ -15,7 +15,8 @@ namespace AweMultitool.Core.Formats.Granny;
 /// <param name="RecordName">Exact authored actor name or model path.</param>
 /// <param name="RecordLength">Required fixed actor extent, or null for the existing variable LCP declaration.</param>
 /// <param name="ModelSha256">Exact model revision used instead of LCP's measured anatomy admission.</param>
+/// <param name="InitialOutfitFile">Measured sibling selected by the actor's independently verified outfit field, if any.</param>
 internal sealed record Gr2NpcIdleProfile(string Identity, string ModelPath, string ScenePath, string AnimationFile,
     string ExecutableFile, int ExecutableLength, string ExecutableSha256,
     Scene.SceneGeneration SceneGeneration, string RecordCode, int RecordVersion, string RecordName,
-    int? RecordLength = null, string? ModelSha256 = null);
+    int? RecordLength = null, string? ModelSha256 = null, string? InitialOutfitFile = null);

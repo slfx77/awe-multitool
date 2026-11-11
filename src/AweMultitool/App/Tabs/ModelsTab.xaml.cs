@@ -1449,7 +1449,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         PopulateOutfits();
     }
 
-    /// <summary>Offers existing retained Granny 2 rows without inferring which outfit a script would select.</summary>
+    /// <summary>Offers source-default appearance and explicit retained Granny 2 outfit overrides.</summary>
     /// <remarks>Selections are scoped to the current source and base row. Language updates use retained native bindings.</remarks>
     private void PopulateOutfits()
     {
@@ -1777,8 +1777,12 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
         var outfit = entry.Source == ModelSource.Granny2 && modelRoot is not null &&
                      _outfitSelections.TryGetValue(entry, out var chosenOutfit) ? chosenOutfit : null;
-        var readerOptions = outfit is null ? null : CaptureModelReaderOptions(modelRoot!, animateOwnAnimation, animationPath, outfit);
-        var readLifetime = outfit is null ? null : new ModelReadLifetime();
+        var initialActorCandidate = entry.Source == ModelSource.Granny2 && modelRoot is not null &&
+            Gr2ModelIdleBinding.TryGetSourceEvidence(Path.GetRelativePath(modelRoot, path), out _, out _, out var initialProfile) &&
+            initialProfile.Identity == Gr2ModelIdleBinding.BfbbProfile;
+        var retainedAppearance = outfit is not null || initialActorCandidate;
+        var readerOptions = !retainedAppearance ? null : CaptureModelReaderOptions(modelRoot!, animateOwnAnimation, animationPath, outfit);
+        var readLifetime = retainedAppearance ? new ModelReadLifetime() : null;
         var cachedOutfitCatalog = ReferenceEquals(_outfitCatalog?.Source, sourceSnapshot?.Source) ? _outfitCatalog : null;
         AssetBrowserCatalog? preparedOutfitCatalog = null;
 
@@ -1837,7 +1841,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         }
         else
         {
-            captureOptions = null;
+            // Automatic native capture otherwise selects the source initial idle; preserve the visible Bind pose choice.
+            captureOptions = initialActorCandidate ? "--bind-pose" : null;
         }
 
         if (outfit is not null)
@@ -1858,7 +1863,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         {
             try
             {
-                if (_sourceOwnedPreviewStarted || outfit is not null)
+                if (_sourceOwnedPreviewStarted || retainedAppearance)
                 {
                     _sourceOwnedPreviewStarted = true;
                     await _previewJobs.CancelAndDrainAsync();
@@ -1899,7 +1904,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                             _lastTextureRelativeSource = textureRelativeSource;
                             try
                             {
-                                var result = outfit is null
+                                var result = !retainedAppearance
                                     ? await Task.Run(() => Prepare(entry, path, includeCollision, textures,
                                         grannyTextures, companions, animateOwnAnimation, animationPath, cancellationToken: token), token)
                                     : await Task.Run(async () =>
@@ -1910,9 +1915,11 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                                             await AssetBrowserCatalog.CreateFolderAsync(folderSource, token).ConfigureAwait(false);
                                         preparedOutfitCatalog = catalog;
                                         var selectedInput = ModelWorkflow.CreateFileInput(folderSource, modelRoot!, path);
-                                        return await AweOperations.PrepareArchiveModelPreviewAsync(
-                                            new ArchiveModelPreviewRequest(catalog, selectedInput.Source.Reference,
-                                                readerOptions: readerOptions, readLifetime: readLifetime), token).ConfigureAwait(false);
+                                        var sourceRequest = new ArchiveModelPreviewRequest(catalog, selectedInput.Source.Reference,
+                                            readerOptions: readerOptions, readLifetime: readLifetime);
+                                        return initialActorCandidate
+                                            ? (await AweOperations.PrepareArchiveModelThumbnailAsync(sourceRequest, token).ConfigureAwait(false)).Model
+                                            : await AweOperations.PrepareArchiveModelPreviewAsync(sourceRequest, token).ConfigureAwait(false);
                                     }, token);
 
                                 if (token.IsCancellationRequested || Volatile.Read(ref _activePreviewRevision) != revision ||
@@ -1934,8 +1941,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                                 UpdateDetails(entry, path, result, sourceSnapshot);
                                 if (!IsCurrentPreparation(result, entry, revision, sourceSnapshot, token)) return;
 
-                                ModelViewer.CaptureSource = outfit is null ? captureSource : null;
-                                ModelViewer.CaptureOptions = outfit is null ? captureOptions : null;
+                                ModelViewer.CaptureSource = !retainedAppearance ? captureSource : null;
+                                ModelViewer.CaptureOptions = !retainedAppearance ? captureOptions : null;
                                 if (_nativePresenter is null && (result.SharedScene is not null || result.Document is not null))
                                     throw new InvalidDataException("The native model renderer is unavailable.");
                                 if (result.SharedScene is { } importedScene && _nativePresenter is not null)

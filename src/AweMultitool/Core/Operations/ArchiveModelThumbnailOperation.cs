@@ -46,9 +46,7 @@ internal sealed class ArchiveModelThumbnailOperation : IExecutableOperation<Arch
     {
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
-        var memoryGate = request.ReaderOptions.ContainsKey(GrannyModelSourceOptions.BfbbOutfitSourceOption)
-            ? _memoryGate : null;
-        return Task.Run(() => PrepareAsync(request, memoryGate, cancellationToken), cancellationToken);
+        return Task.Run(() => PrepareAsync(request, _memoryGate, cancellationToken), cancellationToken);
     }
 
     /// <summary>Serializes decoder access while retaining stream ownership only until existing preparation finishes.</summary>
@@ -68,10 +66,31 @@ internal sealed class ArchiveModelThumbnailOperation : IExecutableOperation<Arch
             (reference, input) => Observe(fingerprint, request.Source, reference, input);
         var idle = await ArchiveModelIdleResolver.ResolveAsync(request, observeRead, token).ConfigureAwait(false);
         string? unavailableIdle = null;
+        ModelIdleBinding? initialAppearance = null;
 
         ModelPreviewPreparation model;
         if (entry.OmtEntry is null && Path.GetExtension(entry.OriginalPath).Equals(".glb", StringComparison.OrdinalIgnoreCase))
             model = await PrepareGlbAsync(request, entry, fingerprint, token).ConfigureAwait(false);
+        else if (idle is { OwnerIdentity: Gr2ModelIdleBinding.BfbbProfile } bfbb)
+        {
+            var options = new Dictionary<string, string>(request.ReaderOptions, StringComparer.Ordinal);
+            var automaticIdle = !options.ContainsKey(GrannyModelSourceOptions.OwnAnimationOption) &&
+                !options.ContainsKey(GrannyModelSourceOptions.AnimationSourceOption) &&
+                !options.ContainsKey(GrannyModelSourceOptions.AnimationOccurrenceOption);
+            var automaticOutfit = bfbb.InitialOutfitPath is not null &&
+                !options.ContainsKey(GrannyModelSourceOptions.BfbbOutfitSourceOption) &&
+                !options.ContainsKey(GrannyModelSourceOptions.BfbbOutfitOccurrenceOption);
+            if (automaticIdle) options.Add(GrannyModelSourceOptions.AnimationSourceOption, "./" + bfbb.AnimationPath);
+            if (automaticOutfit) options.Add(GrannyModelSourceOptions.BfbbOutfitSourceOption, "./" + bfbb.InitialOutfitPath);
+            initialAppearance = automaticIdle || automaticOutfit ? bfbb : null;
+            var selected = initialAppearance is null ? request : new ArchiveModelPreviewRequest(request.Source, request.Reference,
+                request.IncludeCollision, options, request.OmtDirectoryOrdinal, request.ExpectedOmtDirectoryFingerprint,
+                request.ReadLifetime, initialAppearance, automaticIdle);
+            // The registered reader owns optional-idle fallback inside this one read. Required outfit failures escape.
+            model = await ArchiveModelPreviewOperation.PrepareAsync(selected, token, observeRead, memoryGate).ConfigureAwait(false);
+            idle = automaticIdle && model.SharedScene?.Animations.Count == 1 ? bfbb : null;
+            if (automaticIdle && idle is null) unavailableIdle = bfbb.AnimationPath;
+        }
         else
         {
             var selected = idle is null ? request : new ArchiveModelPreviewRequest(request.Source, request.Reference,
@@ -101,7 +120,8 @@ internal sealed class ArchiveModelThumbnailOperation : IExecutableOperation<Arch
         token.ThrowIfCancellationRequested();
         var hash = fingerprint.Complete();
         return ModelThumbnailPreparation.Create(model, hash, idle, unavailableIdle,
-            explicitAnimation: model.SharedScene?.Animations.Count > 0);
+            explicitAnimation: model.SharedScene?.Animations.Count > 0, isCharacter: initialAppearance is not null)
+            with { InitialAppearanceBinding = initialAppearance };
     }
 
     /// <summary>Transfers each cursor to exact-read observation, using the captured occurrence extent for forward-only inputs.</summary>

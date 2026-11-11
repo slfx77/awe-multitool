@@ -158,11 +158,80 @@ public sealed class Gr2ModelIdleBindingTests
                 transformTracks: [new(0, SceneTransformProperty.Translation, [0, 1], [0, 0, 0, 1, 0, 0])], durationSeconds: 1)))
         { SourceProvenance = digest is null ? null : new SceneSourceProvenance(BfbbModelPath, digest) };
         Assert.Equal(admitted, Gr2ModelIdleBinding.AdmitsPreparedModel(binding, scene, token));
+        Assert.Equal(digest == BfbbModelDigest && format is "Granny2" or "awt.gr2",
+            Gr2ModelIdleBinding.AdmitsSourceModel(binding, scene, token));
         Assert.Null(ModelPortraitBinding.TryCreate(scene, token));
         var unknown = binding with { OwnerIdentity = "unknown-profile" };
         Assert.False(Gr2ModelIdleBinding.AdmitsPreparedModel(unknown, scene, token));
+        Assert.False(Gr2ModelIdleBinding.AdmitsSourceModel(unknown, scene, token));
         var wrongEngine = binding with { ExecutableSha256 = VerifiedDigest };
         Assert.False(Gr2ModelIdleBinding.AdmitsPreparedModel(wrongEngine, scene, token));
+        Assert.False(Gr2ModelIdleBinding.AdmitsSourceModel(wrongEngine, scene, token));
+    }
+
+    /// <summary>The measured initial outfit uses only its NUL-bounded BBPL slot and preserves the model's installation prefix.</summary>
+    /// <param name="padding">Bytes following the first NUL, which are not part of the authored outfit name.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(255)]
+    public void BfbbInitialOutfitUsesBoundedFieldAndIgnoresPadding(int padding)
+    {
+        var field = Enumerable.Repeat((byte)padding, 32).ToArray();
+        Encoding.ASCII.GetBytes("outfit1\0").CopyTo(field, 0);
+        using var scene = BfbbDocument([Record("BBPL", 18, 114, "sb", outfitField: field)]);
+        var token = TestContext.Current.CancellationToken;
+        var digest = Convert.FromHexString(BfbbDigest);
+        var relative = Assert.IsType<ModelIdleBinding>(Gr2ModelIdleBinding.MatchSource(
+            "installation/" + BfbbModelPath, digest, scene, token));
+        Assert.Equal("installation/Models/People/sb/outfit1_Model.GR2", relative.InitialOutfitPath);
+        Assert.Equal("installation/Models/People/sb/SB_Idle1.GR2", relative.AnimationPath);
+        Assert.Equal(Gr2ModelIdleBinding.BfbbProfile, relative.OwnerIdentity);
+
+        var physicalPath = Path.Combine(Path.GetTempPath(), "awt-bfbb-outfit-evidence", BfbbModelPath.Replace('/', Path.DirectorySeparatorChar));
+        var physical = Assert.IsType<ModelIdleBinding>(Gr2ModelIdleBinding.Match(physicalPath, digest, scene, token));
+        Assert.Equal(Path.Combine(Path.GetDirectoryName(physicalPath)!, "outfit1_Model.GR2"), physical.InitialOutfitPath);
+    }
+
+    /// <summary>Missing, unbounded, unrelated and path-shaped field values preserve the qualified idle without inventing an outfit.</summary>
+    /// <param name="name">Authored NUL-terminated name; null fills all 32 bytes without a terminator.</param>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("outfit2")]
+    [InlineData("outfit1_Model.GR2")]
+    [InlineData("../outfit1")]
+    [InlineData("outfit1x")]
+    public void BfbbUnknownOrUnterminatedOutfitDoesNotGuess(string? name)
+    {
+        var field = Enumerable.Repeat((byte)'x', 32).ToArray();
+        Encoding.ASCII.GetBytes(name is null ? "outfit1" : name + "\0").CopyTo(field, 0);
+        using var scene = BfbbDocument([Record("BBPL", 18, 114, "sb", outfitField: field)]);
+        var binding = Assert.IsType<ModelIdleBinding>(Gr2ModelIdleBinding.MatchSource(BfbbModelPath,
+            Convert.FromHexString(BfbbDigest), scene, TestContext.Current.CancellationToken));
+        Assert.Null(binding.InitialOutfitPath);
+        Assert.Equal("Models/People/sb/SB_Idle1.GR2", binding.AnimationPath);
+    }
+
+    /// <summary>The outfit field alone cannot bypass the qualified engine, model path, complete scene or unique player layout.</summary>
+    [Fact]
+    public void BfbbOutfitCannotBypassSourceProfileAdmission()
+    {
+        var field = new byte[32];
+        Encoding.ASCII.GetBytes("outfit1").CopyTo(field, 0);
+        var player = Record("BBPL", 18, 114, "sb", outfitField: field);
+        using var complete = BfbbDocument([player]);
+        using var partial = BfbbDocument([player], completeBytes: false);
+        using var duplicate = BfbbDocument([player, Record("BBPL", 18, 114, "sb", outfitField: field)]);
+        using var wrongClass = BfbbDocument([Record("NPCX", 18, 114, "sb", outfitField: field)]);
+        using var wrongRevision = BfbbDocument([Record("BBPL", 17, 114, "sb", outfitField: field)]);
+        using var wrongGeneration = Document([player], selfPath: "Scenes/bbmga01.scn3");
+        var digest = Convert.FromHexString(BfbbDigest);
+        var token = TestContext.Current.CancellationToken;
+        foreach (var scene in new[] { partial, duplicate, wrongClass, wrongRevision, wrongGeneration })
+            Assert.Null(Gr2ModelIdleBinding.MatchSource(BfbbModelPath, digest, scene, token));
+        Assert.Null(Gr2ModelIdleBinding.MatchSource("Models/People/other/SB_Model.GR2", digest, complete, token));
+        digest[^1] ^= 1;
+        Assert.Null(Gr2ModelIdleBinding.MatchSource(BfbbModelPath, digest, complete, token));
     }
 
     /// <summary>Creates a complete generation-2 declaration with no generation-3 framing.</summary>
@@ -479,13 +548,16 @@ public sealed class Gr2ModelIdleBindingTests
     /// <param name="code">The engine class code.</param><param name="version">The class version or stored count.</param>
     /// <param name="length">The complete record extent.</param><param name="name">The optional authored model reference.</param>
     /// <param name="extraBlocks">The original record's trailing-block count.</param>
+    /// <param name="outfitField">Optional original bytes in the measured BBPL outfit slot at offsets 72 through 103.</param>
     /// <returns>A caller-owned in-memory scene record.</returns>
-    private static SceneRecord Record(string code, int version, int length, string name = "", int extraBlocks = 0)
+    private static SceneRecord Record(string code, int version, int length, string name = "", int extraBlocks = 0,
+        byte[]? outfitField = null)
     {
         var data = new byte[length];
         Encoding.ASCII.GetBytes(new string(code.Reverse().ToArray())).CopyTo(data, 0);
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(4), checked((ushort)version));
         Encoding.ASCII.GetBytes(name).CopyTo(data, 6);
+        outfitField?.CopyTo(data, 72);
         return new SceneRecord { Code = code, Version = version, Offset = 0, Length = length, ExtraBlocks = extraBlocks, Data = data };
     }
 

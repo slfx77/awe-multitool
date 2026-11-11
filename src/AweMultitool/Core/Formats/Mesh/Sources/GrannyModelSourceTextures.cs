@@ -45,6 +45,8 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
     private long _decodedBytes;
     internal List<SceneNativeState> NativeStates { get; } = [];
     internal List<SceneDiagnostic> Diagnostics { get; } = [];
+    /// <summary>Whether resolution already failed or retirement began; a failed resolver cannot be reused for idle fallback.</summary>
+    internal bool IsRetired => _disposed;
 
     /// <summary>Resolves the exact registered 3DMa through the already retained same-stem sibling occurrence.</summary>
     /// <param name="registrationName">The unchanged Granny texture __ObjectName registration.</param>

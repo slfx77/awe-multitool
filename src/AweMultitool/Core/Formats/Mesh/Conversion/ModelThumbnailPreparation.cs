@@ -13,6 +13,9 @@ internal sealed record ModelThumbnailPreparation(ModelPreviewPreparation Model, 
     ModelIdleBinding? IdleBinding = null, string? UnavailableIdlePath = null, ModelThumbnailAnimation? Animation = null,
     bool IsCharacter = false)
 {
+    /// <summary>Retains the qualified initial appearance identity even when its optional idle falls back to rest.</summary>
+    internal ModelIdleBinding? InitialAppearanceBinding { get; init; }
+
     /// <summary>Captures pose selection from the already prepared scene without reopening sources or inferring an idle role.</summary>
     /// <param name="model">The complete preparation used by both the capture and source identity.</param>
     /// <param name="contentHash">Fingerprint of the exact bytes already read.</param>

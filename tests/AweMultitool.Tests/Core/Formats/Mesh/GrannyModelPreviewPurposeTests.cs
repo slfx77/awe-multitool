@@ -29,15 +29,17 @@ public sealed class GrannyModelPreviewPurposeTests
         var item = new ModelSourceItem(source, source.Add("models/actor.bin", bytes, "original-entry"));
         using var previewInput = new MemoryStream(bytes, writable: false);
         using var conversionInput = new MemoryStream(bytes, writable: false);
-        await using var cache = new AseModelReadCache();
+        await using var rejectedCache = new AseModelReadCache();
+        await using var previewCache = new AseModelReadCache();
+        await using var conversionCache = new AseModelReadCache();
         IModelSourceReader reader = secondGeneration ? new Gr2ModelSourceReader() : new GrnModelSourceReader();
         var token = TestContext.Current.CancellationToken;
         Assert.Throws<NotSupportedException>(() => reader.Read(item,
-            new ModelReadContext(item, conversionInput, cache), token));
+            new ModelReadContext(item, conversionInput, rejectedCache), token));
         Assert.Equal(0, conversionInput.Position);
-        var preview = reader.Read(item, new ModelReadContext(item, previewInput, cache,
+        var preview = reader.Read(item, new ModelReadContext(item, previewInput, previewCache,
             purpose: ModelReadPurpose.Preview), token).Document;
-        var converted = reader.Read(item, new ModelReadContext(item, conversionInput, cache,
+        var converted = reader.Read(item, new ModelReadContext(item, conversionInput, conversionCache,
             appOptions: new Dictionary<string, string> { [AseModelUnits.OptionName] = ".01" }), token).Document;
 
         Assert.Equal(SceneValueProvenance.Unknown, preview.Units!.Provenance);
@@ -76,12 +78,13 @@ public sealed class GrannyModelPreviewPurposeTests
         var companion = source.Add("png/authored.png", art, "art-entry");
         using var previewInput = new MemoryStream(bytes, writable: false);
         using var inspectionInput = new MemoryStream(bytes, writable: false);
-        await using var cache = new AseModelReadCache();
+        await using var previewCache = new AseModelReadCache();
+        await using var inspectionCache = new AseModelReadCache();
         var reader = new Gr2ModelSourceReader();
         var token = TestContext.Current.CancellationToken;
-        var preview = reader.Read(item, new ModelReadContext(item, previewInput, cache,
+        var preview = reader.Read(item, new ModelReadContext(item, previewInput, previewCache,
             purpose: ModelReadPurpose.Preview), token).Document;
-        var inspection = reader.Read(item, new ModelReadContext(item, inspectionInput, cache,
+        var inspection = reader.Read(item, new ModelReadContext(item, inspectionInput, inspectionCache,
             purpose: ModelReadPurpose.Inspection), token).Document;
 
         SceneValidation.RequirePreparedMaterials(preview, token);
@@ -119,12 +122,13 @@ public sealed class GrannyModelPreviewPurposeTests
         var item = new ModelSourceItem(source, source.Add("actor.grn", bytes));
         using var restInput = new MemoryStream(bytes, writable: false);
         using var animatedInput = new MemoryStream(bytes, writable: false);
-        await using var cache = new AseModelReadCache();
+        await using var restCache = new AseModelReadCache();
+        await using var animatedCache = new AseModelReadCache();
         var token = TestContext.Current.CancellationToken;
         var reader = new GrnModelSourceReader();
-        var rest = reader.Read(item, new ModelReadContext(item, restInput, cache,
+        var rest = reader.Read(item, new ModelReadContext(item, restInput, restCache,
             purpose: ModelReadPurpose.Preview), token).Document;
-        var animated = reader.Read(item, new ModelReadContext(item, animatedInput, cache,
+        var animated = reader.Read(item, new ModelReadContext(item, animatedInput, animatedCache,
             appOptions: new Dictionary<string, string> { [GrannyModelSourceOptions.OwnAnimationOption] = "true" },
             purpose: ModelReadPurpose.Preview), token).Document;
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 using System.Runtime.ExceptionServices;
+using AweMultitool.Core.Formats.Mesh.Conversion;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Models.Sources;
@@ -15,6 +16,7 @@ public sealed class AseModelReadCache : IModelReadCacheScope
     private long _retainedBytes;
     private bool _disposed;
     private ModelReadLifetime? _companionRead;
+    private GrannyModelSourceTextures? _grannyTextures;
     private readonly List<Stream> _preflightInputs = [];
     private bool _memoryPlanAssigned;
 
@@ -30,6 +32,12 @@ public sealed class AseModelReadCache : IModelReadCacheScope
 
     /// <summary>The exact immutable original-source bounds for this admitted preview, or null for conservative admission.</summary>
     internal GrannyPreviewMemoryPlan? PreviewMemoryPlan { get; private set; }
+    /// <summary>The verified initial actor role, checked against already-read base bytes before outfit composition.</summary>
+    internal ModelIdleBinding? InitialAppearanceBinding { get; init; }
+    /// <summary>Only a source-qualified automatic clip may fall back to the actor's rest pose.</summary>
+    internal bool UseInitialIdle { get; init; }
+    /// <summary>Records a failed optional idle preflight so the same read prepares the complete actor at rest.</summary>
+    internal bool InitialIdleUnavailable { get; set; }
 
     /// <summary>Assigns the completed original-source observation once, before any model payload preparation.</summary>
     internal void SetPreviewMemoryPlan(GrannyPreviewMemoryPlan? plan)
@@ -40,11 +48,19 @@ public sealed class AseModelReadCache : IModelReadCacheScope
         _memoryPlanAssigned = true;
     }
 
-    /// <summary>Retains each opened header cursor before reading so failed cleanup remains on the caller's existing lifetime.</summary>
+    /// <summary>Retains each header or animation cursor before reading so failed cleanup remains on the caller's existing lifetime.</summary>
     internal void RetainPreflightInput(Stream input)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         _preflightInputs.Add(input);
+    }
+
+    /// <summary>Retains the existing Granny texture resolver so failed disposal can be retried with this read.</summary>
+    internal void RetainGrannyTextures(GrannyModelSourceTextures textures)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_grannyTextures is not null) throw new InvalidOperationException("This read already owns its Granny textures.");
+        _grannyTextures = textures;
     }
 
     /// <summary>Returns a previously owned encoded image or copies one bounded borrowed companion stream.</summary>
@@ -86,6 +102,12 @@ public sealed class AseModelReadCache : IModelReadCacheScope
         _images.Clear();
         _retainedBytes = 0;
         List<Exception>? failures = null;
+        if (_grannyTextures is { } textures)
+        {
+            try { textures.Dispose(); _grannyTextures = null; }
+            catch (Exception error) when (error is not (OutOfMemoryException or StackOverflowException or AccessViolationException))
+            { (failures ??= []).Add(error); }
+        }
         if (_companionRead is { } companion)
         {
             await companion.RetireAsync().ConfigureAwait(false);

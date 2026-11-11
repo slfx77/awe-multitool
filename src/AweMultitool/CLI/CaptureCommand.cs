@@ -113,6 +113,10 @@ public static class CaptureCommand
         {
             Description = Strings.GetString("Cli.Capture.Animation.Description")
         };
+        var bindPoseOption = new Option<bool>("--bind-pose")
+        {
+            Description = Strings.GetString("Cli.Capture.BindPose.Description")
+        };
         var animationTimeOption = new Option<double>("--animation-time")
         {
             Description = Strings.GetString("Cli.Capture.AnimationTime.Description"),
@@ -161,6 +165,7 @@ public static class CaptureCommand
         command.Options.Add(shapeOrdinalOption);
         command.Options.Add(animateOption);
         command.Options.Add(animationOption);
+        command.Options.Add(bindPoseOption);
         command.Options.Add(animationTimeOption);
         command.Options.Add(viewStateOption);
         command.Options.Add(portraitOption);
@@ -169,6 +174,11 @@ public static class CaptureCommand
         var sourceRootOption = ModelInfoCommand.CreateSourceRootOption();
         command.Options.Add(sourceRootOption);
         var outfitOptions = new BfbbOutfitCommandOptions(command);
+        command.Validators.Add(result =>
+        {
+            if (result.GetValue(bindPoseOption) && (result.GetValue(animateOption) || result.GetValue(animationOption) is not null))
+                result.AddError(Strings.GetString("Cli.Capture.BindPoseConflictsWithAnimation"));
+        });
         Option[] viewOverrides = [cameraX, cameraY, cameraZ, yawOption, pitchOption, fovOption,
             widthOption, heightOption, animationTimeOption];
         command.Validators.Add(result =>
@@ -215,7 +225,8 @@ public static class CaptureCommand
                 new CaptureAnimation(
                     parseResult.GetValue(animateOption),
                     parseResult.GetValue(animationOption),
-                    parseResult.GetValue(animationTimeOption)),
+                    parseResult.GetValue(animationTimeOption),
+                    parseResult.GetValue(bindPoseOption)),
                 parseResult.GetValue(forceOption),
                 parseResult.GetValue(rendererOption)!,
                 parseResult.GetValue(viewStateOption),
@@ -278,7 +289,8 @@ public static class CaptureCommand
     internal readonly record struct CaptureAnimation(
         bool AnimateOwn,
         string? AnimationPath,
-        double TimeSeconds);
+        double TimeSeconds,
+        bool BindPose = false);
 
     private static int Execute(
         string input, string output,
@@ -329,12 +341,14 @@ public static class CaptureCommand
             return 1;
         }
 
-        if (outfitOptions.Count != 0)
+        var defaultSourceRoot = DefaultBfbbSourceRoot(input, renderer, animation, sourceRoot);
+        if (outfitOptions.Count != 0 || defaultSourceRoot is not null)
         {
             try
             {
-                var readerOptions = CaptureReaderOptions(animation, outfitOptions, input, sourceRoot);
-                return BfbbModelCapture.RunAsync(input, sourceRoot, readerOptions, (prepared, token) =>
+                var retainedRoot = sourceRoot ?? defaultSourceRoot;
+                var readerOptions = CaptureReaderOptions(animation, outfitOptions, input, retainedRoot);
+                return BfbbModelCapture.RunAsync(input, retainedRoot, readerOptions, (prepared, token) =>
                 {
                     var selected = new CaptureSource(null, null, false,
                         string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Capture.Triangles"), Path.GetFileName(input), prepared.Triangles),
@@ -668,6 +682,8 @@ public static class CaptureCommand
         {
             return Strings.GetString("Cli.Capture.AnimateAndAnimationAreMutuallyExclusive");
         }
+        if (animation.BindPose && (animation.AnimateOwn || animation.AnimationPath is not null))
+            return Strings.GetString("Cli.Capture.BindPoseConflictsWithAnimation");
 
         if (animation.AnimationPath is not null &&
             string.IsNullOrWhiteSpace(animation.AnimationPath))
@@ -679,6 +695,8 @@ public static class CaptureCommand
         var isOmt = extension.Equals(".omt", StringComparison.OrdinalIgnoreCase);
         var isGrn = extension.Equals(".grn", StringComparison.OrdinalIgnoreCase);
         var isGr2 = extension.Equals(".gr2", StringComparison.OrdinalIgnoreCase);
+        if (animation.BindPose && !isGrn && !isGr2)
+            return Strings.GetString("Cli.Capture.BindPoseRequiresGranny");
         if (portrait && isOmt && layers.ShapeId is null && layers.ShapeOrdinal is null)
             return Strings.GetString("Cli.Capture.PortraitRequiresSupportedModelAnatomyAndCannot");
         if (!isOmt && layers.ShapeOrdinal is not null)
@@ -764,18 +782,37 @@ public static class CaptureCommand
         IReadOnlyDictionary<string, string> outfitOptions)
     {
         ArgumentNullException.ThrowIfNull(outfitOptions);
-        if (outfitOptions.Count == 0)
-        {
-            return sourceRoot is null ? null : Strings.GetString("Cli.Capture.SourceRootRequiresBfbbOutfitSourceFor");
-        }
         if (sourceRoot is not null && string.IsNullOrWhiteSpace(sourceRoot))
         {
             return Strings.GetString("Cli.Capture.SourceRootRequiresANonblankFolderPath");
+        }
+        if (outfitOptions.Count == 0)
+        {
+            if (sourceRoot is null) return null;
+            return renderer != WebRenderer && BfbbModelCapture.TryGetDefaultSourceRoot(input, out _)
+                ? null : Strings.GetString("Cli.Capture.SourceRootRequiresBfbbOutfitSourceFor");
         }
         if (BfbbModelCapture.ValidateSelection(input, outfitOptions) is { } error) { return error; }
         return renderer == WebRenderer
             ? Strings.GetString("Cli.Capture.AnExplicitBFBBOutfitRequiresNativeRendering")
             : null;
+    }
+
+    /// <summary>Schedules the measured BFBB candidate while preserving ordinary external standalone-clip capture.</summary>
+    /// <param name="input">The physical model path.</param><param name="renderer">The selected capture backend.</param>
+    /// <param name="animation">The explicit animation choice, if any.</param>
+    /// <param name="sourceRoot">An explicit retained boundary, or null for profile discovery.</param>
+    /// <returns>The retained source root, or null when the ordinary physical capture route must remain in use.</returns>
+    /// <remarks>The preview still validates executable, scene and model bytes before selecting any default role.</remarks>
+    internal static string? DefaultBfbbSourceRoot(string input, string renderer, CaptureAnimation animation, string? sourceRoot)
+    {
+        if (renderer == WebRenderer || !BfbbModelCapture.TryGetDefaultSourceRoot(input, out var installation)) return null;
+        if (sourceRoot is null && animation.AnimationPath is not null)
+        {
+            try { _ = GrannyConversionSelection.CapturePhysicalSelection(installation, animation.AnimateOwn, animation.AnimationPath); }
+            catch (ArgumentException) { return null; }
+        }
+        return sourceRoot ?? installation;
     }
 
     /// <summary>Uses the existing GUI physical-animation policy with the same declared source folder as capture.</summary>
@@ -789,8 +826,10 @@ public static class CaptureCommand
         IReadOnlyDictionary<string, string> outfitOptions, string input, string? sourceRoot)
     {
         var root = sourceRoot ?? Path.GetDirectoryName(Path.GetFullPath(input))!;
-        var options = new Dictionary<string, string>(GrannyConversionSelection.CapturePhysicalSelection(
-            root, animation.AnimateOwn, animation.AnimationPath), StringComparer.Ordinal);
+        var options = animation.BindPose || animation.AnimateOwn || animation.AnimationPath is not null
+            ? new Dictionary<string, string>(GrannyConversionSelection.CapturePhysicalSelection(
+                root, animation.AnimateOwn, animation.AnimationPath), StringComparer.Ordinal)
+            : new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var pair in outfitOptions) { options.Add(pair.Key, pair.Value); }
         return ModelOptionBag.Copy(options);
     }

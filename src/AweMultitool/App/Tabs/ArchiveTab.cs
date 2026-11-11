@@ -13,6 +13,7 @@ using AweMultitool.Core.Operations;
 using AweMultitool.Core.Localization;
 using AweMultitool.Core.Presentation.Archives;
 using AweMultitool.Core.Formats.Audio;
+using AweMultitool.Core.Formats.Granny;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -25,6 +26,7 @@ using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.Core.Lifetime;
+using Slfx77.Multitool.Core.Models.Sources;
 
 namespace AweMultitool;
 
@@ -897,6 +899,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         }
         ArchiveEntryMaterialization? materialized = null;
         PreparedMediaInput? preparedMedia = null;
+        ModelReadLifetime? modelReadLifetime = null;
         var sourceToken = snapshot.CancellationToken;
         using var work = CancellationTokenSource.CreateLinkedTokenSource(sourceToken);
         _previewWork = work;
@@ -942,10 +945,16 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
                 var embeddedOmt = entry.OmtEntry is null &&
                     Path.GetExtension(entry.OriginalPath).Equals(".omt", StringComparison.OrdinalIgnoreCase);
                 if (embeddedOmt && !await PrepareModelShapeSelectionAsync(source, entry, snapshot, version, token)) return;
-                var sourceModel = await AweOperations.PrepareArchiveModelPreviewAsync(
-                    new ArchiveModelPreviewRequest(source, entry.Reference, readerOptions: modelOptions,
+                var initialActorCandidate = Gr2ModelIdleBinding.TryGetSourceEvidence(entry.OriginalPath, out _, out _, out var initialProfile) &&
+                    initialProfile.Identity == Gr2ModelIdleBinding.BfbbProfile;
+                if (initialActorCandidate) modelReadLifetime = new ModelReadLifetime();
+                var modelRequest = new ArchiveModelPreviewRequest(source, entry.Reference, readerOptions: modelOptions,
                         omtDirectoryOrdinal: embeddedOmt ? _modelShapeOrdinal : null,
-                        expectedOmtDirectoryFingerprint: embeddedOmt ? _modelShapeCatalog?.DirectoryFingerprint : null), token);
+                        expectedOmtDirectoryFingerprint: embeddedOmt ? _modelShapeCatalog?.DirectoryFingerprint : null,
+                        readLifetime: modelReadLifetime);
+                var sourceModel = initialActorCandidate
+                    ? (await AweOperations.PrepareArchiveModelThumbnailAsync(modelRequest, token)).Model
+                    : await AweOperations.PrepareArchiveModelPreviewAsync(modelRequest, token);
                 token.ThrowIfCancellationRequested();
                 await ShowModelPreviewAsync(sourceModel, entry, snapshot, version, modelCamera, token);
                 return;
@@ -1051,6 +1060,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         {
             if (ReferenceEquals(_previewWork, work)) _previewWork = null;
             List<IAsyncDisposable> remaining = [];
+            if (modelReadLifetime?.UnretiredInput is { } modelInput) remaining.Add(modelInput);
+            if (modelReadLifetime?.UnretiredCache is { } modelCache) remaining.Add(modelCache);
             if (preparedMedia is not null)
             {
                 remaining.Add(preparedMedia);

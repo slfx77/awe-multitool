@@ -27,14 +27,22 @@ internal sealed class GrannyPreviewMemoryPlan
             context.CacheScope is not AseModelReadCache cache) return null;
         BfbbOutfitModelSource.ValidateOptions(context);
         var own = GrannyModelSourceOptions.OwnAnimation(context);
-        var animation = GrannyModelSourceOptions.ResolveAnimation(context, token);
+        ModelSourceItem? animation = null;
+        try { animation = GrannyModelSourceOptions.ResolveAnimation(context, token); }
+        catch (Exception failure) when (cache.UseInitialIdle && IsUnavailableIdle(failure))
+        {
+            token.ThrowIfCancellationRequested();
+            cache.InitialIdleUnavailable = true;
+        }
         var outfit = GrannyModelSourceOptions.ResolveCompanion(context, GrannyModelSourceOptions.BfbbOutfitSourceOption,
             GrannyModelSourceOptions.BfbbOutfitOccurrenceOption, "BFBB outfit", token);
         var sources = new Dictionary<AssetReference, Gr2SourceFootprint>();
         long originalWork = 0;
-        foreach (var item in new[] { context.Item, animation, outfit })
+        var roles = new[] { context.Item, animation, outfit };
+        for (var role = 0; role < roles.Length; role++)
         {
             token.ThrowIfCancellationRequested();
+            var item = roles[role];
             if (item is null) continue;
             if (sources.TryGetValue(item.Reference, out var prior))
             {
@@ -43,8 +51,22 @@ internal sealed class GrannyPreviewMemoryPlan
                 originalWork = checked(originalWork + Math.Max(prior.EncodedBytes, prior.ExpandedBytes));
                 continue;
             }
-            var footprint = await Gr2SourceFootprint.TryReadAsync(item, cache, token).ConfigureAwait(false);
-            if (footprint is null) return null;
+            Gr2SourceFootprint? footprint;
+            try { footprint = await Gr2SourceFootprint.TryReadAsync(item, cache, token).ConfigureAwait(false); }
+            catch (Exception failure) when (role == 1 && cache.UseInitialIdle && IsUnavailableIdle(failure))
+            {
+                token.ThrowIfCancellationRequested();
+                cache.InitialIdleUnavailable = true;
+                animation = null;
+                continue;
+            }
+            if (footprint is null)
+            {
+                if (role != 1 || !cache.UseInitialIdle) return null;
+                cache.InitialIdleUnavailable = true;
+                animation = null;
+                continue;
+            }
             sources.Add(item.Reference, footprint);
             originalWork = checked(originalWork + Math.Max(footprint.EncodedBytes, footprint.ExpandedBytes));
         }
@@ -62,6 +84,10 @@ internal sealed class GrannyPreviewMemoryPlan
             "Shared minimum, execution reserve and pressure monitoring are unchanged; these are estimates, not process hard limits.");
         return new GrannyPreviewMemoryPlan(sources, estimate);
     }
+
+    /// <summary>Only ordinary source or preparation failures may retire an automatic clip to rest.</summary>
+    private static bool IsUnavailableIdle(Exception failure) => failure is IOException or InvalidDataException or
+        UnauthorizedAccessException or NotSupportedException or ArgumentException;
 
     /// <summary>Requires every actual model or animation read to match an occurrence admitted by the complete plan.</summary>
     internal Gr2SourceFootprint Require(ModelSourceItem item)

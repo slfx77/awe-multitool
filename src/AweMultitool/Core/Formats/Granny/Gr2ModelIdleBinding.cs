@@ -34,7 +34,7 @@ internal static class Gr2ModelIdleBinding
             "NPCX", 43, "Models/NewsReporter/reporter_model.GR2"),
         new(BfbbProfile, "Models/People/sb/SB_Model.GR2", "Scenes/bbmga01.scn3", "SB_Idle1.GR2",
             "sb3.exe", BfbbExecutableLength, BfbbExecutableRevision, SceneGeneration.Generation2,
-            "BBPL", 18, "sb", 114, BfbbModelRevision)
+            "BBPL", 18, "sb", 114, BfbbModelRevision, "outfit1_Model.GR2")
     ];
 
     /// <summary>Reads bounded local revision evidence before admitting the measured engine-default clip.</summary>
@@ -81,10 +81,10 @@ internal static class Gr2ModelIdleBinding
         ArgumentNullException.ThrowIfNull(scene);
         cancellationToken.ThrowIfCancellationRequested();
         if (ExecutableForModel(modelPath, out var profile) is null || !HasVerifiedRevision(executableSha256, profile) ||
-            !HasDefaultNpcRole(scene, profile, cancellationToken))
+            !HasDefaultNpcRole(scene, profile, cancellationToken, out var initialOutfit))
             return null;
         var animation = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(modelPath))!, profile.AnimationFile);
-        return CreateBinding(animation, profile);
+        return CreateBinding(animation, profile, initialOutfit);
     }
 
     /// <summary>Locates measured evidence inside the selected model's own source-relative installation prefix.</summary>
@@ -127,18 +127,24 @@ internal static class Gr2ModelIdleBinding
         cancellationToken.ThrowIfCancellationRequested();
         if (!SourceRelativeFilePath.TryNormalize(relativeModelPath, out var path) ||
             !TrySelectProfile(path, out var profile, out _) || !HasVerifiedRevision(executableSha256, profile) ||
-            !HasDefaultNpcRole(scene, profile, cancellationToken)) return null;
-        return CreateBinding(path[..(path.LastIndexOf('/') + 1)] + profile.AnimationFile, profile);
+            !HasDefaultNpcRole(scene, profile, cancellationToken, out var initialOutfit)) return null;
+        return CreateBinding(path[..(path.LastIndexOf('/') + 1)] + profile.AnimationFile, profile, initialOutfit);
     }
 
     /// <summary>Retains the same measured role and display evidence for either path representation.</summary>
     /// <param name="animation">The caller's exact physical or source-relative sibling animation.</param>
     /// <param name="profile">The measured actor identity and engine-selected clip name.</param>
+    /// <param name="initialOutfit">Whether the same original record qualifies the measured initial outfit.</param>
     /// <returns>The deterministic idle and original engine provenance.</returns>
-    private static ModelIdleBinding CreateBinding(string animation, Gr2NpcIdleProfile profile)
+    private static ModelIdleBinding CreateBinding(string animation, Gr2NpcIdleProfile profile, bool initialOutfit)
     {
         return new ModelIdleBinding(animation, profile.Identity, profile.ExecutableSha256,
-            DocumentText.Resource("Models.Thumbnail.EngineDefaultIdle", "idle1", profile.AnimationFile, profile.ExecutableSha256));
+            DocumentText.Resource("Models.Thumbnail.EngineDefaultIdle", "idle1", profile.AnimationFile, profile.ExecutableSha256))
+        {
+            InitialOutfitPath = initialOutfit
+                ? animation[..(Math.Max(animation.LastIndexOf('/'), animation.LastIndexOf('\\')) + 1)] + profile.InitialOutfitFile
+                : null
+        };
     }
 
     /// <summary>Checks the complete observed digest without treating a prefix or filename as revision evidence.</summary>
@@ -159,9 +165,19 @@ internal static class Gr2ModelIdleBinding
         ArgumentNullException.ThrowIfNull(binding);
         ArgumentNullException.ThrowIfNull(scene);
         cancellationToken.ThrowIfCancellationRequested();
+        return scene.Animations.Count == 1 && AdmitsSourceModel(binding, scene, cancellationToken);
+    }
+
+    /// <summary>Qualifies the already-read standalone actor before an independently selected outfit changes its source scope.</summary>
+    internal static bool AdmitsSourceModel(ModelIdleBinding binding, ModelDocument scene,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(binding);
+        ArgumentNullException.ThrowIfNull(scene);
+        cancellationToken.ThrowIfCancellationRequested();
         var profile = Array.Find(Profiles, candidate => candidate.Identity == binding.OwnerIdentity);
         if (profile is null || binding.ExecutableSha256 != profile.ExecutableSha256 ||
-            scene.SourceFormat is not ("Granny2" or "awt.gr2") || scene.Animations.Count != 1) return false;
+            scene.SourceFormat is not ("Granny2" or "awt.gr2")) return false;
         return profile.ModelSha256 is { } digest
             ? string.Equals(scene.SourceProvenance?.Sha256, digest, StringComparison.OrdinalIgnoreCase)
             : Gr2PortraitBinding.TryCreate(scene, cancellationToken) is not null;
@@ -171,9 +187,12 @@ internal static class Gr2ModelIdleBinding
     /// <param name="scene">The exact parsed bytes recorded in the artwork fingerprint.</param>
     /// <param name="profile">The measured source and local scene whose declaration is required.</param>
     /// <param name="cancellationToken">Cancels the bounded record walk.</param>
+    /// <param name="initialOutfit">Whether the matching record contains the independently measured initial outfit field.</param>
     /// <returns>Whether this source has one unambiguous default NPC idle role in the measured scene.</returns>
-    private static bool HasDefaultNpcRole(SceneDocument scene, Gr2NpcIdleProfile profile, CancellationToken cancellationToken)
+    private static bool HasDefaultNpcRole(SceneDocument scene, Gr2NpcIdleProfile profile, CancellationToken cancellationToken,
+        out bool initialOutfit)
     {
+        initialOutfit = false;
         if (!scene.IsComplete || scene.Generation != profile.SceneGeneration ||
             scene.Generation == SceneGeneration.Generation3 &&
             !string.Equals(scene.SelfPath.Replace('\\', '/'), profile.ScenePath, StringComparison.OrdinalIgnoreCase)) return false;
@@ -187,6 +206,17 @@ internal static class Gr2ModelIdleBinding
             if (profile.RecordLength is { } length)
             {
                 if (record.Length != length || record.ExtraBlocks != 0) return false;
+                if (profile.Identity == BfbbProfile && profile.InitialOutfitFile is not null)
+                {
+                    // BBPL18's measured field is a bounded C string; padding after its NUL is not zero-filled.
+                    // See docs/granny2-idle-evidence.md. Other names do not establish a different outfit profile.
+                    var data = record.Data;
+                    if (data.Length >= 104)
+                    {
+                        var field = data.Span.Slice(72, 32);
+                        initialOutfit = field.IndexOf((byte)0) == 7 && field[..7].SequenceEqual("outfit1"u8);
+                    }
+                }
                 found = true;
                 continue;
             }

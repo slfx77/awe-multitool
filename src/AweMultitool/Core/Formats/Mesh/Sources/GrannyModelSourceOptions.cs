@@ -13,7 +13,7 @@ public static class GrannyModelSourceOptions
     public const string AnimationSourceOption = "granny-animation-source";
     /// <summary>Optional exact companion occurrence, required to disambiguate repeated archive paths.</summary>
     public const string AnimationOccurrenceOption = "granny-animation-occurrence";
-    /// <summary>One explicitly selected BFBB outfit inside the retained source; omission preserves the standalone model.</summary>
+    /// <summary>One explicitly selected BFBB outfit inside the retained source; qualified initial-appearance callers may supply the source default.</summary>
     public const string BfbbOutfitSourceOption = "bfbb-outfit-source";
     /// <summary>Exact occurrence token disambiguating repeated outfit paths in a retained archive/source.</summary>
     public const string BfbbOutfitOccurrenceOption = "bfbb-outfit-occurrence";

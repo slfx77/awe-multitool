@@ -48,9 +48,16 @@ internal static class GrannyModelSourceRead
     }
 
     /// <summary>Reads an explicit animation once and closes only its borrowed source's newly opened stream.</summary>
-    internal static byte[] ReadCompanion(ModelSourceItem item, CancellationToken token, Gr2SourceFootprint? footprint = null)
+    internal static byte[] ReadCompanion(ModelSourceItem item, CancellationToken token, Gr2SourceFootprint? footprint = null,
+        AseModelReadCache? cache = null)
     {
         footprint?.ValidateIdentity(item);
+        if (cache is not null)
+        {
+            var retained = item.OpenReadAsync(token).AsTask().GetAwaiter().GetResult();
+            cache.RetainPreflightInput(retained);
+            return ReadBytes(retained, token, footprint);
+        }
         using var input = item.OpenReadAsync(token).AsTask().GetAwaiter().GetResult();
         return ReadBytes(input, token, footprint);
     }

@@ -1,6 +1,7 @@
 using System.Runtime.ExceptionServices;
 using System.Text;
 using AweMultitool.Core.Browsing;
+using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Sources;
 using AweMultitool.Core.Operations;
@@ -110,7 +111,10 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
             token.ThrowIfCancellationRequested();
             ArchiveModelPreviewRequest? sourceRequest = null;
             ModelThumbnailPreparation prepared;
-            if (request.BfbbOutfitSource is not null || request.BfbbOutfitOccurrence is not null)
+            var initialActorCandidate = request.Source == ModelSource.Granny2 &&
+                Gr2ModelIdleBinding.TryGetSourceEvidence(Path.GetRelativePath(_root, request.Path), out _, out _, out var profile) &&
+                profile.Identity == Gr2ModelIdleBinding.BfbbProfile;
+            if (request.BfbbOutfitSource is not null || request.BfbbOutfitOccurrence is not null || initialActorCandidate)
             {
                 (sourceRequest, prepared) = await PrepareOutfitThumbnailAsync(request, token).ConfigureAwait(false);
             }
@@ -172,6 +176,9 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
         var options = new Dictionary<string, string>(
             GrannyConversionSelection.CapturePhysicalSelection(_root, request.AnimateOwnAnimation, request.AnimationPath),
             StringComparer.Ordinal);
+        // This thumbnail request's false flag denotes no explicit clip; its source-qualified initial idle may apply.
+        if (!request.AnimateOwnAnimation && request.AnimationPath is null)
+            options.Remove(GrannyModelSourceOptions.OwnAnimationOption);
         if (request.BfbbOutfitSource is { } outfit)
         {
             options.Add(GrannyModelSourceOptions.BfbbOutfitSourceOption, outfit);
@@ -216,7 +223,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
         }
         if (preparationFailure is not null) { ExceptionDispatchInfo.Capture(preparationFailure).Throw(); }
         if (prepared is null) { throw new InvalidOperationException("Explicit outfit thumbnail preparation returned no result."); }
-        return (sourceRequest, prepared with { IsCharacter = request.IsCharacter });
+        return (sourceRequest, prepared with { IsCharacter = prepared.IsCharacter || request.IsCharacter });
     }
 
     /// <summary>Uses the same complete model and imported-GLB capability admission as the real native Models preview.</summary>

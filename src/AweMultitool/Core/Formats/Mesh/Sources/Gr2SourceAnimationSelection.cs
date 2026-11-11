@@ -69,6 +69,8 @@ internal sealed class Gr2SourceAnimationSelection
 
         var selection = "default-bind-pose";
         if (own) selection = "own";
+        else if (context.CacheScope is AseModelReadCache { UseInitialIdle: true } initial)
+            selection = initial.InitialIdleUnavailable ? "initial-idle-unavailable-rest" : "source-initial-idle";
         else if (context.AppOptions.ContainsKey(GrannyModelSourceOptions.AnimationSourceOption)) selection = "external";
         else if (context.AppOptions.ContainsKey(GrannyModelSourceOptions.OwnAnimationOption)) selection = "explicit-bind-pose";
         var clipReason = own

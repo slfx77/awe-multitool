@@ -12,6 +12,9 @@ namespace AweMultitool.Core.Formats.Mesh.Conversion;
 internal sealed record ModelIdleBinding(string AnimationPath, string OwnerIdentity,
     string ExecutableSha256, DocumentText Description)
 {
+    /// <summary>The separately authored initial outfit, when independently qualified by the same source evidence.</summary>
+    internal string? InitialOutfitPath { get; init; }
+
     /// <summary>Adapts an existing verified GAM registration without changing its membership or revision policy.</summary>
     /// <param name="modelPath">The selected model or explicitly selected clip beside its class's registered animation.</param>
     /// <param name="binding">The already verified exact class registration.</param>

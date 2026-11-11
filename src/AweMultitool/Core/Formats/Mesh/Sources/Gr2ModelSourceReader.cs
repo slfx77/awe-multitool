@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 using System.Buffers.Binary;
 using AweMultitool.Core.Formats.Granny;
+using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Models.Catalog;
 using Slfx77.Multitool.Core.Models.Sources;
 
@@ -41,20 +42,52 @@ public sealed class Gr2ModelSourceReader : IModelSourceReader, IModelSourceForma
     {
         var units = GrannyModelSourceRead.Validate(item, context, cancellationToken);
         BfbbOutfitModelSource.ValidateOptions(context);
-        var own = GrannyModelSourceOptions.OwnAnimation(context);
-        var memoryPlan = (context.CacheScope as AseModelReadCache)?.PreviewMemoryPlan;
+        var cache = context.CacheScope as AseModelReadCache;
+        var memoryPlan = cache?.PreviewMemoryPlan;
         var footprint = memoryPlan?.Require(item);
         var bytes = GrannyModelSourceRead.ReadBytes(context.Input, cancellationToken, footprint);
         var source = GrannyModelSourceRead.ParseGr2(bytes, item.Reference.Path, cancellationToken,
             footprint?.ExpandedBytes ?? GrannyModelSourceRead.MaximumExpandedBytes);
+        var materialProfile = Gr2MaterialTextureProfile.Find(context, cancellationToken);
+        var textures = new GrannyModelSourceTextures(context, allowSiblingFallback: false, cancellationToken);
+        using var localTextures = cache is null ? textures : null;
+        cache?.RetainGrannyTextures(textures);
+        ModelReadResult completed;
+        try
+        {
+            completed = PrepareBase(item, context, source, bytes, units, textures, materialProfile,
+                cache?.InitialIdleUnavailable != true, cancellationToken);
+        }
+        catch (Exception failure) when (cache is { UseInitialIdle: true, InitialIdleUnavailable: false } && !textures.IsRetired &&
+            failure is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            cache.InitialIdleUnavailable = true;
+            completed = PrepareBase(item, context, source, bytes, units, textures, materialProfile, false, cancellationToken);
+        }
+        // Validate the exact standalone base before composition changes its format, provenance or clip count.
+        if (cache?.InitialAppearanceBinding is { } binding &&
+            !Gr2ModelIdleBinding.AdmitsSourceModel(binding, completed.Document, cancellationToken))
+            throw new InvalidDataException("The model does not retain the measured Granny 2 initial actor identity.");
+        // A required authored outfit must never be swallowed by the optional idle's rest fallback.
+        return BfbbOutfitModelSource.Apply(completed, context, cancellationToken);
+    }
+
+    /// <summary>Prepares a selected clip or rest pose from the same already-read original model.</summary>
+    private ModelReadResult PrepareBase(ModelSourceItem item, ModelReadContext context, Gr2TypeTree source,
+        byte[] bytes, SceneUnits units, GrannyModelSourceTextures textures, Gr2MaterialTextureProfile? materialProfile,
+        bool readAnimation, CancellationToken cancellationToken)
+    {
+        var cache = context.CacheScope as AseModelReadCache;
+        var own = readAnimation && GrannyModelSourceOptions.OwnAnimation(context);
         var census = GrannyModelSourceRead.CensusGr2(source, cancellationToken);
-        var animationItem = GrannyModelSourceOptions.ResolveAnimation(context, cancellationToken);
+        var animationItem = readAnimation ? GrannyModelSourceOptions.ResolveAnimation(context, cancellationToken) : null;
         byte[]? animationBytes = null;
         Gr2TypeTree? animation = null;
         if (animationItem is not null)
         {
-            var animationFootprint = memoryPlan?.Require(animationItem);
-            animationBytes = GrannyModelSourceRead.ReadCompanion(animationItem, cancellationToken, animationFootprint);
+            var animationFootprint = cache?.PreviewMemoryPlan?.Require(animationItem);
+            animationBytes = GrannyModelSourceRead.ReadCompanion(animationItem, cancellationToken, animationFootprint, cache);
             animation = GrannyModelSourceRead.ParseGr2(animationBytes, animationItem.Reference.Path, cancellationToken,
                 animationFootprint?.ExpandedBytes ?? GrannyModelSourceRead.MaximumExpandedBytes);
         }
@@ -62,8 +95,6 @@ public sealed class Gr2ModelSourceReader : IModelSourceReader, IModelSourceForma
         if (clips is { Count: 0 }) throw new InvalidDataException("The selected Granny 2 source contains no supported animation clips.");
         var selection = Gr2SourceAnimationSelection.Capture(source, context, own, clips?.Count ?? 0, census, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        using var textures = new GrannyModelSourceTextures(context, allowSiblingFallback: false, cancellationToken);
-        var materialProfile = Gr2MaterialTextureProfile.Find(context, cancellationToken);
         var name = Path.GetFileNameWithoutExtension(item.Reference.Path);
         var document = context.Purpose == ModelReadPurpose.Inspection
             ? Gr2ModelAppearanceBuilder.Inspect(source, name, textures.Inspect, clips,
@@ -79,8 +110,9 @@ public sealed class Gr2ModelSourceReader : IModelSourceReader, IModelSourceForma
         var animationStates = animation is null ? null : Gr2AppearanceMetadata.Capture(source, animation,
             item.Reference.ToString(), animationItem!.Reference.ToString(), cancellationToken)
             .Skip(1 + source.File.Container.Sections.Count);
-        var completed = GrannyModelSourceRead.Complete(FormatId, document, bytes, census, context, units, textures,
+        if (cache is { UseInitialIdle: true, InitialIdleUnavailable: false } && document.Animations.Count != 1)
+            throw new InvalidDataException("A registered Granny initial idle must prepare one exact clip.");
+        return GrannyModelSourceRead.Complete(FormatId, document, bytes, census, context, units, textures,
             animationItem, animationBytes, animationStates, cancellationToken, selection);
-        return BfbbOutfitModelSource.Apply(completed, context, cancellationToken);
     }
 }

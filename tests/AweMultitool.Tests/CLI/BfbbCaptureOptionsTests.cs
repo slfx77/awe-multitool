@@ -16,7 +16,7 @@ using Slfx77.Multitool.Core.Presentation;
 namespace AweMultitool.Tests.CLI;
 
 /// <summary>Checks literal capture recipes and the actual registered outfit reader without starting a renderer.</summary>
-public sealed class BfbbCaptureOptionsTests
+public sealed class BfbbCaptureOptionsTests(TestPaths paths)
 {
     private static readonly string[] LooseOccurrenceArguments = ["missing.gr2", "--bfbb-outfit-source", "./outfits/coat.gr2",
         "--bfbb-outfit-occurrence", "entry:'$` 7"];
@@ -88,6 +88,172 @@ public sealed class BfbbCaptureOptionsTests
     public void OmittedOutfitLeavesLegacyRecipeUntouched(string? legacy)
     {
         Assert.Equal(legacy, NativeCaptureCommand.AppendOutfitOptions(legacy, "", new Dictionary<string, string>()));
+    }
+
+    /// <summary>Omitted timeline options remain absent so source-qualified defaults can resolve independently of an outfit override.</summary>
+    /// <param name="explicitOutfit">Whether only the outfit role was chosen by the caller.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OmittedAnimationDoesNotDisableSourceDefault(bool explicitOutfit)
+    {
+        var options = explicitOutfit ? Options("./outfits/chosen.gr2") : new Dictionary<string, string>();
+        var captured = CaptureCommand.CaptureReaderOptions(new(false, null, 0), options,
+            Path.Combine("game", "Models", "People", "sb", "SB_Model.GR2"), Path.GetFullPath("game"));
+
+        Assert.False(captured.ContainsKey(GrannyModelSourceOptions.OwnAnimationOption));
+        Assert.False(captured.ContainsKey(GrannyModelSourceOptions.AnimationSourceOption));
+        Assert.False(captured.ContainsKey(GrannyModelSourceOptions.AnimationOccurrenceOption));
+        Assert.Equal(explicitOutfit ? 1 : 0, captured.Count);
+        if (explicitOutfit) Assert.Equal("./outfits/chosen.gr2", captured[GrannyModelSourceOptions.BfbbOutfitSourceOption]);
+    }
+
+    /// <summary>A copied Bind pose is an explicit rest choice while outfit discovery remains available.</summary>
+    [Fact]
+    public void BindPoseCapturesExplicitRestWithoutAnOutfitOverride()
+    {
+        var root = Path.GetFullPath("game");
+        var input = Path.Combine(root, "Models", "People", "sb", "SB_Model.GR2");
+        var command = CaptureCommand.Create();
+        var parsed = command.Parse([input, "--bind-pose", "--renderer", "native"]);
+        Assert.Empty(parsed.Errors);
+        Assert.True(parsed.GetValue(Option<bool>(command, "--bind-pose")));
+        var animation = new CaptureCommand.CaptureAnimation(false, null, 0, BindPose: true);
+        Assert.Equal(root, CaptureCommand.DefaultBfbbSourceRoot(input, "native", animation, null));
+        var captured = CaptureCommand.CaptureReaderOptions(animation, new Dictionary<string, string>(), input, root);
+        var selection = Assert.Single(captured);
+        Assert.Equal(GrannyModelSourceOptions.OwnAnimationOption, selection.Key);
+        Assert.Equal("false", selection.Value);
+        Assert.NotNull(CaptureCommand.ValidateRequest("model.glb", "capture.png", null, null, null,
+            0, 0, 50, 320, 200, default, animation, true));
+    }
+
+    /// <summary>The parser rejects contradictory clip and rest choices before any input opens.</summary>
+    /// <param name="own">Whether the contradiction selects own clips rather than an external clip.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BindPoseRejectsAnimationChoices(bool own)
+    {
+        var arguments = new List<string> { "model.gr2", "--bind-pose" };
+        if (own) arguments.Add("--animate");
+        else arguments.AddRange(["--animation", "idle.gr2"]);
+        var parsed = CaptureCommand.Create().Parse(arguments.ToArray());
+        Assert.Single(parsed.Errors);
+        Assert.Contains("--bind-pose", parsed.Errors[0].Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>The existing measured path profile chooses its installation rather than the model's immediate directory.</summary>
+    [Fact]
+    public void DefaultAppearanceRootUsesMeasuredInstallationBoundary()
+    {
+        var root = Path.GetFullPath(Path.Combine("games", "BFBB's $` build"));
+        var input = Path.Combine(root, "Models", "People", "sb", "SB_Model.GR2");
+        var options = new Dictionary<string, string>();
+
+        Assert.True(BfbbModelCapture.TryGetDefaultSourceRoot(input, out var actual));
+        Assert.Equal(root, actual);
+        Assert.Null(BfbbModelCapture.ValidateSelection(input, options));
+        Assert.Equal(root, CaptureCommand.DefaultBfbbSourceRoot(input, "native", new(false, null, 0), null));
+        Assert.Equal(root, CaptureCommand.DefaultBfbbSourceRoot(input, "auto", new(false, null, 0), null));
+        Assert.Null(CaptureCommand.DefaultBfbbSourceRoot(input, "web", new(false, null, 0), null));
+        Assert.Null(CaptureCommand.ValidateOutfitRequest(input, "native", root, options));
+        Assert.Null(CaptureCommand.ValidateOutfitRequest(input, "auto", root, options));
+        Assert.NotNull(CaptureCommand.ValidateOutfitRequest(input, "web", root, options));
+        Assert.NotNull(CaptureCommand.ValidateOutfitRequest(input, "native", " ", options));
+
+        var declared = Path.Combine(root, "Models");
+        Assert.Equal(declared, CaptureCommand.DefaultBfbbSourceRoot(input, "native", new(false, null, 0), declared));
+        var command = CaptureCommand.Create();
+        var parsed = command.Parse([input, "--source-root", root, "--renderer", "native"]);
+        Assert.Empty(parsed.Errors);
+        Assert.Equal(root, parsed.GetValue(Option<string?>(command, "--source-root")));
+        Assert.Null(parsed.GetValue(Option<string?>(command, "--bfbb-outfit-source")));
+    }
+
+    /// <summary>A familiar basename, another measured actor, or a standalone clip cannot invent BFBB appearance discovery.</summary>
+    /// <param name="relative">A nonmatching source path that must retain ordinary capture routing.</param>
+    [Theory]
+    [InlineData("Models/People/sb/SB_Idle1.GR2")]
+    [InlineData("Models/People/sb/outfit1_Model.GR2")]
+    [InlineData("Models/People/other/SB_Model.GR2")]
+    [InlineData("OtherModels/People/sb/SB_Model.GR2")]
+    [InlineData("Models/People/sb/SB_Model.grn")]
+    [InlineData("Models/biologist/biologist_model.GR2")]
+    public void OtherModelPathsRetainOrdinaryCaptureRouting(string relative)
+    {
+        var input = Path.GetFullPath(relative.Replace('/', Path.DirectorySeparatorChar));
+        Assert.False(BfbbModelCapture.TryGetDefaultSourceRoot(input, out var root));
+        Assert.Empty(root);
+        Assert.Null(CaptureCommand.DefaultBfbbSourceRoot(input, "native", new(false, null, 0), null));
+        Assert.Null(CaptureCommand.ValidateOutfitRequest(input, "native", null, new Dictionary<string, string>()));
+    }
+
+    /// <summary>In-source clip choices retain default outfit discovery while external standalone clips keep physical capture.</summary>
+    [Fact]
+    public void ExplicitAnimationKeepsItsOriginalSourceBoundary()
+    {
+        var root = Path.GetFullPath("game");
+        var input = Path.Combine(root, "Models", "People", "sb", "SB_Model.GR2");
+        var inside = new CaptureCommand.CaptureAnimation(false, Path.Combine(root, "Clips", "chosen.gr2"), 0.25);
+        var outside = new CaptureCommand.CaptureAnimation(false, Path.GetFullPath(Path.Combine("external", "standalone.gr2")), 0.25);
+        Assert.Equal(root, CaptureCommand.DefaultBfbbSourceRoot(input, "native", inside, null));
+        var options = CaptureCommand.CaptureReaderOptions(inside, new Dictionary<string, string>(), input, root);
+        Assert.Equal("./Clips/chosen.gr2", options[GrannyModelSourceOptions.AnimationSourceOption]);
+        Assert.False(options.ContainsKey(GrannyModelSourceOptions.BfbbOutfitSourceOption));
+        Assert.Null(CaptureCommand.DefaultBfbbSourceRoot(input, "native", outside, null));
+        Assert.Equal(root, CaptureCommand.DefaultBfbbSourceRoot(input, "native", outside, root));
+        Assert.Throws<ArgumentException>(() => CaptureCommand.CaptureReaderOptions(outside, new Dictionary<string, string>(), input, root));
+    }
+
+    /// <summary>The retained CLI continuation receives the original actor's complete default outfit and native idle before source retirement.</summary>
+    [CorpusFact]
+    public async Task OriginalBfbbDefaultCapturePreparesOutfitAndNativeIdle()
+    {
+        var build = paths.Build(AweGame.BattleForBikiniBottom);
+        Assert.SkipUnless(build is not null, "The measured BFBB installation is not staged.");
+        const string directory = "Models/People/sb";
+        var token = TestContext.Current.CancellationToken;
+        await using var source = new ArchiveModelTestSource();
+        ArchiveCatalogEntry? selected = null;
+        foreach (var relative in new[] { "sb3.exe", "Scenes/bbmga01.scn3", directory + "/SB_Model.GR2",
+                     directory + "/SB_Model.omt", directory + "/SB_Idle1.GR2", directory + "/outfit1_Model.GR2",
+                     directory + "/outfit1_Model.omt" })
+        {
+            var path = build.File(relative);
+            Assert.SkipUnless(path is not null, "The original BFBB appearance inputs are unavailable.");
+            var entry = source.Add(Path.GetDirectoryName(relative)!.Replace('\\', '/'), Path.GetFileName(relative),
+                await File.ReadAllBytesAsync(path, token));
+            if (relative == directory + "/SB_Model.GR2") selected = entry;
+        }
+        await using var owner = new ModelExportInputOwner(source);
+        var called = false;
+        var result = await BfbbModelCapture.RunOwnedAsync(AssetBrowserCatalog.FromArchive(source), selected!.Reference,
+            owner, new Dictionary<string, string>(), (prepared, cancellation) =>
+            {
+                cancellation.ThrowIfCancellationRequested();
+                called = true;
+                Assert.False(source.Disposed);
+                var scene = Assert.IsType<ModelDocument>(prepared.SharedScene);
+                Assert.Equal("awt.bfbb.appearance", scene.SourceFormat);
+                using var metadata = JsonDocument.Parse(scene.ExtrasJson!);
+                var placements = metadata.RootElement.GetProperty("multitoolComposition").GetProperty("placements");
+                Assert.Contains(placements.EnumerateArray(), value => value.GetProperty("identity").GetString() == "base");
+                Assert.Contains(placements.EnumerateArray(), value => value.GetProperty("identity").GetString() == "outfit");
+                var tracks = Assert.Single(scene.Animations).MatrixTracks;
+                Assert.NotEmpty(tracks);
+                Assert.All(tracks, track =>
+                {
+                    Assert.Equal(SceneMatrixInterpolation.Granny2Srt, track.Interpolation);
+                    Assert.NotNull(track.Granny2Srt);
+                });
+                return Task.FromResult(73);
+            }, AmpleGate(), token);
+
+        Assert.Equal(73, result);
+        Assert.True(called);
+        Assert.Equal(0, source.ActiveStreams);
+        Assert.True(source.Disposed);
     }
 
     /// <summary>A copied occurrence stays literal, but loose capture explicitly refuses it before touching a missing input.</summary>

@@ -37,6 +37,11 @@ internal static class ArchiveModelThumbnailIdentity
             prepared.IdleBinding?.AnimationPath ?? "", prepared.IdleBinding?.OwnerIdentity ?? "",
             prepared.IdleBinding?.ExecutableSha256 ?? "", prepared.UnavailableIdlePath ?? "",
             "time:0;transparent;light:+Y,1;ambient:1;selected:first-source-clip;anatomy:gr1-authored-or-gr2-winthorp-reporter-v2;fallback:front:-Z,up:+Y,full-model"];
+        if (prepared.InitialAppearanceBinding is { } initial)
+        {
+            fields = [.. fields, "bfbb-initial-appearance-v1", initial.OwnerIdentity, initial.ExecutableSha256,
+                initial.InitialOutfitPath ?? "", initial.AnimationPath];
+        }
         // Registered reader identities previously bypassed portrait dispatch; no rig or image work belongs in a key.
         if (prepared.Model.SharedScene is { } registeredScene &&
             ModelPortraitBinding.GetRegisteredProfile(registeredScene) is { } registeredProfile)

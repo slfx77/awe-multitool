@@ -261,7 +261,7 @@ internal static class Gr2NativeSrtRig
         return groups;
     }
 
-    /// <summary>Recognizes mode one's zero contribution without inferring missing metadata or supporting root extraction.</summary>
+    /// <summary>Recognizes mode one's zero contribution from original fields or a qualified SDK conversion.</summary>
     /// <param name="group">Original flags and owned source motion fields; null metadata remains unqualified.</param>
     /// <param name="duration">The original finite positive interval used by the unit, noncycling sampler.</param>
     /// <returns>Whether the declared 2.4.0.10 controller leaves the independent outer placement fixed.</returns>
@@ -269,7 +269,8 @@ internal static class Gr2NativeSrtRig
     /// UpdateModelMatrix calls. Periodic motion, negative zero, unknown flags and nonzero loops remain unsupported.</remarks>
     private static bool HasZeroRootMotion(Gr2RetainedGroup group, float duration) =>
         group.AccumulationFlags is 1 or 3 && float.IsFinite(duration) && duration > 0 &&
-        group.RootMotion is { PeriodicLoop: null, HasRootMotionMember: true, RootMotion: null } motion &&
+        group.RootMotion is { PeriodicLoop: null, RootMotion: null } motion &&
+        (motion.HasRootMotionMember || motion.Conversion == Gr2RootMotionConversion.Granny24010Legacy124Null) &&
         BitConverter.SingleToInt32Bits(motion.LoopTranslation.X) == 0 &&
         BitConverter.SingleToInt32Bits(motion.LoopTranslation.Y) == 0 &&
         BitConverter.SingleToInt32Bits(motion.LoopTranslation.Z) == 0;

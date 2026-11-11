@@ -1,9 +1,10 @@
-# Verified LCP NPC idle thumbnail
+# Verified Granny 2 initial-idle thumbnails
 
-The Models and Files galleries prepare the measured Biologist and NewsReporter
-with the engine's initial `idle1` as a repeatable cached portrait pose. These are
-two supported profiles, not
-coverage of every Granny 2 actor or a simulation of current gameplay state.
+The Models and Files galleries prepare the measured Biologist, NewsReporter and
+BFBB SpongeBob with the engine's initial `idle1` as a repeatable cached pose.
+The LCP actors use their qualified portrait crop; BFBB currently uses the whole
+base model. These profiles do not establish coverage of every Granny 2 actor
+or simulate current gameplay state.
 Explicit animation selection remains authoritative. CLI capture defaults remain
 unchanged.
 
@@ -108,3 +109,85 @@ has 40 existing warnings and no changed-file diagnostics. The native CLI capture
 of the explicit verified Reporter idle succeeds with the shared face crop.
 See [the portrait image and scope](granny-portrait-bindings.md). Receipts:
 `ReporterPortraitAwe*`, `PortraitMouthCore*`, `ReporterNativePortraitCapture01`.
+
+## BFBB initial idle (November 10, 2026)
+
+The original September 17, 2003 PC engine `sb3.exe` is 659,456 bytes,
+SHA-256 `78090f8c9a5408e40a12c5d9256c12688e2c6fd25b42bf4cc9e1e5d116628a07`.
+Its BBPL18 constructor at `0x415b40` installs vtable `0x48d334`. The serializer
+reads the character ID into `this+0x338`, constructs
+`models\people\{id}\{id}_model` at `0x415f58`, then invokes virtual slot
+`+0x14c` at `0x415f8c`. That slot resolves to `0x46e880`: it preloads available
+`idle1` through `idle5` and dispatches literal `idle1` at `0x46e910` through
+slot `+0xcc`. The shared loader at `0x460150` formats
+`models\people\%s\%s_%s.gr2` from the character ID and animation key.
+These are direct MSVC disassembly observations, not REA engine evidence.
+
+The source-local `Scenes/bbmga01.scn3` is 44,374 bytes, SHA-256
+`b43570cac0e7532bb96079291ba8b3929bc057f98df8f791d7ffc9196d1f1b38`.
+The production parser consumes it completely as Generation 2; one BBPL18
+record named `sb` occupies 114 bytes at offset 31,504. The resulting initial
+request is `Models/People/sb/SB_Idle1.GR2` (18,116 bytes, SHA-256
+`02fe65449cb3cd865d1b7d62e4707e4ca4854d728023bc296cb168fa004bbcfc`).
+The selected base model has SHA-256
+`27fccfd74e8c26097cf6c3b9a87bc06108760a1de6f9c3ddfe47823b99b3bf65`.
+
+This establishes an initial idle representative only. Later activation hooks,
+script overrides, settled gameplay pose, the separately authored outfit and a
+qualified face crop remain separate requirements. CLI capture keeps explicit
+animation selection; automatic preparation belongs to the Models/Files
+thumbnail paths. The existing LCP anatomy checks remain unchanged; the BFBB
+profile requires the exact already-read base-model digest instead of inventing
+a portrait anatomy binding.
+
+### Legacy root-motion metadata
+
+The first explicit native idle capture refused source accumulation flags `1`.
+Its recognized nine-member, 124-byte group predates `RootMotion`; an absent
+member was correctly not treated as a stored null pointer. An isolated x86
+probe then loaded the same original clip through both original DLLs:
+
+| Loader | Resulting group | Flags | Loop translation bits | Periodic loop | RootMotion |
+| --- | --- | --- | --- | --- | --- |
+| BFBB 2.1.0.5 | 9 members / 124 bytes | 1 | `00000000` on all axes | null | absent |
+| LCP 2.4.0.10 | 10 members / 128 bytes | 1 | `00000000` on all axes | null | present, null |
+
+Both processes exited zero. Source type tag is `8000000f`; clip duration is
+`1.96666682` seconds. Exported descriptor offsets and sizes were checked against
+`GrannyGetTotalObjectSize`. A temporary in-memory sentinel was observed through
+the same root-field read and restored before any SDK call or release. The
+original files were opened read-only. The BFBB DLL is SHA-256
+`befa33fb43f03c6d0b9cbb302bfd7eb7efa2ba8ec682f75f63ac5cd03653570d`;
+the LCP DLL is the 2.4.0.10 revision recorded in
+[placement binding](granny2-native-placement-binding.md).
+
+The later DLL also establishes the missing-member default statically:
+`GetFileInfo` calls conversion at `0x5001bd13`; `0x50016c73` enables destination
+initialization, and `0x50016cb2` initializes each member before source lookup.
+Reference members are explicitly zero-filled through `0x50001cef` to
+`0x50027570` (`rep stos`). Missing source members skip copying at `0x50016cda`
+and pointer conversion at `0x5001761a` to `0x500178db`. Null is therefore a
+specified conversion result, rather than an assumption about allocator memory.
+The compatibility rule is limited to the observed nine-member/124-byte
+layout and source type tag `8000000f`; the older 56-byte layout is not admitted.
+
+This observation qualifies the later SDK's schema conversion, not equivalent
+playback in the BFBB 2.1 engine. The existing prepared policy remains a single
+unit-weight, noncycling clip with independent fixed outer placement. Raw source
+member absence must remain distinct from qualified conversion defaults;
+unknown metadata, signed zero, nonzero loops and referenced motion records
+must retain their existing refusals. Probe source and compact results are in
+`TestOutput/resume-camera-20261110/`; they are local diagnostic artifacts.
+
+The focused portable batch passes **212 cases, zero failures/skips**, including
+the original BFBB model/idle through physical Models and retained Files sources.
+Both preparations must carry actual native Granny2Srt tracks and yield finite,
+nonempty matching geometry. Existing LCP originals pass; duplicate source/clip
+rejection, cancellation, fingerprint changes and unqualified motion refusals
+remain covered. The locked Fast portable build passes with 20 existing warnings
+and zero errors. The locked Fast Windows build passes with 51 existing warnings
+and zero errors. Two actual native CLI captures at 1920x1080, at clip times zero
+and one second, exit zero and show the initial idle moving with the face visible.
+The separate outfit is absent from this base-model check. GUI acceptance, a
+qualified BFBB face crop, complete actor appearance and animated export fidelity
+remain open. The unchanged Shared pin is `1776b376`.

@@ -133,6 +133,45 @@ public sealed class Gr2AnimationReaderTests
         Assert.Equal(Orientation, orientation);
     }
 
+    /// <summary>Only the observed complete legacy layout and type tag acquire the independent SDK conversion marker.</summary>
+    /// <param name="initialPlacement">Whether the source group contains its placement member.</param>
+    /// <param name="rootMotionMember">Whether RootMotion is already present in the source.</param>
+    /// <param name="typeTag">The source file's declared type revision.</param>
+    /// <param name="qualified">Whether this combination matches the measured SDK conversion.</param>
+    [Theory]
+    [InlineData(true, false, 0x8000000fu, true)]
+    [InlineData(false, false, 0x8000000fu, false)]
+    [InlineData(true, false, 0x8000000bu, false)]
+    [InlineData(true, false, 0x80000010u, false)]
+    [InlineData(true, true, 0x8000000fu, false)]
+    public void ReaderMarksOnlyQualifiedLegacyRootMotionConversion(
+        bool initialPlacement, bool rootMotionMember, uint typeTag, bool qualified)
+    {
+        var group = Assert.Single(Assert.Single(Gr2AnimationReader.Read(AnimationTree(false,
+            activeInitialPlacement: initialPlacement, hasRootMotionMember: rootMotionMember,
+            accumulationFlags: 1, typeTag: typeTag))).TrackGroups);
+        var metadata = Assert.IsType<Gr2RootMotionMetadata>(group.RootMotion);
+
+        Assert.Equal(rootMotionMember, metadata.HasRootMotionMember);
+        Assert.Null(metadata.RootMotion);
+        Assert.Equal(qualified ? Gr2RootMotionConversion.Granny24010Legacy124Null :
+            Gr2RootMotionConversion.Unknown, metadata.Conversion);
+        Assert.Equal(1, group.AccumulationFlags);
+    }
+
+    /// <summary>A recognized legacy schema cannot qualify an unreadable periodic-loop pointer.</summary>
+    [Fact]
+    public void LegacyConversionDoesNotReplaceUnknownPointerMetadata()
+    {
+        var group = Assert.Single(Assert.Single(Gr2AnimationReader.Read(AnimationTree(false,
+            activeInitialPlacement: true, accumulationFlags: 1, typeTag: 0x8000000f,
+            malformedMotionPointer: "PeriodicLoop"))).TrackGroups);
+
+        Assert.Null(group.RootMotion);
+        Assert.NotNull(group.RawInitialPlacement);
+        Assert.Single(group.TransformTracks);
+    }
+
     [Fact]
     public void ReaderComposesActiveTrackGroupInitialPlacement()
     {
@@ -233,6 +272,7 @@ public sealed class Gr2AnimationReaderTests
     /// <param name="loopTranslation">The exact three stored loop scalars.</param>
     /// <param name="rootMotionReferences">Whether optional pointers target valid addresses with insufficient record extent.</param>
     /// <param name="malformedMotionPointer">An optional pointer field to leave nonzero without relocation.</param>
+    /// <param name="typeTag">The source file's type revision, independent of its reflected members.</param>
     /// <returns>The ordinary parsed type tree over the authored source bytes.</returns>
     private static Gr2TypeTree AnimationTree(
         bool oversampling,
@@ -247,7 +287,8 @@ public sealed class Gr2AnimationReaderTests
         bool hasRootMotionMember = false,
         Vector3 loopTranslation = default,
         bool rootMotionReferences = false,
-        string? malformedMotionPointer = null)
+        string? malformedMotionPointer = null,
+        uint typeTag = 0x8000000b)
     {
         const int rootType = 0;
         const int animationType = 64;
@@ -409,7 +450,7 @@ public sealed class Gr2AnimationReaderTests
             SectionArrayOffset = 0,
             RootTypeDefinition = new Gr2Address(0, rootType),
             RootObject = new Gr2Address(0, rootObject),
-            TypeTag = 0x8000000b,
+            TypeTag = typeTag,
             ExtraTags = [0u, 0u, 0u, 0u],
             Sections =
             [

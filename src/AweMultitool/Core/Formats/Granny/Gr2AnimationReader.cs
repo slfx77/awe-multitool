@@ -110,7 +110,7 @@ internal static class Gr2AnimationReader
         };
     }
 
-    /// <summary>Copies stored loop fields without dereferencing optional records or tightening compatibility admission.</summary>
+    /// <summary>Copies stored loop fields and separately records qualified SDK conversion behavior.</summary>
     /// <param name="value">A group whose complete reflected schema has already been recognized.</param>
     /// <returns>Original scalar and pointer metadata, or unknown when a previously ignored pointer has no relocation.</returns>
     private static Gr2RootMotionMetadata? ReadRootMotionMetadata(Gr2Object value)
@@ -122,7 +122,16 @@ internal static class Gr2AnimationReader
         {
             return new Gr2RootMotionMetadata(loopTranslation,
                 value.Tree.File.ReadPointer(value["PeriodicLoop"].Address), rootMotion is not null,
-                rootMotion is null ? null : value.Tree.File.ReadPointer(rootMotion.Address));
+                rootMotion is null ? null : value.Tree.File.ReadPointer(rootMotion.Address))
+            {
+                // The measured SDK 2.4 converter initializes a missing Reference member to null.
+                // Keep the absent source member explicit; only this complete legacy schema and tag
+                // are qualified here. See docs/granny2-idle-evidence.md for the two-SDK comparison.
+                Conversion = rootMotion is null && value.Type.Members.Count == 9 && value.Type.Size == 124 &&
+                             value.Tree.File.Container.TypeTag == 0x8000000f
+                    ? Gr2RootMotionConversion.Granny24010Legacy124Null
+                    : Gr2RootMotionConversion.Unknown
+            };
         }
         catch (InvalidDataException)
         {

@@ -22,22 +22,29 @@ public sealed class ArchiveModelIdleResolverTests(TestPaths paths)
     private const string ModelName = "biologist_model.GR2";
     private const string SceneDirectory = "scenes/L3D_jellyfields";
     private const string SceneName = "JF_prof.sb5";
+    private const string BfbbModelDirectory = "Models/People/sb";
+    private const string BfbbModelName = "SB_Model.GR2";
 
     /// <summary>Missing or ambiguous executable evidence cannot authorize an idle or cause speculative payload reads.</summary>
     /// <param name="duplicate">Whether two original records declare the required executable path.</param>
+    /// <param name="bfbb">Whether evidence uses BFBB's distinct engine profile.</param>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task MissingOrDuplicateEvidenceDoesNotOpenPayloads(bool duplicate)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task MissingOrDuplicateEvidenceDoesNotOpenPayloads(bool duplicate, bool bfbb)
     {
         await using var source = new ArchiveModelTestSource();
-        var model = source.Add(ModelDirectory, ModelName, [1]);
+        var model = source.Add(bfbb ? BfbbModelDirectory : ModelDirectory, bfbb ? BfbbModelName : ModelName, [1]);
         source.Add(SceneDirectory, SceneName, [2]);
         source.Add(ModelDirectory, "biologist_idle1.GR2", [3]);
         if (duplicate)
         {
-            source.Add("", "sb_lcp.exe", [4], Gr2ModelIdleBinding.ExecutableLength);
-            source.Add("", "SB_LCP.EXE", [5], Gr2ModelIdleBinding.ExecutableLength);
+            var executable = bfbb ? "sb3.exe" : "sb_lcp.exe";
+            var length = bfbb ? Gr2ModelIdleBinding.BfbbExecutableLength : Gr2ModelIdleBinding.ExecutableLength;
+            source.Add("", executable, [4], length);
+            source.Add("", executable.ToUpperInvariant(), [5], length);
         }
         var request = new ArchiveModelPreviewRequest(AssetBrowserCatalog.FromArchive(source), model.Reference);
         Assert.Null(await ArchiveModelIdleResolver.ResolveAsync(request, null, TestContext.Current.CancellationToken));
@@ -48,14 +55,18 @@ public sealed class ArchiveModelIdleResolverTests(TestPaths paths)
 
     /// <summary>Wrong-size evidence is rejected from the catalog before allocating or reading it.</summary>
     /// <param name="difference">The discrepancy from the verified executable length.</param>
+    /// <param name="bfbb">Whether evidence uses BFBB's distinct engine profile.</param>
     [Theory]
-    [InlineData(-1)]
-    [InlineData(1)]
-    public async Task WrongSizedEvidenceDoesNotReadModelOrScene(int difference)
+    [InlineData(-1, false)]
+    [InlineData(1, false)]
+    [InlineData(-1, true)]
+    [InlineData(1, true)]
+    public async Task WrongSizedEvidenceDoesNotReadModelOrScene(int difference, bool bfbb)
     {
         await using var source = new ArchiveModelTestSource();
-        var model = source.Add(ModelDirectory, ModelName, [1]);
-        source.Add("", "sb_lcp.exe", [2], Gr2ModelIdleBinding.ExecutableLength + difference);
+        var model = source.Add(bfbb ? BfbbModelDirectory : ModelDirectory, bfbb ? BfbbModelName : ModelName, [1]);
+        source.Add("", bfbb ? "sb3.exe" : "sb_lcp.exe", [2],
+            (bfbb ? Gr2ModelIdleBinding.BfbbExecutableLength : Gr2ModelIdleBinding.ExecutableLength) + difference);
         source.Add(SceneDirectory, SceneName, [3]);
         Assert.Null(await ArchiveModelIdleResolver.ResolveAsync(
             new(AssetBrowserCatalog.FromArchive(source), model.Reference), null, TestContext.Current.CancellationToken));
@@ -64,14 +75,17 @@ public sealed class ArchiveModelIdleResolverTests(TestPaths paths)
     }
 
     /// <summary>Changed same-length executable bytes invalidate observed identity without granting unverified animation authority.</summary>
-    [Fact]
-    public async Task WrongRevisionBytesEnterTheFingerprintBeforeAnySceneRead()
+    /// <param name="bfbb">Whether evidence uses BFBB's distinct engine profile.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WrongRevisionBytesEnterTheFingerprintBeforeAnySceneRead(bool bfbb)
     {
         var token = TestContext.Current.CancellationToken;
         await using var source = new ArchiveModelTestSource { ForwardOnly = true };
-        var model = source.Add(ModelDirectory, ModelName, [1]);
-        var evidence = new byte[Gr2ModelIdleBinding.ExecutableLength];
-        var executable = source.Add("", "sb_lcp.exe", evidence);
+        var model = source.Add(bfbb ? BfbbModelDirectory : ModelDirectory, bfbb ? BfbbModelName : ModelName, [1]);
+        var evidence = new byte[bfbb ? Gr2ModelIdleBinding.BfbbExecutableLength : Gr2ModelIdleBinding.ExecutableLength];
+        var executable = source.Add("", bfbb ? "sb3.exe" : "sb_lcp.exe", evidence);
         source.Add(SceneDirectory, SceneName, [2]);
         var catalog = AssetBrowserCatalog.FromArchive(source);
         var request = new ArchiveModelPreviewRequest(catalog, model.Reference);
@@ -118,14 +132,18 @@ public sealed class ArchiveModelIdleResolverTests(TestPaths paths)
 
     /// <summary>Cancellation before admission or immediately after opening closes all owned cursors and preserves the catalog owner.</summary>
     /// <param name="duringOpen">Whether cancellation occurs after the executable cursor has been created.</param>
+    /// <param name="bfbb">Whether evidence uses BFBB's distinct engine profile.</param>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task CancellationRetiresOnlyOwnedReads(bool duringOpen)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task CancellationRetiresOnlyOwnedReads(bool duringOpen, bool bfbb)
     {
         await using var source = new ArchiveModelTestSource();
-        var model = source.Add(ModelDirectory, ModelName, [1]);
-        var executable = source.Add("", "sb_lcp.exe", new byte[Gr2ModelIdleBinding.ExecutableLength]);
+        var model = source.Add(bfbb ? BfbbModelDirectory : ModelDirectory, bfbb ? BfbbModelName : ModelName, [1]);
+        var executable = source.Add("", bfbb ? "sb3.exe" : "sb_lcp.exe",
+            new byte[bfbb ? Gr2ModelIdleBinding.BfbbExecutableLength : Gr2ModelIdleBinding.ExecutableLength]);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         if (duringOpen) source.OnOpened = _ => cancellation.Cancel();
         else await cancellation.CancelAsync();
@@ -200,6 +218,8 @@ public sealed class ArchiveModelIdleResolverTests(TestPaths paths)
     }
 
     /// <summary>Real measured executable and scene bytes authorize a source-relative idle; duplicate scene evidence remains ambiguous.</summary>
+    /// <param name="game">The original installation supplying the retained evidence.</param>
+    /// <param name="executableName">The exact engine basename.</param>
     /// <param name="modelDirectory">The actor's source-relative model directory.</param>
     /// <param name="modelName">The original selected model name.</param>
     /// <param name="clipName">The measured engine-default animation name.</param>
@@ -207,21 +227,23 @@ public sealed class ArchiveModelIdleResolverTests(TestPaths paths)
     /// <param name="sceneName">The scene that declares the default NPC role.</param>
     /// <param name="profile">The expected measured idle identity.</param>
     [CorpusTheory]
-    [InlineData(ModelDirectory, ModelName, "biologist_idle1.GR2", SceneDirectory, SceneName, Gr2ModelIdleBinding.Profile)]
-    [InlineData("Models/NewsReporter", "reporter_model.GR2", "reporter_idle1.GR2", "scenes/L3C_jellyCon", "JC_report.sb5",
+    [InlineData(AweGame.LightsCameraPants, "sb_lcp.exe", ModelDirectory, ModelName, "biologist_idle1.GR2", SceneDirectory, SceneName, Gr2ModelIdleBinding.Profile)]
+    [InlineData(AweGame.LightsCameraPants, "sb_lcp.exe", "Models/NewsReporter", "reporter_model.GR2", "reporter_idle1.GR2", "scenes/L3C_jellyCon", "JC_report.sb5",
         "lcp-newsreporter-default-idle1-v1")]
-    public async Task VerifiedArchiveIdleMatchesModelsPoseAndRejectsDuplicateScene(string modelDirectory, string modelName,
+    [InlineData(AweGame.BattleForBikiniBottom, "sb3.exe", BfbbModelDirectory, BfbbModelName, "SB_Idle1.GR2", "Scenes", "bbmga01.scn3",
+        Gr2ModelIdleBinding.BfbbProfile)]
+    public async Task VerifiedArchiveIdleMatchesModelsPoseAndRejectsDuplicateScene(AweGame game, string executableName, string modelDirectory, string modelName,
         string clipName, string sceneDirectory, string sceneName, string profile)
     {
-        var build = paths.Build(AweGame.LightsCameraPants);
-        Assert.SkipUnless(build is not null, "The measured LCP installation is not staged.");
+        var build = paths.Build(game);
+        Assert.SkipUnless(build is not null, "The measured installation is not staged.");
         var token = TestContext.Current.CancellationToken;
         await using var source = new ArchiveModelTestSource();
         ArchiveCatalogEntry? selected = null;
         byte[]? sceneEvidence = null;
         byte[]? idleBytes = null;
         var idlePath = modelDirectory + "/" + clipName;
-        foreach (var relative in new[] { "sb_lcp.exe", modelDirectory + "/" + modelName, idlePath,
+        foreach (var relative in new[] { executableName, modelDirectory + "/" + modelName, idlePath,
                      sceneDirectory + "/" + sceneName })
         {
             var path = build.File(relative);
@@ -237,7 +259,8 @@ public sealed class ArchiveModelIdleResolverTests(TestPaths paths)
         Assert.Equal(idlePath, binding.AnimationPath.Replace('\\', '/'));
         Assert.False(Path.IsPathFullyQualified(binding.AnimationPath));
         Assert.Equal(profile, binding.OwnerIdentity);
-        Assert.Equal(Gr2ModelIdleBinding.ExecutableRevision, binding.ExecutableSha256);
+        Assert.Equal(game == AweGame.BattleForBikiniBottom ? Gr2ModelIdleBinding.BfbbExecutableRevision : Gr2ModelIdleBinding.ExecutableRevision,
+            binding.ExecutableSha256);
         var artwork = await new ArchiveModelThumbnailOperation().ExecuteAsync(request, token);
         var artworkBinding = Assert.IsType<ModelIdleBinding>(artwork.IdleBinding);
         Assert.Equal(binding.AnimationPath, artworkBinding.AnimationPath);
@@ -252,8 +275,26 @@ public sealed class ArchiveModelIdleResolverTests(TestPaths paths)
         var modelsScene = Assert.IsType<ModelDocument>(models.Model.SharedScene);
         var archiveScene = Assert.IsType<ModelDocument>(artwork.Model.SharedScene);
         Assert.Equal("awt.gr2", archiveScene.SourceFormat);
-        Assert.IsType<PortraitAnatomyBinding>(ModelPortraitBinding.TryCreate(archiveScene, token));
-        Assert.Equal(Positions(modelsScene, token), Positions(archiveScene, token));
+        if (game == AweGame.BattleForBikiniBottom)
+        {
+            Assert.Equal(Gr2ModelIdleBinding.BfbbModelRevision, archiveScene.SourceProvenance?.Sha256);
+            Assert.Null(ModelPortraitBinding.TryCreate(archiveScene, token));
+            foreach (var native in new[] { modelsScene, archiveScene })
+            {
+                var tracks = Assert.Single(native.Animations).MatrixTracks;
+                Assert.NotEmpty(tracks);
+                Assert.All(tracks, track =>
+                {
+                    Assert.Equal(SceneMatrixInterpolation.Granny2Srt, track.Interpolation);
+                    Assert.NotNull(track.Granny2Srt);
+                });
+            }
+        }
+        else Assert.IsType<PortraitAnatomyBinding>(ModelPortraitBinding.TryCreate(archiveScene, token));
+        var physicalPositions = Positions(modelsScene, token);
+        Assert.NotEmpty(physicalPositions);
+        Assert.All(physicalPositions, position => Assert.True(float.IsFinite(position.X) && float.IsFinite(position.Y) && float.IsFinite(position.Z)));
+        Assert.Equal(physicalPositions, Positions(archiveScene, token));
         Assert.Equal(0, source.ActiveStreams);
         Assert.False(source.Disposed);
         source.Add(modelDirectory, clipName, idleBytes!);
@@ -267,6 +308,7 @@ public sealed class ArchiveModelIdleResolverTests(TestPaths paths)
         source.Add(sceneDirectory, sceneName, sceneEvidence!);
         Assert.Null(await ArchiveModelIdleResolver.ResolveAsync(request, null, token));
         Assert.Equal(0, source.ActiveStreams);
+        Assert.False(source.Disposed);
     }
 
     /// <summary>Evaluates all actual idle vertices in stable placed-instance order without capture or rendering approximations.</summary>

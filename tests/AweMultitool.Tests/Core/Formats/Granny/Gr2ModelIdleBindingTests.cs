@@ -1,8 +1,11 @@
 using System.Buffers.Binary;
+using System.Numerics;
 using System.Text;
 using AweMultitool.Core.Formats.Granny;
+using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Scene;
 using AweMultitool.Tests.Core.Operations;
+using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Media.IO;
 
 namespace AweMultitool.Tests.Core.Formats.Granny;
@@ -13,6 +16,158 @@ public sealed class Gr2ModelIdleBindingTests
     private const string VerifiedDigest = "c2c0d2c87ac55971c60a2741f83cabd7336c3737b512f651377d2a9aaa4d6742";
     private const string ScenePath = "scenes/L3D_jellyfields/JF_prof.sb5";
     private const string ModelName = "Models\\biologist\\biologist_model.GR2";
+    private const string BfbbDigest = "78090f8c9a5408e40a12c5d9256c12688e2c6fd25b42bf4cc9e1e5d116628a07";
+    private const string BfbbModelDigest = "27fccfd74e8c26097cf6c3b9a87bc06108760a1de6f9c3ddfe47823b99b3bf65";
+    private const string BfbbModelPath = "Models/People/sb/SB_Model.GR2";
+
+    /// <summary>The measured BFBB player keeps its engine, scene and initial idle in the same retained installation.</summary>
+    /// <param name="model">The original catalog occurrence.</param><param name="prefix">Its installation prefix.</param>
+    [Theory]
+    [InlineData(BfbbModelPath, "")]
+    [InlineData("game/Models/People/sb/SB_Model.GR2", "game/")]
+    [InlineData("archive\\game\\models\\people\\SB\\sb_model.gr2", "archive/game/")]
+    public void BfbbSourceEvidenceRetainsInstallationPrefix(string model, string prefix)
+    {
+        Assert.True(Gr2ModelIdleBinding.TryGetSourceEvidence(model, out var executable, out var scenePath, out var profile));
+        Assert.Equal(prefix + "sb3.exe", executable);
+        Assert.Equal(prefix + "Scenes/bbmga01.scn3", scenePath);
+        Assert.Equal(659_456, profile.ExecutableLength);
+        Assert.Equal(BfbbDigest, profile.ExecutableSha256);
+        Assert.Equal(BfbbModelDigest, profile.ModelSha256);
+        using var scene = BfbbDocument([Record("BBPL", 18, 114, "sb")]);
+        var binding = Assert.IsType<ModelIdleBinding>(Gr2ModelIdleBinding.MatchSource(model,
+            Convert.FromHexString(BfbbDigest), scene, TestContext.Current.CancellationToken));
+        Assert.Equal(prefix + "Models/People/sb/SB_Idle1.GR2", binding.AnimationPath, ignoreCase: true);
+        Assert.Equal("bfbb-bbpl-sb-initial-idle1-v1", binding.OwnerIdentity);
+        Assert.Equal(BfbbDigest, binding.ExecutableSha256);
+        var physical = Path.Combine(Path.GetTempPath(), "awt-bfbb-idle-evidence", BfbbModelPath.Replace('/', Path.DirectorySeparatorChar));
+        var physicalBinding = Assert.IsType<ModelIdleBinding>(Gr2ModelIdleBinding.Match(physical,
+            Convert.FromHexString(BfbbDigest), scene, TestContext.Current.CancellationToken));
+        Assert.Equal(Path.Combine(Path.GetDirectoryName(physical)!, "SB_Idle1.GR2"), physicalBinding.AnimationPath);
+        Assert.Equal(binding.OwnerIdentity, physicalBinding.OwnerIdentity);
+    }
+
+    /// <summary>Another executable or a partial digest cannot establish the BFBB activation rule.</summary>
+    [Fact]
+    public void BfbbOtherExecutableRevisionsAreRejected()
+    {
+        using var scene = BfbbDocument([Record("BBPL", 18, 114, "sb")]);
+        var changed = Convert.FromHexString(BfbbDigest);
+        changed[^1] ^= 1;
+        foreach (var digest in new[] { changed, Convert.FromHexString(VerifiedDigest), Array.Empty<byte>(), new byte[31] })
+            Assert.Null(Gr2ModelIdleBinding.MatchSource(BfbbModelPath, digest, scene, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Player filenames, neighboring models and unsafe source aliases do not establish the measured occurrence.</summary>
+    /// <param name="model">An unqualified selected source path.</param>
+    [Theory]
+    [InlineData("Models/People/sb/SB_Idle1.GR2")]
+    [InlineData("Models/People/other/SB_Model.GR2")]
+    [InlineData("OtherModels/People/sb/SB_Model.GR2")]
+    [InlineData("game/../Models/People/sb/SB_Model.GR2")]
+    [InlineData("/Models/People/sb/SB_Model.GR2")]
+    public void BfbbOtherSelectedOccurrencesAreRejected(string model)
+    {
+        Assert.False(Gr2ModelIdleBinding.TryGetSourceEvidence(model, out _, out _));
+        using var scene = BfbbDocument([Record("BBPL", 18, 114, "sb")]);
+        Assert.Null(Gr2ModelIdleBinding.MatchSource(model, Convert.FromHexString(BfbbDigest), scene,
+            TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>The initial idle applies only to the complete BBPL18 player declaration measured in the original scene.</summary>
+    /// <param name="code">Owner class.</param><param name="version">Serializer revision.</param>
+    /// <param name="length">Original record extent.</param><param name="name">Authored player name.</param>
+    [Theory]
+    [InlineData("BBPL", 17, 114, "sb")]
+    [InlineData("BBPL", 19, 114, "sb")]
+    [InlineData("BBPL", 18, 113, "sb")]
+    [InlineData("BBPL", 18, 115, "sb")]
+    [InlineData("NPCX", 18, 114, "sb")]
+    [InlineData("DOOR", 18, 114, "sb")]
+    [InlineData("BBPL", 18, 114, "other")]
+    public void BfbbChangedPlayerLayoutIsRejected(string code, int version, int length, string name)
+    {
+        using var scene = BfbbDocument([Record(code, version, length, name)]);
+        Assert.Null(Gr2ModelIdleBinding.MatchSource(BfbbModelPath, Convert.FromHexString(BfbbDigest), scene,
+            TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Additional payload blocks cannot reuse the qualified fixed-size player layout.</summary>
+    [Fact]
+    public void BfbbPlayerExtraBlocksAreRejected()
+    {
+        using var scene = BfbbDocument([Record("BBPL", 18, 114, "sb", extraBlocks: 1)]);
+        Assert.Null(Gr2ModelIdleBinding.MatchSource(BfbbModelPath, Convert.FromHexString(BfbbDigest), scene,
+            TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>A second matching name is ambiguous even when its class or revision differs.</summary>
+    /// <param name="code">Second owner class.</param><param name="version">Second owner revision.</param>
+    [Theory]
+    [InlineData("BBPL", 18)]
+    [InlineData("BBPL", 17)]
+    [InlineData("DOOR", 18)]
+    public void BfbbDuplicatePlayerDeclarationsAreRejected(string code, int version)
+    {
+        using var scene = BfbbDocument([Record("BBPL", 18, 114, "sb"), Record(code, version, 114, "sb")]);
+        Assert.Null(Gr2ModelIdleBinding.MatchSource(BfbbModelPath, Convert.FromHexString(BfbbDigest), scene,
+            TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Generation 2 needs complete byte consumption, but has neither a self path nor a DONE terminator.</summary>
+    [Fact]
+    public void BfbbSceneCompletenessAndGenerationAreRequired()
+    {
+        var player = Record("BBPL", 18, 114, "sb");
+        using var complete = BfbbDocument([Record("BBPL", 18, 114, "other"), player]);
+        using var partial = BfbbDocument([player], completeBytes: false);
+        using var wrongGeneration = Document([player], selfPath: "Scenes/bbmga01.scn3");
+        using var absent = BfbbDocument([]);
+        var digest = Convert.FromHexString(BfbbDigest);
+        var token = TestContext.Current.CancellationToken;
+        Assert.True(complete.IsComplete);
+        Assert.False(complete.HasTerminator);
+        Assert.NotNull(Gr2ModelIdleBinding.MatchSource(BfbbModelPath, digest, complete, token));
+        Assert.Null(Gr2ModelIdleBinding.MatchSource(BfbbModelPath, digest, partial, token));
+        Assert.Null(Gr2ModelIdleBinding.MatchSource(BfbbModelPath, digest, wrongGeneration, token));
+        Assert.Null(Gr2ModelIdleBinding.MatchSource(BfbbModelPath, digest, absent, token));
+        Assert.Throws<OperationCanceledException>(() => Gr2ModelIdleBinding.MatchSource(BfbbModelPath,
+            Convert.FromHexString(BfbbDigest), complete, new CancellationToken(true)));
+    }
+
+    /// <summary>The qualified initial pose uses exact model provenance without inventing an anatomy crop.</summary>
+    /// <param name="digest">Already-read source identity.</param><param name="format">Decoded model family.</param>
+    /// <param name="clipCount">Number of retained clips.</param><param name="admitted">Expected exact-profile admission.</param>
+    [Theory]
+    [InlineData(BfbbModelDigest, "Granny2", 1, true)]
+    [InlineData(BfbbModelDigest, "awt.gr2", 1, true)]
+    [InlineData(null, "awt.gr2", 1, false)]
+    [InlineData("27fccfd74e8c26097cf6c3b9a87bc06108760a1de6f9c3ddfe47823b99b3bf64", "awt.gr2", 1, false)]
+    [InlineData(BfbbModelDigest, "other", 1, false)]
+    [InlineData(BfbbModelDigest, "awt.gr2", 0, false)]
+    [InlineData(BfbbModelDigest, "awt.gr2", 2, false)]
+    public void BfbbPreparedIdleRequiresExactModelRevision(string? digest, string format, int clipCount, bool admitted)
+    {
+        using var declaration = BfbbDocument([Record("BBPL", 18, 114, "sb")]);
+        var token = TestContext.Current.CancellationToken;
+        var binding = Assert.IsType<ModelIdleBinding>(Gr2ModelIdleBinding.MatchSource(BfbbModelPath,
+            Convert.FromHexString(BfbbDigest), declaration, token));
+        var scene = new ModelDocument(format, "unqualified anatomy", [new SceneDefinition("scene", [0])],
+            [new SceneNode("root", Matrix4x4.Identity)], [], animations:
+            Enumerable.Range(0, clipCount).Select(_ => new SceneAnimation("idle", [],
+                transformTracks: [new(0, SceneTransformProperty.Translation, [0, 1], [0, 0, 0, 1, 0, 0])], durationSeconds: 1)))
+        { SourceProvenance = digest is null ? null : new SceneSourceProvenance(BfbbModelPath, digest) };
+        Assert.Equal(admitted, Gr2ModelIdleBinding.AdmitsPreparedModel(binding, scene, token));
+        Assert.Null(ModelPortraitBinding.TryCreate(scene, token));
+        var unknown = binding with { OwnerIdentity = "unknown-profile" };
+        Assert.False(Gr2ModelIdleBinding.AdmitsPreparedModel(unknown, scene, token));
+        var wrongEngine = binding with { ExecutableSha256 = VerifiedDigest };
+        Assert.False(Gr2ModelIdleBinding.AdmitsPreparedModel(wrongEngine, scene, token));
+    }
+
+    /// <summary>Creates a complete generation-2 declaration with no generation-3 framing.</summary>
+    private static SceneDocument BfbbDocument(IReadOnlyList<SceneRecord> records, bool completeBytes = true) =>
+        Document(records, selfPath: "", generation: SceneGeneration.Generation2, terminated: false, completeBytes: completeBytes);
 
     /// <summary>Source-relative admission keeps all measured evidence and the clip within the same catalog installation prefix.</summary>
     /// <param name="model">The measured model with an optional retained-source prefix.</param>
@@ -323,14 +478,15 @@ public sealed class Gr2ModelIdleBindingTests
     /// <summary>Creates one materialized record with its inline source name and minimal valid header.</summary>
     /// <param name="code">The engine class code.</param><param name="version">The class version or stored count.</param>
     /// <param name="length">The complete record extent.</param><param name="name">The optional authored model reference.</param>
+    /// <param name="extraBlocks">The original record's trailing-block count.</param>
     /// <returns>A caller-owned in-memory scene record.</returns>
-    private static SceneRecord Record(string code, int version, int length, string name = "")
+    private static SceneRecord Record(string code, int version, int length, string name = "", int extraBlocks = 0)
     {
         var data = new byte[length];
         Encoding.ASCII.GetBytes(new string(code.Reverse().ToArray())).CopyTo(data, 0);
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(4), checked((ushort)version));
         Encoding.ASCII.GetBytes(name).CopyTo(data, 6);
-        return new SceneRecord { Code = code, Version = version, Offset = 0, Length = length, ExtraBlocks = 0, Data = data };
+        return new SceneRecord { Code = code, Version = version, Offset = 0, Length = length, ExtraBlocks = extraBlocks, Data = data };
     }
 
     /// <summary>Wraps synthetic records in explicit scene identity and completeness evidence.</summary>

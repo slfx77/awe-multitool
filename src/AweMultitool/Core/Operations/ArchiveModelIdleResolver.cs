@@ -48,11 +48,12 @@ internal static class ArchiveModelIdleResolver
             }
             string executablePath;
             string scenePath;
+            Gr2NpcIdleProfile? profile = null;
             if (!(eom
                     ? GrnEomIdleBinding.TryGetSourceEvidence(model, out executablePath, out scenePath)
-                    : Gr2ModelIdleBinding.TryGetSourceEvidence(model, out executablePath, out scenePath))) return null;
-            var engineLength = eom ? GrnEomIdleBinding.ExecutableLength : Gr2ModelIdleBinding.ExecutableLength;
-            var engineRevision = eom ? GrnEomIdleBinding.ExecutableRevision : Gr2ModelIdleBinding.ExecutableRevision;
+                    : Gr2ModelIdleBinding.TryGetSourceEvidence(model, out executablePath, out scenePath, out profile))) return null;
+            var engineLength = eom ? GrnEomIdleBinding.ExecutableLength : profile!.ExecutableLength;
+            var engineRevision = eom ? GrnEomIdleBinding.ExecutableRevision : profile!.ExecutableSha256;
             var maximumSceneBytes = eom ? GrnEomIdleBinding.MaximumSceneBytes : Gr2ModelIdleBinding.MaximumSceneBytes;
             var engine = await FindUniqueAsync(source, executablePath, token).ConfigureAwait(false);
             if (engine?.Length != engineLength) return null;

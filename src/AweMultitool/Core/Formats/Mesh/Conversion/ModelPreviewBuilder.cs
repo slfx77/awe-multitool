@@ -84,8 +84,8 @@ internal static class ModelPreviewBuilder
             if (idle is not null && prepared.SharedScene is { } scene && scene.Animations.Count != 1)
                 throw new InvalidDataException("A registered Granny idle must prepare one exact clip.");
             if (automaticIdle && request.Source == ModelSource.Granny2 &&
-                (prepared.SharedScene is not { } actor || Gr2PortraitBinding.TryCreate(actor, cancellationToken) is null))
-                throw new InvalidDataException("The model does not retain the measured Granny 2 NPC anatomy for its default idle.");
+                (prepared.SharedScene is not { } actor || !Gr2ModelIdleBinding.AdmitsPreparedModel(idle!, actor, cancellationToken)))
+                throw new InvalidDataException("The model does not retain the measured Granny 2 actor identity for its initial idle.");
         }
         catch (Exception exception) when (automaticIdle && exception is IOException or InvalidDataException or
             UnauthorizedAccessException or NotSupportedException or ArgumentException)

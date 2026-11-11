@@ -12,4 +12,8 @@ internal sealed record Gr2RootMotionMetadata(
     Vector3 LoopTranslation,
     Gr2Address? PeriodicLoop,
     bool HasRootMotionMember,
-    Gr2Address? RootMotion);
+    Gr2Address? RootMotion)
+{
+    /// <summary>Qualified SDK conversion behavior; unknown by default and independent of original member presence.</summary>
+    internal Gr2RootMotionConversion Conversion { get; init; }
+}

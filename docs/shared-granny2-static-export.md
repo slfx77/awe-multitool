@@ -20,11 +20,19 @@ child's PATH; no application or Windows settings changed.
 
 The earlier passing original-point query (0.205755096mm against 0.500mm) also used
 inherited common-normalization changes absent from this clean pin. It does not
-qualify the whole clip or explain this earlier preparation failure. The next
-step is to isolate the hierarchy work exhaustion through an existing reduced
-diagnostic; do not increase its allowance or repeat this complete run unchanged.
-Saved-file GLB and Blender acceptance remain independent and open. The affected
-Windows build and final platform qualification remain open for this pin.
+qualify the whole clip or explain this preparation failure. The existing reduced
+preparation diagnostic now isolates the refusal in 12.82s: GeometryCallback used
+706,907 of the unchanged 1,048,576 work units. The final rejected interval was
+[2.384186e-9, 2.7815503e-9] seconds, vertex 161, native revision 84, position bound
+0.704138202mm against 0.500mm. The first rejected point was vertex 469 at revision
+zero; it must not be confused with the earlier vertex-155 query. The next step
+is a dependency-preserving reduced bound investigation of this observed case.
+Do not increase the allowance or repeat the complete run unchanged.
+
+The affected Windows build passes 52 warnings, zero errors in 2m08.61s against
+the application's declared `net10.0-windows10.0.26100.0` target. This is compile
+acceptance, not GUI or final platform qualification. Saved-file GLB and Blender
+acceptance remain independent and open.
 
 Command, exact inputs, compiled artifacts and terminal result are retained under
 `TestOutput/reporter-qualified-runtime-20261111/attempt-r1`; the report SHA-256 is

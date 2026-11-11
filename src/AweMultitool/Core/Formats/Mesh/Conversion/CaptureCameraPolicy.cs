@@ -1,4 +1,5 @@
 using System.Numerics;
+using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Presentation;
 
 namespace AweMultitool.Core.Formats.Mesh.Conversion;
@@ -9,6 +10,7 @@ namespace AweMultitool.Core.Formats.Mesh.Conversion;
 ///     replaces the web page. The conventions are those of <c>Assets/mesh-viewer.html</c>: a 50° vertical
 ///     field of view for automatic framing, <c>frameModel</c>'s view directions and distance, clipping at
 ///     1/500 and 100 times the framing radius, and <c>setCameraPose</c>'s three.js <c>YXZ</c> yaw/pitch.
+///     Source-qualified actors instead use the fresh native viewer's automatic frame so their measured front is visible.
 ///     Coordinates are the model builders' right-handed Y-up space.
 /// </remarks>
 internal static class CaptureCameraPolicy
@@ -16,9 +18,23 @@ internal static class CaptureCameraPolicy
     /// <summary>The viewer camera's field of view, used whenever no explicit pose supplies one.</summary>
     internal const double DefaultFieldOfViewDegrees = 50;
 
-    // Characters face -Z, so models open from that side; levels keep a high three-quarter view.
+    // Unqualified models retain the legacy -Z view; levels keep a high three-quarter view.
     private static readonly Vector3 ModelView = new(0.45f, 0.28f, -0.85f);
     private static readonly Vector3 LevelView = new(0.6f, 0.45f, 0.6f);
+
+    /// <summary>Uses the native viewer's measured facial side for qualified sources and preserves other capture defaults.</summary>
+    /// <param name="scene">The prepared document retaining its original source evidence.</param>
+    /// <param name="bounds">Complete posed bounds, or null before measurable geometry is available.</param>
+    /// <param name="isLevel">Whether the capture retains the level framing policy.</param>
+    /// <param name="aspect">Output width divided by height.</param>
+    /// <returns>The qualified viewer frame or the unchanged legacy capture frame.</returns>
+    internal static CameraFrame Framed(ModelDocument scene, Bounds3? bounds, bool isLevel, float aspect)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        return !isLevel && bounds is not null && ModelSourceFacing.Resolve(scene) is not null
+            ? NativeModelPreviewAdmission.Frame(scene, bounds, aspect).CreateFrame(aspect, 1)
+            : Framed(bounds, isLevel, aspect);
+    }
 
     /// <summary>Frames posed bounds the way the viewer frames a newly loaded model or level.</summary>
     /// <param name="bounds">Posed bounds, or null when the scene has no measurable geometry.</param>

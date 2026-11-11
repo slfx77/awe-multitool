@@ -168,6 +168,8 @@ public sealed class ModelSourceFacingTests(TestPaths paths)
         Assert.Equal((Vector3.UnitZ, Vector3.UnitY), Assert.IsType<(Vector3, Vector3)>(ModelSourceFacing.Resolve(identified)));
         var viewer = NativeModelPreviewAdmission.Frame(identified, bounds, .75f).CreateFrame(.75f, 1);
         var portrait = ModelPortraitFraming.CreateFullModel(identified, bounds, .75f);
+        var capture = CaptureCameraPolicy.Framed(identified, bounds, isLevel: false, .75f);
+        Assert.Equal(viewer.ViewProjection, capture.ViewProjection);
         Assert.True(Vector3.Dot(viewer.Pose.Position - bounds.Center, Vector3.UnitZ) > 0);
         Assert.True(Vector3.Dot(portrait.Pose.Position - bounds.Center, Vector3.UnitZ) > 0);
         Assert.True(Project(viewer, bounds.Center + Vector3.UnitZ).X < Project(viewer, bounds.Center).X);
@@ -258,6 +260,8 @@ public sealed class ModelSourceFacingTests(TestPaths paths)
         Assert.True(Vector3.Dot(frame.Pose.Position - bounds.Center, Vector3.UnitZ) > 0, "The eye must be on the measured facial side.");
         Assert.True(front.X < center.X, "The fresh viewer's measured +Z facial front must point to screen-left.");
         Assert.True(front.Y < center.Y, "The original slight downward projection of the front is retained.");
+        var capture = CaptureCameraPolicy.Framed(scene, bounds, isLevel: false, .75f);
+        Assert.Equal(initial.CreateFrame(.75f, 1).ViewProjection, capture.ViewProjection);
         var portrait = ModelPortraitFraming.CreateFullModel(scene, bounds, .75f);
         Assert.False(portrait.Lens.IsPerspective);
         Assert.True(Vector3.Dot(portrait.Pose.Position - bounds.Center, Vector3.UnitZ) > 0);
@@ -290,6 +294,22 @@ public sealed class ModelSourceFacingTests(TestPaths paths)
         Assert.Equal(oldViewer.Limits.MaximumDistance, viewer.Limits.MaximumDistance);
         Assert.Equal(oldViewer.Limits.MinimumOrthographicHeight, viewer.Limits.MinimumOrthographicHeight);
         Assert.Equal(oldViewer.Limits.MaximumOrthographicHeight, viewer.Limits.MaximumOrthographicHeight);
+        Assert.Equal(CaptureCameraPolicy.Framed(bounds, false, .75f).ViewProjection,
+            CaptureCameraPolicy.Framed(scene, bounds, false, .75f).ViewProjection);
+    }
+
+    /// <summary>A known actor does not override a level capture or invent bounds for an empty scene.</summary>
+    /// <param name="isLevel">Whether to exercise the level camera rather than the empty-model fallback.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void QualifiedCapturePreservesLevelAndEmptyDefaults(bool isLevel)
+    {
+        var scene = Source("Granny2", "actor.bin", OriginalDigest);
+        var bounds = isLevel ? new Bounds3(new Vector3(-4, -2, -3), new Vector3(3, 6, 2)) : null;
+
+        Assert.Equal(CaptureCameraPolicy.Framed(bounds, isLevel, .75f).ViewProjection,
+            CaptureCameraPolicy.Framed(scene, bounds, isLevel, .75f).ViewProjection);
     }
 
     /// <summary>The physical loader records its actual original synthetic input, without granting character authority from its name.</summary>
@@ -343,6 +363,7 @@ public sealed class ModelSourceFacingTests(TestPaths paths)
         var bounds = NativeModelPreviewAdmission.Measure(scene, token);
         var viewer = NativeModelPreviewAdmission.Frame(scene, bounds, 1).CreateFrame(1, 1);
         var portrait = ModelPortraitFraming.CreateFullModel(scene, bounds, 1);
+        Assert.Equal(viewer.ViewProjection, CaptureCameraPolicy.Framed(scene, bounds, false, 1).ViewProjection);
         Assert.True(Vector3.Dot(viewer.Pose.Position - bounds.Center, Vector3.UnitZ) > 0);
         Assert.True(Vector3.Dot(portrait.Pose.Position - bounds.Center, Vector3.UnitZ) > 0);
     }
@@ -429,7 +450,9 @@ public sealed class ModelSourceFacingTests(TestPaths paths)
         Assert.Equal(measuredFacing, axes.Facing);
         var bounds = new Bounds3(minimum, maximum);
         var frames = new[] { NativeModelPreviewAdmission.Frame(scene, bounds, 1).CreateFrame(1, 1),
-            ModelPortraitFraming.CreateFullModel(scene, bounds, 1) };
+            ModelPortraitFraming.CreateFullModel(scene, bounds, 1),
+            CaptureCameraPolicy.Framed(scene, bounds, isLevel: false, 1) };
+        Assert.Equal(frames[0].ViewProjection, frames[2].ViewProjection);
         foreach (var frame in frames)
         {
             Assert.True(Vector3.Dot(frame.Pose.Position - bounds.Center, measuredFacing) > 0,

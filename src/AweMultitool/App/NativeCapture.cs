@@ -40,7 +40,7 @@ internal static class NativeCapture
     {
         var aspect = width / (float)height;
         // Lighting and background only; the frame policy below supplies the rendered camera.
-        var initial = CaptureCameraPolicy.Framed(null, isLevel, aspect);
+        var initial = CaptureCameraPolicy.Framed(scene, null, isLevel, aspect);
         var appearance = new NativeSceneAppearance(initial.Pose, initial.Lens, Background, Vector3.UnitY, 1, Vector3.One);
         var boundsPolicy = new CaptureSceneBounds(scene, scene.DefaultSceneIndex, cancellationToken);
         var request = new NativeSceneCaptureRequest(width, height, appearance)
@@ -50,7 +50,7 @@ internal static class NativeCapture
             MeasureBounds = boundsPolicy.Measure,
             FrameFromRestPose = pose is not null,
             FrameCamera = pose is null
-                ? (bounds, frameAspect) => CaptureCameraPolicy.Framed(bounds, isLevel, frameAspect)
+                ? (bounds, frameAspect) => CaptureCameraPolicy.Framed(scene, bounds, isLevel, frameAspect)
                 : (bounds, frameAspect) => CaptureCameraPolicy.Explicit(
                     pose.X, pose.Y, pose.Z, pose.Yaw, pose.Pitch, pose.Fov, bounds, frameAspect)
         };

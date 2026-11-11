@@ -1,5 +1,39 @@
 # AWE common-workflow handoff — October 23, 2026
 
+## November 11 Windows publication
+
+Runtime source `b9f0a218781463979e1ac7a57e16744856a1034b` and exact Shared
+`1733868e9acce5af76b8e813e53f2ebd9c292db7` pass a fresh locked Full Windows
+publish with SDK 10.0.401: 19,185 warnings, zero errors, 5m47.64s. Eight owned
+assembly/PDB pairs match their source. This establishes the production graph's
+current diagnostic baseline, not warning remediation or GUI/Linux acceptance.
+
+The first output bundled the native image DLL. The project now excludes
+`Magick.Native-*` from the existing single-file bundle so a recipient can replace
+that library beside the executable. Packaging-only re-publication reused the
+qualified Full assemblies with `NoBuild=true`: six dependency warnings, zero
+errors, 10.94s. All eight assembly/PDB hashes stayed unchanged; 92 external
+license/notice files match their build inputs. The corrected executable is
+105,059,122 bytes, SHA-256
+`8171398ea401a1afa176ce2d442f376bba47b9f516e5aa2c8efe567fd23a9808`.
+
+Published `--no-gui --help` and `canvas --frame 0` pass. The retained 6,939-byte
+ImageMagick rose fixture produces PNG SHA-256
+`88c98cb853924211aa045a503152e3e3bd9c27dafbff29671a9d20706b6484bc`.
+One already-built modified receiver was then substituted only in this generated
+publication: its initializer marker was observed and its PNG matched exactly.
+The original stock DLL was restored and its hash checked. No native rebuild,
+package-cache mutation or GUI interaction occurred.
+
+Records are in `TestOutput/resume-canonical-pin-20261111/windows-delivery`,
+including publish logs, source/PDB results, `published-files.json` and
+`published-receiver-result.json`. Output is
+`C:/dev/Multitool/_local-delivery-20261111/AweMultitool/win-x64`.
+The matching source-material attachment and movable layout still require their
+separate qualification; broader application, licensing and release gates remain.
+
+## Historical common-workflow checkpoint
+
 Canonical AWE main `d96115d8913dad0ffe0d8d4cab68cd2a8cac1db1` consumes exact
 recorded and working Shared `a8c1b056685f29e8dfcc7379baa23f87bd3bae6d`.
 Applicable common controls, ownership and portable operations are adopted across

@@ -93,13 +93,17 @@
           ExcludeFromSingleFile="true" />
   </ItemGroup>
 
-  <!-- Referenced libraries contribute their own notice items. Keep the resolved
-       notice tree and standalone license files readable beside the executable. -->
+  <!-- Referenced libraries contribute their own notice items. Keep notices readable
+       and the native image library replaceable beside the single-file executable. -->
   <Target Name="KeepAweDistributionNoticesExternal" BeforeTargets="_ComputeFilesToBundle"
           Condition="'$(PublishSingleFile)' == 'true'">
     <ItemGroup>
       <ResolvedFileToPublish Update="@(ResolvedFileToPublish)"
           Condition="$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').Replace('\', '/').StartsWith('notices/')) Or '%(ResolvedFileToPublish.Filename)' == 'LICENSE' Or '%(ResolvedFileToPublish.Filename)' == 'NOTICE' Or '%(ResolvedFileToPublish.Filename)' == 'THIRD-PARTY-NOTICES'">
+        <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+      </ResolvedFileToPublish>
+      <ResolvedFileToPublish Update="@(ResolvedFileToPublish)"
+          Condition="$([System.String]::Copy('%(ResolvedFileToPublish.Filename)').StartsWith('Magick.Native-'))">
         <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
       </ResolvedFileToPublish>
     </ItemGroup>

@@ -100,7 +100,7 @@ public sealed class LooseImageFrameDecodeTests
         var borrowed = payload.ToArray();
         using var fixture = new LooseImageThumbnailFixture(payload);
 
-        Assert.ThrowsAny<ImageFormatException>(() =>
+        Assert.Throws<InvalidDataException>(() =>
             Decode(route, fixture, borrowed, TestContext.Current.CancellationToken));
 
         Assert.Equal(payload, borrowed);

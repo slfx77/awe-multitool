@@ -12,6 +12,100 @@ namespace AweMultitool.Tests.Core.Formats.Canvas;
 /// <summary>Checks cancellable OmCv PNG encoding across borrowed leaves and retained source ownership.</summary>
 public sealed class OmtTextureEncodingTests
 {
+    /// <summary>Owner refusal reaches the actual parsed header before any encoded pixel row is read or output is produced.</summary>
+    [Fact]
+    public void HeaderAdmissionPrecedesPixelRowsAndPreservesFailureIdentity()
+    {
+        using var fixture = new OmtThumbnailFixture();
+        var expected = new IOException("Insufficient test capacity");
+        var called = false;
+        // The declared extent is complete, but only the 34-byte header is readable.
+        // Any attempt to inspect an encoded pixel row before admission fails independently.
+        using var source = new GuardedWaveMetadataStream(fixture.Payload.Length, (0, fixture.Payload[..34]));
+
+        var actual = Assert.Throws<IOException>(() => OmtTextureSource.Encode(
+            new BorrowedBinaryReader(source, TestContext.Current.CancellationToken), "face", info =>
+            {
+                called = true;
+                Assert.Equal((3, 2, 32), (info.Width, info.Height, info.Depth));
+                Assert.Equal(12, info.Omt!.RowBytes);
+                throw expected;
+            }));
+
+        Assert.Same(expected, actual);
+        Assert.True(called);
+        Assert.InRange(source.Position, 0, 34);
+        Assert.False(source.IsDisposed);
+        // Admission is optional for existing callers, and the same untouched payload still renders exact pixels.
+        AssertPixels(OmtTextureSource.Encode(fixture.Payload, "face", TestContext.Current.CancellationToken).Png, true);
+    }
+
+    /// <summary>Cancellation from the header callback is checked before pixel allocation with the original token.</summary>
+    [Fact]
+    public void HeaderAdmissionCancellationStopsBeforePixels()
+    {
+        using var fixture = new OmtThumbnailFixture();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        using var source = new GuardedWaveMetadataStream(fixture.Payload.Length, (0, fixture.Payload[..34]));
+        var failure = Assert.ThrowsAny<OperationCanceledException>(() =>
+            OmtTextureSource.Encode(new BorrowedBinaryReader(source, cancellation.Token), "face", _ => cancellation.Cancel()));
+
+        Assert.Equal(cancellation.Token, failure.CancellationToken);
+        Assert.InRange(source.Position, 0, 34);
+        Assert.False(source.IsDisposed);
+    }
+
+    /// <summary>Palette counts are admitted without reading colors or allocating one object per declared entry.</summary>
+    [Fact]
+    public void HeaderAdmissionPrecedesLargePaletteMaterialization()
+    {
+        const int entries = 100_000;
+        var header = new byte[41];
+        "OmMC"u8.CopyTo(header);
+        "OmGW"u8.CopyTo(header.AsSpan(8));
+        BinaryPrimitives.WriteInt16BigEndian(header.AsSpan(12), 2);
+        BinaryPrimitives.WriteInt16BigEndian(header.AsSpan(14), 1);
+        BinaryPrimitives.WriteInt16BigEndian(header.AsSpan(16), 8);
+        BinaryPrimitives.WriteInt16BigEndian(header.AsSpan(20), 2);
+        BinaryPrimitives.WriteInt16BigEndian(header.AsSpan(30), 1);
+        "OmPa"u8.CopyTo(header.AsSpan(32)); // Empty one-byte description precedes the count.
+        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(37), entries);
+        const int bufferOffset = 41 + entries * 6;
+        byte[] bufferLength = [0, 0, 0, 5];
+        using var source = new GuardedWaveMetadataStream(bufferOffset + 9,
+            (0, header), (bufferOffset, bufferLength));
+        var expected = new IOException("Palette capacity unavailable");
+
+        var observed = Assert.Throws<IOException>(() => OmtTextureSource.Encode(
+            new BorrowedBinaryReader(source, TestContext.Current.CancellationToken), "palette", info =>
+            {
+                Assert.Equal((2, 1, 8), (info.Width, info.Height, info.Depth));
+                Assert.Equal(new OmtCanvasInfo(2, 0, 1, "OmPa", entries), info.Omt);
+                throw expected;
+            }));
+
+        Assert.Same(expected, observed);
+        Assert.InRange(source.BytesRead, 1, 64);
+        Assert.False(source.IsDisposed);
+
+        // Admission does not impose the standalone converter's 256-entry palette limit.
+        const int acceptedEntries = 257;
+        var accepted = new byte[41 + acceptedEntries * 6 + 9];
+        header.CopyTo(accepted, 0);
+        BinaryPrimitives.WriteInt32BigEndian(accepted.AsSpan(37), acceptedEntries);
+        accepted[41] = 255; // First RGB16 source entry expands to red.
+        accepted[49] = 255; // Second entry expands to green.
+        var acceptedBuffer = 41 + acceptedEntries * 6;
+        bufferLength.CopyTo(accepted, acceptedBuffer);
+        byte[] packedRow = [0, 3, 1, 0, 1]; // Byte-unit literal indices 0 and 1.
+        packedRow.CopyTo(accepted, acceptedBuffer + 4);
+        var encoded = OmtTextureSource.Encode(new BorrowedBinaryReader(accepted,
+            TestContext.Current.CancellationToken), "palette", info => Assert.Equal(acceptedEntries, info.Omt!.PaletteEntries));
+        using var decoded = Image.Load<Rgba32>(encoded.Png);
+        Assert.Equal(new Rgba32(255, 0, 0, 255), decoded[0, 0]);
+        Assert.Equal(new Rgba32(0, 255, 0, 255), decoded[1, 0]);
+    }
+
     /// <summary>All encoding entry points retain exact pixels and distinguish used color keys from merely declared transparency.</summary>
     /// <param name="usesColorKey">Whether the declared color key matches the fixture's first pixel.</param>
     [Theory]

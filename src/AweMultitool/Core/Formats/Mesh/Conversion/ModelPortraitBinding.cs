@@ -36,6 +36,8 @@ internal static class ModelPortraitBinding
     internal static string FramingCaption(ModelDocument scene, bool hasFaceAnatomy, CancellationToken cancellationToken = default)
     {
         if (hasFaceAnatomy) return "Models.Thumbnail.FaceFraming";
+        if (BfbbPortraitBinding.ResolveNodes(scene, cancellationToken) is not null)
+            return "Models.Thumbnail.CharacterFraming";
         return GrnEomPortraitBinding.ResolveNodes(scene, cancellationToken) is not null
             ? "Models.Thumbnail.HeadFraming" : "Models.Thumbnail.FullModelFraming";
     }

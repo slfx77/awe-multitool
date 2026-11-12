@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 using System.Text;
+using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Sources;
 using Slfx77.Multitool.Core.Caching;
@@ -41,6 +42,10 @@ internal static class ArchiveModelThumbnailIdentity
         {
             fields = [.. fields, "bfbb-initial-appearance-v1", initial.OwnerIdentity, initial.ExecutableSha256,
                 initial.InitialOutfitPath ?? "", initial.AnimationPath];
+        }
+        if (prepared.Model.SharedScene is { } bfbbScene && BfbbPortraitBinding.IsCandidate(bfbbScene))
+        {
+            fields = [.. fields, BfbbPortraitBinding.Profile];
         }
         // Registered reader identities previously bypassed portrait dispatch; no rig or image work belongs in a key.
         if (prepared.Model.SharedScene is { } registeredScene &&

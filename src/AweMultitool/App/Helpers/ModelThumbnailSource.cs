@@ -318,6 +318,10 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
                 _ => ""
             },
             "time:0;transparent;light:+Y,1;ambient:1;selected:first-source-clip;anatomy:gr1-authored-or-eom-indexed-head-or-gr2-winthorp-reporter;fallback:front:-Z,up:+Y,full-model"];
+        if (prepared.Model.SharedScene is { } bfbbScene && BfbbPortraitBinding.IsCandidate(bfbbScene))
+        {
+            fields = [.. fields, BfbbPortraitBinding.Profile];
+        }
         // Only qualified actors receive a new artwork identity; unrelated model cache keys stay unchanged.
         if (prepared.Model.SharedScene is { } scene && ModelSourceFacing.Resolve(scene) is not null)
         {

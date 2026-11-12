@@ -21,7 +21,7 @@ internal sealed class GrannyPreviewMemoryReader(IModelSourceReader reader, Model
     {
         if (context.CacheScope is not AseModelReadCache cache || context.Purpose != ModelReadPurpose.Preview)
             throw new InvalidOperationException("Granny preview memory admission requires its original preview read cache.");
-        var plan = GrannyPreviewMemoryPlan.TryCreateAsync(context, cancellationToken).GetAwaiter().GetResult();
+        var plan = GrannyPreviewMemoryPlan.TryCreateAsync(context, cancellationToken, gate).GetAwaiter().GetResult();
         cache.SetPreviewMemoryPlan(plan);
         var run = gate.RunAsync(plan?.Estimate ?? fallback,
             token => Task.FromResult(reader.Read(item, context, token)), cancellationToken).GetAwaiter().GetResult();

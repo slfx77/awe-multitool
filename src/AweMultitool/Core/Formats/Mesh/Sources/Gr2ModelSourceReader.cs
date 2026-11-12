@@ -58,7 +58,8 @@ public sealed class Gr2ModelSourceReader : IModelSourceReader, IModelSourceForma
             completed = PrepareBase(item, context, source, bytes, units, textures, materialProfile,
                 cache?.InitialIdleUnavailable != true, cancellationToken);
         }
-        catch (Exception failure) when (cache is { UseInitialIdle: true, InitialIdleUnavailable: false } && !textures.IsRetired &&
+        catch (Exception failure) when (memoryPlan?.AdmissionFailed != true &&
+            cache is { UseInitialIdle: true, InitialIdleUnavailable: false } && !textures.IsRetired &&
             failure is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
             cancellationToken.ThrowIfCancellationRequested();

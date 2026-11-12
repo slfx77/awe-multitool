@@ -117,7 +117,7 @@ public sealed class LooseImageEncodingStreamTests
         using var fixture = new LooseImageThumbnailFixture(payload);
         using var content = new SourceReadFingerprint(TestContext.Current.CancellationToken);
 
-        Assert.ThrowsAny<ImageFormatException>(() => LooseImageFile.Encode(
+        Assert.Throws<InvalidDataException>(() => LooseImageFile.Encode(
             fixture.SourcePath, content, TestContext.Current.CancellationToken));
 
         // Completion must not report an unclosed observer even when no encoded result was produced.

@@ -61,7 +61,7 @@ public sealed class ArchiveImagePreviewTests
         var payload = CabinetThumbnailImages.DeclaredBmp(2, 2);
         using var fixture = new WavePcmFileFixture(payload);
 
-        await Assert.ThrowsAnyAsync<ImageFormatException>(() => AweOperations.PrepareArchivePreviewAsync(
+        await Assert.ThrowsAsync<InvalidDataException>(() => AweOperations.PrepareArchivePreviewAsync(
             ImageRequest(fixture.PreparedPath, 4), TestContext.Current.CancellationToken));
 
         await AssertFileRetainedAndUnlockedAsync(fixture.PreparedPath, payload);

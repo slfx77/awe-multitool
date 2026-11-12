@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 using System.Buffers.Binary;
 using System.Numerics;
+using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Mesh.Sources;
 using AweMultitool.Tests.Core.Formats.Granny;
 using Slfx77.Multitool.Core.Models.Export;
@@ -31,9 +32,10 @@ public sealed class GrannyPreviewMemoryPlanTests
 
         var expected = compressed ? 64 * MiB : bytes.LongLength;
         Assert.Equal(expected, plan.Estimate.SourceBytes);
-        Assert.Equal(2304 * MiB, plan.Estimate.CompanionBytes);
+        var allowance = 1024 * MiB + (compressed ? 64 * MiB : 8192);
+        Assert.Equal(allowance, plan.Estimate.CompanionBytes);
         Assert.Equal(Math.Max(ModelMemoryEstimate.MinimumAvailableBytes,
-            8 * expected + 2304 * MiB + ModelMemoryEstimate.ExecutionReserveBytes), plan.Estimate.RequiredAvailableBytes);
+            8 * expected + allowance + ModelMemoryEstimate.ExecutionReserveBytes), plan.Estimate.RequiredAvailableBytes);
         Assert.Equal(bytes.Length, plan.Require(item).EncodedBytes);
         Assert.Equal(compressed ? 64 * 1024 * 1024 : 8192, plan.Require(item).ExpandedBytes);
         Assert.Equal(0, input.Position);
@@ -74,8 +76,161 @@ public sealed class GrannyPreviewMemoryPlanTests
             Preview(item, input, cache, options), TestContext.Current.CancellationToken));
 
         Assert.Equal((selectedOutfit ? 96 : 64) * MiB, plan.Estimate.SourceBytes);
-        Assert.Equal((2304 + 512 + (selectedOutfit ? 1792 : 0)) * MiB, plan.Estimate.CompanionBytes);
+        Assert.Equal((1024 + 512 + (selectedOutfit ? 1024 : 0) + (selectedOutfit ? 96 : 64)) * MiB,
+            plan.Estimate.CompanionBytes);
         Assert.Equal(selectedOutfit ? 2 : 1, source.Opened.Count);
+    }
+
+    /// <summary>The base and outfit retain separate transient maxima while owned geometry/images/animation stay fully reserved.</summary>
+    [Fact]
+    public async Task CanvasWorkUsesExactRowsAndIndependentModelRoles()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var bytes = ModelBytes();
+        await using var source = new BfbbOutfitTestSource();
+        var body = new ModelSourceItem(source, source.Add("models/body.gr2", bytes, "body"));
+        var outfit = new ModelSourceItem(source, source.Add("models/coat.gr2", bytes, "coat"));
+        await using var cache = new AseModelReadCache();
+        using var input = new MemoryStream(bytes, writable: false);
+        var options = new Dictionary<string, string>
+        {
+            [GrannyModelSourceOptions.AnimationSourceOption] = "models/body.gr2",
+            [GrannyModelSourceOptions.AnimationOccurrenceOption] = "body",
+            [GrannyModelSourceOptions.BfbbOutfitSourceOption] = "models/coat.gr2",
+            [GrannyModelSourceOptions.BfbbOutfitOccurrenceOption] = "coat"
+        };
+        var gate = new ModelMemoryGate(() => new ModelMemorySample(20 * 1024 * MiB));
+        var plan = Assert.IsType<GrannyPreviewMemoryPlan>(await GrannyPreviewMemoryPlan.TryCreateAsync(
+            Preview(body, input, cache, options), token, gate));
+        var baseline = plan.Estimate;
+        Assert.Equal(2560 * MiB + 3 * 8192, baseline.CompanionBytes);
+        var small = new CanvasInfo(8, 4, 32, TransparencyKind.None, new OmtCanvasInfo(32, 1, 4, "none", 0));
+        var large = new CanvasInfo(16, 4, 32, TransparencyKind.None, new OmtCanvasInfo(64, 1, 4, "none", 0));
+        // Literal source dimensions, padded rows and the existing encoder coefficients, independently of the production helper.
+        const long smallWork = 2 * 60 + 32 * 4 + 8 * 128 + 6 * (128 + 4 + 1 + MiB) + 8 * MiB;
+        const long largeWork = 2 * 80 + 64 * 4 + 8 * 256 + 6 * (256 + 4 + 2 + MiB) + 8 * MiB;
+
+        plan.AdmitCanvas(body, large, 80, token);
+        plan.AdmitCanvas(body, small, 60, token);
+        plan.AdmitCanvas(outfit, small, 60, token);
+
+        Assert.Equal(baseline.SourceBytes, plan.Estimate.SourceBytes);
+        Assert.Equal(baseline.CompanionBytes + largeWork + smallWork, plan.Estimate.CompanionBytes);
+        Assert.Equal(baseline.RequiredAvailableBytes + largeWork + smallWork, plan.Estimate.RequiredAvailableBytes);
+        Assert.True(plan.Estimate.RequiredAvailableBytes < 5 * 1024 * MiB);
+        Assert.Equal(2, source.Opened.Count); // Texture admission never reopens the source roles.
+
+        const int entries = 100_000;
+        var paletted = small with { Omt = small.Omt! with { PaletteKind = "OmPa", PaletteEntries = entries } };
+        plan.AdmitCanvas(outfit, paletted, 60, token);
+        Assert.Equal(baseline.CompanionBytes + largeWork + smallWork + 128L * entries, plan.Estimate.CompanionBytes);
+    }
+
+    /// <summary>Other codecs keep their previous entire per-model external reservation, regardless of a prior small canvas.</summary>
+    [Fact]
+    public async Task UnknownTextureRetainsConservativeAllowance()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var bytes = ModelBytes();
+        await using var source = new BfbbOutfitTestSource();
+        var item = new ModelSourceItem(source, source.Add("model.gr2", bytes));
+        await using var cache = new AseModelReadCache();
+        using var input = new MemoryStream(bytes, writable: false);
+        var plan = Assert.IsType<GrannyPreviewMemoryPlan>(await GrannyPreviewMemoryPlan.TryCreateAsync(
+            Preview(item, input, cache), token, new ModelMemoryGate(() => new ModelMemorySample(20 * 1024 * MiB))));
+        var baseline = plan.Estimate.CompanionBytes;
+        plan.AdmitUnknownTexture(item, token);
+        plan.AdmitUnknownTexture(item, token);
+        Assert.Equal(baseline + 768 * MiB, plan.Estimate.CompanionBytes);
+        Assert.Equal(ModelMemoryEstimate.MinimumAvailableBytes, plan.Estimate.RequiredAvailableBytes);
+    }
+
+    /// <summary>Insufficient current capacity refuses before the caller may allocate pixels and never publishes a new estimate.</summary>
+    [Fact]
+    public async Task StagedPressureRefusesBeforePixelAllocation()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var bytes = ModelBytes();
+        await using var source = new BfbbOutfitTestSource();
+        var item = new ModelSourceItem(source, source.Add("model.gr2", bytes));
+        await using var cache = new AseModelReadCache();
+        using var input = new MemoryStream(bytes, writable: false);
+        var gate = new ModelMemoryGate(() => new ModelMemorySample(ModelMemoryEstimate.MinimumAvailableBytes - 1),
+            new ExpiredAdmissionClock());
+        var plan = Assert.IsType<GrannyPreviewMemoryPlan>(await GrannyPreviewMemoryPlan.TryCreateAsync(
+            Preview(item, input, cache), token, gate));
+        var before = plan.Estimate;
+        var allocated = false;
+        var info = new CanvasInfo(8, 4, 32, TransparencyKind.None, new OmtCanvasInfo(32, 1, 4, "none", 0));
+
+        Assert.Throws<GrannyPreviewMemoryPlan.PreviewMemoryPressureException>(() =>
+        {
+            plan.AdmitCanvas(item, info, 60, token);
+            allocated = true;
+        });
+
+        Assert.False(allocated);
+        Assert.Same(before, plan.Estimate);
+        Assert.True(plan.AdmissionFailed);
+        Assert.Single(source.Opened);
+    }
+
+    /// <summary>An original capacity-observer failure escapes optional artwork recovery before any artwork bytes are opened.</summary>
+    [Fact]
+    public async Task TextureObserverFailureIsNotAnUnreadableCompanion()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var bytes = ModelBytes();
+        await using var source = new BfbbOutfitTestSource();
+        var item = new ModelSourceItem(source, source.Add("models/body.gr2", bytes));
+        source.Add("models/png/art.png", [1, 2, 3]);
+        await using var cache = new AseModelReadCache();
+        using var input = new MemoryStream(bytes, writable: false);
+        var context = Preview(item, input, cache);
+        var expected = new IOException("Capacity observer unavailable");
+        var plan = Assert.IsType<GrannyPreviewMemoryPlan>(await GrannyPreviewMemoryPlan.TryCreateAsync(
+            context, token, new ModelMemoryGate(() => throw expected)));
+        cache.SetPreviewMemoryPlan(plan);
+        using var textures = new GrannyModelSourceTextures(context, false, token);
+
+        var observed = Assert.Throws<IOException>(() => textures.Resolve("art.bmp"));
+
+        Assert.Same(expected, observed);
+        Assert.True(plan.AdmissionFailed);
+        Assert.Equal(item.Reference, Assert.Single(source.Opened).Reference);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>A canceled texture stage retains the exact token and does not query machine capacity or mutate the plan.</summary>
+    [Fact]
+    public async Task CanceledTextureStageDoesNotObserveOrAllocate()
+    {
+        var bytes = ModelBytes();
+        await using var source = new BfbbOutfitTestSource();
+        var item = new ModelSourceItem(source, source.Add("model.gr2", bytes));
+        await using var cache = new AseModelReadCache();
+        using var input = new MemoryStream(bytes, writable: false);
+        var observations = 0;
+        var gate = new ModelMemoryGate(() => { Interlocked.Increment(ref observations); return new ModelMemorySample(20 * 1024 * MiB); });
+        var plan = Assert.IsType<GrannyPreviewMemoryPlan>(await GrannyPreviewMemoryPlan.TryCreateAsync(
+            Preview(item, input, cache), TestContext.Current.CancellationToken, gate));
+        var before = plan.Estimate;
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+
+        var failure = Assert.ThrowsAny<OperationCanceledException>(() => plan.AdmitUnknownTexture(item, canceled.Token));
+
+        Assert.Equal(canceled.Token, failure.CancellationToken);
+        Assert.Equal(0, observations);
+        Assert.Same(before, plan.Estimate);
+    }
+
+    /// <summary>Expires only the insufficient-capacity wait without wall-clock sleeping.</summary>
+    private sealed class ExpiredAdmissionClock : TimeProvider
+    {
+        private long _timestamp;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => Interlocked.Add(ref _timestamp, TimeSpan.TicksPerMinute);
     }
 
     /// <summary>Unsupported versions, header formats, compression and oversized bounded headers retain conservative admission.</summary>

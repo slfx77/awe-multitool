@@ -76,14 +76,16 @@ public static class OmCvDecoder
     /// <param name="payload">The bounded canvas candidate, optionally followed by unrelated data.</param>
     /// <param name="name">The chunk name used in malformed-input diagnostics.</param>
     /// <param name="consumed">The actual bytes consumed by the header and packed scanlines.</param>
+    /// <param name="beforePixels">Optional owner admission over the parsed header, before allocating scanline/RGBA buffers.</param>
     /// <returns>The decoded RGBA image.</returns>
-    internal static CanvasImage Decode(BorrowedBinaryReader payload, string name, out int consumed)
+    internal static CanvasImage Decode(BorrowedBinaryReader payload, string name, out int consumed,
+        Action<CanvasInfo>? beforePixels = null)
     {
         var magic = ReadTag(payload, 0);
         if (magic is not ("OmCv" or "OmMC"))
             throw new InvalidDataException($"'{name}': expected an 'OmCv' or 'OmMC' canvas, found '{magic}'.");
 
-        var header = ReadHeader(payload, name);
+        var header = ReadHeader(payload, name, beforePixels: beforePixels);
         var p = header.Length;
         var height = header.Height;
         var rowBytes = header.RowBytes;
@@ -151,14 +153,7 @@ public static class OmCvDecoder
         {
             if (ReadTag(payload, 0) is not ("OmCv" or "OmMC")) return false;
             var header = ReadHeader(payload, "canvas", materializePalette: false);
-            info = new CanvasInfo(
-                header.Width,
-                header.Height,
-                header.Depth,
-                header.DoTransparent ? TransparencyKind.ColorKey : TransparencyKind.None,
-                new OmtCanvasInfo(
-                    header.RowBytes, header.Version, header.UnitSize,
-                    header.PaletteKind, header.PaletteEntries));
+            info = Describe(header);
             payload.CheckCancellation();
             return true;
         }
@@ -170,12 +165,19 @@ public static class OmCvDecoder
         }
     }
 
+    /// <summary>Shares header facts between metadata probing and allocation admission without reparsing bytes.</summary>
+    private static CanvasInfo Describe(Header header) => new(header.Width, header.Height, header.Depth,
+        header.DoTransparent ? TransparencyKind.ColorKey : TransparencyKind.None,
+        new OmtCanvasInfo(header.RowBytes, header.Version, header.UnitSize, header.PaletteKind, header.PaletteEntries));
+
     /// <summary>Reads the bounded header and validates the declared palette and pixel-buffer extents.</summary>
     /// <param name="payload">The bounded borrowed canvas.</param>
     /// <param name="name">The name used for malformed-input diagnostics.</param>
     /// <param name="materializePalette">Whether decoding needs palette colors and a resolved legacy transparency key.</param>
+    /// <param name="beforePixels">Optional admission after complete metadata validation and before palette or pixel allocation.</param>
     /// <returns>Header facts and, only for decoding, retained palette colors.</returns>
-    private static Header ReadHeader(BorrowedBinaryReader payload, string name, bool materializePalette = true)
+    private static Header ReadHeader(BorrowedBinaryReader payload, string name, bool materializePalette = true,
+        Action<CanvasInfo>? beforePixels = null)
     {
         var p = 4;
         p += 4; // attr — read and discarded by the reference reader
@@ -224,17 +226,18 @@ public static class OmCvDecoder
 
         var doPalette = (short)ReadUInt16(payload, p) != 0;
         p += 2;
+        var paletteOffset = p;
 
         if (doPalette)
         {
-            header.Palette = ReadPalette(payload, ref p, name, materializePalette, out var kind, out var entries,
+            header.Palette = ReadPalette(payload, ref p, name, materializePalette && beforePixels is null, out var kind, out var entries,
                 out var originalColors);
             header.PaletteKind = kind;
             header.PaletteEntries = entries;
             header.OriginalColors = originalColors;
         }
 
-        if (materializePalette && header.Version == 0 && header.DoTransparent)
+        if (materializePalette && beforePixels is null && header.Version == 0 && header.DoTransparent)
         {
             header.Transparent = ResolveLegacyTransparency(
                 header.Depth, header.Palette, transparentRed, transparentGreen, transparentBlue, payload);
@@ -264,6 +267,23 @@ public static class OmCvDecoder
         }
 
         header.Length = p;
+        if (beforePixels is not null)
+        {
+            payload.CheckCancellation();
+            beforePixels(Describe(header));
+            payload.CheckCancellation();
+            if (doPalette && materializePalette)
+            {
+                // Only palette bytes are reread; its allocation bounds must match the admitted metadata.
+                var paletteEnd = paletteOffset;
+                header.Palette = ReadPalette(payload, ref paletteEnd, name, true, out _, out _,
+                    out var originalColors, header.PaletteKind, header.PaletteEntries);
+                header.OriginalColors = originalColors;
+            }
+            if (materializePalette && header.Version == 0 && header.DoTransparent)
+                header.Transparent = ResolveLegacyTransparency(
+                    header.Depth, header.Palette, transparentRed, transparentGreen, transparentBlue, payload);
+        }
         return header;
     }
 
@@ -342,10 +362,12 @@ public static class OmCvDecoder
     /// <param name="kind">The original OmPa or OPa2 signature.</param>
     /// <param name="entries">The declared number of colors before the legacy white/black override.</param>
     /// <param name="originalColors">Owned original color-table bytes within the shared palette entry bound, excluding descriptions and inverse tables.</param>
+    /// <param name="expectedKind">An admitted palette signature, or null for the unchanged ordinary decode path.</param>
+    /// <param name="expectedEntries">The admitted number of palette colors when a signature is supplied.</param>
     /// <returns>Colors when requested, or null for metadata-only callers.</returns>
     private static byte[][]? ReadPalette(
         BorrowedBinaryReader payload, ref int position, string name, bool materialize, out string kind, out int entries,
-        out byte[]? originalColors)
+        out byte[]? originalColors, string? expectedKind = null, int expectedEntries = 0)
     {
         originalColors = null;
         var magic = ReadTag(payload, position);
@@ -367,6 +389,8 @@ public static class OmCvDecoder
         {
             throw new InvalidDataException($"'{name}': palette of {entryCount} entries does not fit.");
         }
+        if (expectedKind is not null && (magic != expectedKind || entryCount != expectedEntries))
+            throw new IOException("The selected canvas palette changed after memory admission.");
 
         payload.CheckCancellation();
         if (!materialize)

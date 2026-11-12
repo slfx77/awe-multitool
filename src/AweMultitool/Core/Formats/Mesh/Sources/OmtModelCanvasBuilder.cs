@@ -111,11 +111,7 @@ public static class OmtModelCanvasBuilder
         var omt = info.Omt!;
         if (omt.PaletteEntries > 256)
             throw new NotSupportedException("OMT model conversion supports at most 256 palette entries; inspection retains larger palettes.");
-        var rgbaBytes = checked((long)info.Width * info.Height * 4);
-        var pngBound = checked(rgbaBytes + info.Height + rgbaBytes / 128 + 1024 * 1024);
-        // Same conservative encoder coefficients as Shared image preparation, plus source copies and padded rows.
-        var workingBytes = checked(2L * originalBytes + (long)omt.RowBytes * info.Height +
-            8 * rgbaBytes + 6 * pngBound + 8L * 1024 * 1024);
+        var workingBytes = EstimateWorkingBytes(info, originalBytes, out var rgbaBytes, out var pngBound);
         if (rgbaBytes > Array.MaxLength || pngBound > Array.MaxLength || workingBytes > MaximumWorkingBytes)
             throw new InvalidDataException("OMT canvas conversion exceeds its 256 MiB working-memory admission before pixel decoding.");
         cancellationToken.ThrowIfCancellationRequested();
@@ -140,6 +136,21 @@ public static class OmtModelCanvasBuilder
         return new SceneImageDerivation("awt.omt-canvas-rgba8-png.v1", [], Details(layout, workingBytes),
             "Decoded RGBA8 presentation; original palette precision, packed layout and canvas metadata remain only in the retained original. No lossless source equivalence is claimed.",
             payload, descriptor);
+    }
+
+    /// <summary>Measures the existing conservative canvas/PNG workspace from already validated header facts.</summary>
+    /// <remarks>Original copies and padded rows are included even for streaming callers. This is a measurement;
+    /// each caller retains its existing format limits and decides whether current machine capacity admits it.</remarks>
+    internal static long EstimateWorkingBytes(CanvasInfo info, long originalBytes, out long rgbaBytes, out long pngBound)
+    {
+        ArgumentNullException.ThrowIfNull(info);
+        ArgumentOutOfRangeException.ThrowIfNegative(originalBytes);
+        if (info.Width <= 0 || info.Height <= 0 || info.Omt is not { RowBytes: > 0 } omt)
+            throw new InvalidDataException("Canvas workspace requires valid OMT dimensions and row storage.");
+        rgbaBytes = checked((long)info.Width * info.Height * 4);
+        pngBound = checked(rgbaBytes + info.Height + rgbaBytes / 128 + 1024 * 1024);
+        return checked(2 * originalBytes + (long)omt.RowBytes * info.Height +
+            8 * rgbaBytes + 6 * pngBound + 8L * 1024 * 1024);
     }
 
     /// <summary>Records precision and interpretation decisions without embedding another copy of pixels or original bytes.</summary>

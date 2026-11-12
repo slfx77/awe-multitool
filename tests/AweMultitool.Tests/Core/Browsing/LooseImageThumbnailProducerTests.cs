@@ -224,7 +224,7 @@ public sealed class LooseImageThumbnailProducerTests
         File.Delete(fixture.SourcePath);
         Assert.Throws<FileNotFoundException>(() => producer.Produce(fixture.Reference, 2, token));
         File.WriteAllBytes(fixture.SourcePath, "not an image"u8.ToArray());
-        Assert.ThrowsAny<SixLabors.ImageSharp.ImageFormatException>(() => producer.Produce(fixture.Reference, 2, token));
+        Assert.Throws<InvalidDataException>(() => producer.Produce(fixture.Reference, 2, token));
         Assert.Single(Directory.GetFiles(fixture.CacheDirectory, "*.thumb", SearchOption.AllDirectories));
     }
 }

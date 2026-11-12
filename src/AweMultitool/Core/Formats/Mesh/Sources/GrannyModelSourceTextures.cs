@@ -110,8 +110,11 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
             foreach (var candidate in candidates)
             {
                 token.ThrowIfCancellationRequested();
+                // Capacity/observer failures must escape the optional image-decode recovery below.
+                (context.CacheScope as AseModelReadCache)?.PreviewMemoryPlan?.AdmitUnknownTexture(context.Item, token);
                 try { selected = FromLoose(candidate, stem); }
-                catch (Exception error) when (error is not NotSupportedException && LooseImageFile.IsDecodeFailure(error))
+                catch (Exception error) when (error is not NotSupportedException &&
+                    LooseImageFile.IsDecodeFailure(error))
                 {
                     Diagnose("awt.granny.companion-unreadable", $"Texture companion {candidate.Reference}: {error.Message}");
                 }
@@ -480,10 +483,19 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
         if (selected is null) return null;
         if (selected.Length > AseModelReadCache.MaximumCompanionBytes)
             throw new NotSupportedException("Granny external canvas exceeds the 128 MiB encoded-leaf budget.");
-        if (selected.Info is { } info) ReservePixels(info.Width, info.Height);
-        else throw new InvalidDataException($"Texture canvas '{selected.Name}' has no valid dimensions.");
+        if (selected.Info is not { } info)
+            throw new InvalidDataException($"Texture canvas '{selected.Name}' has no valid dimensions.");
+        var memoryPlan = (context.CacheScope as AseModelReadCache)?.PreviewMemoryPlan;
+        if (memoryPlan is null) ReservePixels(info.Width, info.Height);
         var payload = new BorrowedBinaryReader(SiblingSource(item).Rewind(), token).Slice(selected.Offset, selected.Length);
-        var encoded = OmtTextureSource.Encode(payload, selected.Name);
+        var encoded = OmtTextureSource.Encode(payload, selected.Name, memoryPlan is null ? null : actual =>
+        {
+            if (actual != info)
+                throw new IOException("The selected canvas header changed after its catalog observation.");
+            // The same decoder header supplies both the unchanged aggregate pixel cap and staged capacity admission.
+            ReservePixels(actual.Width, actual.Height);
+            memoryPlan.AdmitCanvas(context.Item, actual, selected.Length, token);
+        });
         token.ThrowIfCancellationRequested();
         return CanvasTexture.From(encoded, selected.Name, selected.ChunkId);
     }

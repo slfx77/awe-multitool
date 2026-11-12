@@ -36,7 +36,8 @@ internal static class ModelPortraitCapture
         if (!double.IsFinite(timeSeconds) || timeSeconds < 0)
             throw new ArgumentOutOfRangeException(nameof(timeSeconds));
         (PortraitRegion Region, Vector3 Facing, Vector3 Up)? measured = null;
-        var headRegion = portrait is null ? GrnEomPortraitBinding.ResolveNodes(scene) : null;
+        var bfbbRegion = portrait is null ? BfbbPortraitBinding.ResolveNodes(scene) : null;
+        var headRegion = portrait is null && bfbbRegion is null ? GrnEomPortraitBinding.ResolveNodes(scene) : null;
         var previewLight = ModelSourceFacing.ResolvePreviewLightDirection(scene);
         // Match the approved EOM preview's complete studio light, not just its direction.
         // Every other source retains the existing thumbnail illumination.
@@ -51,9 +52,10 @@ internal static class ModelPortraitCapture
             AnimationLayers = animationLayers,
             TimeSeconds = timeSeconds,
             LoopClip = false,
-            MeasureBounds = portrait is null && headRegion is null ? null : (pose, token) =>
+            MeasureBounds = portrait is null && headRegion is null && bfbbRegion is null ? null : (pose, token) =>
             {
                 measured = portrait is not null ? portrait.MeasureFrame(pose, token)
+                    : bfbbRegion is not null ? BfbbPortraitBinding.MeasureFrame(pose, bfbbRegion, token)
                     : GrnEomPortraitBinding.MeasureFrame(pose, headRegion!, token);
                 return new ScenePresentationWorkspace(scene, pose.SceneIndex, token).MeasurePreviewBounds(pose, token);
             },

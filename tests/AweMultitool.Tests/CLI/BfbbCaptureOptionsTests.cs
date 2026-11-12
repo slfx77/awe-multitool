@@ -247,6 +247,7 @@ public sealed class BfbbCaptureOptionsTests(TestPaths paths)
                     Assert.Equal(SceneMatrixInterpolation.Granny2Srt, track.Interpolation);
                     Assert.NotNull(track.Granny2Srt);
                 });
+                AweMultitool.Tests.Core.Formats.Granny.BfbbPortraitBindingTests.AssertPose(scene);
                 return Task.FromResult(73);
             }, AmpleGate(), token);
 

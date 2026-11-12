@@ -179,10 +179,12 @@ public sealed class OmtTextureSource : ITextureSource, IDisposable, IAsyncDispos
     /// <summary>Shares decoding and PNG preparation for borrowed spans and retained canvas ranges.</summary>
     /// <param name="payload">The captured canvas extent with optional parse cancellation.</param>
     /// <param name="name">The source canvas label used in diagnostics.</param>
+    /// <param name="beforePixels">Optional owner admission using the exact decoder header before pixel allocation.</param>
     /// <returns>Owned encoded pixels, dimensions, and binary alpha facts.</returns>
-    internal static EncodedTexture Encode(BorrowedBinaryReader payload, string name)
+    internal static EncodedTexture Encode(BorrowedBinaryReader payload, string name,
+        Action<CanvasInfo>? beforePixels = null)
     {
-        var image = OmCvDecoder.Decode(payload, name, out _);
+        var image = OmCvDecoder.Decode(payload, name, out _, beforePixels);
         payload.CheckCancellation();
         var encoded = EncodeImage(image, payload.CancellationToken);
         payload.CheckCancellation();

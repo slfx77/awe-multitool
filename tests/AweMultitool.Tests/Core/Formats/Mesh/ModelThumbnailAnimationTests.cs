@@ -101,6 +101,8 @@ public sealed class ModelThumbnailAnimationTests : IDisposable
         Assert.Contains("capture-x", selected, StringComparison.Ordinal);
         Assert.DoesNotContain("Models.Thumbnail", selected, StringComparison.Ordinal);
         Assert.DoesNotContain("Models.Thumbnail", catalog.GetString("Models.Thumbnail.RestPose"), StringComparison.Ordinal);
+        Assert.Equal(application.GetString("Models.Thumbnail.CharacterFraming"), catalog.GetString("Models.Thumbnail.CharacterFraming"));
+        Assert.DoesNotContain("Models.Thumbnail", catalog.GetString("Models.Thumbnail.CharacterFraming"), StringComparison.Ordinal);
         Assert.Equal(application.GetString("Models.Thumbnail.HeadFraming"), catalog.GetString("Models.Thumbnail.HeadFraming"));
         Assert.DoesNotContain("Models.Thumbnail", catalog.GetString("Models.Thumbnail.HeadFraming"), StringComparison.Ordinal);
     }

@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Formats.Canvas;
 using Slfx77.Multitool.Core.Localization;
 
@@ -73,21 +73,10 @@ public sealed partial class CanvasSourceRow : ListRow
     public static IReadOnlyList<CanvasRef> Sorted(IEnumerable<CanvasRef> items) =>
     [
         .. items
-            .Select(item => (Item: item, Split: SplitTrailingNumber(item.Name)))
+            .Select(item => (Item: item, Split: CanvasNameOrdering.SplitTrailingNumber(item.Name)))
             .OrderBy(pair => pair.Split.Stem, StringComparer.OrdinalIgnoreCase)
             .ThenBy(pair => pair.Split.Number)
             .ThenBy(pair => pair.Item.Name, StringComparer.OrdinalIgnoreCase)
             .Select(pair => pair.Item)
     ];
-
-    private static (string Stem, long Number) SplitTrailingNumber(string name)
-    {
-        var match = TrailingNumber().Match(name);
-        return match.Success && long.TryParse(match.Groups[2].Value, out var number)
-            ? (match.Groups[1].Value, number)
-            : (name, -1);
-    }
-
-    [GeneratedRegex(@"^(.*?)(\d+)$")]
-    private static partial Regex TrailingNumber();
 }

@@ -31,6 +31,7 @@ public static class Program
         EntityCommand.Create,
         GrannyCommand.Create,
         CaptureCommand.Create,
+        GenerateActorThumbnailsCommand.Create,
         CapabilitiesCommand.Create,
         PreferencesCommand.Create,
         FixCommand.Create

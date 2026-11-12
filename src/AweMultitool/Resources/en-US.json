@@ -1365,5 +1365,13 @@
   "Viewer.NoDrawableGeometry": "{0} has no drawable geometry.",
   "Models.Thumbnail.ShapeSummary": "{0} shape(s)",
   "Models.Thumbnail.AnimationSummary": "{0} animations",
-  "Models.Thumbnail.OwnAnimationSummary": "Granny 1 · own animation"
+  "Models.Thumbnail.OwnAnimationSummary": "Granny 1 · own animation",
+  "Cli.ActorThumbnails.Description": "Generate PNG portraits of supported actors from an installed game, without opening the GUI.",
+  "Cli.ActorThumbnails.Install": "Installed game directory containing the original models, textures and engine companions.",
+  "Cli.ActorThumbnails.Output": "Directory for PNG portraits and a per-run JSONL result report.",
+  "Cli.ActorThumbnails.Size": "Square thumbnail size in pixels (1–2048; default 512).",
+  "Cli.ActorThumbnails.Filter": "Case-insensitive substring of the source-relative model path.",
+  "Cli.ActorThumbnails.Limit": "Maximum selected model candidates to attempt, including unsupported or existing items.",
+  "Cli.ActorThumbnails.Force": "Replace existing PNG files after successful rendering.",
+  "Cli.ActorThumbnails.WindowsRequired": "Actor thumbnail rendering requires the Windows build and Direct3D 12. No window is opened."
 }

@@ -33,7 +33,7 @@ internal sealed class ArchiveModelThumbnailSource : IAsyncDisposable
     /// <param name="source">The exact catalog retained through worker and capture retirement.</param>
     /// <param name="cache">The existing application cache with its shared 512 MiB budget.</param>
     /// <param name="snapshot">The window snapshot, or null for an independently retained probe source.</param>
-    internal ArchiveModelThumbnailSource(AssetBrowserCatalog source, ApplicationThumbnailCache cache,
+    internal ArchiveModelThumbnailSource(AssetBrowserCatalog source, ApplicationThumbnailCache? cache,
         BrowserSnapshot? snapshot)
     {
         _source = source;
@@ -45,8 +45,10 @@ internal sealed class ArchiveModelThumbnailSource : IAsyncDisposable
     /// <param name="reference">The original loose file or archive occurrence.</param>
     /// <param name="pixels">The gallery's admitted square output extent.</param>
     /// <param name="token">The worker lifetime linked to source replacement.</param>
+    /// <param name="requireActor">Requires supported actor anatomy instead of permitting generic prop framing.</param>
     /// <returns>Owned static pixels and current diagnostics, or explicit unsupported-content diagnostics.</returns>
-    internal async Task<ThumbnailContent> ProduceAsync(AssetReference reference, int pixels, CancellationToken token)
+    internal async Task<ThumbnailContent> ProduceAsync(AssetReference reference, int pixels, CancellationToken token,
+        bool requireActor = false)
     {
         ObjectDisposedException.ThrowIf(_stopping, this);
         var lifetime = new ModelReadLifetime();
@@ -65,7 +67,8 @@ internal sealed class ArchiveModelThumbnailSource : IAsyncDisposable
             layers = new SceneAnimationLayer[timeline.Clips.Count];
             timeline.Sample(0, layers, token);
         }
-        var portrait = ModelPortraitBinding.TryCreate(scene, token);
+        var portrait = requireActor ? ModelPortraitBinding.RequireCaptureBinding(scene, token)
+            : ModelPortraitBinding.TryCreate(scene, token);
         var capture = ModelPortraitCapture.CreateRequest(pixels, pixels, scene, layers is null ? prepared.Animation?.ClipIndex : null,
             portrait, animationLayers: layers, isCharacter: prepared.IsCharacter);
         var key = ArchiveModelThumbnailIdentity.Create(request, prepared, sceneIndex, pixels);

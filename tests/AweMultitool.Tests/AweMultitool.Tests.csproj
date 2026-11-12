@@ -12,6 +12,7 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<PackageReference Include="xunit.v3" />
+		<PackageReference Include="SixLabors.ImageSharp" PrivateAssets="all" />
 	</ItemGroup>
 	<ItemGroup>
 		<ProjectReference Include="..\..\src\AweMultitool\AweMultitool.csproj" />

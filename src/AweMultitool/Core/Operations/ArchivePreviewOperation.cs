@@ -7,7 +7,6 @@ using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Images;
 using Slfx77.Multitool.Media.Models.Import;
-using SixLabors.ImageSharp;
 
 namespace AweMultitool.Core.Operations;
 
@@ -26,7 +25,7 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
     /// <remarks>No filename selects a decoder. WAVE and unrecognized signatures preserve media preparation;
     /// incomplete dimension metadata is deferred to the original full prepared-file operation. Signature detection
     /// nevertheless enforces the byte limit for recognized images with metadata beyond the captured prefix.
-    /// The existing registered ImageSharp detectors and image readers are reused without decoding pixels.</remarks>
+    /// Shared signature detection and image readers are reused without decoding pixels.</remarks>
     internal static void AdmitBeforeMaterialization(ReadOnlyMemory<byte> prefix, long length,
         long maximumPreviewPixels, long? maximumImageBytes, long maximumModelBytes, CancellationToken token)
     {
@@ -57,14 +56,12 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
         token.ThrowIfCancellationRequested();
     }
 
-    /// <summary>Uses the decoder registry's leading-byte recognition without requiring complete dimension metadata.</summary>
+    /// <summary>Uses Shared's leading-byte recognition without requiring complete dimension metadata.</summary>
     /// <param name="prefix">The bounded captured source prefix; filename hints are deliberately absent.</param>
-    /// <returns>Whether the existing ordinary-image decoder registry positively recognizes these bytes.</returns>
+    /// <returns>Whether the ordinary-image detector positively recognizes these bytes.</returns>
     private static bool IsOrdinaryImage(ReadOnlySpan<byte> prefix)
     {
-        if (prefix.IsEmpty) return false;
-        try { _ = Image.DetectFormat(prefix); return true; }
-        catch (UnknownImageFormatException) { return false; }
+        return ImageFrameDecoder.TryDetectFormat(prefix, out _);
     }
 
     /// <summary>Preserves both the caller's encoded model limit and the Shared importer's independent ceiling.</summary>

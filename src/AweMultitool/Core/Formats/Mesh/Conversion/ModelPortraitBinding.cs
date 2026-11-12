@@ -28,6 +28,23 @@ internal static class ModelPortraitBinding
         };
     }
 
+    /// <summary>Requires supported authored anatomy before the native portrait capture creates its framing request.</summary>
+    /// <param name="scene">The exact retained scene used by capture, including any qualified outfit composition.</param>
+    /// <param name="cancellationToken">Cancellation while validating the source's authored portrait region.</param>
+    /// <returns>The ordinary facial binding, or null when an admitted BFBB or EOM region supplies the crop.</returns>
+    /// <exception cref="ArgumentNullException">The scene is null.</exception>
+    /// <exception cref="NotSupportedException">The source has no supported authored portrait anatomy.</exception>
+    /// <exception cref="InvalidDataException">Present authored anatomy is malformed.</exception>
+    /// <exception cref="OperationCanceledException">Portrait admission is canceled.</exception>
+    internal static PortraitAnatomyBinding? RequireCaptureBinding(ModelDocument scene, CancellationToken cancellationToken = default)
+    {
+        var portrait = TryCreate(scene, cancellationToken);
+        if (portrait is null && BfbbPortraitBinding.ResolveNodes(scene, cancellationToken) is null &&
+            GrnEomPortraitBinding.ResolveNodes(scene, cancellationToken) is null)
+            throw new NotSupportedException("--portrait requires supported Granny 1/2 authored face or head-region anatomy; this source has no supported binding.");
+        return portrait;
+    }
+
     /// <summary>Describes the actual supported crop without calling a head-only region a resolved facial-landmark binding.</summary>
     /// <param name="scene">The exact scene used by capture.</param>
     /// <param name="hasFaceAnatomy">Whether the caller already resolved its ordinary facial binding.</param>

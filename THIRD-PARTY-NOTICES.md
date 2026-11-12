@@ -15,10 +15,12 @@ for imported dependencies remain in their corresponding notices.
 
 ## SixLabors.ImageSharp
 
-The application uses [SixLabors.ImageSharp 3.1.12](https://github.com/SixLabors/ImageSharp) for
-cross-platform image decoding and encoding. ImageSharp is copyright (c) Six Labors and
-contributors and is licensed to this open-source project under the Apache License, Version 2.0.
-The complete license is provided in `LICENSES/Apache-2.0.txt`.
+[SixLabors.ImageSharp 3.1.12](https://github.com/SixLabors/ImageSharp) remains an explicit
+private test dependency for independent image oracles and fixtures. Production image decoding,
+encoding and header inspection use the pinned Shared implementation; the application no longer
+references ImageSharp. Copyright belongs to Six Labors and contributors. Preserve the versioned
+upstream license and notice under `LICENSES/nuget/` and its provenance in
+`LICENSES/nuget/NOTICE-SOURCES.json`; test-only use does not erase those terms or historical evidence.
 
 ## FFmpeg Bink video decoder
 

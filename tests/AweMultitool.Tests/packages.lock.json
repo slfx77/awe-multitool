@@ -8,6 +8,12 @@
         "resolved": "5.0.0",
         "contentHash": "+J5kR/naCd62IwY2BG9P0QoHnJM8liBUFFAk6jga1t9s61JC3M+ofb3AY3wc73/pdROyKFCURqctQh8WRCIT/w=="
       },
+      "SixLabors.ImageSharp": {
+        "type": "Direct",
+        "requested": "[3.1.12, )",
+        "resolved": "3.1.12",
+        "contentHash": "iAg6zifihXEFS/t7fiHhZBGAdCp3FavsF4i2ZIDp0JfeYeDVzvmlbY1CNhhIKimaIzrzSi5M/NBFcWvZT2rB/A=="
+      },
       "xunit.v3": {
         "type": "Direct",
         "requested": "[4.0.0, )",
@@ -157,7 +163,6 @@
         "type": "Project",
         "dependencies": {
           "SharpGLTF.Toolkit": "[1.0.6, )",
-          "SixLabors.ImageSharp": "[3.1.12, )",
           "Slfx77.Multitool.Core": "[0.1.0-preview.20260910.1, )",
           "Slfx77.Multitool.Media": "[0.1.0-preview.20260910.1, )",
           "Slfx77.Multitool.Media.Blender": "[0.1.0-preview.20260910.1, )",
@@ -227,12 +232,6 @@
         "dependencies": {
           "SharpGLTF.Runtime": "1.0.6"
         }
-      },
-      "SixLabors.ImageSharp": {
-        "type": "CentralTransitive",
-        "requested": "[3.1.12, )",
-        "resolved": "3.1.12",
-        "contentHash": "iAg6zifihXEFS/t7fiHhZBGAdCp3FavsF4i2ZIDp0JfeYeDVzvmlbY1CNhhIKimaIzrzSi5M/NBFcWvZT2rB/A=="
       },
       "Spectre.Console": {
         "type": "CentralTransitive",

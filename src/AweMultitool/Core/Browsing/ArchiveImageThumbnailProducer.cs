@@ -3,7 +3,6 @@ using System.Text;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
 using AweMultitool.Core.Formats.Omt;
-using SixLabors.ImageSharp.Memory;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Media;
@@ -15,7 +14,7 @@ namespace AweMultitool.Core.Browsing;
 /// <summary>Produces bounded first-frame artwork from one exact record's immutable prepared file.</summary>
 /// <remarks>The browser worker retains the source lease and window cache owner. The existing materialization
 /// owner captures at most 16 MiB of temporary disk and retires it before this adapter returns; copying and
-/// hashing use bounded buffers without retaining the encoded payload in memory. ImageSharp identifies actual bytes; DDS uses the existing
+/// hashing use bounded buffers without retaining the encoded payload in memory. Shared identifies actual bytes; DDS uses the existing
 /// native top-mip reader and OMT canvases use the existing streamed OmCv decoder. External palettes,
 /// companions and animation playback are not part of this recipe.</remarks>
 public sealed class ArchiveImageThumbnailProducer
@@ -200,7 +199,7 @@ public sealed class ArchiveImageThumbnailProducer
             cancellationToken.ThrowIfCancellationRequested();
             return result;
         }
-        catch (Exception error) when (LooseImageFile.IsDecodeFailure(error) || error is InvalidMemoryOperationException)
+        catch (Exception error) when (LooseImageFile.IsDecodeFailure(error))
         {
             cancellationToken.ThrowIfCancellationRequested();
             return null;
@@ -258,7 +257,7 @@ public sealed class ArchiveImageThumbnailProducer
         catch (EncoderFallbackException) { return null; }
     }
 
-    /// <summary>Decodes the admitted OMT canvas, DDS top mip or one ImageSharp frame from exactly the owned record bytes.</summary>
+    /// <summary>Decodes the admitted OMT canvas, DDS top mip or one Shared frame from exactly the owned record bytes.</summary>
     /// <param name="stream">The same identified and hashed snapshot, borrowed at zero.</param>
     /// <param name="name">The diagnostic label, never a decoder selector.</param>
     /// <param name="cancellationToken">Cancels OmCv, DDS and shared ordinary-image metadata and pixel reads.</param>

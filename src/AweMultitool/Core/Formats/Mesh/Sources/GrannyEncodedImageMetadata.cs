@@ -4,6 +4,7 @@ using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Images;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Media.Images;
 
 namespace AweMultitool.Core.Formats.Mesh.Sources;
 
@@ -16,7 +17,7 @@ internal sealed record GrannyEncodedImageMetadata(string Container, SceneTexture
     /// <summary>Identifies original loose bytes rather than treating a filename extension as proof of a format.</summary>
     /// <param name="bytes">The exact retained source bytes, including potentially malformed image content.</param>
     /// <param name="name">The original source path used only in header error descriptions.</param>
-    /// <returns>Honest declared metadata, or unknown fields with a reason while leaving the bytes retainable.</returns>
+    /// <returns>First-image declared metadata, without validating later images; or unknown fields with a reason while leaving the bytes retainable.</returns>
     internal static GrannyEncodedImageMetadata Loose(byte[] bytes, string name)
     {
         var container = "unknown";
@@ -31,11 +32,12 @@ internal sealed record GrannyEncodedImageMetadata(string Container, SceneTexture
                     bitsPerPixel: info.Depth > 0 ? info.Depth : null,
                     layout: "Original DDS header and complete encoded payload; material alpha remains unprepared."), null);
             }
-            var identified = SixLabors.ImageSharp.Image.Identify(bytes);
-            var format = identified.Metadata.DecodedImageFormat?.Name;
+            using var source = new MemoryStream(bytes, writable: false);
+            var identified = ImageFrameDecoder.IdentifyHeader(source);
+            var format = identified.Format;
             if (!string.IsNullOrWhiteSpace(format)) container = format.ToLowerInvariant();
             return new(container, new SceneTextureDescriptor(identified.Width, identified.Height,
-                bitsPerPixel: identified.PixelType.BitsPerPixel > 0 ? identified.PixelType.BitsPerPixel : null,
+                bitsPerPixel: identified.BitsPerPixel > 0 ? identified.BitsPerPixel : null,
                 layout: "Original encoded image; pixel readability and material alpha remain unprepared."), null);
         }
         catch (Exception error) when (LooseImageFile.IsDecodeFailure(error))

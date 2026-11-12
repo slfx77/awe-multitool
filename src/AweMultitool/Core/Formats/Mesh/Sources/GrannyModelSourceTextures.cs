@@ -459,7 +459,7 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
     /// <returns>Declared root-frame dimensions used for pixel admission.</returns>
     private static (int Width, int Height) OrdinaryDimensions(Stream input, CancellationToken cancellationToken)
     {
-        var info = SixLabors.ImageSharp.Image.IdentifyAsync(input, cancellationToken).GetAwaiter().GetResult();
+        var info = ImageFrameDecoder.IdentifyHeader(input, cancellationToken);
         return (info.Width, info.Height);
     }
 

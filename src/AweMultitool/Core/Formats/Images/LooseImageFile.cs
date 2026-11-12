@@ -1,11 +1,6 @@
 using AweMultitool.Core.BinaryIO;
 using AweMultitool.Core.Formats.Canvas;
 using System.Runtime.InteropServices;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats;
-using SixLabors.ImageSharp.Formats.Png;
-using SixLabors.ImageSharp.Formats.Tga;
-using SixLabors.ImageSharp.PixelFormats;
 using Slfx77.Multitool.Media.IO;
 using Slfx77.Multitool.Media.Images;
 
@@ -21,20 +16,18 @@ namespace AweMultitool.Core.Formats.Images;
 ///         renames ordinary JPEG and Targa to <c>.sbg</c> and <c>.sba</c>.
 ///     </para>
 ///     <para>
-///         ImageSharp reads every format in the corpus except DDS, which <see cref="DdsFile" /> covers, so
+///         Shared reads every ordinary format in the corpus; DDS, is covered by <see cref="DdsFile" />, so
 ///         this class is a branch and no codec of its own.
 ///     </para>
 /// </remarks>
 public static class LooseImageFile
 {
-    private static readonly DecoderOptions HeaderOptions = new() { MaxFrames = 1 };
-
     /// <summary>Decodes a file to straight RGBA without staging its complete encoded payload.</summary>
     /// <param name="path">The source file; its contents determine the format regardless of its extension.</param>
     /// <returns>Owned decoded pixels; DDS retains its declared source bit depth.</returns>
     /// <exception cref="ArgumentNullException">The path is null.</exception>
     /// <exception cref="IOException">The file cannot be read.</exception>
-    /// <exception cref="ImageFormatException">The ordinary image format is unsupported or malformed.</exception>
+    /// <exception cref="InvalidDataException">The ordinary image format is unsupported or malformed.</exception>
     public static CanvasImage Decode(string path) => Decode(path, CancellationToken.None);
 
     /// <summary>Decodes the first ordinary frame or DDS top mip through cancellable shared processing.</summary>
@@ -43,7 +36,7 @@ public static class LooseImageFile
     /// <returns>Owned full-resolution RGBA pixels; DDS preserves its source bit depth.</returns>
     /// <exception cref="OperationCanceledException">The caller canceled the source operation.</exception>
     /// <exception cref="IOException">The source cannot be read.</exception>
-    /// <exception cref="ImageFormatException">The ordinary first frame is malformed or unsupported.</exception>
+    /// <exception cref="InvalidDataException">The ordinary first frame is malformed or unsupported.</exception>
     public static CanvasImage Decode(string path, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(path);
@@ -122,60 +115,19 @@ public static class LooseImageFile
             }
 
             stream.Position = 0;
-            var identified = Image.Identify(HeaderOptions, stream);
-            var alpha = identified.PixelType.AlphaRepresentation;
-            // Some decoders expose declared alpha only in their format metadata.
-            // CanvasInfo records that header mechanism, not whether decoded pixels actually use it.
-            var transparency = alpha is not (null or PixelAlphaRepresentation.None)
-                ? TransparencyKind.AlphaChannel : TransparencyKind.None;
-            if (identified.Metadata.DecodedImageFormat is PngFormat &&
-                identified.Metadata.TryGetFormatMetadata(PngFormat.Instance, out var png) && png is not null)
+            var identified = ImageFrameDecoder.IdentifyHeader(stream);
+            var transparency = identified.Transparency switch
             {
-                var declared = ReadPngTransparency(png);
-                if (declared != TransparencyKind.None) transparency = declared;
-            }
-            else if (alpha is null && identified.Metadata.DecodedImageFormat is TgaFormat &&
-                identified.Metadata.TryGetFormatMetadata(TgaFormat.Instance, out var tga) &&
-                tga is { AlphaChannelBits: > 0 })
-            {
-                transparency = TransparencyKind.AlphaChannel;
-            }
-            return new CanvasInfo(
-                identified.Width,
-                identified.Height,
-                identified.PixelType.BitsPerPixel,
-                transparency);
+                ImageHeaderTransparency.AlphaChannel => TransparencyKind.AlphaChannel,
+                ImageHeaderTransparency.ColorKey => TransparencyKind.ColorKey,
+                _ => TransparencyKind.None
+            };
+            return new CanvasInfo(identified.Width, identified.Height, identified.BitsPerPixel, transparency);
         }
         catch (Exception ex) when (IsDecodeFailure(ex))
         {
             return null;
         }
-    }
-
-    /// <summary>Reads channel, color-key, and palette transparency from identified PNG metadata without decoding image pixels.</summary>
-    /// <param name="metadata">The metadata supplied by the sniffed PNG decoder.</param>
-    /// <returns>The declared alpha or color-key mechanism, or none when the metadata supplies no transparent entry.</returns>
-    /// <remarks>
-    /// Palette inspection is limited to the decoder's color table, at most 256 entries for valid PNG input.
-    /// The API does not distinguish an all-opaque tRNS table from an absent tRNS chunk; both supply no transparent entry.
-    /// </remarks>
-    private static TransparencyKind ReadPngTransparency(PngMetadata metadata)
-    {
-        if (metadata.ColorType is PngColorType.RgbWithAlpha or PngColorType.GrayscaleWithAlpha)
-            return TransparencyKind.AlphaChannel;
-        if (metadata.ColorType is PngColorType.Rgb or PngColorType.Grayscale && metadata.TransparentColor is not null)
-            return TransparencyKind.ColorKey;
-        if (metadata.ColorType != PngColorType.Palette || metadata.ColorTable is not { } palette)
-            return TransparencyKind.None;
-
-        var transparency = TransparencyKind.None;
-        foreach (var color in palette.Span)
-        {
-            var alpha = color.ToPixel<Rgba32>().A;
-            if (alpha is > 0 and < 255) return TransparencyKind.AlphaChannel;
-            if (alpha == 0) transparency = TransparencyKind.ColorKey;
-        }
-        return transparency;
     }
 
     /// <summary>PNG bytes, passed through untouched when the file already is one.</summary>
@@ -305,15 +257,15 @@ public static class LooseImageFile
     }
 
     /// <summary>Identifies root-frame dimensions without traversing animation metadata or allocating decoded pixels.</summary>
-    /// <param name="source">The caller-owned readable image stream at its first byte; the cursor is consumed.</param>
+    /// <param name="source">The caller-owned readable image stream at its first byte; its incoming cursor is restored.</param>
     /// <param name="cancellationToken">Cancels metadata reads and prevents publication after cancellation.</param>
     /// <returns>The same first-frame header facts used by loose-file metadata inspection.</returns>
-    /// <exception cref="ImageFormatException">The first image header is malformed or unsupported.</exception>
+    /// <exception cref="InvalidDataException">The first image header is malformed or unsupported.</exception>
     /// <exception cref="OperationCanceledException">The caller canceled metadata inspection.</exception>
-    internal static ImageInfo IdentifyFirstFrame(Stream source, CancellationToken cancellationToken)
+    internal static ImageHeaderInfo IdentifyFirstFrame(Stream source, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var info = Image.IdentifyAsync(HeaderOptions, source, cancellationToken).GetAwaiter().GetResult();
+        var info = ImageFrameDecoder.IdentifyHeader(source, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         return info;
     }
@@ -322,17 +274,14 @@ public static class LooseImageFile
     ///     Whether an exception means "these bytes are not a readable image" rather than a defect.
     /// </summary>
     /// <remarks>
-    ///     ImageSharp's <see cref="UnknownImageFormatException" /> and
-    ///     <see cref="InvalidImageContentException" /> derive from <see cref="ImageFormatException" />,
-    ///     which derives from <see cref="Exception" /> and from nothing else this codebase catches.
-    ///     Spelling that out once, here, is what stops a catch filter elsewhere from silently missing
-    ///     them — which is exactly what happened in <c>GameTextureLibrary</c>, where one Paint Shop Pro
-    ///     file under a <c>.png</c> name ended every mesh conversion.
+    ///     Shared reports malformed or unrecognized encoded data as InvalidDataException, and unsupported
+    ///     capabilities as NotSupportedException. Keep I/O failures eligible for the existing optional-art
+    ///     recovery path; cancellation and caller programming errors still propagate.
     /// </remarks>
     public static bool IsDecodeFailure(Exception exception)
     {
         return exception is not ArgumentNullException &&
-               exception is ImageFormatException or InvalidDataException or NotSupportedException
+               exception is InvalidDataException or NotSupportedException
                    or IOException or UnauthorizedAccessException
                    or ArgumentException or OverflowException or IndexOutOfRangeException;
     }

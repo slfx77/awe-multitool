@@ -5,6 +5,7 @@ using System.Text.Json;
 using AweMultitool.CLI;
 using AweMultitool.Core.Browsing;
 using AweMultitool.Core.CommandLine;
+using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Sources;
 using AweMultitool.Core.Operations;
 using AweMultitool.Tests.Core.Formats.Mesh.Sources;
@@ -247,6 +248,7 @@ public sealed class BfbbCaptureOptionsTests(TestPaths paths)
                     Assert.Equal(SceneMatrixInterpolation.Granny2Srt, track.Interpolation);
                     Assert.NotNull(track.Granny2Srt);
                 });
+                Assert.Null(ModelPortraitBinding.RequireCaptureBinding(scene, cancellation));
                 AweMultitool.Tests.Core.Formats.Granny.BfbbPortraitBindingTests.AssertPose(scene);
                 return Task.FromResult(73);
             }, AmpleGate(), token);
@@ -255,6 +257,42 @@ public sealed class BfbbCaptureOptionsTests(TestPaths paths)
         Assert.True(called);
         Assert.Equal(0, source.ActiveStreams);
         Assert.True(source.Disposed);
+    }
+
+    /// <summary>The actual native portrait gate still refuses a source without qualified authored anatomy.</summary>
+    [Fact]
+    public void PortraitCaptureAdmissionRejectsUnknownSource()
+    {
+        var scene = new ModelDocument("unknown", "source", [], [], []);
+        var failure = Assert.Throws<NotSupportedException>(() =>
+            ModelPortraitBinding.RequireCaptureBinding(scene, TestContext.Current.CancellationToken));
+        Assert.Equal("--portrait requires supported Granny 1/2 authored face or head-region anatomy; this source has no supported binding.", failure.Message);
+    }
+
+    /// <summary>Cancellation reaches the caller unchanged before any source anatomy is inspected.</summary>
+    [Fact]
+    public void PortraitCaptureAdmissionPreservesCancellation()
+    {
+        var scene = new ModelDocument("unknown", "source", [], [], []);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cancellation.Cancel();
+        var failure = Assert.Throws<OperationCanceledException>(() =>
+            ModelPortraitBinding.RequireCaptureBinding(scene, cancellation.Token));
+        Assert.Equal(cancellation.Token, failure.CancellationToken);
+    }
+
+    /// <summary>Qualified BFBB source identity cannot turn missing authored palette data into a generic unsupported fallback.</summary>
+    [Fact]
+    public void PortraitCaptureAdmissionRejectsMalformedQualifiedBfbb()
+    {
+        const string digest = "27fccfd74e8c26097cf6c3b9a87bc06108760a1de6f9c3ddfe47823b99b3bf65";
+        var scene = new ModelDocument("Granny2", "original", [], [], [], sourceIdentity: digest,
+            sourceBasis: new SceneSourceBasis(Vector3.UnitY, Vector3.UnitZ, SceneHandedness.RightHanded,
+                normalizedByReader: true))
+            { SourceProvenance = new SceneSourceProvenance("same-label", digest) };
+        var failure = Assert.Throws<InvalidDataException>(() =>
+            ModelPortraitBinding.RequireCaptureBinding(scene, TestContext.Current.CancellationToken));
+        Assert.Equal("BFBB portrait region: A standalone base must have its original single palette.", failure.Message);
     }
 
     /// <summary>A copied occurrence stays literal, but loose capture explicitly refuses it before touching a missing input.</summary>

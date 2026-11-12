@@ -98,18 +98,12 @@ public sealed class LooseImageEncodingCancellationTests
     {
         var payload = CabinetThumbnailImages.Gif();
         using var fixture = new LooseImageThumbnailFixture(payload);
-        byte[] expected;
-        using (var original = Image.Load(payload))
-        using (var output = new MemoryStream())
-        {
-            Assert.Equal(2, original.Frames.Count);
-            original.SaveAsPng(output);
-            expected = output.ToArray();
-        }
+        using var original = Image.Load<Rgba32>(payload);
+        Assert.Equal(2, original.Frames.Count);
 
         var actual = Encode("cache", fixture, null, TestContext.Current.CancellationToken);
 
-        Assert.Equal(expected, actual.Png);
+        // PNG palette choice and compression may differ; the complete animation must not.
         Assert.Equal((1, 1), (actual.Width, actual.Height));
         Assert.False(actual.HasTransparency);
         Assert.False(actual.HasSoftAlpha);
@@ -118,6 +112,8 @@ public sealed class LooseImageEncodingCancellationTests
             Assert.Equal(2, normalized.Frames.Count);
             Assert.Equal(new Rgba32(255, 0, 0, 255), normalized.Frames[0][0, 0]);
             Assert.Equal(new Rgba32(0, 0, 255, 255), normalized.Frames[1][0, 0]);
+            for (var frame = 0; frame < original.Frames.Count; frame++)
+                Assert.Equal(original.Frames[frame][0, 0], normalized.Frames[frame][0, 0]);
         }
         AssertFileRetainedAndUnlocked(fixture.SourcePath, payload);
     }

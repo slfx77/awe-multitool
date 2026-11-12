@@ -1,6 +1,5 @@
 using System.Numerics;
 using System.Runtime.ExceptionServices;
-using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Sources;
 using Slfx77.Multitool.Core.Media;
@@ -95,9 +94,7 @@ internal static class NativeCapture
     {
         ArgumentNullException.ThrowIfNull(scene);
         cancellationToken.ThrowIfCancellationRequested();
-        var portrait = ModelPortraitBinding.TryCreate(scene, cancellationToken);
-        if (portrait is null && GrnEomPortraitBinding.ResolveNodes(scene, cancellationToken) is null)
-            throw new NotSupportedException("--portrait requires supported Granny 1/2 authored face or head-region anatomy; this source has no supported binding.");
+        var portrait = ModelPortraitBinding.RequireCaptureBinding(scene, cancellationToken);
         int? clipIndex = scene.Animations.Count > 0 ? 0 : null;
         var request = ModelPortraitCapture.CreateRequest(width, height, scene, clipIndex, portrait, animationTime);
         return CaptureAsync(scene, scene.DefaultSceneIndex, request, outputPath, overwrite, cancellationToken);

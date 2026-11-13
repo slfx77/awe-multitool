@@ -1,0 +1,118 @@
+{
+  "schema": "scoped-callable-review-v1",
+  "recordedDate": "2026-11-13",
+  "baseCommit": "1e9e0b6c0df1dbc7f771011790da92069a42eedb",
+  "sharedCommit": "715bdc576c40f90524617fbcca4f513972b9a001",
+  "sourceFiles": [
+    {
+      "path": "src/AweMultitool/App/Tabs/ArchiveTab.cs",
+      "beforeSha256": "b84e9b8b948a6f3ed2cc257f13cce4834d1bb4a899c10b197d8086fad617ef22",
+      "afterSha256": "633cb6a1ffadc90d2d66ecda2d0ce2bd7a1add94d3fb837b2206c65f32222cbb",
+      "lineEndings": "CRLF"
+    }
+  ],
+  "scope": "Files thumbnail source retirement and explicit failed-shutdown retry. Source and independent review plus affected locked Full Windows compilation passed; actual GUI fault/replacement acceptance remains open.",
+  "diagnosticBasis": {
+    "path": "TestOutput/resume-canonical-pin-20261111/windows-delivery/publish.log",
+    "sha256": "68e55d5a401ded1ab68242c96c146b8ab624ce88c1dea525acf8a83fb30843c7",
+    "profile": "Full Windows production graph",
+    "finding": "CA2213 ArchiveTab.cs:70 (_thumbnails) motivated source inspection. RetireThumbnails discarded its direct loader reference and retained only the first attempt's Task.WhenAll chain. Shared attaches a retained loader to exception data, but this pane did not retrieve or retry it. Failed decoder/native retirement could therefore retain its original source without a callable application retry path. The shutdown retry attempted export, preview and content cleanup only. This patch repairs that behavior; it does not suppress CA2213 or claim that the complete diagnostic baseline is clear."
+  },
+  "reviewedCallables": [
+    {
+      "methods": [
+        "CreateThumbnailLoader catch path",
+        "RetireThumbnails"
+      ],
+      "ownership": "Existing RetainedAsyncDisposal registers the detached loader before its active field is cleared. Failed construction transfers either the successfully created loader or an existing ordered MediaInputOwner containing the untransferred producer followed by the source lease. Producer failure retains the source prerequisite. No live current-source loader is registered for retry.",
+      "failure": "Shared owns subsequent worker/decoder/source ordering and remembers each successful release. Exceptions from the original construction still propagate; its separately published cleanup task remains observable. No action or decoder operation is replayed by resource retry.",
+      "cost": "O(1) pane bookkeeping plus the existing pending-task join; at most one new ordered owner for failed loader construction. No new worker, timer, decoded payload, cache budget or source enumeration."
+    },
+    {
+      "methods": [
+        "BeginThumbnailRetirement",
+        "CompleteThumbnailRetirementAsync"
+      ],
+      "ownership": "The first-attempt marker joins _thumbnailRetirement before disposal callbacks run. Reentrant source changes append to the published barrier instead of being overwritten. The retained handle forgets successful owners and retains failed ones for an explicit shutdown retry.",
+      "failure": "Synchronous and asynchronous disposal failures settle the first marker. MediaProbeRetirement continues to expose that initial drain and its failures. No automatic cleanup retry occurs in the catch path.",
+      "cost": "One task marker per detached owner; storage is proportional to existing outstanding and historical drain tasks. The patch does not add a separate scheduler or alter source admission."
+    },
+    {
+      "methods": [
+        "RetryThumbnailInputsAsync",
+        "RetryExportRetirementAsync",
+        "DisposeAsync"
+      ],
+      "ownership": "The explicit failed-shutdown path waits for initial thumbnail cleanup before failed-only retry. Shared retries failed siblings independently and joins concurrent retries, without touching live inputs. A changed initial-drain generation is observed before the barrier is cleared. The original pane shutdown task and its diagnostic stay unchanged.",
+      "failure": "A failed Shared worker drain remains fail-closed; retry cannot release its decoder or source. Thumbnail retry runs alongside the existing independent export/preview/content cleanup attempts, so one failure does not prevent the others receiving their opportunity. Successful owner cleanup is not repeated. No gallery teardown is added or replayed.",
+      "cost": "O(number of retained failed owners) per explicit retry plus initial-drain awaits. The generation loop repeats only when retirement work actually changes. Existing source/tile cancellation and new-source admission are unchanged."
+    }
+  ],
+  "existingContractTests": [
+    {
+      "path": "shared/Multitool.Shared/tests/Slfx77.Multitool.Core.Tests/ThumbnailLoaderOwnershipTests.cs",
+      "sha256": "7e24d0b7e1939dd2cbd6304876a3e24c13a1ba33367f7f24a60ee4c494cdbec8",
+      "selectedCases": [
+        "RetainedCleanupRetriesDetachedLoaderWithoutReleasingLiveLoader",
+        "FailedWorkerDrainRetainsBothOwnersAndDoesNotRetry",
+        "OwnerReleaseCanRetryWithoutReopeningAdmission(false)",
+        "OwnerReleaseCanRetryWithoutReopeningAdmission(true)"
+      ],
+      "status": "Existing production-loader contract coverage, inspected but not rerun for this source-only batch. Does not establish AWE native pane integration acceptance."
+    },
+    {
+      "path": "shared/Multitool.Shared/tests/Slfx77.Multitool.Core.Tests/Lifetime/RetainedAsyncDisposalTests.cs",
+      "sha256": "3568919e674f742b73d982df1605d9126a8bf0c318a677327af80b616ac933d2",
+      "selectedCases": [
+        "ReentrantAndConcurrentHandleCallsJoinThePublishedAttempt",
+        "RetryJoinsReentrantlyAndDoesNotReleaseActiveOrNewResources",
+        "RetryAttemptsEveryFailedOwnerAndRetainsOnlyUnfinishedOnes(false)",
+        "RetryAttemptsEveryFailedOwnerAndRetainsOnlyUnfinishedOnes(true)"
+      ],
+      "status": "Existing bookkeeping contract coverage, inspected but not rerun; Shared implementation is unchanged."
+    }
+  ],
+  "validation": {
+    "sourceDiffCheck": "Passed git diff --check; one runtime source file and this review are changed.",
+    "portableTests": "Not run: AweMultitool.csproj excludes App code from the portable target, so an unrelated portable pass would not validate this change.",
+    "requiredAcceptance": "Native Files source replacement during model thumbnail work, transient decoder/input retirement failure followed by explicit shutdown retry, retained-source ordering, normal shutdown, and unchanged independent admission for the next source. Keep these open until the actual application path is exercised.",
+    "notClaimed": [
+      "All CA2213 warnings cleared",
+      "Fresh repository-wide diagnostic baseline",
+      "Whole M3/TB closure",
+      "GUI retry or performance acceptance"
+    ],
+    "independentReview": "Passed a separate source review of constructor ownership, producer-before-source ordering, reentrancy, retry generation and the existing MediaProbeRetirement consumer; no blocking findings.",
+    "windowsBuild": {
+      "finished": "2026-11-13T08:43:58.0319001-06:00",
+      "configuration": "Release",
+      "framework": "net10.0-windows10.0.26100.0",
+      "runtime": "win-x64",
+      "analyzerProfile": "Full",
+      "lockedRestore": true,
+      "noRestore": true,
+      "maxNodes": 1,
+      "compilerParallel": false,
+      "compilerHeapCapGB": 3,
+      "exitCode": 0,
+      "elapsedSeconds": 255.8577441,
+      "emittedWarnings": 19448,
+      "errors": 0,
+      "result": "TestOutput/quality-20261113/archive-thumbnail-retirement/qualification-windows-r1/result.json",
+      "logLimitation": "Compiler output was observed through the original exec session; the redirected build.log contains wrapper control output only. No complete retained diagnostic baseline or per-rule clearance is claimed. Two earlier invocation errors started no SDK compilation; the corrected invocation was the only affected build.",
+      "outputs": [
+        {
+          "object": "src/AweMultitool/obj/Release/net10.0-windows10.0.26100.0/win-x64/AweMultitool.dll",
+          "binary": "src/AweMultitool/bin/Release/net10.0-windows10.0.26100.0/win-x64/AweMultitool.dll",
+          "sha256": "6669f6a2f153302718de9e2966e34f4ad144215e34e76e2fb2bc84300a95927f"
+        },
+        {
+          "object": "src/AweMultitool/obj/Release/net10.0-windows10.0.26100.0/win-x64/AweMultitool.pdb",
+          "binary": "src/AweMultitool/bin/Release/net10.0-windows10.0.26100.0/win-x64/AweMultitool.pdb",
+          "sha256": "f61aa8cf05b622b8cdb17e74ac793e4590c2e554bdfa439287bb7c9ac62ebd0c"
+        }
+      ],
+      "preservation": "Source SHA equals the reviewed candidate; object and binary DLL/PDB copies match. Only this review and ArchiveTab.cs are changed; all project/lock files and the clean recorded Shared 715bdc57 child are unchanged."
+    }
+  }
+}

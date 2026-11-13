@@ -69,6 +69,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private ApplicationThumbnailCache? _thumbnailCache;
     private ThumbnailLoader<AssetReference>? _thumbnails;
     private Task _thumbnailRetirement = Task.CompletedTask;
+    private readonly RetainedAsyncDisposal _thumbnailInputs = new();
     private readonly TextBlock _summary = new() { TextWrapping = TextWrapping.Wrap };
     private readonly StructuredDetailsView _details = new();
     private readonly Expander _detailsPanel = new()
@@ -653,8 +654,9 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         }
         catch
         {
-            _thumbnailRetirement = Task.WhenAll(_thumbnailRetirement,
-                loader?.DisposeAsync().AsTask() ?? RetireUnstartedThumbnailAsync(producer, lease));
+            IAsyncDisposable owner = loader is not null ? loader :
+                new MediaInputOwner(producer is null ? [lease!] : [producer, lease!]);
+            BeginThumbnailRetirement(_thumbnailInputs.Own(owner)!);
             throw;
         }
     }
@@ -662,29 +664,45 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     /// <summary>Detaches a source immediately while its shared worker drains asynchronously under the captured lease.</summary>
     private void RetireThumbnails()
     {
-        var loader = _thumbnails;
+        var cleanup = _thumbnailInputs.Own(_thumbnails);
         _thumbnails = null;
-        if (loader is not null)
-            _thumbnailRetirement = Task.WhenAll(_thumbnailRetirement, loader.DisposeAsync().AsTask());
+        if (cleanup is not null) BeginThumbnailRetirement(cleanup);
     }
 
-    /// <summary>Releases application resources when construction failed before ownership reached the shared loader.</summary>
-    /// <param name="producer">An unstarted producer; no request or native capture has been admitted.</param>
-    /// <param name="lease">The source still owned by the failed construction.</param>
-    /// <returns>Completion retaining independent cleanup failures.</returns>
-    private static async Task RetireUnstartedThumbnailAsync(ArchiveThumbnailProducer? producer, BrowserLease? lease)
+    /// <summary>Publishes the first drain before callbacks can reenter source replacement or shutdown.</summary>
+    /// <param name="cleanup">The Shared handle retaining one detached loader or ordered unstarted producer and source.</param>
+    private void BeginThumbnailRetirement(IAsyncDisposable cleanup)
     {
-        List<Exception> failures = [];
-        try { if (producer is not null) await producer.DisposeAsync(); }
-        catch (Exception error)
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _thumbnailRetirement = Task.WhenAll(_thumbnailRetirement, completion.Task);
+        _ = CompleteThumbnailRetirementAsync(cleanup, completion);
+    }
+
+    /// <summary>Observes initial cleanup while Shared retains any unfinished owner for explicit retry.</summary>
+    /// <param name="cleanup">The already registered owner, detached from current presentation.</param>
+    /// <param name="completion">The marker already joined into this pane's source-retirement barrier.</param>
+    /// <returns>Completion after the original cleanup outcome has been published.</returns>
+    private static async Task CompleteThumbnailRetirementAsync(IAsyncDisposable cleanup, TaskCompletionSource completion)
+    {
+        try { await cleanup.DisposeAsync(); completion.SetResult(); }
+        catch (Exception failure) { completion.SetException(failure); }
+    }
+
+    /// <summary>Drains initial attempts before retrying detached owners without touching the current source's loader.</summary>
+    /// <returns>Completion after the current detached inputs retire; failures retain their original owners.</returns>
+    /// <remarks>Shared refuses source release after a failed worker drain. Successful retries clear only the
+    /// current drain barrier; the pane's original shutdown task and its diagnostic remain unchanged.</remarks>
+    private async Task RetryThumbnailInputsAsync()
+    {
+        Task retirement;
+        do
         {
-            error.Data["AweMultitool.ArchiveThumbnailRetirementOwner"] = producer;
-            failures.Add(error);
-        }
-        try { if (lease is not null) await lease.DisposeAsync(); }
-        catch (Exception error) { failures.Add(error); }
-        if (failures.Count > 0)
-            throw new AggregateException("Unstarted Files thumbnail resources could not be released.", failures);
+            retirement = _thumbnailRetirement;
+            await retirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext |
+                                            ConfigureAwaitOptions.SuppressThrowing);
+            await _thumbnailInputs.RetryFailedAsync();
+        } while (!ReferenceEquals(retirement, _thumbnailRetirement));
+        _thumbnailRetirement = Task.CompletedTask;
     }
 
     /// <summary>Shows selected counts independently of the current filter or focused preview row.</summary>
@@ -1305,7 +1323,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Retires owned work, awaits temporary-file cleanup, and releases the player.</summary>
-    /// <returns>The retained shutdown operation. After failure, retries retained model-export, image and content input release while preserving the original diagnostic.</returns>
+    /// <returns>The retained shutdown operation. After failure, retries retained thumbnail, model-export, image and content input release while preserving the original diagnostic.</returns>
     public ValueTask DisposeAsync()
     {
         if (_disposeTask is { IsFaulted: true } failed)
@@ -1329,16 +1347,17 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         catch (Exception error) { completion.TrySetException(error); }
     }
 
-    /// <summary>Gives original-export inputs an independent retry even when model or content retirement still fails.</summary>
+    /// <summary>Gives export, preview and detached-thumbnail inputs independent retries even when content retirement still fails.</summary>
     /// <param name="previous">The original shutdown failure retained by the existing content/model retry routes.</param>
-    /// <returns>Completion after both independent attempts settle, preserving all current cleanup failures.</returns>
+    /// <returns>Completion after all independent attempts settle, preserving all current cleanup failures.</returns>
     private async Task RetryExportRetirementAsync(Task previous)
     {
         var inputs = StartRetirement(_exportActions.DisposeAsync);
         var previews = _previewInputs.RetryFailedAsync();
+        var thumbnails = RetryThumbnailInputsAsync();
         var content = _failedArchiveModelInputOwner is null
             ? RetryContentRetirementAsync(previous) : RetryModelExportRetirementAsync(previous);
-        var retirement = Task.WhenAll(inputs, previews, content);
+        var retirement = Task.WhenAll(inputs, previews, thumbnails, content);
         await retirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         if (retirement.Exception is { } failures)
         {

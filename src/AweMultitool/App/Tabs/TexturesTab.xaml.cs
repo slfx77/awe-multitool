@@ -46,6 +46,8 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     /// <summary>The shared native view retaining source binding and preview selection.</summary>
     private GridView Gallery => TextureGallery.ItemsView;
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2213",
+        Justification = "DisposeCoreAsync awaits this preparation owner through StartRetirement; RetireFolderSourceAsync explicitly retries its DisposeAsync after failure.")]
     private readonly OwnedPreparation<ThumbnailLoader<CanvasRef>> _containerJob;
     private readonly RetainedAsyncDisposal _thumbnailInputs = new();
     private ExportJobPresenter<TextureExportRequest, OperationAttempt<bool>>? _export;

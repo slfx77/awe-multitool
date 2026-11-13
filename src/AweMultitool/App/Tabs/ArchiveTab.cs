@@ -67,6 +67,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         SharedStrings.Create(Workflow.Window.Localization.Language.Culture, Workflow.Window.Localization.Language.IsPseudoLocalized));
 
     private ApplicationThumbnailCache? _thumbnailCache;
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2213",
+        Justification = "RetireThumbnails transfers the loader to _thumbnailInputs before clearing it; awaited cleanup retains failed owners for RetryThumbnailInputsAsync.")]
     private ThumbnailLoader<AssetReference>? _thumbnails;
     private Task _thumbnailRetirement = Task.CompletedTask;
     private readonly RetainedAsyncDisposal _thumbnailInputs = new();

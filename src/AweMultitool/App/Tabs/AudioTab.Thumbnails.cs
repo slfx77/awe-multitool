@@ -11,6 +11,8 @@ namespace AweMultitool;
 public sealed partial class AudioTab
 {
     private ApplicationThumbnailCache? _thumbnailCache;
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2213",
+        Justification = "RetireAudioThumbnails transfers the loader to _thumbnailInputs before clearing it; awaited cleanup retains failed owners for RetryAudioThumbnailInputsAsync.")]
     private ThumbnailLoader<AudioRef>? _thumbnails;
     private BrowserSnapshot? _thumbnailSnapshot;
     private Task _thumbnailRetirement = Task.CompletedTask;

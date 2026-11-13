@@ -23,13 +23,13 @@
       "lineEndings": "CRLF"
     }
   ],
-  "scope": "One related ownership batch for Audio and Textures thumbnail retirement, partial construction, rejected preparations and existing explicit source-cleanup retry. Independent source review and affected locked Full Windows compilation pass; actual GUI retry acceptance remains open.",
+  "scope": "Audio and Textures ownership repair with historical source review and affected locked Full Windows compilation; the later field-only CA2213 disposition also covers the already-reviewed Files loader. Compilation of the annotation hashes is pending; actual GUI retry acceptance remains open.",
   "diagnosticBasis": {
     "path": "TestOutput/resume-canonical-pin-20261111/windows-delivery/publish-msbuild.log",
     "sha256": "8106491accde5a55be3796e01253b07534e0493b7a0f2afd6d2aafd1d7024427",
     "finding": "The retained Nov11 Full baseline has CA2213 AudioTab.Thumbnails.cs:13 (_thumbnails), log line15320. Initial disposal exists, so the literal warning is not accepted as a complete defect description. Source inspection confirms that RetireAudioThumbnails discarded the loader and retained only its first task. BrowserLease requires the final lease to be retained and disposed again after failed source cleanup. The original Audio shutdown cached the failed task, while MainWindow retried only folder binding. This distinct Audio defect remained after d87a009 fixed Files.",
     "relatedScope": "A brief check of the other AWE thumbnail retirement methods found the equivalent owner loss in Textures RetireSource and in failed PrepareThumbnailsAsync cleanup. Rejected or stale preparation results already remained inside OwnedPreparation, but the window had no explicit route to retry them. Models already retains its thumbnail owners. Recovery has no loader-owned source or decoder and keeps failed worker drainage as a permanent prerequisite; its behavior is unchanged.",
-    "disposition": "No new diagnostic sweep, suppressions, formatting pass, or claim that CA2213 or the broader 521 non-formatting diagnostics are cleared. Prior Models annotations and the d87a009 Files fix remain unchanged."
+    "disposition": "The initial runtime repair did not suppress findings or claim broader diagnostic closure. The later annotationDisposition records exactly three field-level false-positive dispositions after reviewing the repaired ownership paths. Prior Models annotations remain unchanged."
   },
   "reviewedCallables": [
     {
@@ -121,7 +121,7 @@
     }
   ],
   "validation": {
-    "sourceDiffCheck": "Passed git diff --check before this review. Three runtime source files and this scoped review only; CRLF preserved.",
+    "sourceDiffCheck": "Historical runtime repair diff check passed with CRLF preserved. The later annotationDisposition records its separate exact source hashes and pending compilation; no runtime callable changes are part of that follow-up.",
     "windowsBuild": "Passed one affected locked Full Windows build at 2026-11-13 09:23 CST: 143.84s, 4371 emitted graph warnings, 0 errors. MSBuild file log retained; no MSB3026; object/binary DLL and PDB hashes match. Dependencies reused, not a new comprehensive baseline. Receipt-only driver failed after successful compilation; no repeated build. Exact details: TestOutput/quality-20261113/audio-texture-thumbnail-retirement/qualification-windows-r1/execution.json.",
     "portableTests": "Not run: App code is excluded from the portable target and Shared code is unchanged.",
     "guiAcceptance": "Open: actual Audio/Textures source replacement, factory/adoption failure, transient input-release failure followed by explicit shutdown retry, unsafe worker-drain failure, independent cleanup, and normal shutdown.",
@@ -144,5 +144,48 @@
         "objBinEqual": true
       }
     ]
+  },
+  "annotationDisposition": {
+    "recordedUtc": "2026-11-13T17:41:04.622206+00:00",
+    "diagnostic": "CA2213",
+    "classification": "Awaited delegated retirement is not recognized by the field diagnostic.",
+    "sources": [
+      {
+        "path": "src/AweMultitool/App/Tabs/ArchiveTab.cs",
+        "field": "ArchiveTab._thumbnails",
+        "beforeSha256": "633cb6a1ffadc90d2d66ecda2d0ce2bd7a1add94d3fb837b2206c65f32222cbb",
+        "afterSha256": "222820d59ca1179a3cf0e6ea07a1d8ffd4c6ca73ea04303f9c5b30513b3515c4",
+        "lineEndings": "CRLF",
+        "justification": "RetireThumbnails transfers the loader to _thumbnailInputs before clearing it; awaited cleanup retains failed owners for RetryThumbnailInputsAsync."
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/AudioTab.Thumbnails.cs",
+        "field": "AudioTab._thumbnails",
+        "beforeSha256": "ff004b6580dd4f41d4f7af8b17cefa1214204d044afd8c3483015dba296dd7be",
+        "afterSha256": "747bda54fa54c24d68bdab5729d9ff29a8072bfe4c6aa9b3f5b03fe9995f278f",
+        "lineEndings": "CRLF",
+        "justification": "RetireAudioThumbnails transfers the loader to _thumbnailInputs before clearing it; awaited cleanup retains failed owners for RetryAudioThumbnailInputsAsync."
+      },
+      {
+        "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+        "field": "TexturesTab._containerJob",
+        "beforeSha256": "dbe29ed0f13fb441742e33bb8838b9a746b8a0585d09aeabd3ecd1211ed606d0",
+        "afterSha256": "0186e5099070ee57b81649318ea388e1a55f442e6a6b0484de21b464a1c6c881",
+        "lineEndings": "CRLF",
+        "justification": "DisposeCoreAsync awaits this preparation owner through StartRetirement; RetireFolderSourceAsync explicitly retries its DisposeAsync after failure."
+      }
+    ],
+    "retainedFullDiagnosticLog": "TestOutput/quality-20261113/audio-texture-thumbnail-retirement/qualification-windows-r1/build-msbuild.log",
+    "retainedFullDiagnosticLogSha256": "863114d11651850cbbf2b1571cafe8f2a8558b623aeababd98c774e2e9a63d46",
+    "retainedFullDiagnosticLines": [
+      556,
+      673,
+      1353
+    ],
+    "behaviorChanged": false,
+    "review": "Field-level annotations only. Existing transfer-before-clear, initial retirement barriers, retained failed owners and explicit retry paths remain byte-for-byte unchanged. No direct duplicate disposal, broad suppression or new callable was added.",
+    "compilation": "Pending for these new source hashes. Group with the next required quality/final qualification; historical builds above cover only their recorded earlier source hashes. No SDK, tests or GUI run for this annotation follow-up, and removal from newly emitted diagnostics is not yet verified.",
+    "guiAcceptance": "Unchanged and open; annotations do not establish application failure/retry acceptance.",
+    "archiveOwnershipReview": "docs/complexity/archive-thumbnail-retirement-review-20261113.json"
   }
 }

@@ -4,7 +4,9 @@ using AweMultitool.Core.Formats.Audio;
 using AweMultitool.Core.Operations;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.Lifetime;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Playback;
 using Slfx77.Multitool.WinUI.Playback;
 using BindingStatus = AweMultitool.Core.Formats.Script.DialogueAudioStatus;
 
@@ -15,6 +17,8 @@ public sealed partial class ScriptsTab
 {
     private readonly Dictionary<string, DialogueAudioReport> _dialogueReports = new(StringComparer.Ordinal);
     private readonly List<Task> _dialoguePending = [];
+    private readonly RetainedAsyncDisposal _dialogueInputs = new();
+    private Task _dialogueInputRetirement = Task.CompletedTask;
     private readonly MediaWaveformCacheOptions? _waveformCacheOptions = MediaWaveformCacheOptions.ForApplication("AweMultitool");
     private BrowserSnapshot? _dialogueRowsSnapshot;
     private CancellationToken _dialogueSourceCancellation;
@@ -152,20 +156,28 @@ public sealed partial class ScriptsTab
     /// <param name="cancellationToken">Shared preparation cancellation, including source retirement.</param>
     /// <returns>Native or shared decoded input owning its verified temporary file and source lease.</returns>
     /// <exception cref="OperationCanceledException">The source or selected row was replaced.</exception>
+    /// <exception cref="InvalidOperationException">An earlier discarded input still requires cleanup.</exception>
+    /// <exception cref="AggregateException">Preparation and independent input cleanup both failed.</exception>
     private async Task<PreparedMediaInput> PrepareDialogueAsync(DialogueAudioCandidate candidate,
         BrowserSnapshot snapshot, int version, CancellationToken cancellationToken)
     {
+        ThrowIfDialogueCleanupPending();
         var mediaDecoders = Workflow.MediaDecoders;
-        var lease = _folder?.AcquireCurrent();
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _dialogueInputRetirement = Task.WhenAll(_dialogueInputRetirement, completion.Task);
+        BrowserLease? lease = null;
         DialogueAudioResult? prepared = null;
+        PreparedMediaInput? input = null;
         try
         {
+            lease = _folder?.AcquireCurrent();
             if (lease is null || !ReferenceEquals(lease.Snapshot, snapshot) || !IsDialogueCurrent(version, snapshot))
                 throw new OperationCanceledException("The dialogue source or row was replaced.", cancellationToken);
             prepared = await AweOperations.PrepareDialogueAudioAsync(new(candidate), cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (!IsDialogueCurrent(version, snapshot))
                 throw new OperationCanceledException("The dialogue source or row was replaced.", cancellationToken);
+            ThrowIfDialogueCleanupPending();
             var path = prepared.FilePath;
             var originalName = Path.GetFileName(candidate.Audio.Origin == AudioOrigin.LooseFile
                 ? candidate.Audio.SourcePath : candidate.Audio.Name);
@@ -175,25 +187,49 @@ public sealed partial class ScriptsTab
             // Ownership transfers before asynchronous native admission or optional decoder fallback can fail.
             prepared = null;
             lease = null;
-            var input = await WindowsFirstMediaInput.CreateAsync(mediaInput, inputOwner, mediaDecoders, _waveformCacheOptions, cancellationToken);
-            try
+            input = await WindowsFirstMediaInput.CreateAsync(mediaInput, inputOwner, mediaDecoders, _waveformCacheOptions, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!IsDialogueCurrent(version, snapshot))
+                throw new OperationCanceledException("The dialogue source or row was replaced.", cancellationToken);
+            ThrowIfDialogueCleanupPending();
+            return input;
+        }
+        catch (Exception failure)
+        {
+            IAsyncDisposable? owner = input;
+            if (lease is not null)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (!IsDialogueCurrent(version, snapshot))
-                    throw new OperationCanceledException("The dialogue source or row was replaced.", cancellationToken);
-                return input;
+                if (prepared is null && PreparedMediaFile.GetInputRetirement(failure) is { } partialFile)
+                {
+                    // Preparation already attempted this cleanup; retain its order without an implicit retry.
+                    _dialogueInputs.RetainFailed(new MediaInputOwner(partialFile, lease));
+                    completion.TrySetException(failure);
+                    throw;
+                }
+                owner = prepared is null ? lease : new MediaInputOwner(prepared, lease);
             }
-            catch
+            var cleanup = _dialogueInputs.Own(owner);
+            try { if (cleanup is not null) await cleanup.DisposeAsync(); }
+            catch (Exception cleanupFailure)
             {
-                await input.DisposeAsync();
-                throw;
+                completion.TrySetException(cleanupFailure);
+                throw new AggregateException("Dialogue preparation and input cleanup failed.", failure, cleanupFailure);
             }
+            throw;
         }
         finally
         {
-            try { if (prepared is not null) await prepared.DisposeAsync(); }
-            finally { if (lease is not null) await lease.DisposeAsync(); }
+            // The factory marker is published before acquisition and settles only after partial cleanup.
+            completion.TrySetResult();
         }
+    }
+
+    /// <summary>Prevents native admission while a discarded factory input still requires cleanup.</summary>
+    /// <exception cref="InvalidOperationException">An earlier local input has not retired.</exception>
+    private void ThrowIfDialogueCleanupPending()
+    {
+        if (_dialogueInputs.HasPending)
+            throw new InvalidOperationException("Previous dialogue input cleanup must complete before another preview.");
     }
 
     /// <summary>Retains already-observed operational work until window teardown drains its ownership.</summary>
@@ -215,12 +251,43 @@ public sealed partial class ScriptsTab
         }
     }
 
-    /// <summary>Whether this pane's catalog loads and their retained source cleanup have retired.</summary>
-    internal bool FolderSourceRetired => _folder?.IsRetired != false;
+    /// <summary>Whether catalog loads and discarded dialogue inputs have retired after all factories drained.</summary>
+    internal bool FolderSourceRetired => !_dialogueInputs.HasPending &&
+        _dialogueInputRetirement.IsCompletedSuccessfully && _folder?.IsRetired != false;
 
-    /// <summary>Drains catalog ownership independently of this pane's one-time native teardown.</summary>
-    /// <returns>A shared drain or a retry of unfinished final-lease cleanup.</returns>
-    internal ValueTask RetireFolderSourceAsync() => _folder?.DisposeAsync() ?? ValueTask.CompletedTask;
+    /// <summary>Retries discarded dialogue inputs and catalog ownership after the original pane shutdown drains.</summary>
+    /// <returns>Completion after both independent owner groups have received their cleanup attempt.</returns>
+    /// <exception cref="AggregateException">One or more retained inputs could not retire.</exception>
+    internal async ValueTask RetireFolderSourceAsync()
+    {
+        Task folderRetirement;
+        try { folderRetirement = _folder?.DisposeAsync().AsTask() ?? Task.CompletedTask; }
+        catch (Exception failure) { folderRetirement = Task.FromException(failure); }
+        if (_dialogueDisposal is { } shutdown)
+            await shutdown.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext |
+                                          ConfigureAwaitOptions.SuppressThrowing);
+        List<Exception> failures = [];
+        try { await RetryDialogueInputsAsync(); }
+        catch (Exception failure) { failures.Add(failure); }
+        try { await folderRetirement; }
+        catch (Exception failure) { failures.Add(failure); }
+        if (failures.Count > 0) throw new AggregateException("Scripts source cleanup remains incomplete.", failures);
+    }
+
+    /// <summary>Retries only failed local owners after every published factory and its initial cleanup settle.</summary>
+    /// <returns>Completion after retained local inputs retire without replaying preparation or adopted native teardown.</returns>
+    private async Task RetryDialogueInputsAsync()
+    {
+        Task retirement;
+        do
+        {
+            retirement = _dialogueInputRetirement;
+            await retirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext |
+                                            ConfigureAwaitOptions.SuppressThrowing);
+            await _dialogueInputs.RetryFailedAsync();
+        } while (!ReferenceEquals(retirement, _dialogueInputRetirement));
+        _dialogueInputRetirement = Task.CompletedTask;
+    }
 
     /// <summary>Detaches panel layout and attempts every subscription and player cleanup before reporting collected failures.</summary>
     /// <returns>Completion after owned reads and playback retire; accumulated cleanup failures are reported together.</returns>
@@ -258,13 +325,13 @@ public sealed partial class ScriptsTab
         try { await _dialogueRetired.DisposeAsync(); }
         catch (Exception ex) { failures.Add(ex); }
         Task folderRetirement;
-        try { folderRetirement = RetireFolderSourceAsync().AsTask(); }
+        try { folderRetirement = _folder?.DisposeAsync().AsTask() ?? Task.CompletedTask; }
         catch (Exception ex) { folderRetirement = Task.FromException(ex); }
         try { if (_dialogueWork is { } work) await work.CancelAsync(); }
         catch (Exception ex) { failures.Add(ex); }
         try { await DialoguePreview.DisposeAsync(); }
         catch (Exception ex) { failures.Add(ex); }
-        var drain = Task.WhenAll(_dialoguePending.Append(folderRetirement));
+        var drain = Task.WhenAll(_dialoguePending.Append(folderRetirement).Append(_dialogueInputRetirement));
         await drain.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         if (drain.Exception is { } drainFailures) failures.AddRange(drainFailures.InnerExceptions);
         // Pane lifetime cancellation is expected while an owned source scan drains.

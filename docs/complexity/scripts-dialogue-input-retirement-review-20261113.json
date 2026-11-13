@@ -1,0 +1,104 @@
+{
+  "schema": "scoped-callable-review-v1",
+  "recordedDate": "2026-11-13",
+  "baseCommit": "3a816509cc15f0e6fd022b369c92066493627a66",
+  "sharedCommit": "b13c6335a8e93c3846513ded02633550a5d32b2b",
+  "sourceFiles": [
+    {
+      "path": "src/AweMultitool/App/Tabs/ScriptsTab.Audio.cs",
+      "beforeSha256": "441d87b07aaaf4c2f34f2cdb281a43a11556f5e7d858eee76370043141fb49ad",
+      "afterSha256": "1054bada8aed53f65f26391bacb984c977860fed1e0c53933b3b30c1fb0df805",
+      "lineEndings": "CRLF"
+    }
+  ],
+  "scope": "Discarded Scripts dialogue preparation owners and their existing explicit source-cleanup retry. Independently reviewed and qualified by one successful affected locked Full Windows compilation after correcting a Shared WinUI enum mismatch; native acceptance remains open.",
+  "diagnosticBasis": {
+    "path": "TestOutput/quality-20261113/audio-texture-thumbnail-retirement/qualification-windows-r1/build-msbuild.log",
+    "sha256": "863114d11651850cbbf2b1571cafe8f2a8558b623aeababd98c774e2e9a63d46",
+    "finding": "The retained Full log reports CA2000 on ScriptsTab.Audio.cs:174 and CA1508 on its exceptional cleanup checks at194/195. The normal MediaInputOwner transfer is correct, and the checks are not dead on exceptional paths. The actual adjacent defect is lost cleanup ownership: cancellation/source replacement after file preparation or native admission could encounter failed disposal before returning the input. Only the exception survived; the exact retryable temporary-file/input owner was lost, and the existing window retry reached only folder cleanup.",
+    "disposition": "No new analyzer sweep, suppression or claim that unrelated diagnostics are resolved. Completed Files/Audio/Textures thumbnail work and prior Models ownership dispositions are unchanged. The Scripts contents reader path remains outside this change."
+  },
+  "reviewedCallables": [
+    {
+      "methods": [
+        "ScriptsTab.PrepareDialogueAsync"
+      ],
+      "ownership": "Publishes an initial factory completion marker before acquiring the source lease. A successful input remains exclusively transferred to NativeMediaSession. A failed factory retains only its unreturned PreparedMediaInput or an ordered prepared-file/source-lease owner through RetainedAsyncDisposal. WindowsFirstMediaInput.CreateAsync failures retain their existing Shared exception-marker ownership and are not registered again here.",
+      "failure": "Ordinary preparation failures and cancellation rethrow unchanged when cleanup succeeds. Independent cleanup failure is aggregated with the exact original exception and separately recorded on the initial retirement barrier. PreparedMediaFile.GetInputRetirement discovers failed preparation storage before a result was returned; that already-failed ordered owner is passively retained before its source lease and is not implicitly retried inside the failed factory.",
+      "ordering": "The initial marker settles after local cleanup. The holder is populated before disposal callbacks, and ownership is retained after failed cleanup. Source/row generation checks remain before and after native admission. No exported file or successfully adopted input enters this collection.",
+      "cost": "One completion marker per attempted dialogue preparation; O(1) owner registration and a constant-size ordered dependency group. Existing preparation and decoding costs are unchanged."
+    },
+    {
+      "methods": [
+        "ScriptsTab.ThrowIfDialogueCleanupPending",
+        "ScriptsTab.FolderSourceRetired"
+      ],
+      "ownership": "The admission guard checks only discarded local input ownership, before preparation and after each asynchronous stage. Successful current playback is not owned or released by this guard. The retired predicate also requires the published local preparation/cleanup barrier to have completed successfully.",
+      "failure": "An unfinished discarded owner blocks another native preview; repeated selection does not retry cleanup. Successful explicit retry clears only the current local barrier, not the original pane shutdown result.",
+      "cost": "O(1) state checks under the existing passive holder lock."
+    },
+    {
+      "methods": [
+        "ScriptsTab.RetireFolderSourceAsync",
+        "ScriptsTab.RetryDialogueInputsAsync",
+        "ScriptsTab.DisposeDialogueAudioAsync"
+      ],
+      "ownership": "Initial pane teardown starts folder retirement directly and drains the published factory barrier without invoking explicit retry. The existing MainWindow retry hook starts folder retirement independently, waits the original pane shutdown and factory barrier, then retries only retained failed local owners. It observes every independent owner group's failure. If callbacks publish a changed barrier, the retry loop observes that real generation before clearing it.",
+      "failure": "The original shutdown task and its diagnostics remain unchanged. Failed local cleanup remains reachable and blocks the retired predicate. No adopted player, waveform, decoder or native-control teardown is replayed. The helper does not force release after a prerequisite disposal fails; the underlying owner retains its remaining dependency order.",
+      "cost": "O(retained failed owners) per explicit pass, plus waiting for existing work. There is no timer, retry scheduler, polling or new background loop."
+    }
+  ],
+  "existingContractTests": [
+    {
+      "path": "shared/Multitool.Shared/tests/Slfx77.Multitool.Core.Tests/Lifetime/RetainedAsyncDisposalTests.cs",
+      "selectedCases": [
+        "ReentrantAndConcurrentHandleCallsJoinThePublishedAttempt",
+        "RetryJoinsReentrantlyAndDoesNotReleaseActiveOrNewResources",
+        "RetryAttemptsEveryFailedOwnerAndRetainsOnlyUnfinishedOnes",
+        "ExternallyFailedOwnerTransfersPassivelyAndRetriesSourceLast"
+      ],
+      "status": "Existing unchanged helper contracts inspected; not rerun."
+    },
+    {
+      "path": "shared/Multitool.Shared/tests/Slfx77.Multitool.Core.Tests/PreparedMediaFileTests.cs",
+      "selectedCases": [
+        "StreamFailureRetainsStorageWithoutTakingBorrowedSource"
+      ],
+      "status": "Existing unchanged storage ownership contract; not rerun."
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Operations/DialogueAudioOperationTests.cs",
+      "selectedCases": [
+        "PreviewSnapshotsRetainVerifiedBytesUntilTheirOwnDisposal",
+        "PreCanceledRequestCreatesNoOutput"
+      ],
+      "status": "Existing operation coverage remains unchanged. These portable tests do not execute WinUI factory cancellation or the new pane retry route."
+    }
+  ],
+  "validation": {
+    "sourceDiffCheck": "Passed git diff --check; runtime changes are limited to ScriptsTab.Audio.cs. CRLF preserved.",
+    "independentSourceReview": "Passed root review of the full candidate, MainWindow retry/shutdown and Shared retention contracts. No defect found in local-owner handoff, barrier publication or explicit-only retry. Already-failed preparation storage is retained without implicit retry, and native CreateAsync ownership remains unchanged. Code frozen for integration.",
+    "windowsBuild": {
+      "result": "Passed",
+      "elapsedSeconds": 176.51,
+      "warnings": 19505,
+      "errors": 0,
+      "log": "TestOutput/quality-20261113/scripts-dialogue-input-retirement/qualification-windows-r2/build-msbuild.log",
+      "logSha256": "7444db6a99accf49952a3e00fca5b047d7424ec30cb8b6cd38e9a57af1cf94d9",
+      "exactObjBinSha256": {
+        "dll": "7ccb939a0d97f50b7bdbffa96a7c5c347dd03490956dc9839cc768048f7f1afb",
+        "pdb": "597601617efad20787ffb557e82f70c6502d4b0393aef738c0313321959078eb"
+      },
+      "initialFailure": "r1 failed at Shared PlaybackTimelinePresentation pointer enum; corrected in Shared b13c6335, repeated only affected batch.",
+      "diagnosticScope": "Emitted graph diagnostics retained; no whole-baseline clearance or warning-free claim."
+    },
+    "portableTests": "Not run or added. Changed App code is excluded from the portable target; no source-mirror tests or new test-only framework were introduced.",
+    "guiAcceptance": "Open: canceled and source-replaced preparation after temporary-file creation and native admission; transient failed file/input disposal followed by explicit shutdown retry; failed preparation storage markers; admission blocked while cleanup remains pending; independent folder cleanup; reentrant cleanup and normal shutdown.",
+    "notClaimed": [
+      "Native GUI acceptance",
+      "Full diagnostic remediation",
+      "M3 closure",
+      "M6 closure"
+    ]
+  }
+}

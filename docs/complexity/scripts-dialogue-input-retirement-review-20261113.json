@@ -99,6 +99,13 @@
       "Full diagnostic remediation",
       "M3 closure",
       "M6 closure"
-    ]
+    ],
+    "changedFileDiagnostics": {
+      "totalUnique": 24,
+      "IDE0011": 20,
+      "CA2000": 3,
+      "CA2213": 1,
+      "ownershipDisposition": "Three CA2000 diagnostics at186,205,209 describe the normal MediaInputOwner transfer, passive retained failed-storage owner, and explicit RetainedAsyncDisposal handoff already examined in the callable review. Exact owners remain reachable until disposal succeeds; no suppression added. Existing _dialogueWork CA2213 and brace diagnostics remain recorded debt."
+    }
   }
 }

@@ -1,6 +1,7 @@
 using AweMultitool.Core.Formats.Audio;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Core.Lifetime;
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.WinUI.Images;
 
@@ -13,6 +14,7 @@ public sealed partial class AudioTab
     private ThumbnailLoader<AudioRef>? _thumbnails;
     private BrowserSnapshot? _thumbnailSnapshot;
     private Task _thumbnailRetirement = Task.CompletedTask;
+    private readonly RetainedAsyncDisposal _thumbnailInputs = new();
 
     /// <summary>Borrows the window's existing bounded persistent artwork cache without opening storage.</summary>
     /// <param name="cache">The common per-application cache used by all applicable browsers.</param>
@@ -67,8 +69,8 @@ public sealed partial class AudioTab
         }
         catch
         {
-            _thumbnailRetirement = Task.WhenAll(_thumbnailRetirement,
-                loader?.DisposeAsync().AsTask() ?? lease!.DisposeAsync().AsTask());
+            IAsyncDisposable owner = loader is not null ? loader : lease!;
+            BeginAudioThumbnailRetirement(_thumbnailInputs.Own(owner)!);
             throw;
         }
     }
@@ -77,11 +79,44 @@ public sealed partial class AudioTab
     /// <returns>The aggregate drain task shared with earlier source replacements.</returns>
     private ValueTask RetireAudioThumbnails()
     {
-        var loader = _thumbnails;
+        var cleanup = _thumbnailInputs.Own(_thumbnails);
         _thumbnails = null;
         _thumbnailSnapshot = null;
-        if (loader is not null)
-            _thumbnailRetirement = Task.WhenAll(_thumbnailRetirement, loader.DisposeAsync().AsTask());
+        if (cleanup is not null) BeginAudioThumbnailRetirement(cleanup);
         return new ValueTask(_thumbnailRetirement);
+    }
+
+    /// <summary>Publishes the initial drain before callbacks can reenter source replacement or shutdown.</summary>
+    /// <param name="cleanup">The Shared handle retaining the detached loader or untransferred source lease.</param>
+    private void BeginAudioThumbnailRetirement(IAsyncDisposable cleanup)
+    {
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _thumbnailRetirement = Task.WhenAll(_thumbnailRetirement, completion.Task);
+        _ = CompleteAudioThumbnailRetirementAsync(cleanup, completion);
+    }
+
+    /// <summary>Observes initial cleanup while Shared retains unfinished owners for explicit retry.</summary>
+    /// <param name="cleanup">The already registered owner, detached from current presentation.</param>
+    /// <param name="completion">The marker already joined into the source-retirement barrier.</param>
+    /// <returns>Completion after the original cleanup outcome has been published.</returns>
+    private static async Task CompleteAudioThumbnailRetirementAsync(IAsyncDisposable cleanup, TaskCompletionSource completion)
+    {
+        try { await cleanup.DisposeAsync(); completion.SetResult(); }
+        catch (Exception failure) { completion.SetException(failure); }
+    }
+
+    /// <summary>Retries detached inputs after their initial attempts settle, without touching the current loader.</summary>
+    /// <returns>Completion after retained inputs retire; failed worker drains remain fail-closed in Shared.</returns>
+    private async Task RetryAudioThumbnailInputsAsync()
+    {
+        Task retirement;
+        do
+        {
+            retirement = _thumbnailRetirement;
+            await retirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext |
+                                            ConfigureAwaitOptions.SuppressThrowing);
+            await _thumbnailInputs.RetryFailedAsync();
+        } while (!ReferenceEquals(retirement, _thumbnailRetirement));
+        _thumbnailRetirement = Task.CompletedTask;
     }
 }

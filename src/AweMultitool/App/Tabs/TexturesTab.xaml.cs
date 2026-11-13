@@ -1,5 +1,6 @@
 using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Lifetime;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Playback;
@@ -45,7 +46,8 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     /// <summary>The shared native view retaining source binding and preview selection.</summary>
     private GridView Gallery => TextureGallery.ItemsView;
 
-    private readonly OwnedPreparation<ThumbnailLoader<CanvasRef>> _containerJob = new();
+    private readonly OwnedPreparation<ThumbnailLoader<CanvasRef>> _containerJob;
+    private readonly RetainedAsyncDisposal _thumbnailInputs = new();
     private ExportJobPresenter<TextureExportRequest, OperationAttempt<bool>>? _export;
     private readonly ExclusiveWorkflowOperation _exportActions;
     private readonly ExclusiveWorkflowOperation _destinationActions;
@@ -96,6 +98,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     /// <summary>Connects the existing image workflows to shared filtering, gallery presentation and search controls.</summary>
     public TexturesTab()
     {
+        _containerJob = new(RetainFailedTextureThumbnailInput);
         _exportActions = new(RefreshExportAvailability, RefreshExportAvailability, ReportExportCommandFailure);
         _destinationActions = new(static () => { }, static () => { }, ReportExportCommandFailure);
         _gallery = _filter.VisibleItems;
@@ -180,12 +183,25 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     /// <remarks>Call <see cref="DisposeAsync"/> before releasing the window's settings and localization owners. Shared workspace disposal does not dispose its retained preview content.</remarks>
     public void Dispose() => _ = DisposeAsync().AsTask();
 
-    /// <summary>Whether this pane's catalog loads and their retained source cleanup have retired.</summary>
-    internal bool FolderSourceRetired => _folder?.IsRetired != false;
+    /// <summary>Whether catalog loads and detached thumbnail inputs have retired.</summary>
+    internal bool FolderSourceRetired => _thumbnails is null && !_thumbnailInputs.HasPending &&
+        _sourceRetirement.IsCompletedSuccessfully && _folder?.IsRetired != false;
 
-    /// <summary>Drains catalog ownership independently of this pane's one-time native teardown.</summary>
-    /// <returns>A shared drain or a retry of unfinished final-lease cleanup.</returns>
-    internal ValueTask RetireFolderSourceAsync() => _folder?.DisposeAsync() ?? ValueTask.CompletedTask;
+    /// <summary>Drains preparations, then retries detached thumbnail and catalog inputs without replaying native teardown.</summary>
+    /// <returns>Completion after each independent owner group has received its cleanup attempt.</returns>
+    /// <exception cref="AggregateException">One or more preparations or retained owners could not retire.</exception>
+    internal async ValueTask RetireFolderSourceAsync()
+    {
+        var folderRetirement = StartRetirement(() => _folder?.DisposeAsync() ?? ValueTask.CompletedTask);
+        List<Exception> failures = [];
+        try { await _containerJob.DisposeAsync(); }
+        catch (Exception failure) { failures.Add(failure); }
+        try { await RetryTextureThumbnailInputsAsync(); }
+        catch (Exception failure) { failures.Add(failure); }
+        try { await folderRetirement; }
+        catch (Exception failure) { failures.Add(failure); }
+        if (failures.Count > 0) throw new AggregateException("Texture source cleanup remains incomplete.", failures);
+    }
 
     /// <summary>Publishes one retirement task before stopping admission, canceling work or invoking native callbacks.</summary>
     /// <returns>The same complete shutdown task for repeated or reentrant calls, including original cleanup failures.</returns>
@@ -243,7 +259,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         TryRelease(() => TextureGallery.ThumbnailRequested -= OnThumbnailRequested, failures);
         if (_displayLanguage is { } language)
             TryRelease(() => language.Changed -= OnDisplayLanguageChanged, failures);
-        var folderRetirement = StartRetirement(RetireFolderSourceAsync);
+        var folderRetirement = StartRetirement(() => _folder?.DisposeAsync() ?? ValueTask.CompletedTask);
         TryRelease(RetireSource, failures);
         TryRelease(_filter.Dispose, failures);
         TryRelease(TextureGallery.Dispose, failures);
@@ -278,11 +294,55 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
     /// <summary>Detaches source presentation and lets Shared drain thumbnail work before releasing its prepared input.</summary>
     private void RetireSource()
     {
-        var owner = _thumbnails;
+        var cleanup = _thumbnailInputs.Own(_thumbnails);
         _thumbnails = null;
         _source = null;
-        if (owner is not null)
-            _sourceRetirement = Task.WhenAll(_sourceRetirement, StartRetirement(owner.DisposeAsync));
+        if (cleanup is not null) _ = BeginTextureThumbnailRetirement(cleanup);
+    }
+
+    /// <summary>Retains a rejected preparation after Shared has attempted its initial cleanup.</summary>
+    /// <param name="loader">The exact failed owner transferred by the existing preparation lifecycle.</param>
+    /// <param name="failure">The initial cleanup failure that must continue to block new source admission.</param>
+    private void RetainFailedTextureThumbnailInput(ThumbnailLoader<CanvasRef> loader, Exception failure)
+    {
+        _thumbnailInputs.RetainFailed(loader);
+        _sourceRetirement = Task.WhenAll(_sourceRetirement, Task.FromException(failure));
+    }
+
+    /// <summary>Publishes the drain before invoking cleanup callbacks for a detached source or partial preparation.</summary>
+    /// <param name="cleanup">A retained cleanup handle, or a rejected loader still owned by the preparation lifecycle.</param>
+    /// <returns>The initial cleanup outcome, also retained by the next source's admission barrier.</returns>
+    private Task BeginTextureThumbnailRetirement(IAsyncDisposable cleanup)
+    {
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _sourceRetirement = Task.WhenAll(_sourceRetirement, completion.Task);
+        _ = CompleteTextureThumbnailRetirementAsync(cleanup, completion);
+        return completion.Task;
+    }
+
+    /// <summary>Observes initial cleanup while Shared retains failed input ownership for explicit retry.</summary>
+    /// <param name="cleanup">The detached owner, retained either by its cleanup handle or by the preparation lifecycle.</param>
+    /// <param name="completion">The initial marker already joined into the source-retirement barrier.</param>
+    /// <returns>Completion after the original cleanup outcome has been published.</returns>
+    private static async Task CompleteTextureThumbnailRetirementAsync(IAsyncDisposable cleanup, TaskCompletionSource completion)
+    {
+        try { await cleanup.DisposeAsync(); completion.SetResult(); }
+        catch (Exception failure) { completion.SetException(failure); }
+    }
+
+    /// <summary>Retries detached inputs after their initial attempts settle, without touching the current loader.</summary>
+    /// <returns>Completion after retained inputs retire; failed worker drains remain fail-closed in Shared.</returns>
+    private async Task RetryTextureThumbnailInputsAsync()
+    {
+        Task retirement;
+        do
+        {
+            retirement = _sourceRetirement;
+            await retirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext |
+                                            ConfigureAwaitOptions.SuppressThrowing);
+            await _thumbnailInputs.RetryFailedAsync();
+        } while (!ReferenceEquals(retirement, _sourceRetirement));
+        _sourceRetirement = Task.CompletedTask;
     }
 
     /// <summary>Reports a storage failure while preserving the browser's chosen layout.</summary>
@@ -547,6 +607,8 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         {
             await _sourceRetirement.WaitAsync(preparationCancellation);
             preparationCancellation.ThrowIfCancellationRequested();
+            if (_thumbnailInputs.HasPending)
+                throw new InvalidOperationException("Texture thumbnail cleanup must finish before starting another source.");
             var source = prepared.Source;
             var omtThumbnails = source is OmtTextureSource omt
                 ? new OmtThumbnailProducer(omt, _thumbnailCache) : null;
@@ -572,8 +634,8 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         {
             try
             {
-                if (loader is not null) await loader.DisposeAsync();
-                else await prepared.DisposeAsync();
+                IAsyncDisposable owner = loader is not null ? loader : prepared;
+                await BeginTextureThumbnailRetirement(_thumbnailInputs.Own(owner)!);
             }
             catch (Exception retirementFailure)
             {
@@ -642,7 +704,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
                 _source = null;
             }
             // Rejected views may already have requested tiles; include their worker in the next admission gate.
-            _sourceRetirement = Task.WhenAll(_sourceRetirement, StartRetirement(loader.DisposeAsync));
+            _ = BeginTextureThumbnailRetirement(loader);
             _previewJob.Cancel();
             throw;
         }

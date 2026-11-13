@@ -1,0 +1,148 @@
+{
+  "schema": "scoped-callable-review-v1",
+  "recordedDate": "2026-11-13",
+  "baseCommit": "d87a0097aa2de9309c4b157c23dc464af90e5327",
+  "sharedCommit": "715bdc576c40f90524617fbcca4f513972b9a001",
+  "sourceFiles": [
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.Thumbnails.cs",
+      "beforeSha256": "266da8ea03d437ece78673df5f22393e9be60a709b6c7cd5aedf0cb9d3c4d6ff",
+      "afterSha256": "ff004b6580dd4f41d4f7af8b17cefa1214204d044afd8c3483015dba296dd7be",
+      "lineEndings": "CRLF"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/AudioTab.xaml.cs",
+      "beforeSha256": "fe93a4198308365d620095643a7c76e73c465ec595863e12bad81817db950f69",
+      "afterSha256": "27a6dec00bbf9a406cbc21e1d321e7225083601a9c6fc1228537281fbbfe38d7",
+      "lineEndings": "CRLF"
+    },
+    {
+      "path": "src/AweMultitool/App/Tabs/TexturesTab.xaml.cs",
+      "beforeSha256": "3d25efc19e5d8962727e5434e7c0ca25f2620a828c8d73f2a13f4c5926f5f219",
+      "afterSha256": "dbe29ed0f13fb441742e33bb8838b9a746b8a0585d09aeabd3ecd1211ed606d0",
+      "lineEndings": "CRLF"
+    }
+  ],
+  "scope": "One related ownership batch for Audio and Textures thumbnail retirement, partial construction, rejected preparations and existing explicit source-cleanup retry. Independent source review and affected locked Full Windows compilation pass; actual GUI retry acceptance remains open.",
+  "diagnosticBasis": {
+    "path": "TestOutput/resume-canonical-pin-20261111/windows-delivery/publish-msbuild.log",
+    "sha256": "8106491accde5a55be3796e01253b07534e0493b7a0f2afd6d2aafd1d7024427",
+    "finding": "The retained Nov11 Full baseline has CA2213 AudioTab.Thumbnails.cs:13 (_thumbnails), log line15320. Initial disposal exists, so the literal warning is not accepted as a complete defect description. Source inspection confirms that RetireAudioThumbnails discarded the loader and retained only its first task. BrowserLease requires the final lease to be retained and disposed again after failed source cleanup. The original Audio shutdown cached the failed task, while MainWindow retried only folder binding. This distinct Audio defect remained after d87a009 fixed Files.",
+    "relatedScope": "A brief check of the other AWE thumbnail retirement methods found the equivalent owner loss in Textures RetireSource and in failed PrepareThumbnailsAsync cleanup. Rejected or stale preparation results already remained inside OwnedPreparation, but the window had no explicit route to retry them. Models already retains its thumbnail owners. Recovery has no loader-owned source or decoder and keeps failed worker drainage as a permanent prerequisite; its behavior is unchanged.",
+    "disposition": "No new diagnostic sweep, suppressions, formatting pass, or claim that CA2213 or the broader 521 non-formatting diagnostics are cleared. Prior Models annotations and the d87a009 Files fix remain unchanged."
+  },
+  "reviewedCallables": [
+    {
+      "methods": [
+        "AudioTab.CreateAudioThumbnailLoader catch",
+        "AudioTab.RetireAudioThumbnails",
+        "TexturesTab.RetireSource",
+        "TexturesTab.PrepareThumbnailsAsync catch"
+      ],
+      "ownership": "Register detached loaders before clearing active fields or invoking cleanup. On failed Audio construction, ownership is exactly the successfully created loader or the untransferred BrowserLease; AudioArtworkProducer is managed and has no disposable owner contract. On failed Texture construction, ownership is exactly the loader or the prepared source. Shared keeps loader worker-before-input ordering and remembers completed releases.",
+      "failure": "Initial cleanup failures remain observable and callable through RetainedAsyncDisposal. Factory and cleanup failures are both preserved by the existing Texture aggregate. No live current-source loader is admitted to failed-only retry.",
+      "cost": "Constant pane bookkeeping and one marker per detached owner; no new decoder, worker, timer, payload copy, cache budget or source enumeration. Existing pending-task joins remain proportional to retained retirement history."
+    },
+    {
+      "methods": [
+        "AudioTab.BeginAudioThumbnailRetirement",
+        "AudioTab.CompleteAudioThumbnailRetirementAsync",
+        "TexturesTab.BeginTextureThumbnailRetirement",
+        "TexturesTab.CompleteTextureThumbnailRetirementAsync",
+        "TexturesTab.PresentSource catch"
+      ],
+      "ownership": "Publish each initial retirement marker into the pane barrier before disposal callbacks can reenter. Rejected Texture adoption retains its existing ownership in OwnedPreparation; its barrier delegates to the same loader disposal and does not register a second cleanup owner. Successful initial cleanup is forgotten by Shared handles.",
+      "failure": "Synchronous and asynchronous cleanup errors settle the published marker. Shared refuses input release after a failed worker drain. The existing rejected-adoption cleanup may join or safely retry the same loader when OwnedPreparation handles the rejected result; this patch does not add a new adoption or decoding attempt.",
+      "cost": "One task marker per initial cleanup and the existing aggregate barrier. No new scheduling policy."
+    },
+    {
+      "methods": [
+        "TexturesTab constructor",
+        "TexturesTab.RetainFailedTextureThumbnailInput",
+        "TexturesTab.PrepareThumbnailsAsync admission"
+      ],
+      "ownership": "Use the existing OwnedPreparation failed-cleanup handoff to transfer the exact rejected/stale loader only after its first cleanup fails. RetainFailed performs bookkeeping only, without disposing or retrying the resource. Factory failures are retained separately because no result reaches OwnedPreparation.",
+      "failure": "The same cleanup failure joins the source admission barrier. A new prepared input cannot bypass unresolved thumbnail ownership. If failed-owner handoff throws, Shared OwnedPreparation retains the original result locally for its own explicit retry. Existing current-source identity, cancellation and adoption rules are unchanged.",
+      "cost": "One failure task only for an actual cleanup failure; source preparation adds one constant-time pending-owner observation. The failed-owner map is proportional to unresolved inputs."
+    },
+    {
+      "methods": [
+        "AudioTab.RetryAudioThumbnailInputsAsync",
+        "TexturesTab.RetryTextureThumbnailInputsAsync",
+        "AudioTab.FolderSourceRetired",
+        "TexturesTab.FolderSourceRetired"
+      ],
+      "ownership": "Drain initial attempts, then retry only retained failures. A changed retirement generation is drained before the barrier is cleared. Current active loaders are neither detached nor disposed by these methods. Retired predicates now include detached-input ownership and the actual completed retirement barrier.",
+      "failure": "Shared keeps failed worker drains fail-closed. Successful retry resets only the current barrier; original pane shutdown tasks and their diagnostics remain unchanged.",
+      "cost": "O(retained failed owners) per explicit retry plus waits for existing initial work. The generation loop repeats only when real retirement work changes."
+    },
+    {
+      "methods": [
+        "AudioTab.RetireFolderSourceAsync",
+        "TexturesTab.RetireFolderSourceAsync",
+        "AudioTab.DisposeCoreAsync folder retirement",
+        "TexturesTab.DisposeCoreAsync folder retirement"
+      ],
+      "ownership": "MainWindow already invokes these exact independent source-cleanup methods and predicates. Both panes start folder retirement before awaiting thumbnail or preparation work. Audio then drains/retries detached thumbnail inputs. Textures drains OwnedPreparation so late failed results reach their holder before detached-input retry. Initial pane teardown still performs only the original folder-disposal attempt directly, not an implicit thumbnail retry.",
+      "failure": "Folder cleanup starts even when another drain remains pending; each independent owner group receives an attempt even if another fails. Existing once-only native teardown is not replayed, original shutdown results are unchanged, and MainWindow/Shared contracts are unmodified.",
+      "cost": "A fixed number of existing cleanup calls plus the retained-owner retry cost; no new background loop."
+    }
+  ],
+  "existingContractTests": [
+    {
+      "path": "shared/Multitool.Shared/tests/Slfx77.Multitool.Core.Tests/ThumbnailLoaderOwnershipTests.cs",
+      "selectedCases": [
+        "RetainedCleanupRetriesDetachedLoaderWithoutReleasingLiveLoader",
+        "FailedWorkerDrainRetainsBothOwnersAndDoesNotRetry",
+        "OwnerReleaseCanRetryWithoutReopeningAdmission"
+      ],
+      "status": "Existing unchanged Shared contract coverage; not rerun and not a substitute for native application acceptance.",
+      "sha256": "7e24d0b7e1939dd2cbd6304876a3e24c13a1ba33367f7f24a60ee4c494cdbec8"
+    },
+    {
+      "path": "shared/Multitool.Shared/tests/Slfx77.Multitool.Core.Tests/Lifetime/RetainedAsyncDisposalTests.cs",
+      "selectedCases": [
+        "ReentrantAndConcurrentHandleCallsJoinThePublishedAttempt",
+        "RetryJoinsReentrantlyAndDoesNotReleaseActiveOrNewResources",
+        "RetryAttemptsEveryFailedOwnerAndRetainsOnlyUnfinishedOnes"
+      ],
+      "status": "Existing unchanged helper coverage; no source-mirror App tests added.",
+      "sha256": "3568919e674f742b73d982df1605d9126a8bf0c318a677327af80b616ac933d2"
+    },
+    {
+      "path": "shared/Multitool.Shared/tests/Slfx77.Multitool.Core.Tests/OwnedPreparationTests.cs",
+      "selectedCases": [
+        "FailedCleanupHandoffTransfersExactOwnerBeforeReentrantShutdown",
+        "ThrowingFailedCleanupHandoffKeepsOwnerLocallyForRetry",
+        "CleanupRetryPreservesIndependentShutdownCancellationFailure"
+      ],
+      "status": "Existing handoff/retention source inspected; no tests run.",
+      "sha256": "b6fefa1defd372f03579e745dfb2ad5a0192935ce10722925f105447cd3e772f"
+    }
+  ],
+  "validation": {
+    "sourceDiffCheck": "Passed git diff --check before this review. Three runtime source files and this scoped review only; CRLF preserved.",
+    "windowsBuild": "Passed one affected locked Full Windows build at 2026-11-13 09:23 CST: 143.84s, 4371 emitted graph warnings, 0 errors. MSBuild file log retained; no MSB3026; object/binary DLL and PDB hashes match. Dependencies reused, not a new comprehensive baseline. Receipt-only driver failed after successful compilation; no repeated build. Exact details: TestOutput/quality-20261113/audio-texture-thumbnail-retirement/qualification-windows-r1/execution.json.",
+    "portableTests": "Not run: App code is excluded from the portable target and Shared code is unchanged.",
+    "guiAcceptance": "Open: actual Audio/Textures source replacement, factory/adoption failure, transient input-release failure followed by explicit shutdown retry, unsafe worker-drain failure, independent cleanup, and normal shutdown.",
+    "notClaimed": [
+      "Complete analyzer baseline",
+      "All CA2213 warnings fixed",
+      "GUI or performance acceptance",
+      "M3 or M6 closure"
+    ],
+    "independentSourceReview": "Passed: initial marker publication, failed-only retry, retained owner identity, independent folder retirement, and shutdown predicate reviewed. Existing OwnedPreparation original failure remains observable; WindowLifetime can finish after SourceOwnersRetired passes.",
+    "outputIdentities": [
+      {
+        "extension": "dll",
+        "sha256": "fbdbefe9018644cb997a5c8590f02caac795eff9e4daa7f6afae58a9bcdc558b",
+        "objBinEqual": true
+      },
+      {
+        "extension": "pdb",
+        "sha256": "61ac5b3aaf2b1cd7909a1c46d98936bb1e1a03b15ad7f468251a4e62dcd990ce",
+        "objBinEqual": true
+      }
+    ]
+  }
+}

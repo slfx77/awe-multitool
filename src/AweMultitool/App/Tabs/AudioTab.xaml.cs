@@ -172,12 +172,25 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         return false;
     }
 
-    /// <summary>Whether this pane's catalog loads and their retained source cleanup have retired.</summary>
-    internal bool FolderSourceRetired => _folder?.IsRetired != false;
+    /// <summary>Whether catalog loads and detached thumbnail source owners have retired.</summary>
+    internal bool FolderSourceRetired => _thumbnails is null && !_thumbnailInputs.HasPending &&
+        _thumbnailRetirement.IsCompletedSuccessfully && _folder?.IsRetired != false;
 
-    /// <summary>Drains catalog ownership independently of this pane's one-time native teardown.</summary>
-    /// <returns>A shared drain or a retry of unfinished final-lease cleanup.</returns>
-    internal ValueTask RetireFolderSourceAsync() => _folder?.DisposeAsync() ?? ValueTask.CompletedTask;
+    /// <summary>Retries detached thumbnail inputs and catalog cleanup independently of one-time native teardown.</summary>
+    /// <returns>Completion after both independent owner groups have received their cleanup attempt.</returns>
+    /// <exception cref="AggregateException">One or more retained owners could not retire.</exception>
+    internal async ValueTask RetireFolderSourceAsync()
+    {
+        Task folderRetirement;
+        try { folderRetirement = _folder?.DisposeAsync().AsTask() ?? Task.CompletedTask; }
+        catch (Exception failure) { folderRetirement = Task.FromException(failure); }
+        List<Exception> failures = [];
+        try { await RetryAudioThumbnailInputsAsync(); }
+        catch (Exception failure) { failures.Add(failure); }
+        try { await folderRetirement; }
+        catch (Exception failure) { failures.Add(failure); }
+        if (failures.Count > 0) throw new AggregateException("Audio source cleanup remains incomplete.", failures);
+    }
 
     /// <summary>Publishes one shutdown task before retiring exports, previews and native controls.</summary>
     /// <returns>The shared teardown task, including all accepted export input retirement.</returns>
@@ -257,7 +270,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             SearchToolbar.SearchChanged -= Filter_TextChanged;
             if (_displayLanguage is { } language) language.Changed -= OnDisplayLanguageChanged;
             Detach(Workspace.Dispose);
-            Retire(RetireFolderSourceAsync);
+            Retire(() => _folder?.DisposeAsync() ?? ValueTask.CompletedTask);
             Retire(_scanJob.DisposeAsync);
         }
         catch (Exception failure) { failures.Add(failure); }

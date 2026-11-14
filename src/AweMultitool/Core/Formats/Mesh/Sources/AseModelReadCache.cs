@@ -63,23 +63,59 @@ public sealed class AseModelReadCache : IModelReadCacheScope
         _grannyTextures = textures;
     }
 
-    /// <summary>Returns a previously owned encoded image or copies one bounded borrowed companion stream.</summary>
+    /// <summary>Returns a cached encoded image or copies one bounded companion stream owned by this read cache.</summary>
+    /// <remarks>Successful cleanup is immediate; failed cleanup remains reachable through cache retirement.
+    /// A cleanup failure does not replace an existing read or cancellation failure.</remarks>
     internal SceneImage ReadImage(ModelSourceItem item, SceneImageOrigin origin, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         cancellationToken.ThrowIfCancellationRequested();
         if (_images.TryGetValue(item.Reference, out var image)) return image;
-        using var input = item.OpenReadAsync(cancellationToken).AsTask().GetAwaiter().GetResult();
-        var bytes = AseModelSourceReader.ReadBytes(input, checked(MaximumCompanionBytes - (int)_retainedBytes), cancellationToken);
-        var container = Path.GetExtension(item.Reference.Path).TrimStart('.').ToLowerInvariant();
-        if (bytes.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 })) container = "png";
-        if (container.Length == 0) container = "unknown";
-        image = new SceneImage(Path.GetFileName(item.Reference.Path), new SceneImageSource(container,
-            new SceneTextureDescriptor(), new SceneImagePayload(container, bytes),
-            new SceneSourceLocation(item.Reference.SourceId, assetReference: item.Reference), origin: origin));
-        _images.Add(item.Reference, image);
-        _retainedBytes += bytes.Length;
-        return image;
+        var input = item.OpenReadAsync(cancellationToken).AsTask().GetAwaiter().GetResult();
+        _preflightInputs.Add(input);
+        Exception? readFailure = null;
+        try
+        {
+            var bytes = AseModelSourceReader.ReadBytes(input, checked(MaximumCompanionBytes - (int)_retainedBytes), cancellationToken);
+            var container = Path.GetExtension(item.Reference.Path).TrimStart('.').ToLowerInvariant();
+            if (bytes.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }))
+            {
+                container = "png";
+            }
+            if (container.Length == 0)
+            {
+                container = "unknown";
+            }
+            image = new SceneImage(Path.GetFileName(item.Reference.Path), new SceneImageSource(container,
+                new SceneTextureDescriptor(), new SceneImagePayload(container, bytes),
+                new SceneSourceLocation(item.Reference.SourceId, assetReference: item.Reference), origin: origin));
+            _images.Add(item.Reference, image);
+            _retainedBytes += bytes.Length;
+            return image;
+        }
+        catch (Exception failure)
+        {
+            readFailure = failure;
+            throw;
+        }
+        finally
+        {
+            try
+            {
+                input.Dispose();
+                var index = _preflightInputs.FindIndex(retained => ReferenceEquals(retained, input));
+                if (index >= 0)
+                {
+                    _preflightInputs.RemoveAt(index);
+                }
+            }
+            catch (Exception failure) when (readFailure is not null &&
+                failure is not (OutOfMemoryException or StackOverflowException or AccessViolationException))
+            {
+                // Preserve the original read/cancellation failure. The existing cache retirement
+                // loop retains this input until its cleanup succeeds, including failed retries.
+            }
+        }
     }
 
     /// <summary>Registers one outfit read under this existing operation cache without acquiring a source owner.</summary>

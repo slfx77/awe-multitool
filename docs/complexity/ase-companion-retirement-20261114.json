@@ -1,0 +1,105 @@
+{
+  "schema": "scoped-callable-review-v1",
+  "recordedDate": "2026-11-14",
+  "baseCommit": "6df2a8ee5c071278d3765fa2792c28b52ea0c362",
+  "sharedCommit": "b13c6335a8e93c3846513ded02633550a5d32b2b",
+  "scope": "AseModelReadCache companion-stream ownership only; WORKING-STATE rows21/22. No source ownership, Shared API, payload budget or cache format change.",
+  "finding": "AseModelReadCache.ReadImage local using loses a stream whose disposal fails. Outer ModelReadLifetime then cannot retain/retry that companion input; a cleanup failure also replaces an original read/cancellation exception.",
+  "sourceFiles": [
+    {
+      "path": "src/AweMultitool/Core/Formats/Mesh/Sources/AseModelReadCache.cs",
+      "baseSha256": "b2b0a635295bd3556fffb51ce2fbbd5b4fcb5a1374d7f77224acf6b9088a2b67",
+      "sha256": "2bf048a583aa8fb3071f60a30ed3271dd778f8407c2f88d484106b9efb79bb4b"
+    },
+    {
+      "path": "tests/AweMultitool.Tests/Core/Formats/Mesh/AseModelReadCacheRetirementTests.cs",
+      "baseSha256": null,
+      "sha256": "df1bedef48a7a1f8ceac69962c93f7be621f5142e9bf95c3d9787ac73d9c3bd3"
+    }
+  ],
+  "reviewedCallables": [
+    {
+      "methods": [
+        "AseModelReadCache.ReadImage"
+      ],
+      "ownership": "The opened caller-owned stream joins the existing operation-cache input list before reading. Successful synchronous disposal removes exactly that reference, not an Equals-equivalent stream. Failed disposal stays reachable through the existing outer ModelReadLifetime and cache retirement. The source remains borrowed.",
+      "failure": "An ordinary cleanup failure is surfaced after a successful read, or retained independently while the original read/cancellation exception is rethrown. Fatal cleanup exceptions are not swallowed. Open failures acquire no stream. Cached immutable payloads and the aggregate128MiB encoded companion budget are unchanged.",
+      "cost": "Existing bounded payload read/copy is unchanged. One list insertion and O(n) reference scan/removal per opened companion, plus a short-lived predicate closure. n is retained preflight/failed streams. No scheduler, extra I/O, new collection or reread."
+    },
+    {
+      "methods": [
+        "AseModelReadCache.DisposeAsync (unchanged retry consumer)"
+      ],
+      "ownership": "Retires independent pending cursors and retains only failed cursors. Repeated calls retry failed owners only; successful streams are not disposed again. Existing source lease/lifetime order is unchanged.",
+      "cost": "Existing O(n) retry pass and list compaction remain. No asynchronous concurrency added."
+    }
+  ],
+  "regressions": {
+    "newCases": 5,
+    "control": "Actual IAssetSource/Stream reads cover successful read plus failed cleanup, independent read or cancellation plus failed cleanup, repeated failed/successful retirement, healthy cleanup, and distinct Equals-equal streams. Assertions check exact exceptions, exact reference retirement, no reopen, source borrowing and idempotence.",
+    "retainedCases": 22
+  },
+  "reviewCorrection": "R1 passed26cases but independent review found List.Remove used value equality. R2 removes by ReferenceEquals and adds one discriminating case; no acceptance credited to R1 alone.",
+  "validation": {
+    "portableFull": {
+      "phase": "portable",
+      "started": "2026-11-14T16:38:04.3125631-06:00",
+      "finished": "2026-11-14T16:42:31.1873175-06:00",
+      "seconds": 266.8778377,
+      "exitCode": 0,
+      "head": "6df2a8ee5c071278d3765fa2792c28b52ea0c362",
+      "shared": "b13c6335a8e93c3846513ded02633550a5d32b2b",
+      "log": "TestOutput/quality-20261114/ase-companion-retirement/qualification-portable-r2/build-msbuild.log",
+      "logSha256": "756d42c6407378163ce24bdee0b98173a057e3a7dc81b85c27ced9a4fa20d729",
+      "warnings": 5719,
+      "errors": 0
+    },
+    "tests": {
+      "phase": "tests",
+      "started": "2026-11-14T16:43:12.2315445-06:00",
+      "finished": "2026-11-14T16:43:21.0977579-06:00",
+      "seconds": 8.8700643,
+      "exitCode": 0,
+      "head": "6df2a8ee5c071278d3765fa2792c28b52ea0c362",
+      "shared": "b13c6335a8e93c3846513ded02633550a5d32b2b",
+      "total": 27,
+      "passed": 27,
+      "failed": 0,
+      "skipped": 0,
+      "log": "TestOutput/quality-20261114/ase-companion-retirement/qualification-tests-r2/tests.trx"
+    },
+    "windowsFast": {
+      "phase": "windows",
+      "started": "2026-11-14T16:43:44.0394730-06:00",
+      "finished": "2026-11-14T16:49:38.9965370-06:00",
+      "seconds": 354.9614799,
+      "exitCode": 0,
+      "head": "6df2a8ee5c071278d3765fa2792c28b52ea0c362",
+      "shared": "b13c6335a8e93c3846513ded02633550a5d32b2b",
+      "log": "TestOutput/quality-20261114/ase-companion-retirement/qualification-windows-r2/build-msbuild.log",
+      "logSha256": "43558ca309b10457edecfb62b7202547f2ec35a6f29858e58740a11323198b57",
+      "warnings": 12,
+      "errors": 0
+    },
+    "exactObjBinTestCopyHashes": {
+      "portable-dll": "45facfea3091bfe1502d8e21c20d19ed7fff8368f5b4a5598e141930a1301fff",
+      "windows-dll": "9757cfe9b9ba6af87f1e8c11a1b696ba1a644517a98ceadc4f06734eb58d0c5e",
+      "portable-pdb": "bcad95fc59fa7e1e55b2d01f338f3809f0eda06fecfd3026b14e6865ec35dbff",
+      "windows-pdb": "928cf0d9d072b36469db37e1797493c2929de460628e430ebbc6ffd96e266f5c",
+      "tests-dll": "f5a12c571fa224637478359470423efab54ab0cdfd302ed4714a9226d959d591",
+      "tests-pdb": "c129d29392cefc2fee9d0139f89f4452b0db3ac3792d95053397ffefd60a7c17"
+    },
+    "changedFileDiagnostics": {
+      "new": 0,
+      "retained": "8IDE0011 and1CA1508 in unchanged members; none in new tests. Incremental Full graph5719warnings, WindowsFast12warnings. No suppression or broad diagnostic clearance."
+    },
+    "independentReview": "Root and independent review identified and corrected the Equals-based removal defect; exact-reference behavior qualified in R2.",
+    "sourceAndLocks": "All2ownedsource+3lockfile hashes match inputs-r2; runtimeShared pinunchanged; object/binary/testcopies equal."
+  },
+  "notClaimed": [
+    "Whole repository diagnostic clearance",
+    "Current Full Windows analysis or publication",
+    "Live GUI failure-injection acceptance",
+    "M6 closure"
+  ]
+}

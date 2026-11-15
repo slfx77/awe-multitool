@@ -273,6 +273,133 @@ public sealed class GenerateActorThumbnailsTests
         await owner.DisposeAsync();
     }
 
+    /// <summary>The command preserves completed and partial batch results without rerunning the renderer.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(130)]
+    public async Task CommandPreservesBatchResult(int expected)
+    {
+        using var error = new StringWriter();
+        var calls = 0;
+        var code = await GenerateActorThumbnailsCommand.ExecuteAsync(token =>
+        {
+            calls++;
+            Assert.Equal(TestContext.Current.CancellationToken, token);
+            return Task.FromResult(expected);
+        }, error, TestContext.Current.CancellationToken);
+        Assert.Equal(expected, code);
+        Assert.Equal(1, calls);
+        Assert.Equal(string.Empty, error.ToString());
+    }
+
+    /// <summary>Ordinary input failures retain the concise nonzero exit behavior.</summary>
+    [Fact]
+    public async Task CommandReportsOrdinaryInputFailure()
+    {
+        using var error = new StringWriter();
+        var code = await GenerateActorThumbnailsCommand.ExecuteAsync(
+            _ => Task.FromException<int>(new IOException("Unreadable actor source.")), error,
+            TestContext.Current.CancellationToken);
+        Assert.Equal(1, code);
+        Assert.Equal("Unreadable actor source." + Environment.NewLine, error.ToString());
+    }
+
+    /// <summary>Only cancellation requested by this invocation becomes exit 130.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CommandDistinguishesRequestedCancellation(bool requested)
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        if (requested)
+        {
+            await cancellation.CancelAsync();
+        }
+        using var error = new StringWriter();
+        var expected = new OperationCanceledException("Canceled batch.", cancellation.Token);
+        var run = GenerateActorThumbnailsCommand.ExecuteAsync(_ => Task.FromException<int>(expected), error,
+            cancellation.Token);
+        if (requested)
+        {
+            Assert.Equal(130, await run);
+        }
+        else
+        {
+            Assert.Same(expected, await Assert.ThrowsAsync<OperationCanceledException>(() => run));
+        }
+        Assert.Equal(string.Empty, error.ToString());
+    }
+
+    /// <summary>Cleanup retries once even after cancellation, preserving the original failure and completed outputs.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CommandRetriesRetainedOwnerWithoutRestartingBatch(bool canceled)
+    {
+        using var scratch = new Scratch();
+        Directory.CreateDirectory(scratch.Output);
+        var completed = Path.Combine(scratch.Output, "completed.png");
+        await File.WriteAllBytesAsync(completed, new byte[] { 1, 2, 3 }, TestContext.Current.CancellationToken);
+        var report = Path.Combine(scratch.Output, "completed.jsonl");
+        await File.WriteAllTextAsync(report, "completed row\n", TestContext.Current.CancellationToken);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        if (canceled)
+        {
+            await cancellation.CancelAsync();
+        }
+        using var error = new StringWriter();
+        await using var owner = new RetainedOwner();
+        var execution = canceled ? (Exception)new OperationCanceledException(cancellation.Token) : new IOException("Render failed.");
+        var expected = new ModelSourceRetirementException("Unfinished inputs.", owner, new IOException("Cleanup failed."), execution);
+        var calls = 0;
+        var code = await GenerateActorThumbnailsCommand.ExecuteAsync(_ =>
+        {
+            calls++;
+            return Task.FromException<int>(expected);
+        }, error, cancellation.Token);
+        Assert.Equal(1, code);
+        Assert.Equal(1, calls);
+        Assert.Equal(1, owner.DisposeCalls);
+        Assert.Equal(expected.ToString() + Environment.NewLine, error.ToString());
+        Assert.Equal(new byte[] { 1, 2, 3 }, await File.ReadAllBytesAsync(completed, TestContext.Current.CancellationToken));
+        Assert.Equal("completed row\n", await File.ReadAllTextAsync(report, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>A failed retry remains an actionable ownership failure containing the original and retry exceptions.</summary>
+    [Fact]
+    public async Task CommandPreservesOwnerWhenCleanupRetryFails()
+    {
+        using var error = new StringWriter();
+        var retryFailure = new IOException("Retry failed.");
+        var owner = new RetainedOwner { Failure = retryFailure };
+        var expected = new ModelSourceRetirementException("Initial cleanup failed.", owner, new IOException("Cleanup failed."));
+        var calls = 0;
+        try
+        {
+            var actual = await Assert.ThrowsAsync<ModelSourceRetirementException>(() =>
+                GenerateActorThumbnailsCommand.ExecuteAsync(_ =>
+                {
+                    calls++;
+                    return Task.FromException<int>(expected);
+                }, error, TestContext.Current.CancellationToken));
+            Assert.Same(owner, actual.RetainedInputOwner);
+            var failures = Assert.IsType<AggregateException>(actual.InnerException);
+            Assert.Equal(2, failures.InnerExceptions.Count);
+            Assert.Same(expected, failures.InnerExceptions[0]);
+            Assert.Same(retryFailure, failures.InnerExceptions[1]);
+            Assert.Equal(1, calls);
+            Assert.Equal(1, owner.DisposeCalls);
+            Assert.Equal(string.Empty, error.ToString());
+        }
+        finally
+        {
+            owner.Failure = null;
+            await owner.DisposeAsync();
+        }
+    }
+
     private static Task NeverRender(string identity, string output, int size, bool force, CancellationToken token) =>
         throw new InvalidOperationException("Rejected work reached the renderer.");
 
@@ -285,7 +412,12 @@ public sealed class GenerateActorThumbnailsTests
     private sealed class RetainedOwner : IAsyncDisposable
     {
         internal int DisposeCalls { get; private set; }
-        public ValueTask DisposeAsync() { DisposeCalls++; return ValueTask.CompletedTask; }
+        internal Exception? Failure { get; set; }
+        public ValueTask DisposeAsync()
+        {
+            DisposeCalls++;
+            return Failure is { } failure ? ValueTask.FromException(failure) : ValueTask.CompletedTask;
+        }
     }
 
     private sealed class Scratch : IDisposable

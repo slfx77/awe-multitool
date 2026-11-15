@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 using System.CommandLine;
 using System.Globalization;
+using AweMultitool.Core.Formats.Mesh.Sources;
 using AweMultitool.Core.Localization;
 
 namespace AweMultitool.CLI;
@@ -33,27 +34,58 @@ public static class GenerateActorThumbnailsCommand
                     CultureInfo.InvariantCulture, out var value) && value < 1)
                 result.AddError("--limit must be positive.");
         });
-        command.SetAction(async (parse, token) =>
+        command.SetAction((parse, token) => ExecuteAsync(async cancellationToken =>
+        {
+#if WINDOWS_GUI
+            return await ActorThumbnailNativeBatch.RunAsync(parse.GetValue(install)!, parse.GetValue(output)!,
+                parse.GetValue(size), parse.GetValue(filter), parse.GetValue(limit), parse.GetValue(force), cancellationToken)
+                .ConfigureAwait(false);
+#else
+            await Console.Error.WriteLineAsync(strings.GetString("Cli.ActorThumbnails.WindowsRequired"));
+            return 2;
+#endif
+        }, Console.Error, token));
+        return command;
+    }
+
+    /// <summary>Runs one batch and retries unfinished input cleanup before returning an ordinary exit code.</summary>
+    /// <param name="run">The selected platform's batch, invoked once without repeating completed outputs.</param>
+    /// <param name="error">Receives the original failure, including its execution and cleanup causes.</param>
+    /// <param name="cancellationToken">Cancels the batch; required cleanup still runs after cancellation.</param>
+    /// <returns>The batch result, 130 for requested cancellation, or 1 for a reported failure with no retained owner.</returns>
+    /// <exception cref="ModelSourceRetirementException">Cleanup still failed; the exact owner and both failures remain available to the caller.</exception>
+    internal static async Task<int> ExecuteAsync(Func<CancellationToken, Task<int>> run, TextWriter error,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        ArgumentNullException.ThrowIfNull(error);
+        try
+        {
+            return await run(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return 130;
+        }
+        catch (ModelSourceRetirementException failure)
         {
             try
             {
-#if WINDOWS_GUI
-                return await ActorThumbnailNativeBatch.RunAsync(parse.GetValue(install)!, parse.GetValue(output)!,
-                    parse.GetValue(size), parse.GetValue(filter), parse.GetValue(limit), parse.GetValue(force), token)
-                    .ConfigureAwait(false);
-#else
-                await Console.Error.WriteLineAsync(strings.GetString("Cli.ActorThumbnails.WindowsRequired"));
-                return 2;
-#endif
+                await failure.RetainedInputOwner.DisposeAsync().ConfigureAwait(false);
             }
-            catch (OperationCanceledException) when (token.IsCancellationRequested) { return 130; }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or
-                NotSupportedException or InvalidDataException)
+            catch (Exception retryFailure)
             {
-                await Console.Error.WriteLineAsync(error.Message);
-                return 1;
+                throw new ModelSourceRetirementException("Actor thumbnail input retirement remains incomplete.",
+                    failure.RetainedInputOwner, retryFailure, failure);
             }
-        });
-        return command;
+            await error.WriteLineAsync(failure.ToString()).ConfigureAwait(false);
+            return 1;
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException or
+            NotSupportedException or InvalidDataException)
+        {
+            await error.WriteLineAsync(failure.Message).ConfigureAwait(false);
+            return 1;
+        }
     }
 }

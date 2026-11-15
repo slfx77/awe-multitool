@@ -693,17 +693,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         await ReleaseAsync(ScenesTabContent, failures);
         await ReleaseAsync(Gen4TabContent, failures);
         await ReleaseAsync(ModelsTabContent, failures);
-        if (ModelsTabContent.NativeResourcesRetired && LevelsTabContent.NativeResourcesRetired &&
-            ArchiveTabContent.NativeResourcesRetired && RecoveryTabContent.NativeResourcesRetired)
-        {
-            try
-            {
-                _nativeGraphics?.Dispose();
-                _nativeGraphics = null;
-                _parityTrace?.Record("native-graphics-released", new { remainingLeases = 0 });
-            }
-            catch (Exception exception) { failures.Add(exception); }
-        }
+        ReleaseNativeGraphics(failures);
         await ReleaseAsync(TexturesTabContent, failures);
         await ReleaseAsync(ScriptsTabContent, failures);
         await ReleaseAsync(Workspace, failures);
@@ -719,9 +709,9 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private bool SourceOwnersRetired => Workspace.IsRetired && AudioTabContent.FolderSourceRetired &&
         Gen4TabContent.FolderSourceRetired && LevelsTabContent.FolderSourceRetired && ModelsTabContent.FolderSourceRetired &&
         ScenesTabContent.FolderSourceRetired && TexturesTabContent.FolderSourceRetired && ScriptsTabContent.FolderSourceRetired &&
-        RecoveryTabContent.SourceOwnersRetired;
+        RecoveryTabContent.SourceOwnersRetired && ArchiveTabContent.SourceOwnersRetired;
 
-    /// <summary>Retries retained source cleanup and Recovery's deferred audio-only release without replaying permanent teardown.</summary>
+    /// <summary>Retries retained source cleanup and deferred native release without replaying permanent pane teardown.</summary>
     /// <returns>Completion after every source owner is visited, preserving all failures from this retry.</returns>
     private async Task RetrySourceCleanupAsync()
     {
@@ -729,6 +719,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         foreach (var retire in new Func<ValueTask>[]
         {
             RecoveryTabContent.DisposeAsync,
+            ArchiveTabContent.DisposeAsync,
             Workspace.DisposeAsync,
             AudioTabContent.RetireFolderSourceAsync,
             Gen4TabContent.RetireFolderSourceAsync,
@@ -744,8 +735,42 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         }
         var drain = Task.WhenAll(attempts);
         await drain.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
-        if (drain.Exception is { } failures) throw failures;
-        if (drain.IsCanceled) throw new TaskCanceledException(drain);
+        List<Exception> failures = [];
+        if (drain.Exception is { } errors)
+        {
+            failures.AddRange(errors.InnerExceptions);
+        }
+        else if (drain.IsCanceled)
+        {
+            failures.Add(new TaskCanceledException(drain));
+        }
+        // Historical pane failures do not block device release after every native owner actually retires.
+        ReleaseNativeGraphics(failures);
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Window resource cleanup failed.", failures);
+        }
+    }
+
+    /// <summary>Releases graphics only after every borrowing native pane has completed retirement.</summary>
+    /// <param name="failures">Receives a failed release without losing the device needed by a later explicit retry.</param>
+    private void ReleaseNativeGraphics(List<Exception> failures)
+    {
+        if (_nativeGraphics is null || !ModelsTabContent.NativeResourcesRetired || !LevelsTabContent.NativeResourcesRetired ||
+            !ArchiveTabContent.NativeResourcesRetired || !RecoveryTabContent.NativeResourcesRetired)
+        {
+            return;
+        }
+        try
+        {
+            _nativeGraphics.Dispose();
+            _nativeGraphics = null;
+            _parityTrace?.Record("native-graphics-released", new { remainingLeases = 0 });
+        }
+        catch (Exception exception)
+        {
+            failures.Add(exception);
+        }
     }
 
     /// <summary>Attempts a synchronous owner even when another owner has already failed.</summary>

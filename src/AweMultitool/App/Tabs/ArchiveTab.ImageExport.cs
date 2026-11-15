@@ -110,7 +110,8 @@ public sealed partial class ArchiveTab
     {
         if (_disposed || _workflowContext is not { IsClosing: false } context ||
             _imageExportJobs is not { IsRunning: false } export) return;
-        BrowserLease? lease = displayed.Snapshot.AcquireLease();
+        // The job can return a failed input owner; retain its lease independently of presentation failure reporting.
+        IAsyncDisposable? lease = _previewInputs.Own(displayed.Snapshot.AcquireLease());
         using var cancellation = new CancellationTokenSource();
         _exportCancellation = cancellation;
         try

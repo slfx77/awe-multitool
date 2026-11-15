@@ -105,6 +105,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private int _displayedFrameIndex;
     private bool _imageHasFrames;
     private bool _restoringImageSelection;
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2213",
+        Justification = "DisposeCoreAsync awaits StartRetirement(_contents.DisposeAsync); explicit failed-shutdown retries revisit it through RetrySourceOwnersAsync while SourceOwnersRetired gates window closure.")]
     private readonly AssetContentView _contents = new() { Visibility = Visibility.Collapsed };
     private readonly ComboBox _previewMode = new() { MinWidth = 0, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly ComboBoxItem _mediaMode = new();
@@ -135,6 +137,16 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private bool _playbackFailed;
     private int _previewVersion;
     private Task? _disposeTask;
+    private Task? _sourceRetirement;
+    private Task? _retirementRetry;
+    private bool _sourceWorkDrained;
+
+    /// <summary>Distinguishes current source ownership from the original shutdown diagnostic.</summary>
+    internal bool SourceOwnersRetired => _disposed && _sourceWorkDrained &&
+        _sourceRetirement is { IsCompletedSuccessfully: true } && NativeResourcesRetired &&
+        _pending.All(static task => task.IsCompleted) && _thumbnails is null && !_thumbnailInputs.HasPending &&
+        _thumbnailRetirement.IsCompletedSuccessfully && !_previewInputs.HasPending && _imageInput is null &&
+        _retiredImageInputs.Count == 0 && _failedArchiveModelInputOwner is null;
 
     /// <summary>Lets the opt-in consumer probe switch the real gallery layout without requesting decoder work directly.</summary>
     internal BrowserViewMode MediaProbeViewMode
@@ -507,7 +519,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         UiText.Bind(_summary, TextBlock.TextProperty, "Files.Loading");
         try
         {
-            await using var lease = snapshot.AcquireLease();
+            // Keep a failed final-lease release reachable after the workspace root has retired.
+            await using var lease = _previewInputs.Own(snapshot.AcquireLease())!;
             var catalog = await Task.Run(() => AssetBrowserCatalog.CreateFolderAsync(folder, token), token);
             token.ThrowIfCancellationRequested();
             if (!_disposed && ReferenceEquals(snapshot, _catalogSnapshot) && _workspace?.Session.IsCurrent(snapshot) == true)
@@ -914,7 +927,10 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         if (lease is null || source is null || !ReferenceEquals(lease.Snapshot.Source, source.Source) ||
             !ReferenceEquals(lease.Snapshot, snapshot) || !ReferenceEquals(selection, _selection))
         {
-            if (lease is not null) await lease.DisposeAsync();
+            if (lease is not null)
+            {
+                await RetirePreviewInputsAsync([lease], previewFailure: null);
+            }
             return;
         }
         ArchiveEntryMaterialization? materialized = null;
@@ -1325,14 +1341,23 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Retires owned work, awaits temporary-file cleanup, and releases the player.</summary>
-    /// <returns>The retained shutdown operation. After failure, retries retained thumbnail, model-export, image and content input release while preserving the original diagnostic.</returns>
+    /// <returns>The retained shutdown operation, or a shared explicit input retry preserving its original failure.</returns>
     public ValueTask DisposeAsync()
     {
-        if (_disposeTask is { IsFaulted: true } failed)
+        if (_disposeTask is { IsCompleted: true, IsCompletedSuccessfully: false } failed)
         {
-            return new ValueTask(RetryExportRetirementAsync(failed));
+            if (_retirementRetry is not { IsCompleted: false })
+            {
+                var retry = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                _retirementRetry = retry.Task;
+                _ = CompleteRetirementRetryAsync(failed, retry);
+            }
+            return new ValueTask(_retirementRetry);
         }
-        if (_disposeTask is not null) return new ValueTask(_disposeTask);
+        if (_disposeTask is not null)
+        {
+            return new ValueTask(_disposeTask);
+        }
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _disposeTask = completion.Task;
         _disposed = true;
@@ -1349,17 +1374,62 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         catch (Exception error) { completion.TrySetException(error); }
     }
 
-    /// <summary>Gives export, preview and detached-thumbnail inputs independent retries even when content retirement still fails.</summary>
-    /// <param name="previous">The original shutdown failure retained by the existing content/model retry routes.</param>
-    /// <returns>Completion after all independent attempts settle, preserving all current cleanup failures.</returns>
-    private async Task RetryExportRetirementAsync(Task previous)
+    /// <summary>Retries current input owners only after the complete original shutdown has stopped their users.</summary>
+    /// <param name="previous">The unchanged original shutdown and its diagnostic.</param>
+    /// <param name="completion">The retry marker published before any cleanup callback can reenter.</param>
+    /// <returns>Completion after all current attempts settle; the original failure remains observable.</returns>
+    private async Task CompleteRetirementRetryAsync(Task previous, TaskCompletionSource completion)
     {
-        var inputs = StartRetirement(_exportActions.DisposeAsync);
-        var previews = _previewInputs.RetryFailedAsync();
-        var thumbnails = RetryThumbnailInputsAsync();
-        var content = _failedArchiveModelInputOwner is null
-            ? RetryContentRetirementAsync(previous) : RetryModelExportRetirementAsync(previous);
-        var retirement = Task.WhenAll(inputs, previews, thumbnails, content);
+        List<Exception> failures = [];
+        await previous.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        if (previous.Exception is { } original)
+        {
+            failures.Add(original);
+        }
+        else if (previous.IsCanceled)
+        {
+            failures.Add(new TaskCanceledException(previous));
+        }
+        try
+        {
+            if (!_sourceWorkDrained || _pending.Any(static task => !task.IsCompleted))
+            {
+                throw new InvalidOperationException("Archive source users have not completed shutdown.");
+            }
+            // Publish separately from the historical diagnostic, before cleanup callbacks can reenter.
+            var retired = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _sourceRetirement = retired.Task;
+            try
+            {
+                await RetrySourceOwnersAsync();
+                retired.TrySetResult();
+            }
+            catch (Exception error)
+            {
+                retired.TrySetException(error);
+            }
+            await _sourceRetirement;
+        }
+        catch (Exception error)
+        {
+            failures.Add(error);
+        }
+        completion.TrySetException(new AggregateException("Archive pane retirement failed.", failures));
+    }
+
+    /// <summary>Gives each retained source owner an independent retry without replaying canceled work or permanent teardown.</summary>
+    /// <returns>Completion only after every current input-cleanup attempt succeeds.</returns>
+    private async Task RetrySourceOwnersAsync()
+    {
+        var retirement = Task.WhenAll(
+            StartRetirement(() => new ValueTask(_exportActions.RetryRetainedInputsAsync())),
+            StartRetirement(() => new ValueTask(_previewInputs.RetryFailedAsync())),
+            StartRetirement(() => new ValueTask(RetryDetachedThumbnailsAsync())),
+            StartRetirement(() => new ValueTask(RetryImageInputsAsync())),
+            StartRetirement(() => new ValueTask(RetryFailedArchiveModelInputOwnerAsync())),
+            StartRetirement(() => new ValueTask(_media.RetryInputCleanupAsync())),
+            StartRetirement(_contents.DisposeAsync),
+            StartRetirement(DisposeModelPreviewAsync));
         await retirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         if (retirement.Exception is { } failures)
         {
@@ -1371,26 +1441,28 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         }
     }
 
-    /// <summary>Retries retained image and shared content owners after failed shutdown without repeating completed pane cleanup.</summary>
-    /// <param name="previous">The original failed shutdown, whose error remains observable after the retry.</param>
-    /// <returns>Completion after another reader retirement attempt; the original failure is preserved.</returns>
-    private async Task RetryContentRetirementAsync(Task previous)
+    /// <summary>Detaches any loader left by an earlier failed shutdown before using its existing retirement barrier.</summary>
+    /// <returns>Completion after the original detached thumbnail owners retire.</returns>
+    private async Task RetryDetachedThumbnailsAsync()
     {
-        try { await previous; }
-        finally
+        if (_thumbnails is not null)
         {
-            try
-            {
-                // A completed retry removes its owner synchronously; snapshot before starting any retry.
-                var retired = _retiredImageInputs.ToArray();
-                await Task.WhenAll(retired.Select(RetireImageInputAsync));
-            }
-            finally
-            {
-                try { await _contents.DisposeAsync(); }
-                finally { await DisposeModelPreviewAsync(); }
-            }
+            RetireThumbnails();
         }
+        await RetryThumbnailInputsAsync();
+    }
+
+    /// <summary>Retires all image inputs after the original subresource jobs drain, including a failed preview clear.</summary>
+    /// <returns>Completion after each detached image owner has received one retry.</returns>
+    private Task RetryImageInputsAsync()
+    {
+        if (_imageInput is { } current)
+        {
+            _retiredImageInputs.Add(current);
+            _imageInput = null;
+        }
+        // Successful retirement removes its owner synchronously, so snapshot before invoking callbacks.
+        return Task.WhenAll(_retiredImageInputs.ToArray().Select(RetireImageInputAsync));
     }
 
     /// <summary>Cancels existing work and drains complete actions before retiring their borrowed controls.</summary>
@@ -1450,12 +1522,17 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         var retirement = Task.WhenAll(_pending.Append(_thumbnailRetirement).Append(imageSubresourceDisposal)
             .Append(exportDisposal).Append(imageExportDisposal).Append(modelExportDisposal).Append(mediaDisposal)
             .Append(contentDisposal).Append(modelDisposal).Append(toolbarDisposal));
+        _sourceRetirement = Task.WhenAll(actions, retirement);
         await retirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        _sourceWorkDrained = true;
         if (retirement.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
         else if (retirement.IsCanceled) failures.Add(new TaskCanceledException(retirement));
         // All preview factories/readers have drained; shutdown is an explicit input-cleanup retry boundary.
-        try { await _previewInputs.RetryFailedAsync(); }
+        var previewRetirement = StartRetirement(() => new ValueTask(_previewInputs.RetryFailedAsync()));
+        _sourceRetirement = Task.WhenAll(_sourceRetirement, previewRetirement);
+        try { await previewRetirement; }
         catch (Exception failure) { failures.Add(failure); }
+        await _sourceRetirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         TryRelease(_playback.Dispose, failures);
         TryRelease(_browserWorkspace.Dispose, failures);
         TryRelease(_details.Dispose, failures);

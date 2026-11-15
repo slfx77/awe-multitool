@@ -269,17 +269,4 @@ public sealed partial class ArchiveTab
         await owner.DisposeAsync();
         _failedArchiveModelInputOwner = null;
     }
-
-    /// <summary>Retries retained export input after failed shutdown while preserving its original failure and other cleanup paths.</summary>
-    /// <param name="previous">The completed failed shutdown operation.</param>
-    /// <returns>A failed task preserving the original diagnostic after retained input recovery is attempted.</returns>
-    private async Task RetryModelExportRetirementAsync(Task previous)
-    {
-        try { await RetryFailedArchiveModelInputOwnerAsync(); }
-        catch (Exception failure)
-        {
-            throw new AggregateException("Archive model input retirement remains incomplete after shutdown.", previous.Exception!, failure);
-        }
-        await RetryContentRetirementAsync(previous);
-    }
 }

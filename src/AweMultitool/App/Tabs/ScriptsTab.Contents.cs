@@ -3,6 +3,7 @@ using AweMultitool.Core.Browsing;
 using Microsoft.UI.Xaml.Controls;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.Lifetime;
 using Slfx77.Multitool.WinUI.Layout;
 
 namespace AweMultitool;
@@ -11,6 +12,9 @@ namespace AweMultitool;
 public sealed partial class ScriptsTab
 {
     private readonly PresentationActivity _contentsActivity;
+    private readonly RetainedAsyncDisposal _contentsInputs = new();
+    private Task _contentsInputRetirement = Task.CompletedTask;
+    private bool _contentsViewRetired;
     private ListRow? _contentsFile;
     private BrowserSnapshot? _contentsSnapshot;
     private CancellationTokenSource? _contentsPreparation;
@@ -65,19 +69,23 @@ public sealed partial class ScriptsTab
     {
         using var work = CancellationTokenSource.CreateLinkedTokenSource(snapshot.CancellationToken, _scriptsLifetime.Token);
         _contentsPreparation = work;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _contentsInputRetirement = Task.WhenAll(_contentsInputRetirement, completion.Task);
         var token = work.Token;
         BrowserLease? lease = null;
         AssetContentReader? reader = null;
         var canceled = false;
-        UiText.Bind(ContentsStatus, TextBlock.TextProperty, "Scripts.Contents.Loading");
         try
         {
+            UiText.Bind(ContentsStatus, TextBlock.TextProperty, "Scripts.Contents.Loading");
+            ThrowIfContentsCleanupPending();
             lease = _folder?.AcquireCurrent();
             if (lease is null || !ReferenceEquals(lease.Snapshot, snapshot) || !IsScriptContentsCurrent(version, snapshot)) return;
             reader = await ScriptContentSource.CreateReaderAsync(lease, root, path, token);
             lease = null;
             token.ThrowIfCancellationRequested();
             if (!IsScriptContentsCurrent(version, snapshot)) return;
+            ThrowIfContentsCleanupPending();
             // SetReaderAsync takes ownership synchronously, including failed or canceled transitions.
             var adopted = ContentsView.SetReaderAsync(reader);
             reader = null;
@@ -102,17 +110,85 @@ public sealed partial class ScriptsTab
         {
             try
             {
-                try { if (reader is not null) await reader.DisposeAsync(); }
-                finally { if (lease is not null) await lease.DisposeAsync(); }
+                // Successful admission transfers the lease into the reader; never release it separately.
+                var cleanup = _contentsInputs.Own((IAsyncDisposable?)reader ?? lease);
+                if (cleanup is not null)
+                {
+                    await cleanup.DisposeAsync();
+                }
             }
-            catch (Exception exception) { Workflow.Window.ReportFailure(nameof(ScriptsTab), exception); }
+            catch (Exception exception)
+            {
+                completion.TrySetException(exception);
+                Workflow.Window.ReportFailure(nameof(ScriptsTab), exception);
+            }
             finally
             {
+                completion.TrySetResult();
                 if (ReferenceEquals(_contentsPreparation, work)) _contentsPreparation = null;
             }
         }
         // Rapid hide/show may cancel admission before the shared view owns a reader.
         if (canceled && IsScriptContentsCurrent(version, snapshot)) UpdateScriptContentsPresentation();
+    }
+
+    /// <summary>Rejects new contents admission while a discarded local input still requires cleanup.</summary>
+    /// <exception cref="InvalidOperationException">An earlier local reader or lease has not retired.</exception>
+    private void ThrowIfContentsCleanupPending()
+    {
+        if (_contentsInputs.HasPending)
+        {
+            throw new InvalidOperationException("Previous script contents cleanup must complete before another preview.");
+        }
+    }
+
+    /// <summary>Reports ownership completion only after the view and every local preparation have retired.</summary>
+    private bool ScriptContentsRetired => _contentsViewRetired && !_contentsInputs.HasPending &&
+        _contentsInputRetirement.IsCompletedSuccessfully;
+
+    /// <summary>Retries local inputs and the shared view after the original pane shutdown has drained.</summary>
+    /// <returns>Completion after both independent owner groups receive one explicit cleanup attempt.</returns>
+    /// <exception cref="AggregateException">A retained local input or contents reader could not retire.</exception>
+    private async Task RetryScriptContentsAsync()
+    {
+        List<Exception> failures = [];
+        try
+        {
+            Task retirement;
+            do
+            {
+                retirement = _contentsInputRetirement;
+                await retirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext |
+                                                ConfigureAwaitOptions.SuppressThrowing);
+                await _contentsInputs.RetryFailedAsync();
+            } while (!ReferenceEquals(retirement, _contentsInputRetirement));
+            _contentsInputRetirement = Task.CompletedTask;
+        }
+        catch (Exception failure)
+        {
+            failures.Add(failure);
+        }
+        try
+        {
+            await RetireScriptContentsViewAsync();
+        }
+        catch (Exception failure)
+        {
+            failures.Add(failure);
+        }
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Script contents cleanup remains incomplete.", failures);
+        }
+    }
+
+    /// <summary>Retires adopted readers through the shared view's existing retryable disposal.</summary>
+    /// <returns>Completion after the view drains all reads and releases its retained readers.</returns>
+    private async Task RetireScriptContentsViewAsync()
+    {
+        _contentsViewRetired = false;
+        await ContentsView.DisposeAsync();
+        _contentsViewRetired = true;
     }
 
     /// <summary>Rejects late completions after file selection, source replacement or window retirement.</summary>
@@ -165,7 +241,9 @@ public sealed partial class ScriptsTab
         }
         catch (Exception exception) { failures.Add(exception); }
         ContentsView.Failed -= OnScriptContentsFailed;
-        try { await ContentsView.DisposeAsync(); }
+        try { await RetireScriptContentsViewAsync(); }
+        catch (Exception exception) { failures.Add(exception); }
+        try { await _contentsInputRetirement; }
         catch (Exception exception) { failures.Add(exception); }
         if (failures.Count > 0) throw new AggregateException("Script contents cleanup failed.", failures);
     }

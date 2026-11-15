@@ -251,12 +251,12 @@ public sealed partial class ScriptsTab
         }
     }
 
-    /// <summary>Whether catalog loads and discarded dialogue inputs have retired after all factories drained.</summary>
-    internal bool FolderSourceRetired => !_dialogueInputs.HasPending &&
+    /// <summary>Whether catalog, dialogue and contents ownership have retired after all preparations drained.</summary>
+    internal bool FolderSourceRetired => ScriptContentsRetired && !_dialogueInputs.HasPending &&
         _dialogueInputRetirement.IsCompletedSuccessfully && _folder?.IsRetired != false;
 
-    /// <summary>Retries discarded dialogue inputs and catalog ownership after the original pane shutdown drains.</summary>
-    /// <returns>Completion after both independent owner groups have received their cleanup attempt.</returns>
+    /// <summary>Retries contents, discarded dialogue inputs and catalog ownership after the original shutdown drains.</summary>
+    /// <returns>Completion after every independent owner group has received its cleanup attempt.</returns>
     /// <exception cref="AggregateException">One or more retained inputs could not retire.</exception>
     internal async ValueTask RetireFolderSourceAsync()
     {
@@ -269,6 +269,14 @@ public sealed partial class ScriptsTab
         List<Exception> failures = [];
         try { await RetryDialogueInputsAsync(); }
         catch (Exception failure) { failures.Add(failure); }
+        try
+        {
+            await RetryScriptContentsAsync();
+        }
+        catch (Exception failure)
+        {
+            failures.Add(failure);
+        }
         try { await folderRetirement; }
         catch (Exception failure) { failures.Add(failure); }
         if (failures.Count > 0) throw new AggregateException("Scripts source cleanup remains incomplete.", failures);

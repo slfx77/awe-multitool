@@ -59,9 +59,9 @@ before making a decoder change. Retain any recipient changes separately from the
 original source identity. Game assets, proprietary game DLLs and private corpus
 directories are not build inputs and must not be added to the source delivery.
 
-Run the existing build wrapper from the repository root. The current source-build
-preparation uses `AnalyzerProfile=Fast` with locked restore. It does not qualify
-the Full-quality workflow or produce a publish candidate. On Windows:
+Run the existing build wrapper from the repository root. `AnalyzerProfile=Fast`
+remains available for development builds with locked restore; it does not replace
+Full analysis for publication. For example, on Windows:
 
 ```powershell
 ./tools/scripts/build.ps1 -Action build -Project src/AweMultitool/AweMultitool.csproj -Framework net10.0-windows10.0.26100.0 -Configuration Release -AnalyzerProfile Fast -Isolated -MaxNodes 1 -Property RestoreLockedMode=true
@@ -78,19 +78,77 @@ selected build target is the portable CLI. These builds include their own locked
 restore. Do not rewrite package locks or drop declared frameworks to make restore
 pass. A failed restore remains a rebuild issue against the recorded inputs.
 
-Final publish instructions remain to be qualified after the outstanding Sonar/Full
-quality workflow is resolved; the coordinator requires `AnalyzerProfile=Full` for
-publishing. Record the actual successful restore and publish commands together. A
-`--no-restore` publish must use assets restored with matching runtime identifier,
-self-contained setting and other restore-affecting properties. In particular, a
-Linux self-contained publish selecting `RuntimeIdentifier=linux-x64` and
-`SelfContained=true` requires those settings in its qualified restore graph. The
-project's portable `RuntimeIdentifiers` list includes `linux-x64`, but that list and
-the source builds above do not establish that publish-specific assets are ready.
-The wrapper's separate restore action preserves the full declared framework graph
-and does not accept `-Framework`; the final platform recipe must account for that
-graph rather than adding runtime properties only at the publish step. No unexecuted
-publish recipe in these instructions is accepted as a qualified distribution build.
+Full Windows and Linux publications have since passed at their recorded source
+checkpoints. Sonar is no longer a pending prerequisite for these commands. The
+coordinator still requires `AnalyzerProfile=Full` for publishing; existing warning
+remediation and manual review obligations remain separate.
+
+### Recorded Full Windows publication
+
+The retained November 11 runner
+`TestOutput/resume-canonical-pin-20261111/run-windows-delivery.ps1` used SDK 10.0.401
+and the following command from the application root. `-Action publish` performed
+the locked restore; this command did not reuse Fast output or disable restore.
+Its successful logs and source/PDB/notice checks remain in that batch's
+`windows-delivery/` directory. The output below identifies the historical run;
+use a new output directory for a later candidate rather than overwriting it.
+
+```powershell
+./tools/scripts/build.ps1 -Action publish `
+    -Project src/AweMultitool/AweMultitool.csproj -Framework net10.0-windows10.0.26100.0 `
+    -Configuration Release -AnalyzerProfile Full -MaxNodes 1 -CompilerParallel $false `
+    -Isolated -CompilerHeapCapGB 4 -MinFreeGB 1 -MinCommitHeadroomGB 6 -TimeoutMinutes 45 `
+    -Property 'RestoreLockedMode=true','PublishDir=C:/dev/Multitool/_local-delivery-20261111/AweMultitool/win-x64/'
+```
+
+### Recorded Full Linux source build and publication
+
+The November 12 `source-linux-20261112-final1` source-only run used AWE
+`fa93cdb65230932cfd334184ce774016517cddc5`, Shared
+`aa09b4681ecf97c73556b745c62dfd53ffae4c98`, SDK 10.0.401 and Ubuntu 24.04.
+The retained validation script has SHA-256
+`baeda29a6b39f24abc1d6d68a3aa0e339fefd53ea19f07504e68b065e111053c`.
+Its `awt-dialogue` phase restored the complete test/application graph first, then
+built and published without another restore. The essential commands were:
+
+```bash
+# Run within the prepared combined source root containing awt/ and NuGet.Config.
+compiler_serial="$PWD/awt/shared/Multitool.Shared/build/compiler-serial.rsp"
+dotnet restore awt/tests/AweMultitool.Tests/AweMultitool.Tests.csproj \
+    --locked-mode --configfile "$PWD/NuGet.Config" -p:Configuration=Release \
+    -p:AnalyzerProfile=Full -p:EnableWindowsTargeting=true \
+    -p:UseSharedCompilation=false -p:BuildInParallel=false \
+    -p:RestoreAdditionalProjectSources= -m:1 -nodeReuse:false
+build=(-c Release -m:1 -nodeReuse:false -p:UseSharedCompilation=false
+    -p:BuildInParallel=false -p:AnalyzerProfile=Full
+    "-p:RestoreConfigFile=$PWD/NuGet.Config" --no-restore
+    -p:EnableWindowsTargeting=true "-p:CompilerResponseFile=$compiler_serial")
+dotnet build awt/tests/AweMultitool.Tests "${build[@]}"
+dotnet publish awt/src/AweMultitool "${build[@]}" -f net10.0 -r linux-x64 \
+    --self-contained true -o "$PWD/publish/awt"
+```
+
+Here `compiler_serial` selects AWE's captured `build/compiler-serial.rsp`, byte-identical
+to the first captured copy selected by the retained runner. Its preparation verifies the archive and captured files and
+creates `NuGet.Config` with the captured local source-built Win2D packages plus
+NuGet.org. It uses a source-only package cache, disables node reuse/shared
+compilation, and preserves the source snapshot and locks. These are prepared-layout
+commands, not instructions to omit configuration or use a moving package/source pin.
+Private game assets are external test inputs, not requirements for compiling AWE.
+
+The recorded restore passes neither a target-framework override nor a global RID
+or self-contained override. The complete committed graph supplies the Linux RID
+assets; the subsequent `--no-restore` publication selects `net10.0`/`linux-x64` and
+self-contained output. Do not propagate a new global RID into dependency restores
+or rewrite locks to suppress a mismatch. Preserve the existing publication and
+select a fresh prepared/output directory for a new run.
+
+The selected Linux executable is SHA-256
+`3a6756fa1c0c56e3a8371dced520c07a41f9412cec780b510b5db7dce0bec82a`.
+Its existing dialogue-audio result matches the original and refuses overwrite.
+`APPLICATION-SOURCE.md` beside that local delivery identifies the retained common
+archive and exact source selection. Today's newer `f4c2cbae4a5a4e37f62f01a791e610e8f9cb8210`
+source is not included in that historical binary or qualified by its receipts.
 
 Keep the readable `LICENSE`, `THIRD-PARTY-NOTICES.md`, `LICENSES/` and contributed
 `notices/` files from the publish output with the executable. Single-file publishing
@@ -98,12 +156,12 @@ does not make the executable alone the complete distribution. Include these rebu
 instructions in the matching source delivery and record any platform-specific
 adjustments actually required by the qualified build.
 
-Final qualification must rebuild from the delivered source inputs, execute the
-result on Windows and Linux, and demonstrate that a decoder modification can be
-built and used. Check that the unchanged inputs reproduce the intended behavior,
-that the modified decoder is exercised with an appropriate fixture, and that the
-published notices match those inputs. These instructions prepare that process;
-they do not establish final-artifact qualification or complete licensing acceptance.
+Matching-source build and execution results remain bound to their selected
+checkpoints. The required demonstration that a modified Bink decoder can be rebuilt
+and exercised with an appropriate fixture remains **open**; the native-image
+replacement checks do not cover this compiled decoder. A later selected binary
+still needs its own matching source, notice and platform binding. These instructions
+do not establish current-source release acceptance or settle component terms.
 
 ## Building and validation
 

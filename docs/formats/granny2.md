@@ -294,8 +294,11 @@ directory. Granny 1's boolean `-a`/`--animate` remains the separate self-contain
 and the two options are mutually exclusive.
 
 The same loader feeds the Models tab and headless capture. The tab structurally filters out
-animation-only files, defaults Granny 2 to bind pose, and only applies a clip selected through the
-explicit file picker. Capture accepts either source files or an existing GLB and seeks its shared
+animation-only files. Qualified BFBB actors offer Source default, which uses the verified initial
+outfit and idle; Bind pose explicitly suppresses the idle while retaining the outfit. Other models
+retain their existing bind-pose default and explicit animation choices. Converted exports from
+the Models tab follow the successfully prepared appearance; raw source dumps retain the source
+and explicit choices. Capture accepts source files or an existing GLB and seeks its shared
 animation clock to an absolute time:
 
 ```text

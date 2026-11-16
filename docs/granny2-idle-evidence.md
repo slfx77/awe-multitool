@@ -250,6 +250,16 @@ original-runtime deformation parity and animated-file export fidelity remain ope
 
 ### Automatic initial appearance (November 11, 2026)
 
+November 16 follow-up (`1905975`): Models now distinguishes Source default from
+explicit Bind pose. Converted exports use the successfully prepared appearance,
+including the admitted default outfit and idle or its verified fallback. Raw
+source dumps retain explicit options. The earlier export limitation below is
+historical. Full portable/Windows/tests compilation and 61 focused cases pass.
+The owned-process GUI journey passes pose switching, outfit retention across
+navigation, source refresh/reset and normal shutdown; window-only inspection
+shows the actor and thumbnail with the inspector collapsed. This does not close
+animation playback, original-engine pixel parity or persistent cache-hit proof.
+
 The measured BFBB profile now carries the bounded `outfit1` declaration into
 the existing retained-source thumbnail operation. Source-default animation and
 outfit are separate choices: selecting a clip or rest leaves the authored outfit

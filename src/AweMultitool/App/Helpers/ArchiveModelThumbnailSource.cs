@@ -46,7 +46,7 @@ internal sealed class ArchiveModelThumbnailSource : IAsyncDisposable
     /// <param name="pixels">The gallery's admitted square output extent.</param>
     /// <param name="token">The worker lifetime linked to source replacement.</param>
     /// <param name="requireActor">Requires supported actor anatomy instead of permitting generic prop framing.</param>
-    /// <returns>Owned static pixels and current diagnostics, or explicit unsupported-content diagnostics.</returns>
+    /// <returns>Owned static pixels, or explicit unsupported-content diagnostics when no artwork is available.</returns>
     internal async Task<ThumbnailContent> ProduceAsync(AssetReference reference, int pixels, CancellationToken token,
         bool requireActor = false)
     {
@@ -75,11 +75,7 @@ internal sealed class ArchiveModelThumbnailSource : IAsyncDisposable
         var image = await _capture.GetAsync(key, captureToken => AcquireAsync(scene, sceneIndex, captureToken), capture, token)
             .ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
-        IEnumerable<DocumentText> pose = layers is null ? prepared.PoseMessages()
-            : [DocumentText.Resource("Archive.ModelThumbnailTimeline", layers.Length)];
-        return new ThumbnailContent(image, pose
-            .Append(DocumentText.Resource(ModelPortraitBinding.FramingCaption(scene, portrait is not null, token)))
-            .Concat(scene.Diagnostics.Select(static value => value.Message)));
+        return new ThumbnailContent(image);
     }
 
     /// <summary>Keeps unsuccessful reader retirement on this worker until its original source lease may retire.</summary>

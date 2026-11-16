@@ -250,6 +250,18 @@ original-runtime deformation parity and animated-file export fidelity remain ope
 
 ### Automatic initial appearance (November 11, 2026)
 
+November 16 caption follow-up: model details and the native animation selector show
+the admitted filename (for example, `SB_Idle1.GR2`). Successful thumbnail help is
+one source path. Typed retained source identities and export clip names remain
+unchanged. Shared `7728388c` supplies immutable display labels and preserves
+existing animation binding callers. Full portable/Windows/tests compilation and
+49 focused AWE cases pass with no new changed-line diagnostics or skipped cases;
+11 Shared label cases also pass. The maintained original BFBB GUI journey passes
+exact captions, Play advancing twice, Pause holding below the endpoint, outfit
+retention, refresh, collapsed navigation/details and normal shutdown. The prior
+2560x1392 window inspection shows the actor and thumbnail. Original-game pixel
+parity and persistent cache-hit proof remain open.
+
 November 16 follow-up (`1905975`): Models now distinguishes Source default from
 explicit Bind pose. Converted exports use the successfully prepared appearance,
 including the admitted default outfit and idle or its verified fallback. Raw

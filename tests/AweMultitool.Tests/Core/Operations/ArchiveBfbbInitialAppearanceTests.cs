@@ -52,6 +52,7 @@ public sealed class ArchiveBfbbInitialAppearanceTests(TestPaths paths)
             Assert.Single(scene.Animations);
             Assert.NotNull(result.Animation);
             Assert.NotNull(result.IdleBinding);
+            Assert.Equal("SB_Idle1.GR2", ModelDetailsPresentation.AnimationLabel(scene, 0));
         }
         Assert.Null(result.UnavailableIdlePath);
         Assert.NotNull(result.ContentHash);

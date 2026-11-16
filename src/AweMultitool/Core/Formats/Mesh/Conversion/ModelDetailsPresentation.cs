@@ -3,6 +3,8 @@ using System.Text.Json;
 using AweMultitool.Core.Formats.Level;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Inspection;
+using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Assets;
 
 namespace AweMultitool.Core.Formats.Mesh.Conversion;
 
@@ -101,25 +103,187 @@ internal static class ModelDetailsPresentation
             {
                 return Text("BindPose");
             }
-            if (scene.ExtrasJson is { } extras)
+            var label = AnimationLabel(scene, 0);
+            if (!string.IsNullOrWhiteSpace(label))
             {
-                using var metadata = JsonDocument.Parse(extras);
-                if (metadata.RootElement.TryGetProperty("aweAnimationSource", out var source) &&
-                    source.ValueKind == JsonValueKind.String && source.GetString() is { Length: > 0 } identity)
-                {
-                    return DocumentText.Raw(Path.GetFileName(identity));
-                }
-            }
-            if (!string.IsNullOrWhiteSpace(scene.Animations[0].Name))
-            {
-                return DocumentText.Raw(scene.Animations[0].Name);
+                return DocumentText.Raw(label);
             }
         }
         var clip = result.Document?.AnimationSourceIdentity ?? request.AnimationPath;
-        if (clip is not null) return DocumentText.Raw(Path.GetFileName(clip));
+        if (clip is not null)
+        {
+            return DocumentText.Raw(FileLabel(clip));
+        }
         return Text(request.Source is ModelSource.Granny1 or ModelSource.Granny2 && request.AnimateOwnAnimation
             ? "OwnAnimation" : "BindPose");
     }
+
+    /// <summary>Labels an actual clip from its retained external source, or its authored basename when no unique source is known.</summary>
+    /// <param name="scene">The immutable prepared scene and its original source metadata.</param>
+    /// <param name="clipIndex">The exact composed animation index, independent of duplicate display names.</param>
+    /// <returns>A display-only filename; no animation, source or export metadata is changed.</returns>
+    /// <exception cref="ArgumentNullException">The scene is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The clip index is absent.</exception>
+    /// <remarks>Visits one composition-v2 placement list and its source-native rows; parsing uses O(retained metadata length) scratch space.
+    /// ModelDocument construction validates the outer extras as a JSON object. Invalid composition declarations or nested
+    /// source JSON fall back to the authored clip basename; ambiguous ownership and nested composition are not inferred.</remarks>
+    internal static string AnimationLabel(ModelDocument scene, int clipIndex)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        if ((uint)clipIndex >= (uint)scene.Animations.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(clipIndex));
+        }
+        var fallback = FileLabel(scene.Animations[clipIndex].Name);
+        if (scene.ExtrasJson is not { } extras)
+        {
+            return fallback;
+        }
+        using var metadata = JsonDocument.Parse(extras);
+        return AnimationSourceLabel(metadata.RootElement, scene.NativeStates, 0, scene.NativeStates.Count, scene.SourceFormat) ??
+            ComposedAnimationSourceLabel(metadata.RootElement, clipIndex, scene) ?? fallback;
+    }
+
+    /// <summary>Reads only the adapter's actual external animation identity from an object-shaped source declaration.</summary>
+    /// <param name="metadata">The original source extras.</param>
+    /// <param name="states">Retained source provenance, scoped to the exact composition owner when applicable.</param>
+    /// <param name="offset">The first native row owned by that source.</param>
+    /// <param name="count">The already validated number of rows in that source's range.</param>
+    /// <param name="sourceFormat">The declared source producer; registered source readers require typed occurrence provenance.</param>
+    /// <returns>The admitted asset filename, a legacy physical-source filename, or null for unresolvable provenance.</returns>
+    private static string? AnimationSourceLabel(JsonElement metadata, IReadOnlyList<SceneNativeState> states,
+        int offset, int count, string? sourceFormat)
+    {
+        if (metadata.ValueKind != JsonValueKind.Object ||
+            !metadata.TryGetProperty("aweAnimationSource", out var source) ||
+            source.ValueKind != JsonValueKind.String || source.GetString() is not { } identity)
+        {
+            return null;
+        }
+        var hasSourceProvenance = sourceFormat is "awt.grn" or "awt.gr2";
+        for (var index = offset; index < offset + count; index++)
+        {
+            var state = states[index];
+            hasSourceProvenance |= state.Kind == "awt.granny.source";
+            if (AnimationSourceReference(state, identity) is not { } reference)
+            {
+                continue;
+            }
+            // Once admitted, keep the first occurrence fixed and reject any distinct matching occurrence afterward.
+            for (var remaining = index + 1; remaining < offset + count; remaining++)
+            {
+                if (AnimationSourceReference(states[remaining], identity) is { } other && other != reference)
+                {
+                    return null;
+                }
+            }
+            var admittedLabel = FileLabel(reference.Path);
+            return string.IsNullOrWhiteSpace(admittedLabel) ? null : admittedLabel;
+        }
+        // Source-reader identities are opaque record text. Only their retained typed occurrence supplies a path.
+        if (hasSourceProvenance)
+        {
+            return null;
+        }
+        // Physical appearance builders predate that provenance and already supply an actual source path here.
+        var label = FileLabel(identity);
+        return string.IsNullOrWhiteSpace(label) ? null : label;
+    }
+
+    /// <summary>Admits one original animation occurrence by exact retained identity and the known source schema.</summary>
+    /// <param name="state">One immutable source-native row within the already validated owner range.</param>
+    /// <param name="identity">The exact opaque animation identity retained by the appearance producer.</param>
+    /// <returns>The admitted typed occurrence, or null for another role, identity or unsupported provenance.</returns>
+    private static AssetReference? AnimationSourceReference(SceneNativeState state, string identity)
+    {
+        if (state.Kind != "awt.granny.source" || state.Version != 1 ||
+            state.SourceLocation is not { } location || location.AssetReference is not { } reference ||
+            !string.Equals(location.SourceIdentity, identity, StringComparison.Ordinal))
+        {
+            return null;
+        }
+        using var payload = JsonDocument.Parse(state.PayloadJson);
+        return payload.RootElement.TryGetProperty("role", out var role) &&
+            role.ValueKind == JsonValueKind.String && role.GetString() == "animation" ? reference : null;
+    }
+
+    /// <summary>Finds the single valid composition-v2 placement owning the exact animation before reading that source's extras.</summary>
+    /// <param name="metadata">The composed scene's original extras.</param>
+    /// <param name="clipIndex">The selected composed clip.</param>
+    /// <param name="scene">The composed animation and native-state domains used to validate ranges without overflow.</param>
+    /// <returns>The owning source filename, or null for absent, malformed, unsupported or ambiguous ownership.</returns>
+    private static string? ComposedAnimationSourceLabel(JsonElement metadata, int clipIndex, ModelDocument scene)
+    {
+        var clipCount = scene.Animations.Count;
+        if (metadata.ValueKind != JsonValueKind.Object ||
+            !metadata.TryGetProperty("multitoolComposition", out var composition) ||
+            composition.ValueKind != JsonValueKind.Object ||
+            !composition.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number ||
+            !version.TryGetInt32(out var versionNumber) || versionNumber != 2 ||
+            !composition.TryGetProperty("sources", out var sources) || sources.ValueKind != JsonValueKind.Array ||
+            !composition.TryGetProperty("placements", out var placements) || placements.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+        var owner = -1;
+        var nativeOffset = 0;
+        var nativeCount = 0;
+        foreach (var placement in placements.EnumerateArray())
+        {
+            if (placement.ValueKind != JsonValueKind.Object ||
+                !placement.TryGetProperty("source", out var source) || source.ValueKind != JsonValueKind.Number ||
+                !source.TryGetInt32(out var sourceIndex) ||
+                sourceIndex < 0 || sourceIndex >= sources.GetArrayLength() ||
+                !placement.TryGetProperty("ranges", out var ranges) || ranges.ValueKind != JsonValueKind.Object ||
+                !ranges.TryGetProperty("animations", out var range) || range.ValueKind != JsonValueKind.Array || range.GetArrayLength() != 2 ||
+                range[0].ValueKind != JsonValueKind.Number || range[1].ValueKind != JsonValueKind.Number ||
+                !range[0].TryGetInt32(out var offset) || !range[1].TryGetInt32(out var count) ||
+                offset < 0 || count < 0 || offset > clipCount || count > clipCount - offset)
+            {
+                return null;
+            }
+            if (clipIndex < offset || clipIndex - offset >= count)
+            {
+                continue;
+            }
+            if (owner >= 0)
+            {
+                return null;
+            }
+            owner = sourceIndex;
+            if (scene.NativeStates.Count > 0 &&
+                (!ranges.TryGetProperty("nativeStates", out var nativeRange) ||
+                    nativeRange.ValueKind != JsonValueKind.Array || nativeRange.GetArrayLength() != 2 ||
+                    nativeRange[0].ValueKind != JsonValueKind.Number || nativeRange[1].ValueKind != JsonValueKind.Number ||
+                    !nativeRange[0].TryGetInt32(out nativeOffset) || !nativeRange[1].TryGetInt32(out nativeCount) ||
+                    nativeOffset < 0 || nativeCount < 0 || nativeOffset > scene.NativeStates.Count ||
+                    nativeCount > scene.NativeStates.Count - nativeOffset))
+            {
+                return null;
+            }
+        }
+        if (owner < 0 || sources[owner].ValueKind != JsonValueKind.Object ||
+            !sources[owner].TryGetProperty("sourceExtrasJson", out var extras) || extras.ValueKind != JsonValueKind.String)
+        {
+            return null;
+        }
+        try
+        {
+            using var sourceMetadata = JsonDocument.Parse(extras.GetString()!);
+            var sourceFormat = sources[owner].TryGetProperty("sourceFormat", out var format) &&
+                format.ValueKind == JsonValueKind.String ? format.GetString() : null;
+            return AnimationSourceLabel(sourceMetadata.RootElement, scene.NativeStates, nativeOffset, nativeCount, sourceFormat);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Uses both source path separators without interpreting an artist-machine path as local authority.</summary>
+    /// <param name="path">An original source identity or authored clip label.</param>
+    /// <returns>The final path segment, preserving its original spelling.</returns>
+    private static string FileLabel(string path) => path[(Math.Max(path.LastIndexOf('/'), path.LastIndexOf('\\')) + 1)..];
 
     /// <summary>Retains missing-art and direct-GLB guidance without asserting that an unassociated file is unused.</summary>
     /// <param name="request">The selected source family.</param>

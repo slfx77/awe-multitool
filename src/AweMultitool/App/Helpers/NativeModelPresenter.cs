@@ -268,6 +268,7 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
         {
             ResolveVisualWalls = true,
             InitialLightDirection = ModelSourceFacing.ResolvePreviewLightDirection(scene),
+            AnimationLabels = CreateAnimationLabels(scene),
             CreateCaptureCommand = captureCommand is null ? null : captureCommand.Format,
             MapCoordinates = mapCoordinates,
             PrepareSceneAsync = (index, token) =>
@@ -302,12 +303,27 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
         {
             ResolveVisualWalls = true,
             InitialLightDirection = ModelSourceFacing.ResolvePreviewLightDirection(scene),
+            AnimationLabels = CreateAnimationLabels(scene),
             CreateCaptureCommand = captureCommand is null ? null : captureCommand.Format,
             MapCoordinates = mapCoordinates,
             AnimationTimeline = animationTimeline,
             PrepareSceneAsync = (index, token) => PrepareSharedSceneAsync(scene, index, captureCommand,
                 mapCoordinates, animationTimeline, token)
         });
+    }
+
+    /// <summary>Supplies concise source filenames only for AWE's Granny animation producers.</summary>
+    /// <param name="scene">The unchanged prepared document, including original clip indices and source metadata.</param>
+    /// <returns>Copied presentation labels, or null to preserve all other producers' authored captions.</returns>
+    private static NativeSceneAnimationLabels? CreateAnimationLabels(ModelDocument scene)
+    {
+        if (scene.Animations.Count == 0 ||
+            scene.SourceFormat is not ("Granny1" or "Granny2" or "awt.grn" or "awt.gr2" or "awt.bfbb.appearance"))
+        {
+            return null;
+        }
+        return new NativeSceneAnimationLabels(Enumerable.Range(0, scene.Animations.Count)
+            .Select(index => ModelDetailsPresentation.AnimationLabel(scene, index)));
     }
 
     /// <summary>Preserves the GLB diagnostic identifier while distinguishing scenes prepared directly by game adapters.</summary>

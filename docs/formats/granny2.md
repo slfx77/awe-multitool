@@ -296,7 +296,10 @@ and the two options are mutually exclusive.
 The same loader feeds the Models tab and headless capture. The tab structurally filters out
 animation-only files. Qualified BFBB actors offer Source default, which uses the verified initial
 outfit and idle; Bind pose explicitly suppresses the idle while retaining the outfit. Other models
-retain their existing bind-pose default and explicit animation choices. Converted exports from
+retain their existing bind-pose default and explicit animation choices. Animation captions show
+the admitted source filename, with the authored clip basename as fallback. Successful model
+thumbnail help shows its source path. Source identities and exported clip names remain unchanged.
+Converted exports from
 the Models tab follow the successfully prepared appearance; raw source dumps retain the source
 and explicit choices. Capture accepts source files or an existing GLB and seeks its shared
 animation clock to an absolute time:

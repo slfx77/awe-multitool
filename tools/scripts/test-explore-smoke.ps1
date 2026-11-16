@@ -6,8 +6,9 @@ Without ActorModel, retains the Explore navigation smoke. ActorModel is the exac
 source-relative original BFBB SB_Model.GR2 path under Folder. That optional journey
 requires the English UI, a resizable window of at least 1920x1080, source-default
 and explicit outfit4 selection, main-viewer source-default/bind-pose roundtrip,
-prepared portrait metadata, and source refresh. It proves observable prepared
-clip state/retention, not rendered pixels, animation playback or a persistent cache hit.
+concise thumbnail identity, native animation play/pause, and source refresh. It proves
+prepared clip state/retention and advancing/paused playback position, not rendered
+pixels or a persistent cache hit.
 No screenshots are taken: the existing desktop screenshot helper is not window-only.
 .PARAMETER ReviewSeconds
 Optional review pause (0-60 seconds), after refresh/reselection and inspector
@@ -297,12 +298,10 @@ try {
                     $row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected
             }
         }
-        function Wait-ActorThumbnail {
-            return Wait-ActorState 'source-qualified portrait metadata' {
+        function Wait-ActorTileIdentity {
+            return Wait-ActorState 'concise thumbnail identity' {
                 $row = Get-ActorRow
-                if ($row -and $row.Current.HelpText.Contains('Character crop') -and
-                    $row.Current.HelpText.Contains('Engine-default idle:') -and
-                    $row.Current.HelpText.IndexOf('idle1', [StringComparison]::OrdinalIgnoreCase) -ge 0) { return $row.Current.HelpText }
+                if ($row -and $row.Current.HelpText -eq $actorPath) { return $row.Current.HelpText }
             }
         }
         function Wait-ActorMainPose([bool]$sourceDefault) {
@@ -324,14 +323,18 @@ try {
                 $expectedClips = if ($sourceDefault) { 'Clips: 1' } else { 'Clips: 0' }
                 $staleClips = if ($sourceDefault) { 'Clips: 0' } else { 'Clips: 1' }
                 if ($names -notcontains $expectedClips -or $names -contains $staleClips) { return }
+                $nativeClips = Find-ActorId 'SceneAnimation.Clip'
                 if ($sourceDefault) {
-                    if ($animation[0].IndexOf('idle1', [StringComparison]::OrdinalIgnoreCase) -lt 0) { return }
+                    if ($animation[0] -ne 'Animation: SB_Idle1.GR2' -or -not $nativeClips) { return }
+                    $nativeSelection = $nativeClips.GetCurrentPattern(
+                        [System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
+                    if ($nativeSelection.Count -ne 1 -or $nativeSelection[0].Current.Name -ne 'SB_Idle1.GR2') { return }
                 }
-                elseif ($animation[0] -ne 'Animation: Bind pose') { return }
+                elseif ($animation[0] -ne 'Animation: Bind pose' -or $nativeClips) { return }
                 $row = Get-ActorRow
                 if (-not ($row -and $row.GetCurrentPattern(
                     [System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected)) { return }
-                [pscustomobject]@{ Animation = $animation[0]; Clips = $expectedClips }
+                [pscustomobject]@{ Animation = $animation[0]; Clips = $expectedClips; NativeClip = if ($sourceDefault) { $nativeSelection[0].Current.Name } else { $null } }
             }
         }
         function Select-ActorAnimation([bool]$sourceDefault) {
@@ -347,6 +350,71 @@ try {
             $expand.Collapse()
             $pose = Wait-ActorMainPose $sourceDefault
             Write-Output "Main viewer: $($pose.Animation); $($pose.Clips)."
+        }
+        function Get-ActorPlayback {
+            $errorText = Find-ActorId 'SceneAnimation.Playback.Error'
+            if ($errorText) { throw "Native animation failed: $($errorText.Current.Name)" }
+            $button = Find-ActorId 'SceneAnimation.Playback.PlayPause'
+            $position = Find-ActorId 'SceneAnimation.Playback.Position'
+            if (-not ($button -and $position -and $button.Current.IsEnabled -and $position.Current.IsEnabled)) { return }
+            $range = $null
+            if (-not $position.TryGetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern, [ref]$range)) {
+                throw 'Native animation position has no UIA RangeValue pattern.'
+            }
+            $current = $range.Current
+            if (-not [double]::IsFinite($current.Value) -or -not [double]::IsFinite($current.Minimum) -or
+                -not [double]::IsFinite($current.Maximum) -or $current.Maximum -le $current.Minimum -or
+                $current.Value -lt $current.Minimum -or $current.Value -gt $current.Maximum) {
+                throw 'Native animation position has an invalid range or value.'
+            }
+            [pscustomobject]@{
+                Button = $button; Action = $button.Current.Name; Position = $current.Value
+                Minimum = $current.Minimum; Maximum = $current.Maximum
+            }
+        }
+        function Test-ActorPlayback {
+            $before = Wait-Navigation 'native animation ready to play' {
+                $state = Get-ActorPlayback
+                if ($state -and $state.Action -eq 'Play') { return $state }
+            }
+            $tolerance = ($before.Maximum - $before.Minimum) / 10000
+            Invoke-Button $before.Button
+            $advanced = Wait-Navigation 'native animation position advances while playing' {
+                $state = Get-ActorPlayback
+                if ($state -and $state.Action -eq 'Pause' -and
+                    $state.Position -gt $before.Position + $tolerance) { return $state }
+            }
+            # A second advancing sample rules out a one-time position update on Play.
+            $advancedAgain = Wait-Navigation 'native animation position continues advancing' {
+                $state = Get-ActorPlayback
+                if ($state -and $state.Action -eq 'Pause' -and
+                    $state.Position -gt $advanced.Position + $tolerance) { return $state }
+            }
+            Invoke-Button $advancedAgain.Button
+            $null = Wait-Navigation 'native animation paused' {
+                $state = Get-ActorPlayback
+                $state -and $state.Action -eq 'Play'
+            }
+            # Allow a queued presentation update to settle before measuring the held position.
+            Start-Sleep -Milliseconds 250
+            $paused = Get-ActorPlayback
+            if (-not $paused -or $paused.Action -ne 'Play' -or $paused.Position -ge $paused.Maximum - $tolerance) {
+                throw 'Native animation did not pause before the end of its clip.'
+            }
+            $stableUntil = [DateTime]::UtcNow.AddMilliseconds(750)
+            do {
+                Start-Sleep -Milliseconds 100
+                $process.Refresh()
+                if ($process.HasExited) { throw 'Owned process exited while checking paused animation.' }
+                $state = Get-ActorPlayback
+                if (-not $state -or $state.Action -ne 'Play' -or $state.Minimum -ne $before.Minimum -or
+                    $state.Maximum -ne $before.Maximum -or [Math]::Abs($state.Position - $paused.Position) -gt $tolerance) {
+                    throw 'Native animation position changed while paused.'
+                }
+            } while ([DateTime]::UtcNow -lt $stableUntil)
+            $null = Wait-ActorMainPose $true
+            Write-Output ("Native animation play/pause passed: position {0:F3} -> {1:F3} -> {2:F3}; paused at {3:F3} for at least 750 ms (UIA range {4}..{5})." -f
+                $before.Position, $advanced.Position, $advancedAgain.Position, $paused.Position, $before.Minimum, $before.Maximum)
         }
         function Get-VisibleOutfitOptions {
             $owned = [System.Windows.Automation.PropertyCondition]::new(
@@ -492,12 +560,13 @@ try {
         Write-Output "Main viewer: $($initialPose.Animation); $($initialPose.Clips); source-default outfit label is nonblank."
         Select-ActorAnimation $false
         Select-ActorAnimation $true
+        Test-ActorPlayback
         Set-ActorBrowserView 'Browser.View.Thumbnails'
-        $initialMetadata = Wait-ActorThumbnail
-        Write-Output 'Thumbnail published Character crop and engine-default idle1 metadata.'
+        $initialIdentity = Wait-ActorTileIdentity
+        Write-Output 'Thumbnail source identity is concise.'
 
         Select-ActorOutfit $false
-        $null = Wait-ActorThumbnail
+        $null = Wait-ActorTileIdentity
         Write-Output "Explicit outfit selected: $outfitLabel"
         Select-ExploreRoute 'Explore.data'
         Select-ExploreRoute 'Explore.assets' -ExpectedSelection 'Explore.assets.Models' -ExpectedContent 'Models.Workspace'
@@ -510,11 +579,11 @@ try {
                 $selectedOutfit.Count -eq 1 -and $selectedOutfit[0].Current.Name -eq $outfitLabel
         }
         Select-ActorOutfit $true
-        $null = Wait-ActorThumbnail
+        $null = Wait-ActorTileIdentity
 
         # A second explicit choice makes source-refresh reset independently observable.
         Select-ActorOutfit $false
-        $null = Wait-ActorThumbnail
+        $null = Wait-ActorTileIdentity
         Invoke-Button (Find-ById 'Explore.Refresh')
         $null = Wait-ActorState 'refresh revoked model selection' {
             $gallery = Get-ActorBrowser
@@ -529,8 +598,8 @@ try {
                 $selected.Count -eq 1 -and $selected[0].Current.AutomationId -eq 'Models.Outfit.None'
             }
         }
-        $refreshedMetadata = Wait-ActorThumbnail
-        if ($refreshedMetadata -cne $initialMetadata) { throw 'Unchanged source-default portrait metadata changed after refresh.' }
+        $refreshedIdentity = Wait-ActorTileIdentity
+        if ($refreshedIdentity -cne $initialIdentity) { throw 'Unchanged source identity changed after refresh.' }
         Set-ActorInspector $false
         Set-ApplicationNavigation $false
         $null = Wait-ActorState 'final native preview and collapsed inspector' {
@@ -538,9 +607,9 @@ try {
         }
         $bounds = $window.Current.BoundingRectangle
         if ($bounds.Width -lt 1920 -or $bounds.Height -lt 1080) { throw 'Review window fell below 1920x1080.' }
-        Write-Output ("Actor review ready: PID={0}; HWND=0x{1:X}; window={2}x{3}; stage=refreshed/source-default/native-controls/portrait-metadata/inspector-collapsed." -f
+        Write-Output ("Actor review ready: PID={0}; HWND=0x{1:X}; window={2}x{3}; stage=refreshed/source-default/native-controls/concise-tile-identity/inspector-collapsed." -f
             $process.Id, $process.MainWindowHandle.ToInt64(), $bounds.Width, $bounds.Height)
-        Write-Output 'UI selection and metadata retention passed. Rendered pixels and persistent cache-hit proof remain unverified; no screenshot was taken.'
+        Write-Output 'UI selection, source identity retention and native animation play/pause passed. Thumbnail visibility, rendered pixels and persistent cache-hit proof require separate review; no screenshot was taken.'
         $reviewDeadline = [DateTime]::UtcNow.AddSeconds($ReviewSeconds)
         while ([DateTime]::UtcNow -lt $reviewDeadline) {
             $process.Refresh()

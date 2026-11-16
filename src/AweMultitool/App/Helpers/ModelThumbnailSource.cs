@@ -141,8 +141,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
                 isCharacter: prepared.IsCharacter);
             var image = await _producer.GetAsync(key, captureToken => AcquireAsync(scene, sceneIndex, captureToken), capture, token)
                 .ConfigureAwait(false);
-            return new ThumbnailContent(image, PoseMessages(prepared, ModelPortraitBinding.FramingCaption(scene, portrait is not null, token))
-                .Concat(scene.Diagnostics.Select(static diagnostic => diagnostic.Message)));
+            return new ThumbnailContent(image);
         }
         finally { _gate.Release(); }
     }
@@ -279,16 +278,6 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
             }
             throw;
         }
-    }
-
-    /// <summary>Publishes the actual sampled pose and crop with the pixels, including bounded live-localizable registration evidence.</summary>
-    /// <param name="prepared">The source reads and idle outcome represented by the cache identity.</param>
-    /// <param name="framingCaption">The resolved face, head-region or full-model display key.</param>
-    /// <returns>Immutable display expressions consumed by the existing shared thumbnail metadata lifecycle.</returns>
-    private static IEnumerable<DocumentText> PoseMessages(ModelThumbnailPreparation prepared, string framingCaption)
-    {
-        foreach (var message in prepared.PoseMessages()) yield return message;
-        yield return DocumentText.Resource(framingCaption);
     }
 
     /// <summary>Builds bounded persistent identity from exact primary/companion reads and the complete rendering recipe.</summary>

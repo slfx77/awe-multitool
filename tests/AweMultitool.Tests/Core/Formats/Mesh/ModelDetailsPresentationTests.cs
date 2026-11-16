@@ -1,12 +1,15 @@
 using System.Globalization;
 using System.Numerics;
+using System.Text.Json;
 using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Localization;
 using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Inspection;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Models.Composition;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
@@ -129,6 +132,169 @@ public sealed class ModelDetailsPresentationTests
         Assert.Equal("Own file", Values(details.Facts)["Animation"]);
         Assert.Equal("1", Values(details.Facts)["Clips"]);
         Assert.NotEqual(details.Facts[2].Value.Resolve(Strings()), details.Facts[2].Value.Resolve(Strings(pseudo: true)));
+    }
+
+    /// <summary>Display labels normalize both path styles while preserving the actual source and authored clip bytes.</summary>
+    /// <param name="clipName">The original artist-machine clip label.</param>
+    /// <param name="source">An optional retained external animation path.</param>
+    /// <param name="expected">The concise filename displayed by details.</param>
+    [Theory]
+    [InlineData(@"D:\artist\SB_Idle1.max", null, "SB_Idle1.max")]
+    [InlineData("/artist/SB_Idle1.max", null, "SB_Idle1.max")]
+    [InlineData(@"D:\artist\SB_Idle1.max", @"models\SB_Idle1.GR2", "SB_Idle1.GR2")]
+    [InlineData("/artist/SB_Idle1.max", "models/SB_Idle1.GR2", "SB_Idle1.GR2")]
+    public void AnimationLabelUsesSourceFilenameWithoutRewritingMetadata(string clipName, string? source, string expected)
+    {
+        var extras = source is null ? null : "{\"aweAnimationSource\":\"" + JsonEncodedText.Encode(source) + "\"}";
+        var prepared = SharedPreparation(clipName, extras);
+        var scene = prepared.SharedScene!;
+
+        Assert.Equal(expected, ModelDetailsPresentation.AnimationLabel(scene, 0));
+        Assert.Equal(clipName, scene.Animations[0].Name);
+        Assert.Equal(extras, scene.ExtrasJson);
+    }
+
+    /// <summary>The real composer carrier maps clips to their owning placements rather than the first source.</summary>
+    [Fact]
+    public void ComposedAnimationLabelsUseEachExactOwnerAndKeepSourcePayloads()
+    {
+        var staticSource = SharedPreparation(null, "{\"aweAnimationSource\":\"wrong/static.gr2\"}").SharedScene!;
+        var idle = SharedPreparation(@"D:\artist\idle.max", "{\"aweAnimationSource\":\"models/idle.gr2\"}").SharedScene!;
+        var run = SharedPreparation(@"D:\artist\run.max", "{\"aweAnimationSource\":\"models/run.gr2\"}").SharedScene!;
+        var originalStaticExtras = staticSource.ExtrasJson;
+        var originalIdleExtras = idle.ExtrasJson;
+        var originalRunExtras = run.ExtrasJson;
+        var composed = ModelSceneComposer.Compose("actor",
+            [new ModelScenePlacement("static", staticSource, Matrix4x4.Identity),
+                new ModelScenePlacement("idle", idle, Matrix4x4.Identity),
+                new ModelScenePlacement("run", run, Matrix4x4.Identity)],
+            SceneUnits.Unknown, cancellationToken: TestContext.Current.CancellationToken).Document;
+        var compositionExtras = composed.ExtrasJson;
+
+        Assert.Equal("idle.gr2", ModelDetailsPresentation.AnimationLabel(composed, 0));
+        Assert.Equal("run.gr2", ModelDetailsPresentation.AnimationLabel(composed, 1));
+        var prepared = ModelPreviewPreparation.FromScene(composed, 2, TestContext.Current.CancellationToken);
+        var request = new ModelPreviewRequest(ModelSource.Granny2, "absent/body.gr2", "body");
+        Assert.Equal("idle.gr2", Values(ModelDetailsPresentation.Create(Domain(prepared), request, prepared).Facts)["Animation"]);
+        Assert.Equal("2", Values(ModelDetailsPresentation.Create(Domain(prepared), request, prepared).Facts)["Clips"]);
+        Assert.Equal(originalStaticExtras, staticSource.ExtrasJson);
+        Assert.Equal(originalIdleExtras, idle.ExtrasJson);
+        Assert.Equal(originalRunExtras, run.ExtrasJson);
+        Assert.Equal(compositionExtras, composed.ExtrasJson);
+        Assert.Equal(@"D:\artist\idle.max", idle.Animations[0].Name);
+        Assert.Equal(@"D:\artist\run.max", run.Animations[0].Name);
+        Assert.Equal(idle.Animations[0].Name, composed.Animations[0].Name);
+        Assert.Equal(run.Animations[0].Name, composed.Animations[1].Name);
+    }
+
+    /// <summary>Opaque source record text resolves through its retained typed occurrence, directly and after real composition.</summary>
+    /// <param name="composed">Whether the source follows an unrelated native-state owner in the real composition carrier.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnimationLabelUsesAdmittedAssetPathInsteadOfRecordText(bool composed)
+    {
+        var reference = new AssetReference("archive:owner", "Models/People/sb/SB_Idle1.GR2", "3");
+        var identity = reference.ToString();
+        var extras = "{\"aweAnimationSource\":\"" + JsonEncodedText.Encode(identity) + "\"}";
+        var provenance = AnimationProvenance(reference, identity);
+        var source = SharedPreparation(@"D:\artist\fallback.max", extras, [provenance]).SharedScene!;
+        var scene = source;
+        if (composed)
+        {
+            var unrelated = new AssetReference("archive:other", "wrong/unrelated.gr2", "3");
+            var first = SharedPreparation(null, null, [AnimationProvenance(unrelated, unrelated.ToString())]).SharedScene!;
+            scene = ModelSceneComposer.Compose("actor",
+                [new ModelScenePlacement("static", first, Matrix4x4.Identity),
+                    new ModelScenePlacement("actor", source, Matrix4x4.Identity)],
+                SceneUnits.Unknown, cancellationToken: TestContext.Current.CancellationToken).Document;
+        }
+        var retainedExtras = scene.ExtrasJson;
+        Assert.Equal("SB_Idle1.GR2", ModelDetailsPresentation.AnimationLabel(scene, 0));
+        Assert.Equal(extras, source.ExtrasJson);
+        Assert.Equal(retainedExtras, scene.ExtrasJson);
+        Assert.Equal(identity, provenance.SourceLocation!.SourceIdentity);
+        Assert.Same(reference, provenance.SourceLocation.AssetReference);
+        Assert.Equal(@"D:\artist\fallback.max", scene.Animations[0].Name);
+    }
+
+    /// <summary>Missing, mismatched or ambiguous typed provenance falls back to the authored clip rather than parsing record text.</summary>
+    /// <param name="failure">The source declaration that prevents an unambiguous admitted path.</param>
+    [Theory]
+    [InlineData("absent-provenance")]
+    [InlineData("absent-reference")]
+    [InlineData("mismatched-identity")]
+    [InlineData("wrong-role")]
+    [InlineData("unknown-version")]
+    [InlineData("ambiguous")]
+    public void AnimationLabelRejectsUnresolvedTypedSourceProvenance(string failure)
+    {
+        var reference = new AssetReference("archive:owner", "Models/People/sb/SB_Idle1.GR2", "3");
+        var identity = reference.ToString();
+        var extras = "{\"aweAnimationSource\":\"" + JsonEncodedText.Encode(identity) + "\"}";
+        SceneNativeState[] states = failure switch
+        {
+            "absent-provenance" => [],
+            "absent-reference" => [AnimationProvenance(null, identity)],
+            "mismatched-identity" => [AnimationProvenance(reference, "different-exact-identity")],
+            "wrong-role" => [AnimationProvenance(reference, identity, role: "model")],
+            "unknown-version" => [AnimationProvenance(reference, identity, version: 2)],
+            "ambiguous" => [AnimationProvenance(reference, identity),
+                AnimationProvenance(new AssetReference("archive:owner", "wrong/other.gr2", "4"), identity)],
+            _ => throw new ArgumentOutOfRangeException(nameof(failure))
+        };
+        var scene = SharedPreparation(@"D:\artist\fallback.max", extras, states, "awt.gr2").SharedScene!;
+        Assert.Equal("fallback.max", ModelDetailsPresentation.AnimationLabel(scene, 0));
+        Assert.Equal(extras, scene.ExtrasJson);
+        Assert.Equal(states.Select(state => state.PayloadJson), scene.NativeStates.Select(state => state.PayloadJson));
+    }
+
+    /// <summary>Repeated provenance for the same occurrence is valid, and punctuation resembling record text stays literal in a real filename.</summary>
+    [Fact]
+    public void AnimationLabelPreservesLiteralPathAndRepeatedExactOccurrence()
+    {
+        const string filename = "idle, OccurrenceId = authored }.gr2";
+        var reference = new AssetReference("archive:owner", "clips/" + filename, "opaque/occurrence");
+        var identity = reference.ToString();
+        var extras = "{\"aweAnimationSource\":\"" + JsonEncodedText.Encode(identity) + "\"}";
+        var state = AnimationProvenance(reference, identity);
+        var scene = SharedPreparation("fallback.max", extras, [state, state]).SharedScene!;
+        Assert.Equal(filename, ModelDetailsPresentation.AnimationLabel(scene, 0));
+        Assert.Equal(extras, scene.ExtrasJson);
+    }
+
+    /// <summary>Unknown versions, malformed ranges/sources and overlapping ownership never invent an animation source.</summary>
+    /// <param name="composition">A valid outer JSON object carrying an invalid or ambiguous composition declaration.</param>
+    [Theory]
+    [InlineData("""{"version":1}""")]
+    [InlineData("""{"version":"2"}""")]
+    [InlineData("""{"version":2,"sources":[{}],"placements":[{"source":1,"ranges":{"animations":[0,1]}}]}""")]
+    [InlineData("""{"version":2,"sources":[{}],"placements":[{"source":"0","ranges":{"animations":[0,1]}}]}""")]
+    [InlineData("""{"version":2,"sources":[{}],"placements":[{"source":0,"ranges":{"animations":["0",1]}}]}""")]
+    [InlineData("""{"version":2,"sources":[{}],"placements":[{"source":0,"ranges":{"animations":[0,2147483647]}}]}""")]
+    [InlineData("""{"version":2,"sources":[{"sourceExtrasJson":"{\"aweAnimationSource\":\"wrong.gr2\"}"}],"placements":[{"source":0,"ranges":{"animations":[0,1]}},{"source":0,"ranges":{"animations":[0,1]}}]}""")]
+    [InlineData("""{"version":2,"sources":[{}],"placements":[{"source":0,"ranges":{"animations":[-1,1]}}]}""")]
+    [InlineData("""{"version":2,"sources":[{}],"placements":[{"source":0,"ranges":{"animations":[0,0]}}]}""")]
+    [InlineData("""{"version":2,"sources":[{"sourceExtrasJson":"{"}],"placements":[{"source":0,"ranges":{"animations":[0,1]}}]}""")]
+    [InlineData("""{"version":2,"sources":[{"sourceExtrasJson":"[]"}],"placements":[{"source":0,"ranges":{"animations":[0,1]}}]}""")]
+    public void InvalidCompositionLabelFallsBackToAuthoredBasename(string composition)
+    {
+        var extras = "{\"multitoolComposition\":" + composition + "}";
+        var scene = SharedPreparation(@"D:\artist\fallback.max", extras).SharedScene!;
+
+        Assert.Equal("fallback.max", ModelDetailsPresentation.AnimationLabel(scene, 0));
+        Assert.Equal(extras, scene.ExtrasJson);
+        Assert.Equal(@"D:\artist\fallback.max", scene.Animations[0].Name);
+    }
+
+    /// <summary>The caption resolver requires an actual clip and never treats a negative or absent index as clip zero.</summary>
+    [Fact]
+    public void AnimationLabelRejectsAbsentClipIndices()
+    {
+        var scene = SharedPreparation("idle").SharedScene!;
+        Assert.Throws<ArgumentOutOfRangeException>(() => ModelDetailsPresentation.AnimationLabel(scene, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ModelDetailsPresentation.AnimationLabel(scene, 1));
+        Assert.Throws<ArgumentNullException>(() => ModelDetailsPresentation.AnimationLabel(null!, 0));
     }
 
     /// <summary>Missing ASE association is stated conservatively, and both contextual notes remain live-localizable.</summary>
@@ -295,8 +461,11 @@ public sealed class ModelDetailsPresentationTests
     /// <summary>Retains a minimal validated Shared pose with an optional real transform clip and source identity.</summary>
     /// <param name="clipName">The prepared clip name, or null for an actually static scene.</param>
     /// <param name="extras">Optional retained adapter metadata.</param>
+    /// <param name="nativeStates">Optional original source provenance, retained without rewriting its identities.</param>
+    /// <param name="sourceFormat">The declared source producer, including the registered-reader provenance requirement.</param>
     /// <returns>An owned preparation that does not read sources or encode output.</returns>
-    private static ModelPreviewPreparation SharedPreparation(string? clipName, string? extras = null)
+    private static ModelPreviewPreparation SharedPreparation(string? clipName, string? extras = null,
+        IReadOnlyList<SceneNativeState>? nativeStates = null, string sourceFormat = "Granny2")
     {
         SceneAnimation[] animations = clipName is null ? [] :
         [
@@ -304,11 +473,21 @@ public sealed class ModelDetailsPresentationTests
                 [new SceneTransformTrack(0, SceneTransformProperty.Translation, [0, 1], [0, 0, 0, 1, 0, 0])],
                 durationSeconds: 1)
         ];
-        var scene = new ModelDocument("Granny2", "body", [new SceneDefinition("body", [0])],
+        var scene = new ModelDocument(sourceFormat, "body", [new SceneDefinition("body", [0])],
             [new SceneNode("root", new SceneTrs(Vector3.Zero, Quaternion.Identity, Vector3.One))], [],
-            animations: animations, extrasJson: extras);
+            animations: animations, extrasJson: extras, nativeStates: nativeStates);
         return ModelPreviewPreparation.FromScene(scene, clipName is null ? 1 : 2, TestContext.Current.CancellationToken);
     }
+
+    /// <summary>Retains the source-reader provenance contract with independently supplied opaque identity and typed occurrence.</summary>
+    /// <param name="reference">The admitted occurrence, or null for the missing-reference control.</param>
+    /// <param name="identity">The exact opaque identity used by the adapter's animation metadata.</param>
+    /// <param name="role">The declared source role.</param>
+    /// <param name="version">The declared provenance schema revision.</param>
+    /// <returns>A validated native row without changing any source or export metadata.</returns>
+    private static SceneNativeState AnimationProvenance(AssetReference? reference, string identity,
+        string role = "animation", int version = 1) => new(new(SceneElementKind.Document), "awt.granny.source", version,
+        "{\"role\":\"" + JsonEncodedText.Encode(role) + "\"}", new SceneSourceLocation(identity, assetReference: reference));
 
     /// <summary>Creates existing model metadata with an exporter that must never be invoked by presentation.</summary>
     /// <param name="animationSource">Optional actual prepared clip identity.</param>

@@ -156,12 +156,21 @@ does not make the executable alone the complete distribution. Include these rebu
 instructions in the matching source delivery and record any platform-specific
 adjustments actually required by the qualified build.
 
-Matching-source build and execution results remain bound to their selected
-checkpoints. The required demonstration that a modified Bink decoder can be rebuilt
-and exercised with an appropriate fixture remains **open**; the native-image
-replacement checks do not cover this compiled decoder. A later selected binary
-still needs its own matching source, notice and platform binding. These instructions
-do not establish current-source release acceptance or settle component terms.
+The November 15 modified-Bink demonstration passes for this retained source
+selection. A diagnostic change in `BinkPlaneDecoder.CropPlane` clears decoded rows;
+an application-only Full `net10.0` rebuild reuses the restored dependency graph
+with `--no-restore -p:BuildProjectReferences=false` and the configuration/serial
+compiler properties above. Build: 108.97s, 3206 warnings, zero errors.
+The public `granny <carbase.grn> --textures <directory> --verbose` route exports
+one 128x128 BIKi texture. The rebuilt decoder changes all 16,384 pixels. Restoring
+the exact source and 47 application/compiler outputs reproduces the baseline PNG
+byte-for-byte. The selected published executable was not replaced. The ordinary
+log and three small images are retained under Shared's
+`TestOutput/quality-20261115/awe-bink-replacement/`.
+
+Matching-source results remain bound to this historical checkpoint. A later
+selected binary needs its own matching source, notice and platform binding;
+this demonstration does not qualify newer source or settle component terms.
 
 ## Building and validation
 

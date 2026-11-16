@@ -1,8 +1,25 @@
 # Models filters and archive DDS mip previews
 
-Current runtime **4f40ced1c4082bf64a533f94717dfed18acef6fe** consumes Shared
+Filter and mip-preview checkpoint runtime **4f40ced1c4082bf64a533f94717dfed18acef6fe** consumes Shared
 **b0bb283a423742e778ccc11375d6ac80a49e0701** through its exact submodule pin.
 All application work is in the canonical AWE checkout.
+
+## Choosing an animation in Models
+
+Select a Granny model, then use **Browse animations…** to search the open source
+by filename or relative path. Choose a listed result; refine the search if there
+are more than 50 matches. The list contains files from the same Granny version. The reader checks
+compatibility and prepares the selected animation before changing the preview. A rejected or canceled choice
+leaves the previous animation, scene and prepared export available.
+
+**Choose external file…** opens the file picker when an animation is not in the
+source browser. The selected file must be supported by the model's reader and source layout.
+
+**Source default**, when offered, uses the supported source-defined initial
+appearance. **Bind pose** explicitly opts out of animation. **Own animation**
+uses clips declared by the model itself. Choose one of these options to replace
+an explicitly selected companion animation; the browser does not guess a clip
+from its filename.
 
 ## Implemented behavior
 

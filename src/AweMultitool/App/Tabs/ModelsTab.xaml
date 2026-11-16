@@ -113,10 +113,30 @@
                                           SelectionChanged="Animation_SelectionChanged" loc:UiText.Resources="ToolTip=Gui.ModelsTab.AnimationCombo.ToolTip"
                                           />
                                 <StackPanel x:Name="ExplicitAnimationButtons"
-                                            Orientation="Horizontal"
+                                            HorizontalAlignment="Left"
                                             Spacing="6"
                                             Visibility="Collapsed">
-                                    <Button Click="ChooseAnimation_Click" loc:UiText.Resources="Content=Gui.ModelsTab.Choosegr2clip.Content" />
+                                    <Button x:Name="BrowseAnimationButton"
+                                            AutomationProperties.AutomationId="Models.Animation.Browse"
+                                            loc:UiText.Resources="Content=Models.Animation.Browse">
+                                        <Button.Flyout>
+                                            <Flyout x:Name="AnimationBrowserFlyout" Opening="AnimationBrowser_Opening" Closed="AnimationBrowser_Closed">
+                                                <StackPanel Width="360" Spacing="6">
+                                                    <AutoSuggestBox x:Name="AnimationSourceSearch"
+                                                                    AutomationProperties.AutomationId="Models.Animation.Source"
+                                                                    TextMemberPath="DisplayName" DisplayMemberPath="DisplayName"
+                                                                    TextChanged="AnimationSourceSearch_TextChanged"
+                                                                    QuerySubmitted="AnimationSourceSearch_QuerySubmitted"
+                                                                    loc:UiText.Resources="PlaceholderText=Archive.Animation.Search;AutomationName=Archive.Animation.Search" />
+                                                    <TextBlock x:Name="AnimationBrowserHint" Visibility="Collapsed"
+                                                               TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </Flyout>
+                                        </Button.Flyout>
+                                    </Button>
+                                    <Button Click="ChooseExternalAnimation_Click"
+                                            AutomationProperties.AutomationId="Models.Animation.External"
+                                            loc:UiText.Resources="Content=Models.Animation.External" />
                                     <Button x:Name="ClearAnimationButton"
 
                                             Click="ClearAnimation_Click"

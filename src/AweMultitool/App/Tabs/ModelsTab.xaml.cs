@@ -133,12 +133,14 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private static readonly string[] ModelFileExtensions = [".grn", ".gr2", ".glb"];
     private static readonly string[] GrnAnimationFileExtensions = [".grn"];
     private static readonly string[] Gr2AnimationFileExtensions = [".gr2"];
-    private readonly LatestOnlyJob _scanJob = new();
+    // Folder scans, suggestion searches and complete candidate preparation share one cancellable worker slot.
+    private readonly LatestOnlyJob _scanJob = new(maximumConcurrency: 1);
     private object _catalogStatusRequest = new();
     // A direct-file admission retains the old catalog during metadata validation.
     private object? _catalogAdmissionRequest;
     private IWindowWorkflowServices? _catalogStatus;
     private List<ListRow> _all = [];
+    private ModelAnimationCatalog? _animationCatalog;
     private AseDirectoryCatalog? _companions;
     private bool _constructed;
     private bool _disposed;
@@ -385,6 +387,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     {
         if (_disposed) return;
         _presentationActive = active;
+        if (!active)
+        {
+            ResetAnimationBrowser();
+        }
         _nativePresenter?.SetPresentationActive(active);
         DetailsPane.SetPresentationActive(active);
         SourceCheckResultView.SetPresentationActive(active);
@@ -506,6 +512,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         CollectCleanupFailure(() => _export?.Cancel(), failures);
         CollectCleanupFailure(RetireSourceChecks, failures);
         CollectCleanupFailure(_scanJob.Cancel, failures);
+        CollectCleanupFailure(ResetAnimationBrowser, failures);
         CollectCleanupFailure(CancelPreview, failures);
         Task previewRetirement = Task.CompletedTask;
         try { previewRetirement = _previewJobs.DisposeAsync().AsTask(); }
@@ -806,6 +813,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private void ShowCatalogue(ModelScanResult scan, IWindowWorkflowServices status)
     {
         _all = scan.Entries;
+        _animationCatalog = scan.Animations;
         RefreshModelTypes();
         _textures = new GameTextureLibrary(scan.Root);
         _grannyTextures = new GrannyTextureLibrary(scan.Root);
@@ -827,6 +835,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         ++_thumbnailSerial;
         var thumbnails = RetireModelThumbnails();
         _all = [];
+        _animationCatalog = null;
+        ResetAnimationBrowser();
         _outfitSelections.Clear();
         _outfitCatalog = null;
         RefreshModelTypes();
@@ -929,6 +939,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         var root = GameTextureLibrary.FindInstalledRoot(openedRoot, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         var entries = new List<ListRow>();
+        var animationFiles = new List<(string Path, bool IsGranny2)>();
+        long animationPathCharacters = 0;
         var table = AseClassTable.Default;
 
         // Characters, not files: bennystop, bennywalk and bennytalk are one character with three
@@ -963,14 +975,30 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             if (extension.Equals(".grn", StringComparison.OrdinalIgnoreCase) ||
                 extension.Equals(".gr2", StringComparison.OrdinalIgnoreCase))
             {
+                GrannyModelInfo info;
                 try
                 {
-                    var info = GrannyModelLoader.Inspect(file, cancellationToken);
-                    if (!info.HasModel)
-                    {
-                        continue;
-                    }
-
+                    info = GrannyModelLoader.Inspect(file, cancellationToken);
+                }
+                catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or
+                                               IOException or UnauthorizedAccessException)
+                {
+                    continue;
+                }
+                // Retain animation-only files too; inspected generation is not compatibility proof.
+                animationPathCharacters += Path.GetRelativePath(root, file).Length;
+                if (animationFiles.Count == AssetBrowserCatalog.MaximumFolderEntries ||
+                    animationPathCharacters > AssetBrowserCatalog.MaximumFolderPathCharacters)
+                {
+                    throw new NotSupportedException("The animation catalog exceeds the source metadata budget.");
+                }
+                animationFiles.Add((file, info.IsGranny2));
+                if (!info.HasModel)
+                {
+                    continue;
+                }
+                try
+                {
                     var character = info.IsGranny2 ? null : GamClassTable.FindVerifiedIdleForModel(file,
                         cancellationToken: cancellationToken);
                     entries.Add(new ModelEntry
@@ -1051,7 +1079,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         return new ModelScanResult(
             root,
             [.. entries.OrderBy(Rank).ThenBy(row => row.DisplayName, StringComparer.OrdinalIgnoreCase)],
-            companions);
+            companions,
+            new ModelAnimationCatalog(root, animationFiles, cancellationToken));
 
         static int Rank(ListRow entry) => entry is ModelEntry ? 0 : 1;
     }
@@ -1398,6 +1427,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private void PopulateAnimations(bool selectExplicit = false)
     {
         var entry = SelectedRow as ModelEntry;
+        ResetAnimationBrowser();
 
         _updatingAnimations = true;
         try
@@ -1454,6 +1484,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         ClearAnimationButton.Visibility = showGranny && entry?.ExplicitAnimationPath is not null
             ? Visibility.Visible
             : Visibility.Collapsed;
+        BrowseAnimationButton.Visibility = showGranny && _animationCatalog is not null
+            ? Visibility.Visible : Visibility.Collapsed;
         UiText.Bind(AnimationNote, TextBlock.TextProperty, "Models.Animation.ChooseNote");
         AnimationNote.Visibility = showGranny ? Visibility.Visible : Visibility.Collapsed;
         PopulateOutfits();
@@ -1568,7 +1600,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="sender">The explicit animation picker command.</param><param name="e">The native activation event.</param>
     /// <remarks>The native picker remains outside scan retirement because this window API has no cancellation overload.
     /// Returned paths use the existing catalog job; source, row, option and catalog replacement reject obsolete results.</remarks>
-    private async void ChooseAnimation_Click(object sender, RoutedEventArgs e)
+    private async void ChooseExternalAnimation_Click(object sender, RoutedEventArgs e)
     {
         IWindowWorkflowServices? status = null;
         try
@@ -1590,26 +1622,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 ? GrnAnimationFileExtensions : Gr2AnimationFileExtensions);
             if (filePath is null || !IsCurrentAnimationSelection(entry, catalog, revision, pickerRevision, sourceCancellation)) return;
 
-            string? acceptedPath = null;
-            await _scanJob.RunAsync(token =>
-            {
-                var info = GrannyModelLoader.Inspect(filePath, token);
-                if (info.IsGranny2 != (entry.Source == ModelSource.Granny2))
-                    throw new InvalidDataException("The animation must use the same Granny generation as the selected model.");
-                return filePath;
-            }, current =>
-            {
-                if (!IsCurrentAnimationSelection(entry, catalog, revision, pickerRevision, sourceCancellation)) return;
-                entry.ExplicitAnimationPath = current;
-                PopulateAnimations(selectExplicit: true);
-                acceptedPath = current;
-            }, sourceCancellation);
-            if (acceptedPath is null || !IsCurrentAnimationSelection(entry, catalog, revision, pickerRevision, sourceCancellation) ||
-                entry.ExplicitAnimationPath != acceptedPath) return;
-
-            var preview = ShowSelectedAsync(preserveCamera: true);
-            status = CapturePreviewStatus(Volatile.Read(ref _activePreviewRevision), _modelSourceCancellation);
-            await preview;
+            await AcceptAnimationChoiceAsync(entry, filePath, catalog, revision, pickerRevision,
+                status, sourceCancellation);
         }
         catch (Exception ex)
         {
@@ -1659,10 +1673,14 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <summary>Tracks actual conversion tasks so native window shutdown can drain their source leases.</summary>
     /// <param name="propagateFailure">Only the initial developer-route fixture rethrows load failures to ordered startup cleanup.</param>
     /// <param name="preserveCamera">Retains the view only when an option recomposes the same model and source generation.</param>
+    /// <param name="preparedAnimation">An already prepared and retired explicit choice, or null for ordinary preparation.</param>
+    /// <param name="animationCatalog">Its borrowed current-source metadata, if the retained actor route used one.</param>
     /// <returns>The complete presentation operation, including Shared-owned input cleanup.</returns>
-    private Task ShowSelectedAsync(bool propagateFailure = false, bool preserveCamera = false)
+    private Task ShowSelectedAsync(bool propagateFailure = false, bool preserveCamera = false,
+        ModelAnimationPreparation? preparedAnimation = null, AssetBrowserCatalog? animationCatalog = null)
     {
-        return TrackPreview(completion => ShowSelectedCoreAsync(propagateFailure, preserveCamera, completion));
+        return TrackPreview(completion => ShowSelectedCoreAsync(propagateFailure, preserveCamera, completion,
+            preparedAnimation, animationCatalog));
     }
 
     /// <summary>Publishes lifetime ownership before invoking preview callbacks that may synchronously raise further events.</summary>
@@ -1751,8 +1769,11 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="propagateFailure">Whether invalid or unreadable fixture data must fail developer-route startup after resetting preview output.</param>
     /// <param name="preserveCamera">Whether this request recomposes an already presented model's animation or collision options.</param>
     /// <param name="completion">The original tracked outcome awaited by late native failure reporting.</param>
+    /// <param name="preparedAnimation">Complete source-independent candidate output, avoiding another decode after admission.</param>
+    /// <param name="animationCatalog">Current-source metadata already used by that candidate, or null.</param>
     /// <returns>Preparation and current-request publication, including Shared-owned input cleanup and retained failed cleanup.</returns>
-    private async Task ShowSelectedCoreAsync(bool propagateFailure, bool preserveCamera, Task completion)
+    private async Task ShowSelectedCoreAsync(bool propagateFailure, bool preserveCamera, Task completion,
+        ModelAnimationPreparation? preparedAnimation, AssetBrowserCatalog? animationCatalog)
     {
         if (_disposed) return;
         RetireSourceChecks();
@@ -1803,10 +1824,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         bool? ownAnimationSelection = animationOption == "Models.Animation.SourceDefault" ? null : animateOwnAnimation;
         var retainedAppearance = outfit is not null || initialActorCandidate;
         var readerOptions = !retainedAppearance ? null : CaptureModelReaderOptions(modelRoot!, ownAnimationSelection, animationPath, outfit);
-        var readLifetime = retainedAppearance ? new ModelReadLifetime() : null;
+        var readLifetime = retainedAppearance && preparedAnimation is null ? new ModelReadLifetime() : null;
         var cachedOutfitCatalog = ReferenceEquals(_outfitCatalog?.Source, sourceSnapshot?.Source) ? _outfitCatalog : null;
-        AssetBrowserCatalog? preparedOutfitCatalog = null;
-        IReadOnlyDictionary<string, string>? preparedReaderOptions = null;
+        AssetBrowserCatalog? preparedOutfitCatalog = animationCatalog;
+        IReadOnlyDictionary<string, string>? preparedReaderOptions = preparedAnimation?.ReaderOptions;
 
         var presentationRequest = new ModelPreviewRequest(entry.Source, path, entry.DisplayName,
             entry.ChunkId, includeCollision, animateOwnAnimation, animationPath, OmtDirectoryOrdinal: entry.OmtDirectoryOrdinal,
@@ -1927,7 +1948,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                             _lastTextureRelativeSource = textureRelativeSource;
                             try
                             {
-                                var result = !retainedAppearance
+                                var result = preparedAnimation?.Model ?? (!retainedAppearance
                                     ? await Task.Run(() => Prepare(entry, path, includeCollision, textures,
                                         grannyTextures, companions, animateOwnAnimation, animationPath, cancellationToken: token), token)
                                     : await Task.Run(async () =>
@@ -1947,7 +1968,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                                             return appearance.Model;
                                         }
                                         return await AweOperations.PrepareArchiveModelPreviewAsync(sourceRequest, token).ConfigureAwait(false);
-                                    }, token);
+                                    }, token));
 
                                 if (token.IsCancellationRequested || Volatile.Read(ref _activePreviewRevision) != revision ||
                                     !ReferenceEquals(SelectedRow, entry) ||
@@ -2977,6 +2998,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private sealed record ModelScanResult(
         string Root,
         List<ListRow> Entries,
-        AseDirectoryCatalog Companions);
+        AseDirectoryCatalog Companions,
+        ModelAnimationCatalog Animations);
 
 }

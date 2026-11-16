@@ -10,6 +10,10 @@ concise thumbnail identity, native animation play/pause, and source refresh. It 
 prepared clip state/retention and advancing/paused playback position, not rendered
 pixels or a persistent cache hit.
 No screenshots are taken: the existing desktop screenshot helper is not window-only.
+.PARAMETER AnimationBrowser
+Optionally selects the original in-source SB_Idle1 clip, then verifies that the
+proven model-only SB_Model rejection preserves the clip, outfit and export state.
+Requires ActorModel and its exact retained original identity; uses UIA only.
 .PARAMETER ReviewSeconds
 Optional review pause (0-60 seconds), after refresh/reselection and inspector
 collapse, or after failure. Prints the owned PID and HWND for window-only inspection.
@@ -20,6 +24,7 @@ param(
     [string]$Executable = (Join-Path $PSScriptRoot '../../src/AweMultitool/bin/Release/net10.0-windows10.0.26100.0/win-x64/AweMultitool.exe'),
     [string]$Folder,
     [string]$ActorModel,
+    [switch]$AnimationBrowser,
     [ValidateRange(0, 60)][int]$ReviewSeconds = 0
 )
 $ErrorActionPreference = 'Stop'
@@ -50,6 +55,19 @@ if ($ActorModel) {
     $outfitLabel = [IO.Path]::GetRelativePath($folderPath, $outfitPath)
 }
 elseif ($ReviewSeconds) { throw 'ReviewSeconds requires ActorModel.' }
+if ($AnimationBrowser) {
+    if (-not $ActorModel -or $ActorModel.Replace('\', '/') -ine 'Models/People/sb/SB_Model.GR2') {
+        throw 'AnimationBrowser requires the exact Models/People/sb/SB_Model.GR2 actor under its DATA1 folder.'
+    }
+    # Retained base-rig.json binds this original to a counted zero embedded-clip declaration.
+    $expectedModelHash = '27fccfd74e8c26097cf6c3b9a87bc06108760a1de6f9c3ddfe47823b99b3bf65'
+    if ((Get-FileHash -LiteralPath $actorPath -Algorithm SHA256).Hash -ine $expectedModelHash) {
+        throw 'The animation rejection discriminator requires the retained model-only original SB_Model.GR2.'
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path ([IO.Path]::GetDirectoryName($actorPath)) 'SB_Idle1.GR2') -PathType Leaf)) {
+        throw 'Missing original SB_Idle1.GR2 beside the selected actor.'
+    }
+}
 $process = Start-Process @launch
 $window = $null
 $failure = $null
@@ -514,6 +532,106 @@ try {
             }
         }
 
+        function Select-ActorDetailsPanel([string]$id) {
+            $item = Wait-ActorState "inspector panel $id" { Find-ActorId $id }
+            if ($item.Current.ProcessId -ne $process.Id) { throw 'Inspector panel left the owned process.' }
+            $selection = $null
+            if ($item.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$selection)) {
+                $selection.Select()
+            }
+            else { Invoke-Button $item }
+        }
+        function Get-ActorAnimationBrowserState {
+            return Wait-ActorState 'explicit idle, original actor, outfit and native clip retained' {
+                $choice = Find-ActorId 'AnimationCombo'
+                $native = Find-ActorId 'SceneAnimation.Clip'
+                $outfit = Find-ActorId 'Models.Outfit.Selection'
+                $details = Find-ActorId 'Models.Details'
+                $frame = Find-ActorId 'SceneCamera.Frame'
+                $row = Get-ActorRow
+                if (-not ($choice -and $native -and $outfit -and $details -and $frame -and $frame.Current.IsEnabled -and
+                    (Find-ActorId 'Models.Native.Viewport') -and $row -and $row.GetCurrentPattern(
+                        [System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected)) { return }
+                $selected = $choice.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
+                $clip = $native.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
+                $clothing = $outfit.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
+                if ($selected.Count -ne 1 -or $selected[0].Current.Name -ne 'Clip: SB_Idle1' -or
+                    $clip.Count -ne 1 -or $clip[0].Current.Name -ne 'SB_Idle1.GR2' -or
+                    $clothing.Count -ne 1 -or $clothing[0].Current.Name -ne $outfitLabel) { return }
+                $names = @($details.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                    [System.Windows.Automation.Condition]::TrueCondition) | Where-Object {
+                        $_.Current.ProcessId -eq $process.Id -and -not $_.Current.IsOffscreen
+                    } | ForEach-Object { $_.Current.Name })
+                if ($names -notcontains 'Animation: SB_Idle1.GR2' -or $names -notcontains 'Clips: 1' -or
+                    $names -contains 'Clips: 0') { return }
+                return ($selected[0].Current.Name + '|' + $clip[0].Current.Name + '|' + $clothing[0].Current.Name)
+            }
+        }
+        function Assert-ActorPreparedExport {
+            Select-ActorDetailsPanel 'Models.ExportPanel'
+            try {
+                $null = Wait-ActorState 'prepared selected-model export remains enabled' {
+                    $button = Find-ActorId 'Models.ExportSelected'
+                    $button -and $button.Current.IsEnabled
+                }
+            }
+            finally { Select-ActorDetailsPanel 'DetailsPanelItem' }
+        }
+        function Select-ActorAnimationCandidate([string]$fileName) {
+            Invoke-Button (Wait-ActorState 'animation source browser' { Find-ActorId 'Models.Animation.Browse' })
+            $search = Wait-ActorState 'owned animation search popup' { Find-ActorId 'Models.Animation.Source' -IncludePopups }
+            if ($search.Current.ProcessId -ne $process.Id) { throw 'Animation search left the owned process.' }
+            $value = $null
+            if (-not $search.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$value)) {
+                # AutoSuggestBox exposes its editable value on the owned inner TextBox.
+                $editable = $search.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+                    [System.Windows.Automation.PropertyCondition]::new(
+                        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                        [System.Windows.Automation.ControlType]::Edit))
+                if (-not $editable -or $editable.Current.ProcessId -ne $process.Id -or
+                    $editable.Current.IsOffscreen -or -not $editable.TryGetCurrentPattern(
+                        [System.Windows.Automation.ValuePattern]::Pattern, [ref]$value)) {
+                    throw 'Animation search has no owned editable UIA ValuePattern; synthetic input is not permitted.'
+                }
+            }
+            $value.SetValue('Models/People/sb/' + $fileName)
+            $expectedName = $fileName + ' — Models/People/sb'
+            $candidate = Wait-ActorState "exact original animation candidate $fileName" {
+                $owned = [System.Windows.Automation.PropertyCondition]::new(
+                    [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)
+                $named = [System.Windows.Automation.AndCondition]::new($owned,
+                    [System.Windows.Automation.PropertyCondition]::new(
+                        [System.Windows.Automation.AutomationElement]::NameProperty, $expectedName))
+                foreach ($root in @($window) + @([System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+                    [System.Windows.Automation.TreeScope]::Children, $owned))) {
+                    foreach ($item in $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $named)) {
+                        if ($item.Current.ProcessId -eq $process.Id -and -not $item.Current.IsOffscreen -and
+                            $item.Current.ControlType -eq [System.Windows.Automation.ControlType]::ListItem) { return $item }
+                    }
+                }
+            }
+            # A suggestion must invoke the native query-submission action, not merely highlight a row.
+            # If the provider does not expose it, fail honestly rather than synthesize Enter or a click.
+            Invoke-Button $candidate
+        }
+        function Test-ActorAnimationBrowser {
+            Write-Host 'Stage: original in-source animation browser and transactional rejection'
+            Select-ActorAnimationCandidate 'SB_Idle1.GR2'
+            $before = Get-ActorAnimationBrowserState
+            Assert-ActorPreparedExport
+            Select-ActorAnimationCandidate 'SB_Model.GR2'
+            $null = Wait-ActorState 'actual model-only animation reader rejection' {
+                $status = Find-ActorId 'Application.Status'
+                $status -and $status.Current.Name.Contains('The selected Granny 2 source contains no supported animation clips.')
+            }
+            $after = Get-ActorAnimationBrowserState
+            if ($before -cne $after) { throw 'Rejected animation replaced the previous clip, actor or outfit selection.' }
+            Assert-ActorPreparedExport
+            Write-Output 'Original animation browser passed: SB_Idle1.GR2 retained after model-only SB_Model.GR2 rejection; outfit4, native clip/details and prepared export remain available.'
+            # Restore the original harness journey; later refresh still verifies source-default reset.
+            Select-ActorAnimation $true
+        }
+
         function Refresh-ActorWindow([string]$stage) {
             $process.Refresh()
             if ($process.MainWindowHandle -ne [IntPtr]::Zero) {
@@ -568,6 +686,7 @@ try {
         Select-ActorOutfit $false
         $null = Wait-ActorTileIdentity
         Write-Output "Explicit outfit selected: $outfitLabel"
+        if ($AnimationBrowser) { Test-ActorAnimationBrowser }
         Select-ExploreRoute 'Explore.data'
         Select-ExploreRoute 'Explore.assets' -ExpectedSelection 'Explore.assets.Models' -ExpectedContent 'Models.Workspace'
         $null = Wait-ActorState 'retained Models selection and explicit outfit' {

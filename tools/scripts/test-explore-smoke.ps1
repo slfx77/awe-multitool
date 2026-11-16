@@ -14,6 +14,12 @@ No screenshots are taken: the existing desktop screenshot helper is not window-o
 Optionally selects the original in-source SB_Idle1 clip, then verifies that the
 proven model-only SB_Model rejection preserves the clip, outfit and export state.
 Requires ActorModel and its exact retained original identity; uses UIA only.
+.PARAMETER OutfitTransaction
+Optionally locks the known original outfit1 for read-only exclusive access while
+outfit4 remains displayed. Its real sharing-violation rejection must preserve the
+actor, clip, paused playback, camera mode and prepared export. The handle is always
+released before successful outfit1 retry and outfit4 restoration; no input bytes change.
+Requires the exact original ActorModel and existing outfit1/outfit4 source files.
 .PARAMETER ReviewSeconds
 Optional review pause (0-60 seconds), after refresh/reselection and inspector
 collapse, or after failure. Prints the owned PID and HWND for window-only inspection.
@@ -25,6 +31,7 @@ param(
     [string]$Folder,
     [string]$ActorModel,
     [switch]$AnimationBrowser,
+    [switch]$OutfitTransaction,
     [ValidateRange(0, 60)][int]$ReviewSeconds = 0
 )
 $ErrorActionPreference = 'Stop'
@@ -55,18 +62,25 @@ if ($ActorModel) {
     $outfitLabel = [IO.Path]::GetRelativePath($folderPath, $outfitPath)
 }
 elseif ($ReviewSeconds) { throw 'ReviewSeconds requires ActorModel.' }
-if ($AnimationBrowser) {
+if ($AnimationBrowser -or $OutfitTransaction) {
     if (-not $ActorModel -or $ActorModel.Replace('\', '/') -ine 'Models/People/sb/SB_Model.GR2') {
-        throw 'AnimationBrowser requires the exact Models/People/sb/SB_Model.GR2 actor under its DATA1 folder.'
+        throw 'AnimationBrowser and OutfitTransaction require the exact Models/People/sb/SB_Model.GR2 actor under its DATA1 folder.'
     }
     # Retained base-rig.json binds this original to a counted zero embedded-clip declaration.
     $expectedModelHash = '27fccfd74e8c26097cf6c3b9a87bc06108760a1de6f9c3ddfe47823b99b3bf65'
     if ((Get-FileHash -LiteralPath $actorPath -Algorithm SHA256).Hash -ine $expectedModelHash) {
-        throw 'The animation rejection discriminator requires the retained model-only original SB_Model.GR2.'
+        throw 'The transactional appearance checks require the retained original SB_Model.GR2.'
     }
     if (-not (Test-Path -LiteralPath (Join-Path ([IO.Path]::GetDirectoryName($actorPath)) 'SB_Idle1.GR2') -PathType Leaf)) {
         throw 'Missing original SB_Idle1.GR2 beside the selected actor.'
     }
+}
+if ($OutfitTransaction) {
+    $transactionOutfitPath = Join-Path ([IO.Path]::GetDirectoryName($actorPath)) 'outfit1_Model.GR2'
+    if (-not (Test-Path -LiteralPath $transactionOutfitPath -PathType Leaf)) {
+        throw 'OutfitTransaction requires the original source-default outfit1_Model.GR2.'
+    }
+    $transactionOutfitLabel = [IO.Path]::GetRelativePath($folderPath, $transactionOutfitPath)
 }
 $process = Start-Process @launch
 $window = $null
@@ -369,67 +383,195 @@ try {
             $pose = Wait-ActorMainPose $sourceDefault
             Write-Output "Main viewer: $($pose.Animation); $($pose.Clips)."
         }
-        function Get-ActorPlayback {
-            $errorText = Find-ActorId 'SceneAnimation.Playback.Error'
-            if ($errorText) { throw "Native animation failed: $($errorText.Current.Name)" }
-            $button = Find-ActorId 'SceneAnimation.Playback.PlayPause'
-            $position = Find-ActorId 'SceneAnimation.Playback.Position'
-            if (-not ($button -and $position -and $button.Current.IsEnabled -and $position.Current.IsEnabled)) { return }
-            $range = $null
-            if (-not $position.TryGetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern, [ref]$range)) {
-                throw 'Native animation position has no UIA RangeValue pattern.'
+        function Get-ActorPlayback($captured = $null) {
+            if ($captured) {
+                $button = $captured.Button
+                $position = $captured.PositionControl
+                $range = $captured.Range
+                try {
+                    foreach ($control in @($button, $position, $captured.LoopControl)) {
+                        $controlCurrent = $control.Current
+                        if ($controlCurrent.ProcessId -ne $process.Id -or -not $controlCurrent.IsEnabled -or $controlCurrent.IsOffscreen) {
+                            throw 'Captured playback controls are no longer enabled and visible in the owned process.'
+                        }
+                    }
+                    $buttonId = $button.GetRuntimeId() -join ','
+                    $positionId = $position.GetRuntimeId() -join ','
+                    if ($buttonId -ne $captured.ButtonRuntimeId -or $positionId -ne $captured.PositionRuntimeId -or
+                        ($captured.LoopControl.GetRuntimeId() -join ',') -ne $captured.LoopRuntimeId) {
+                        throw 'Captured playback controls were replaced during the playback check.'
+                    }
+                    if ($captured.LoopPattern.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::On) {
+                        throw 'Native animation loop changed during the playback check.'
+                    }
+                    $action = $button.Current.Name
+                    $current = $range.Current
+                }
+                catch [System.Windows.Automation.ElementNotAvailableException] {
+                    throw [InvalidOperationException]::new('Captured playback controls became stale during the playback check.', $_.Exception)
+                }
+                if ($current.Minimum -ne $captured.Minimum -or $current.Maximum -ne $captured.Maximum) {
+                    throw 'Native animation range changed during the playback check.'
+                }
             }
-            $current = $range.Current
+            else {
+                $errorText = Find-ActorId 'SceneAnimation.Playback.Error'
+                if ($errorText) { throw "Native animation failed: $($errorText.Current.Name)" }
+                $button = Find-ActorId 'SceneAnimation.Playback.PlayPause'
+                $position = Find-ActorId 'SceneAnimation.Playback.Position'
+                if (-not ($button -and $position -and $button.Current.IsEnabled -and $position.Current.IsEnabled)) { return }
+                $range = $null
+                if (-not $position.TryGetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern, [ref]$range)) {
+                    throw 'Native animation position has no UIA RangeValue pattern.'
+                }
+                $action = $button.Current.Name
+                $current = $range.Current
+                $buttonId = $button.GetRuntimeId() -join ','
+                $positionId = $position.GetRuntimeId() -join ','
+            }
             if (-not [double]::IsFinite($current.Value) -or -not [double]::IsFinite($current.Minimum) -or
                 -not [double]::IsFinite($current.Maximum) -or $current.Maximum -le $current.Minimum -or
                 $current.Value -lt $current.Minimum -or $current.Value -gt $current.Maximum) {
                 throw 'Native animation position has an invalid range or value.'
             }
             [pscustomobject]@{
-                Button = $button; Action = $button.Current.Name; Position = $current.Value
-                Minimum = $current.Minimum; Maximum = $current.Maximum
+                Button = $button; Action = $action; Position = $current.Value
+                Minimum = $current.Minimum; Maximum = $current.Maximum; PositionControl = $position; Range = $range
+                ButtonRuntimeId = $buttonId; PositionRuntimeId = $positionId
+            }
+        }
+        function Set-ActorPlaybackLoop([System.Windows.Automation.ToggleState]$expected) {
+            $button = Wait-Navigation 'native animation loop control' {
+                $current = Find-ActorId 'SceneAnimation.Loop'
+                if ($current -and $current.Current.IsEnabled) { return $current }
+            }
+            if ($button.Current.ProcessId -ne $process.Id) { throw 'Refusing loop action outside the launched process.' }
+            $toggle = $null
+            if (-not $button.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$toggle)) {
+                throw 'Native animation loop control has no UIA Toggle pattern.'
+            }
+            if ($toggle.Current.ToggleState -eq [System.Windows.Automation.ToggleState]::Indeterminate) {
+                throw 'Native animation loop control has an indeterminate state.'
+            }
+            if ($toggle.Current.ToggleState -ne $expected) {
+                $invoke = $null
+                if ($button.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$invoke)) {
+                    $invoke.Invoke()
+                }
+                else { $toggle.Toggle() }
+            }
+            $null = Wait-Navigation "native animation loop $expected" {
+                $current = Find-ActorId 'SceneAnimation.Loop'
+                $current -and $current.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq $expected
             }
         }
         function Test-ActorPlayback {
-            $before = Wait-Navigation 'native animation ready to play' {
+            $initial = Wait-Navigation 'native animation ready to play' {
                 $state = Get-ActorPlayback
                 if ($state -and $state.Action -eq 'Play') { return $state }
             }
-            $tolerance = ($before.Maximum - $before.Minimum) / 10000
-            Invoke-Button $before.Button
-            $advanced = Wait-Navigation 'native animation position advances while playing' {
-                $state = Get-ActorPlayback
-                if ($state -and $state.Action -eq 'Pause' -and
-                    $state.Position -gt $before.Position + $tolerance) { return $state }
+            $loop = Wait-Navigation 'native animation original loop state' { Find-ActorId 'SceneAnimation.Loop' }
+            $originalLoop = $loop.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState
+            if ($originalLoop -eq [System.Windows.Automation.ToggleState]::Indeterminate) {
+                throw 'Native animation loop control has an indeterminate state.'
             }
-            # A second advancing sample rules out a one-time position update on Play.
-            $advancedAgain = Wait-Navigation 'native animation position continues advancing' {
-                $state = Get-ActorPlayback
-                if ($state -and $state.Action -eq 'Pause' -and
-                    $state.Position -gt $advanced.Position + $tolerance) { return $state }
-            }
-            Invoke-Button $advancedAgain.Button
-            $null = Wait-Navigation 'native animation paused' {
-                $state = Get-ActorPlayback
-                $state -and $state.Action -eq 'Play'
-            }
-            # Allow a queued presentation update to settle before measuring the held position.
-            Start-Sleep -Milliseconds 250
-            $paused = Get-ActorPlayback
-            if (-not $paused -or $paused.Action -ne 'Play' -or $paused.Position -ge $paused.Maximum - $tolerance) {
-                throw 'Native animation did not pause before the end of its clip.'
-            }
-            $stableUntil = [DateTime]::UtcNow.AddMilliseconds(750)
-            do {
-                Start-Sleep -Milliseconds 100
-                $process.Refresh()
-                if ($process.HasExited) { throw 'Owned process exited while checking paused animation.' }
-                $state = Get-ActorPlayback
-                if (-not $state -or $state.Action -ne 'Play' -or $state.Minimum -ne $before.Minimum -or
-                    $state.Maximum -ne $before.Maximum -or [Math]::Abs($state.Position - $paused.Position) -gt $tolerance) {
-                    throw 'Native animation position changed while paused.'
+            $tolerance = ($initial.Maximum - $initial.Minimum) / 10000
+            $observed = @{ Last = $initial; Available = $true; Samples = 0 }
+            $playbackFailure = $null
+            $paused = $null
+            try {
+                # Short clips must keep playing while UIA observes two actual advancing samples.
+                Set-ActorPlaybackLoop ([System.Windows.Automation.ToggleState]::On)
+                $reset = Wait-Navigation 'native animation paused after setting loop' {
+                    $state = Get-ActorPlayback
+                    if ($state -and $state.Action -eq 'Play' -and $state.Minimum -eq $initial.Minimum -and
+                        $state.Maximum -eq $initial.Maximum -and [Math]::Abs($state.Position - $initial.Position) -le $tolerance) { return $state }
                 }
-            } while ([DateTime]::UtcNow -lt $stableUntil)
+                if ($reset.PositionControl.Current.ProcessId -ne $process.Id -or $reset.Range.Current.IsReadOnly) {
+                    throw 'Native animation position is not an owned writable UIA range.'
+                }
+                $reset.Range.SetValue($reset.Minimum)
+                $before = Wait-Navigation 'native animation at clip start' {
+                    $state = Get-ActorPlayback
+                    if ($state -and $state.Action -eq 'Play' -and $state.Minimum -eq $initial.Minimum -and
+                        $state.Maximum -eq $initial.Maximum -and [Math]::Abs($state.Position - $initial.Minimum) -le $tolerance) { return $state }
+                }
+                # Retain only this unchanged playback phase's controls; polling must not scan the full model tree.
+                $loop = Find-ActorId 'SceneAnimation.Loop'
+                if (-not $loop) { throw 'Native animation loop control disappeared before playback.' }
+                $before | Add-Member -NotePropertyMembers @{
+                    LoopControl = $loop
+                    LoopPattern = $loop.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+                    LoopRuntimeId = $loop.GetRuntimeId() -join ','
+                }
+                Write-Host ("Native playback before Play: action={0}; position={1:R}; range={2:R}..{3:R}; loop=On (original={4})." -f
+                    $before.Action, $before.Position, $before.Minimum, $before.Maximum, $originalLoop)
+                $observed.Last = $before
+                Invoke-Button $before.Button
+                $advanced = Wait-Navigation 'native animation position advances while playing' {
+                    $state = Get-ActorPlayback $before
+                    $observed.Available = $null -ne $state
+                    if ($state) { $observed.Last = $state; $observed.Samples++ }
+                    if ($state -and $state.Action -eq 'Pause' -and
+                        $state.Position -gt $before.Position + $tolerance) { return $state }
+                }
+                # A second advancing sample rules out a one-time position update on Play.
+                $advancedAgain = Wait-Navigation 'native animation position continues advancing' {
+                    $state = Get-ActorPlayback $before
+                    $observed.Available = $null -ne $state
+                    if ($state) { $observed.Last = $state; $observed.Samples++ }
+                    $delta = $state.Position - $advanced.Position
+                    # The retained loop control is still On; a lower distinct sample crossed the clip boundary.
+                    if ($delta -lt -$tolerance) { $delta += $before.Maximum - $before.Minimum }
+                    if ($state.Action -eq 'Pause' -and $delta -gt $tolerance) { return $state }
+                }
+                Invoke-Button $advancedAgain.Button
+                $null = Wait-Navigation 'native animation paused' {
+                    $state = Get-ActorPlayback $before
+                    $state -and $state.Action -eq 'Play'
+                }
+                # Allow a queued presentation update to settle before measuring the held position.
+                Start-Sleep -Milliseconds 250
+                $paused = Get-ActorPlayback $before
+                if (-not $paused -or $paused.Action -ne 'Play' -or $paused.Position -ge $paused.Maximum - $tolerance) {
+                    throw 'Native animation did not pause before the end of its clip.'
+                }
+                $stableUntil = [DateTime]::UtcNow.AddMilliseconds(750)
+                do {
+                    Start-Sleep -Milliseconds 100
+                    $process.Refresh()
+                    if ($process.HasExited) { throw 'Owned process exited while checking paused animation.' }
+                    $state = Get-ActorPlayback $before
+                    if (-not $state -or $state.Action -ne 'Play' -or $state.Minimum -ne $before.Minimum -or
+                        $state.Maximum -ne $before.Maximum -or [Math]::Abs($state.Position - $paused.Position) -gt $tolerance) {
+                        throw 'Native animation position changed while paused.'
+                    }
+                } while ([DateTime]::UtcNow -lt $stableUntil)
+            }
+            catch {
+                $playbackFailure = $_
+                $last = $observed.Last
+                Write-Host ("Native playback last observation: available={0}; samples={1}; action={2}; position={3:R}; range={4:R}..{5:R}." -f
+                    $observed.Available, $observed.Samples, $last.Action, $last.Position, $last.Minimum, $last.Maximum)
+                try {
+                    $errorText = Find-ActorId 'SceneAnimation.Playback.Error'
+                    if ($errorText) { Write-Host "Native animation failure: $($errorText.Current.Name)" }
+                }
+                catch { Write-Host "Could not inspect native animation error: $($_.Exception.Message)" }
+                throw
+            }
+            finally {
+                try { Set-ActorPlaybackLoop $originalLoop }
+                catch {
+                    if ($playbackFailure) { Write-Host "Could not restore native animation loop state: $($_.Exception.Message)" }
+                    else { throw }
+                }
+            }
+            $null = Wait-Navigation 'native animation paused position after loop restoration' {
+                $state = Get-ActorPlayback
+                $state -and $state.Action -eq 'Play' -and $state.Minimum -eq $before.Minimum -and
+                    $state.Maximum -eq $before.Maximum -and [Math]::Abs($state.Position - $paused.Position) -le $tolerance
+            }
             $null = Wait-ActorMainPose $true
             Write-Output ("Native animation play/pause passed: position {0:F3} -> {1:F3} -> {2:F3}; paused at {3:F3} for at least 750 ms (UIA range {4}..{5})." -f
                 $before.Position, $advanced.Position, $advancedAgain.Position, $paused.Position, $before.Minimum, $before.Maximum)
@@ -449,13 +591,13 @@ try {
                 }
             }
         }
-        function Find-ActorOutfitOption($combo, [bool]$sourceDefault) {
+        function Find-ActorOutfitOption($combo, [bool]$sourceDefault, [string]$requestedLabel = $outfitLabel) {
             Write-Host 'Stage: locating virtualized outfit option (at most 10 scroll pages)'
             $visible = @(Wait-ActorState 'owned outfit popup items' { Get-VisibleOutfitOptions })
             for ($page = 0; $page -le 10; $page++) {
                 foreach ($item in $visible) {
                     if (($sourceDefault -and $item.Current.AutomationId -eq 'Models.Outfit.None') -or
-                        (-not $sourceDefault -and $item.Current.Name -eq $outfitLabel)) { return $item }
+                        (-not $sourceDefault -and $item.Current.Name -eq $requestedLabel)) { return $item }
                 }
                 # Raw ancestors of a proven outfit option locate its popup's own
                 # virtualizing/scroll container, never an unrelated browser scroller.
@@ -476,7 +618,7 @@ try {
                         try {
                             $property = if ($sourceDefault) { [System.Windows.Automation.AutomationElement]::AutomationIdProperty }
                                 else { [System.Windows.Automation.AutomationElement]::NameProperty }
-                            $value = if ($sourceDefault) { 'Models.Outfit.None' } else { $outfitLabel }
+                            $value = if ($sourceDefault) { 'Models.Outfit.None' } else { $requestedLabel }
                             $candidate = $itemContainer.FindItemByProperty($null, $property, $value)
                             if ($candidate -and $candidate.Current.ProcessId -eq $process.Id) {
                                 $virtual = $null
@@ -489,7 +631,7 @@ try {
                                 }
                                 if (-not $candidate.Current.IsOffscreen -and
                                     (($sourceDefault -and $candidate.Current.AutomationId -eq 'Models.Outfit.None') -or
-                                    (-not $sourceDefault -and $candidate.Current.Name -eq $outfitLabel -and
+                                    (-not $sourceDefault -and $candidate.Current.Name -eq $requestedLabel -and
                                         $candidate.Current.AutomationId.StartsWith('Models.Outfit.Option.')))) { return $candidate }
                             }
                         }
@@ -517,18 +659,18 @@ try {
             }
             throw 'Exact outfit option was not found within 10 owned-popup scroll pages.'
         }
-        function Select-ActorOutfit([bool]$sourceDefault) {
+        function Select-ActorOutfit([bool]$sourceDefault, [string]$requestedLabel = $outfitLabel) {
             $combo = Wait-ActorState 'outfit selector' { Find-ActorId 'Models.Outfit.Selection' }
             $expand = $combo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
             $expand.Expand()
-            $item = Find-ActorOutfitOption $combo $sourceDefault
+            $item = Find-ActorOutfitOption $combo $sourceDefault $requestedLabel
             Select-ActorItem $item
             $expand.Collapse()
             $null = Wait-ActorState 'chosen outfit retained' {
                 $selected = $combo.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
                 $selected.Count -eq 1 -and $(if ($sourceDefault) {
                     $selected[0].Current.AutomationId -eq 'Models.Outfit.None'
-                } else { $selected[0].Current.Name -eq $outfitLabel })
+                } else { $selected[0].Current.Name -eq $requestedLabel })
             }
         }
 
@@ -632,6 +774,63 @@ try {
             Select-ActorAnimation $true
         }
 
+        function Test-ActorOutfitTransaction {
+            Write-Host 'Stage: unreadable original outfit preserves the admitted actor'
+            $null = Wait-ActorMainPose $true
+            Test-ActorPlayback
+            Assert-ActorPreparedExport
+            $before = Get-ActorPlayback
+            $camera = Wait-ActorState 'native camera mode selector' { Find-ActorId 'SceneCamera.Mode' }
+            $beforeMode = $camera.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
+            if ($beforeMode.Count -ne 1) { throw 'Native camera mode has no single admitted selection.' }
+            $modeName = $beforeMode[0].Current.Name
+            $statusBefore = (Wait-ActorState 'application status' { Find-ActorId 'Application.Status' }).Current.Name
+            $combo = Wait-ActorState 'outfit selector' { Find-ActorId 'Models.Outfit.Selection' }
+            $lockedInput = $null
+            try {
+                # The file is never opened for write. Existing folder readers use FileShare.Read,
+                # so this held handle supplies a deterministic real unreadable-input failure.
+                $lockedInput = [IO.FileStream]::new($transactionOutfitPath, [IO.FileMode]::Open,
+                    [IO.FileAccess]::Read, [IO.FileShare]::None)
+                $expand = $combo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+                $expand.Expand()
+                $item = Find-ActorOutfitOption $combo $false $transactionOutfitLabel
+                Select-ActorItem $item
+                $expand.Collapse()
+                $null = Wait-ActorState 'new sharing-violation rejection of original outfit1' {
+                    $status = Find-ActorId 'Application.Status'
+                    $status -and $status.Current.Name -cne $statusBefore -and
+                        $status.Current.Name.Contains('outfit1_Model.GR2') -and
+                        $status.Current.Name.Contains('being used by another process')
+                }
+                $null = Wait-ActorMainPose $true
+                $selected = $combo.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
+                $afterMode = (Find-ActorId 'SceneCamera.Mode').GetCurrentPattern(
+                    [System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
+                $after = Get-ActorPlayback
+                $tolerance = ($before.Maximum - $before.Minimum) / 10000
+                $row = Get-ActorRow
+                if ($selected.Count -ne 1 -or $selected[0].Current.Name -ne $outfitLabel -or
+                    $afterMode.Count -ne 1 -or $afterMode[0].Current.Name -ne $modeName -or
+                    -not $row -or -not $row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected -or
+                    -not $after -or $after.Action -ne 'Play' -or $after.Minimum -ne $before.Minimum -or
+                    $after.Maximum -ne $before.Maximum -or [Math]::Abs($after.Position - $before.Position) -gt $tolerance) {
+                    throw 'Rejected outfit replaced selection, camera mode or the paused native animation.'
+                }
+                Assert-ActorPreparedExport
+            }
+            finally {
+                if ($lockedInput) { $lockedInput.Dispose() }
+            }
+            # A real successful retry discriminates an unreadable valid source from an incompatible model.
+            Select-ActorOutfit $false $transactionOutfitLabel
+            $null = Wait-ActorMainPose $true
+            Assert-ActorPreparedExport
+            Select-ActorOutfit $false
+            $null = Wait-ActorMainPose $true
+            Write-Output 'Read-only outfit1 lock/rejection/unlock/retry passed; outfit4, actor/clip, paused playback, camera mode and prepared export survived rejection.'
+        }
+
         function Refresh-ActorWindow([string]$stage) {
             $process.Refresh()
             if ($process.MainWindowHandle -ne [IntPtr]::Zero) {
@@ -686,6 +885,7 @@ try {
         Select-ActorOutfit $false
         $null = Wait-ActorTileIdentity
         Write-Output "Explicit outfit selected: $outfitLabel"
+        if ($OutfitTransaction) { Test-ActorOutfitTransaction }
         if ($AnimationBrowser) { Test-ActorAnimationBrowser }
         Select-ExploreRoute 'Explore.data'
         Select-ExploreRoute 'Explore.assets' -ExpectedSelection 'Explore.assets.Models' -ExpectedContent 'Models.Workspace'
@@ -698,6 +898,8 @@ try {
                 $selectedOutfit.Count -eq 1 -and $selectedOutfit[0].Current.Name -eq $outfitLabel
         }
         Select-ActorOutfit $true
+        $null = Wait-ActorMainPose $true
+        Assert-ActorPreparedExport
         $null = Wait-ActorTileIdentity
 
         # A second explicit choice makes source-refresh reset independently observable.

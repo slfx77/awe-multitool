@@ -1537,6 +1537,21 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         finally { _updatingOutfits = false; }
     }
 
+    /// <summary>Reflects the admitted outfit without replacing items owned by an in-progress native selection.</summary>
+    /// <param name="entry">The selected model whose committed appearance still owns the picker.</param>
+    private void RestoreOutfitSelection(ModelEntry entry)
+    {
+        _updatingOutfits = true;
+        try
+        {
+            _outfitSelections.TryGetValue(entry, out var selected);
+            OutfitCombo.SelectedItem = OutfitCombo.Items.OfType<ComboBoxItem>()
+                .FirstOrDefault(item => ReferenceEquals(item.Tag, selected));
+            UiText.Bind(OutfitNote, TextBlock.TextProperty, selected is null ? "Models.Outfit.Note" : "Models.Outfit.CaptureNote");
+        }
+        finally { _updatingOutfits = false; }
+    }
+
     /// <summary>Prepares an outfit or source-default restoration before replacing the currently admitted appearance.</summary>
     /// <param name="sender">The native outfit selector.</param><param name="e">The keyboard or pointer selection change.</param>
     private async void Outfit_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1549,8 +1564,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         try
         {
             var outfit = (OutfitCombo.SelectedItem as ComboBoxItem)?.Tag as ModelEntry;
+            // Keep the native selector's current items alive while its selection event is still in progress.
             // The selector continues to describe the live scene while the candidate is read or rejected.
-            PopulateOutfits();
+            RestoreOutfitSelection(entry);
             var authority = _catalogStatusRequest;
             var sourceCancellation = _modelSourceCancellation;
             var revision = Volatile.Read(ref _activePreviewRevision);
@@ -1652,7 +1668,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             {
                 _outfitSelections.Remove(entry);
             }
-            PopulateOutfits();
+            RestoreOutfitSelection(entry);
             var preview = ShowSelectedAsync(preserveCamera: true, preparedAnimation: accepted, animationCatalog: acceptedCatalog);
             status = CapturePreviewStatus(Volatile.Read(ref _activePreviewRevision), _modelSourceCancellation);
             await preview;

@@ -65,6 +65,7 @@ public sealed class ModelInspectionSelectionTests
         {
             model = WithRootIdentity(model);
             clip = WithRootIdentity(clip);
+            Assert.Equal(1u, Assert.Single(Assert.IsType<GrnClip>(GrnAnimation.Decode(clip, "fixture")).Tracks).CurveType);
         }
         await using var source = new GrannyModelSourceTestSource();
         var input = Input(source, GrannyModelSourceFixture.Encode(model));
@@ -139,6 +140,8 @@ public sealed class ModelInspectionSelectionTests
             {
                 var payload = record.Payload.ToArray();
                 BinaryPrimitives.WriteUInt32LittleEndian(payload, 1);
+                // External preparation uses the qualified type-one native SRT factory, not the legacy fixture's zero default.
+                BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(2 * sizeof(uint)), 1);
                 records.Add(IdentityRecord(0x1204, payload, record.DescendantCount));
             }
             else records.Add(record);

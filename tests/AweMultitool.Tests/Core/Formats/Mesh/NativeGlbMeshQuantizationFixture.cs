@@ -65,7 +65,9 @@ internal static class NativeGlbMeshQuantizationFixture
         root["bufferViews"] = views;
         if (invalidNormal) root["accessors"]![1]!["normalized"] = false;
         if (unsupportedExtension)
-            root["extensionsUsed"]!.AsArray().Add("MULTITOOL_unknown_quantized_fixture");
+        {
+            root["extensionsUsed"]!.AsArray().Add(JsonValue.Create("MULTITOOL_unknown_quantized_fixture"));
+        }
         return Frame(root, binary);
     }
 

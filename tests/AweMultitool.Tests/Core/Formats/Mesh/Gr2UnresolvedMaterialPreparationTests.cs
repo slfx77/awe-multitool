@@ -69,7 +69,12 @@ public sealed class Gr2UnresolvedMaterialPreparationTests
         var scene = Assert.IsType<ModelDocument>(Gr2ModelAppearanceBuilder.Build(tree, "model", cancellationToken: token));
         Assert.All(scene.Materials, material => Assert.Null(material.Source?.RequiredPreparation));
         SceneValidation.RequirePreparedMaterials(scene, token);
-        SceneValidation.Validate(scene, token);
+        SceneValidation.ValidateStructure(scene, token);
+        var primitive = Assert.Single(Assert.Single(scene.Meshes).Primitives);
+        Assert.NotNull(primitive.SkinInfluences?.Granny2FourWeightBytes);
+        // Prepared materials do not lower the source-declared SSE skin arithmetic for a legacy consumer.
+        var legacyFailure = Assert.Throws<InvalidDataException>(() => SceneValidation.Validate(scene, token));
+        Assert.Contains("Granny 2 four-weight SSE skin arithmetic", legacyFailure.Message, StringComparison.Ordinal);
     }
 
     /// <summary>Owned conversion overrides cannot alias a mutable caller map or substitute another material slot or label.</summary>

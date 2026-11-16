@@ -105,7 +105,15 @@ public sealed class ModelPackageJobTests
     {
         using var fixture = new ModelExportTestDirectory();
         var token = TestContext.Current.CancellationToken;
-        await using var source = new ModelPackageJobSource(await FixtureBytesAsync(token));
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var fullReadReached = false;
+        await using var source = new ModelPackageJobSource(await FixtureBytesAsync(token), beforeFullRead: async readToken =>
+        {
+            fullReadReached = true;
+            await cancel.CancelAsync().WaitAsync(TimeSpan.FromSeconds(10), token);
+            // The queue and memory gate forward cancellation asynchronously; wait for this actual read token.
+            await Task.Delay(Timeout.InfiniteTimeSpan, readToken).WaitAsync(TimeSpan.FromSeconds(10), token);
+        });
         var observed = new List<ModelPackageResult>();
         using var retired = CancellationTokenSource.CreateLinkedTokenSource(token);
         await retired.CancelAsync();
@@ -114,16 +122,12 @@ public sealed class ModelPackageJobTests
         Assert.Empty(observed);
         Assert.Empty(source.Inputs);
 
-        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(token);
-        var package = Request(source, fixture.Root, _ =>
-        {
-            cancel.Cancel();
-            return new AseModelReadCache();
-        });
+        var package = Request(source, fixture.Root);
         await using var job = new OwnedSequentialJob<ModelExportJobRequest, bool>(Operation());
         var terminal = await job.RunAsync(new SequentialOperationRequest<ModelExportJobRequest, bool>(
             [new ModelExportJobRequest(package, observed.Add), untouched]), cancellationToken: cancel.Token);
 
+        Assert.True(fullReadReached);
         Assert.Equal(OperationJobOutcome.Canceled, terminal.Outcome);
         Assert.True(terminal.CancellationRequested);
         Assert.Null(terminal.ExecutionFailure);

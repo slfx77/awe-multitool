@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using AweMultitool.Core.Formats.Canvas;
 using AweMultitool.Core.Formats.Scene;
 using AweMultitool.Core.Presentation.Maps;
@@ -10,6 +11,9 @@ namespace AweMultitool.Tests.Core.Presentation;
 /// <summary>Checks source-alpha inspection through actual room composition and its shared map adapter.</summary>
 public sealed class SceneMapRasterInspectionTests
 {
+    // Explicit test-only metadata keeps the serializer contract checked when runtime reflection defaults are disabled.
+    private static readonly JsonSerializerOptions FixtureJson = new() { TypeInfoResolver = new DefaultJsonTypeInfoResolver() };
+
     /// <summary>Unique masks share one aggregate byte allowance, with cancellation checked before even a cached return.</summary>
     [Fact]
     public void CoverageCacheDeduplicatesAndHonorsAggregateBudget()
@@ -192,11 +196,11 @@ public sealed class SceneMapRasterInspectionTests
         var placement = Assert.Single(Render(scene, art).Placements);
         Assert.NotNull(placement.Coverage);
 
-        var json = JsonSerializer.Serialize(placement);
+        var json = JsonSerializer.Serialize(placement, FixtureJson);
         var withoutMask = JsonSerializer.Serialize(placement with
         {
             Coverage = null, CoverageUnavailableReason = "Fixture fallback."
-        });
+        }, FixtureJson);
 
         Assert.Equal(json, withoutMask);
         using var parsed = JsonDocument.Parse(json);

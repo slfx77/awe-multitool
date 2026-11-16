@@ -9,14 +9,18 @@ internal sealed class ModelPackageJobSource : IAssetSource
 {
     private readonly byte[] _bytes;
     private readonly bool _failReadRetirement;
+    private readonly Func<CancellationToken, Task>? _beforeFullRead;
 
     /// <summary>Captures a small immutable model without creating physical source files.</summary>
     /// <param name="bytes">The fixture payload, copied before it is exposed to readers.</param>
     /// <param name="failReadRetirement">Whether the full-read stream fails its first retirement.</param>
-    internal ModelPackageJobSource(byte[] bytes, bool failReadRetirement = false)
+    /// <param name="beforeFullRead">An optional awaited hook before allocating the full-read stream.</param>
+    internal ModelPackageJobSource(byte[] bytes, bool failReadRetirement = false,
+        Func<CancellationToken, Task>? beforeFullRead = null)
     {
         _bytes = bytes.ToArray();
         _failReadRetirement = failReadRetirement;
+        _beforeFullRead = beforeFullRead;
         Entry = new AssetEntry(new AssetReference(Id, "models/actor.ase", "original-entry-7"), _bytes.Length);
     }
 
@@ -51,14 +55,19 @@ internal sealed class ModelPackageJobSource : IAssetSource
     /// <param name="cancellationToken">Cancels opening before allocating an input.</param>
     /// <returns>A separately owned stream whose retirement does not dispose this source.</returns>
     /// <exception cref="FileNotFoundException">The caller substitutes a different occurrence.</exception>
-    public ValueTask<Stream> OpenReadAsync(AssetReference reference, CancellationToken cancellationToken = default)
+    public async ValueTask<Stream> OpenReadAsync(AssetReference reference, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(Disposed, this);
         cancellationToken.ThrowIfCancellationRequested();
         if (!Entry.Reference.Equals(reference)) throw new FileNotFoundException("The fixture occurrence is absent.");
+        if (Inputs.Count == 1 && _beforeFullRead is not null)
+        {
+            await _beforeFullRead(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+        }
         var stream = new ModelPackageJobInputStream(_bytes, _failReadRetirement && Inputs.Count == 1);
         Inputs.Add(stream);
-        return ValueTask.FromResult<Stream>(stream);
+        return stream;
     }
 
     /// <summary>Records caller-owned source retirement and closes any fixture input left by a failed assertion.</summary>

@@ -9,6 +9,12 @@ namespace AweMultitool.Tests.CLI;
 /// <summary>Checks command admission and real serial batch publication without claiming native rendering.</summary>
 public sealed class GenerateActorThumbnailsTests
 {
+    /// <summary>The actual render requests after the pre-existing output is skipped.</summary>
+    private static readonly string[] MixedBatchRequests = ["b.gr2", "c.gr2", "d.gr2", "e.gr2"];
+
+    /// <summary>The five distinct publication outcomes in source order.</summary>
+    private static readonly string[] MixedBatchStatuses = ["skipped-existing", "generated", "cached", "unsupported", "failed"];
+
     /// <summary>The registered parser retains required output, explicit bounds and the original install/filter strings.</summary>
     [Fact]
     public void ParserPreservesDefaultsAndExplicitSelection()
@@ -89,7 +95,7 @@ public sealed class GenerateActorThumbnailsTests
         using var progress = new StringWriter();
         var calls = new List<string>();
         var active = 0;
-        async Task Render(string identity, string path, int size, bool force, CancellationToken token)
+        async Task<bool> Render(string identity, string path, int size, bool force, CancellationToken token)
         {
             Assert.Equal(1, Interlocked.Increment(ref active));
             try
@@ -102,6 +108,7 @@ public sealed class GenerateActorThumbnailsTests
                 if (identity == "actors/b.gr2") throw new IOException("Unreadable authored input.");
                 if (identity == "actors/c.gr2") throw new NotSupportedException("No qualified actor region.");
                 await File.WriteAllBytesAsync(path, new byte[] { 7 }, token);
+                return false;
             }
             finally { Interlocked.Decrement(ref active); }
         }
@@ -133,11 +140,13 @@ public sealed class GenerateActorThumbnailsTests
         Assert.Contains("Report: ", progress.ToString());
     }
 
-    /// <summary>Existing outputs are skipped without invoking the renderer unless explicit replacement was requested.</summary>
+    /// <summary>Existing outputs are skipped unless replacement is requested; replacement can reuse cached pixels.</summary>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task BatchHonorsExistingOutputAndForce(bool force)
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task BatchHonorsExistingOutputAndForce(bool force, bool cacheHit)
     {
         using var scratch = new Scratch();
         Directory.CreateDirectory(scratch.Output);
@@ -155,6 +164,7 @@ public sealed class GenerateActorThumbnailsTests
                 Assert.Equal(1, size);
                 Assert.True(overwrite);
                 await File.WriteAllBytesAsync(destination, new byte[] { 2 }, token);
+                return cacheHit;
             }, progress, TestContext.Current.CancellationToken);
 
         Assert.Equal(0, code);
@@ -162,14 +172,62 @@ public sealed class GenerateActorThumbnailsTests
         Assert.Equal(new byte[] { force ? (byte)2 : (byte)1 }, File.ReadAllBytes(path));
         var rows = Report(scratch.Output);
         Assert.Equal(identity, rows[0].GetProperty("source").GetString());
-        Assert.Equal(force ? "generated" : "skipped-existing", rows[0].GetProperty("status").GetString());
-        Assert.Equal(force ? 1 : 0, rows[^1].GetProperty("generated").GetInt32());
+        var expectedStatus = "skipped-existing";
+        if (force)
+        {
+            expectedStatus = cacheHit ? "cached" : "generated";
+        }
+        Assert.Equal(expectedStatus, rows[0].GetProperty("status").GetString());
+        Assert.Equal(force && !cacheHit ? 1 : 0, rows[^1].GetProperty("generated").GetInt32());
+        Assert.Equal(force && cacheHit ? 1 : 0, rows[^1].GetProperty("cached").GetInt32());
         Assert.Equal(force ? 0 : 1, rows[^1].GetProperty("skippedExisting").GetInt32());
     }
 
-    /// <summary>Cancellation retains the completed image and flushed prior row, records the interrupted item, then stops.</summary>
+    /// <summary>Cached publication, rendering and existing outputs stay distinct even when later items fail.</summary>
     [Fact]
-    public async Task BatchCancellationPersistsCompletedAndCanceledRows()
+    public async Task BatchReportsCachedGeneratedAndExistingSeparately()
+    {
+        using var scratch = new Scratch();
+        Directory.CreateDirectory(scratch.Output);
+        var existing = Path.Combine(scratch.Output, ActorThumbnailBatch.OutputName("a.gr2"));
+        await File.WriteAllBytesAsync(existing, new byte[] { 1 }, TestContext.Current.CancellationToken);
+        var calls = new List<string>();
+        using var progress = new StringWriter();
+        var code = await ActorThumbnailBatch.RunAsync(["a.gr2", "b.gr2", "c.gr2", "d.gr2", "e.gr2"],
+            scratch.Output, 64, null, 5, false, async (identity, path, _, _, token) =>
+            {
+                calls.Add(identity);
+                if (identity == "d.gr2")
+                {
+                    throw new NotSupportedException("No qualified actor region.");
+                }
+                if (identity == "e.gr2")
+                {
+                    throw new IOException("PNG publication failed.");
+                }
+                await File.WriteAllBytesAsync(path, new byte[] { 2 }, token);
+                return identity == "c.gr2";
+            }, progress, TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, code);
+        Assert.Equal(MixedBatchRequests, calls);
+        var rows = Report(scratch.Output);
+        Assert.Equal(MixedBatchStatuses,
+            rows[..^1].Select(row => row.GetProperty("status").GetString()));
+        foreach (var count in new[] { "generated", "cached", "skippedExisting", "unsupported", "failed" })
+        {
+            Assert.Equal(1, rows[^1].GetProperty(count).GetInt32());
+        }
+        Assert.Equal(new byte[] { 1 }, await File.ReadAllBytesAsync(existing, TestContext.Current.CancellationToken));
+        Assert.Equal(3, Directory.GetFiles(scratch.Output, "*.png").Length);
+        Assert.Contains("Generated 1; cached 1; existing 1; unsupported 1; failed 1.", progress.ToString());
+    }
+
+    /// <summary>Cancellation retains the completed image and flushed prior row, records the interrupted item, then stops.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BatchCancellationPersistsCompletedAndCanceledRows(bool cacheHit)
     {
         using var scratch = new Scratch();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
@@ -182,7 +240,7 @@ public sealed class GenerateActorThumbnailsTests
                 if (identity == "a.gr2")
                 {
                     await File.WriteAllBytesAsync(path, new byte[] { 3 }, token);
-                    return;
+                    return cacheHit;
                 }
                 // Read while the real report writer remains open: the first completed row must already be flushed.
                 using var input = new FileStream(Assert.Single(Directory.GetFiles(scratch.Output, "*.jsonl")),
@@ -192,19 +250,21 @@ public sealed class GenerateActorThumbnailsTests
                 Assert.Equal(2, persisted.Length);
                 using var completed = JsonDocument.Parse(persisted[1]);
                 Assert.Equal("a.gr2", completed.RootElement.GetProperty("source").GetString());
-                Assert.Equal("generated", completed.RootElement.GetProperty("status").GetString());
+                Assert.Equal(cacheHit ? "cached" : "generated", completed.RootElement.GetProperty("status").GetString());
                 cancellation.Cancel();
                 token.ThrowIfCancellationRequested();
+                return false;
             }, progress, cancellation.Token);
 
         Assert.Equal(130, code);
         Assert.Equal(new[] { "a.gr2", "b.gr2" }, calls);
         var rows = Report(scratch.Output);
         Assert.Equal(3, rows.Length);
-        Assert.Equal("generated", rows[0].GetProperty("status").GetString());
+        Assert.Equal(cacheHit ? "cached" : "generated", rows[0].GetProperty("status").GetString());
         Assert.Equal("canceled", rows[1].GetProperty("status").GetString());
         Assert.True(rows[^1].GetProperty("canceled").GetBoolean());
-        Assert.Equal(1, rows[^1].GetProperty("generated").GetInt32());
+        Assert.Equal(cacheHit ? 0 : 1, rows[^1].GetProperty("generated").GetInt32());
+        Assert.Equal(cacheHit ? 1 : 0, rows[^1].GetProperty("cached").GetInt32());
         Assert.Equal(130, rows[^1].GetProperty("exitCode").GetInt32());
         Assert.Single(Directory.GetFiles(scratch.Output, "*.png"));
     }
@@ -400,7 +460,7 @@ public sealed class GenerateActorThumbnailsTests
         }
     }
 
-    private static Task NeverRender(string identity, string output, int size, bool force, CancellationToken token) =>
+    private static Task<bool> NeverRender(string identity, string output, int size, bool force, CancellationToken token) =>
         throw new InvalidOperationException("Rejected work reached the renderer.");
 
     private static JsonElement[] Report(string output) => File.ReadAllLines(Assert.Single(Directory.GetFiles(output, "*.jsonl")))

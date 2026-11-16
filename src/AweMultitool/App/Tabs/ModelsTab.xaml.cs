@@ -1537,26 +1537,130 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         finally { _updatingOutfits = false; }
     }
 
-    /// <summary>Recomposes one explicitly chosen outfit through the same retained-source operation used by conversion.</summary>
+    /// <summary>Prepares an outfit or source-default restoration before replacing the currently admitted appearance.</summary>
     /// <param name="sender">The native outfit selector.</param><param name="e">The keyboard or pointer selection change.</param>
     private async void Outfit_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_updatingOutfits || _selectingModelSource || _disposed || SelectedRow is not ModelEntry entry) { return; }
+        if (_updatingOutfits || _selectingModelSource || _disposed || SelectedRow is not ModelEntry { Source: ModelSource.Granny2 } entry)
+        {
+            return;
+        }
         IWindowWorkflowServices? status = null;
         try
         {
-            if ((OutfitCombo.SelectedItem as ComboBoxItem)?.Tag is ModelEntry outfit)
+            var outfit = (OutfitCombo.SelectedItem as ComboBoxItem)?.Tag as ModelEntry;
+            // The selector continues to describe the live scene while the candidate is read or rejected.
+            PopulateOutfits();
+            var authority = _catalogStatusRequest;
+            var sourceCancellation = _modelSourceCancellation;
+            var revision = Volatile.Read(ref _activePreviewRevision);
+            var choiceRevision = Interlocked.Increment(ref _previewRevision);
+            status = WindowWorkflowContext.CaptureStatus(CaptureSelectionStatus(),
+                () => IsCurrentAnimationSelection(entry, authority, revision, choiceRevision, sourceCancellation));
+            if (!IsCurrentAnimationSelection(entry, authority, revision, choiceRevision, sourceCancellation) ||
+                _modelRoot is not { } root || Workflow.Workspace.Session.Current is not { } snapshot ||
+                _folder?.IsCurrent(snapshot) != true || snapshot.CancellationToken != sourceCancellation ||
+                (outfit is not null && (outfit.Source != ModelSource.Granny2 || ReferenceEquals(outfit, entry) ||
+                    !_all.Any(row => ReferenceEquals(row, outfit)))))
+            {
+                return;
+            }
+            ResetAnimationBrowser();
+            var animationOption = (AnimationCombo.SelectedItem as ComboBoxItem)?.Tag as string;
+            bool? ownAnimation = animationOption == "Models.Animation.SourceDefault" ? null : animationOption == "Models.Animation.Own";
+            var animationPath = animationOption == "Models.Animation.Clip" ? entry.ExplicitAnimationPath : null;
+            var options = CaptureModelReaderOptions(root, ownAnimation, animationPath, outfit);
+            var initialAppearance = IsInitialActorCandidate(entry, root);
+            var retainedAppearance = initialAppearance || outfit is not null;
+            var request = new ModelPreviewRequest(entry.Source, entry.Path, entry.DisplayName, entry.ChunkId,
+                IncludeCollision: CollisionCheckBox.IsChecked == true, AnimateOwnAnimation: ownAnimation == true,
+                AnimationPath: animationPath, OmtDirectoryOrdinal: entry.OmtDirectoryOrdinal,
+                BfbbOutfitSource: options.GetValueOrDefault(GrannyModelSourceOptions.BfbbOutfitSourceOption),
+                BfbbOutfitOccurrence: options.GetValueOrDefault(GrannyModelSourceOptions.BfbbOutfitOccurrenceOption),
+                ExplicitBindPose: animationOption == "Models.Animation.BindPose");
+            var cachedCatalog = ReferenceEquals(_outfitCatalog?.Source, snapshot.Source) ? _outfitCatalog : null;
+            ModelAnimationPreparation? accepted = null;
+            AssetBrowserCatalog? acceptedCatalog = null;
+            await _scanJob.RunOnContextAsync(async token =>
+            {
+                var lifetime = retainedAppearance ? new ModelReadLifetime() : null;
+                var catalog = cachedCatalog;
+                ModelAnimationPreparation? prepared = null;
+#pragma warning disable CA2000 // RunOwnedAsync retains the original source lease through candidate preparation and failed reader cleanup.
+                var owner = new ModelExportInputOwner(snapshot.AcquireLease());
+#pragma warning restore CA2000
+                await _auxiliarySourceCleanup.RunOwnedAsync(async () =>
+                {
+                    try
+                    {
+                        ArchiveModelPreviewRequest? retainedRequest = null;
+                        if (retainedAppearance)
+                        {
+                            if (snapshot.Source is not FolderAssetSource folder)
+                            {
+                                throw new InvalidOperationException("An outfit choice requires its original folder source.");
+                            }
+                            catalog ??= await AssetBrowserCatalog.CreateFolderAsync(folder, token);
+                            var input = ModelWorkflow.CreateFileInput(folder, root, entry.Path);
+                            retainedRequest = new ArchiveModelPreviewRequest(catalog, input.Source.Reference,
+                                readerOptions: options, readLifetime: lifetime);
+                        }
+                        prepared = await ModelAnimationPreparation.CreateOutfitAsync(request, root, retainedRequest,
+                            initialAppearance, null, token);
+                        if (!prepared.Model.HasContent || prepared.Model.Triangles == 0)
+                        {
+                            throw new InvalidDataException(string.Format(CultureInfo.CurrentCulture,
+                                Workflow.Window.Localization.Language.Catalog.GetString("Viewer.NoDrawableGeometry"), entry.DisplayName));
+                        }
+                    }
+                    finally
+                    {
+                        if (lifetime is not null)
+                        {
+                            var resources = new List<IAsyncDisposable>(2);
+                            if (lifetime.UnretiredInput is { } input)
+                            {
+                                resources.Add(input);
+                            }
+                            if (lifetime.UnretiredCache is { } cache)
+                            {
+                                resources.Add(cache);
+                            }
+                            owner.CaptureReturnedResources(resources);
+                        }
+                    }
+                }, owner);
+                token.ThrowIfCancellationRequested();
+                return (Preparation: prepared!, Catalog: catalog);
+            }, current =>
+            {
+                if (IsCurrentAnimationSelection(entry, authority, revision, choiceRevision, sourceCancellation))
+                {
+                    accepted = current.Preparation;
+                    acceptedCatalog = current.Catalog;
+                }
+            }, sourceCancellation);
+            if (accepted is null || !IsCurrentAnimationSelection(entry, authority, revision, choiceRevision, sourceCancellation))
+            {
+                return;
+            }
+            if (outfit is not null)
             {
                 _outfitSelections[entry] = outfit;
             }
-            else { _outfitSelections.Remove(entry); }
-            UiText.Bind(OutfitNote, TextBlock.TextProperty, _outfitSelections.ContainsKey(entry)
-                ? "Models.Outfit.CaptureNote" : "Models.Outfit.Note");
-            var preview = ShowSelectedAsync(preserveCamera: true);
+            else
+            {
+                _outfitSelections.Remove(entry);
+            }
+            PopulateOutfits();
+            var preview = ShowSelectedAsync(preserveCamera: true, preparedAnimation: accepted, animationCatalog: acceptedCatalog);
             status = CapturePreviewStatus(Volatile.Read(ref _activePreviewRevision), _modelSourceCancellation);
             await preview;
         }
-        catch (Exception failure) { Report(failure, status); }
+        catch (Exception failure)
+        {
+            Report(failure, status);
+        }
     }
 
     /// <summary>Captures the current explicit outfit as a path within the already retained folder, alongside independent animation choices.</summary>
@@ -1673,7 +1777,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <summary>Tracks actual conversion tasks so native window shutdown can drain their source leases.</summary>
     /// <param name="propagateFailure">Only the initial developer-route fixture rethrows load failures to ordered startup cleanup.</param>
     /// <param name="preserveCamera">Retains the view only when an option recomposes the same model and source generation.</param>
-    /// <param name="preparedAnimation">An already prepared and retired explicit choice, or null for ordinary preparation.</param>
+    /// <param name="preparedAnimation">An already prepared and retired animation/outfit choice, or null for ordinary preparation.</param>
     /// <param name="animationCatalog">Its borrowed current-source metadata, if the retained actor route used one.</param>
     /// <returns>The complete presentation operation, including Shared-owned input cleanup.</returns>
     private Task ShowSelectedAsync(bool propagateFailure = false, bool preserveCamera = false,
@@ -1769,7 +1873,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="propagateFailure">Whether invalid or unreadable fixture data must fail developer-route startup after resetting preview output.</param>
     /// <param name="preserveCamera">Whether this request recomposes an already presented model's animation or collision options.</param>
     /// <param name="completion">The original tracked outcome awaited by late native failure reporting.</param>
-    /// <param name="preparedAnimation">Complete source-independent candidate output, avoiding another decode after admission.</param>
+    /// <param name="preparedAnimation">Complete source-independent animation/outfit output, avoiding another decode after admission.</param>
     /// <param name="animationCatalog">Current-source metadata already used by that candidate, or null.</param>
     /// <returns>Preparation and current-request publication, including Shared-owned input cleanup and retained failed cleanup.</returns>
     private async Task ShowSelectedCoreAsync(bool propagateFailure, bool preserveCamera, Task completion,

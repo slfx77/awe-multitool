@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: 0BSD
 using System.Buffers.Binary;
 using AweMultitool.Core.Browsing;
+using AweMultitool.Core.Formats.Mesh.Conversion;
+using AweMultitool.Tests.Core.Formats.Granny;
+using Slfx77.Multitool.Core.Assets;
+using Slfx77.Multitool.Core.Concurrency;
+using Slfx77.Multitool.Core.Models;
 using AweMultitool.Core.Formats.Mesh.Sources;
 using AweMultitool.Core.Operations;
 using AweMultitool.Tests.Core.Formats.Mesh.Sources;
@@ -279,6 +284,255 @@ public sealed class ArchiveBfbbOutfitPreviewTests
         Assert.Null(lifetime.UnretiredInput);
         Assert.Null(lifetime.UnretiredCache);
         Assert.False(source.Disposed);
+    }
+
+    /// <summary>Outfit changes and default restoration retain the independent explicit clip or bind-pose selection.</summary>
+    /// <param name="clip">Whether the base uses an explicit clip instead of the explicit bind pose.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PreparedOutfitAndDefaultKeepAnimationAndRetireReaders(bool clip)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var source = new ArchiveModelTestSource();
+        var body = source.Add("models", "body.gr2", BfbbOutfitModelSourceTests.ModelBytes());
+        source.Add("outfits", "coat.gr2", BfbbOutfitModelSourceTests.ModelBytes());
+        source.Add("clips", "idle.gr2", Gr2RootPlacementFixture.Create());
+        var catalog = AssetBrowserCatalog.FromArchive(source);
+        var options = Options("1");
+        options[clip ? GrannyModelSourceOptions.AnimationSourceOption : GrannyModelSourceOptions.OwnAnimationOption] =
+            clip ? "./clips/idle.gr2" : "false";
+        var lifetime = new ModelReadLifetime();
+        var chosen = await PrepareChoiceAsync(catalog, body.Reference, options, lifetime, token);
+        Assert.Equal(2, chosen.Model.Triangles);
+        Assert.Equal(clip ? 1 : 0, chosen.Model.SharedScene!.Animations.Count);
+        Assert.Equal("1", chosen.ReaderOptions![GrannyModelSourceOptions.BfbbOutfitOccurrenceOption]);
+        Assert.Equal(0, source.ActiveStreams);
+        Assert.Null(lifetime.UnretiredInput);
+        Assert.Null(lifetime.UnretiredCache);
+
+        var defaults = new Dictionary<string, string>(options, StringComparer.Ordinal);
+        defaults.Remove(GrannyModelSourceOptions.BfbbOutfitSourceOption);
+        defaults.Remove(GrannyModelSourceOptions.BfbbOutfitOccurrenceOption);
+        var defaultLifetime = new ModelReadLifetime();
+        var restored = await PrepareChoiceAsync(catalog, body.Reference, defaults, defaultLifetime, token);
+        Assert.Equal(1, restored.Model.Triangles);
+        Assert.Equal(clip ? 1 : 0, restored.Model.SharedScene!.Animations.Count);
+        Assert.False(restored.ReaderOptions!.ContainsKey(GrannyModelSourceOptions.BfbbOutfitSourceOption));
+        Assert.Equal(clip ? "./clips/idle.gr2" : "false",
+            restored.ReaderOptions[clip ? GrannyModelSourceOptions.AnimationSourceOption : GrannyModelSourceOptions.OwnAnimationOption]);
+        Assert.Equal(0, source.ActiveStreams);
+        Assert.Null(defaultLifetime.UnretiredInput);
+        Assert.Null(defaultLifetime.UnretiredCache);
+        // Successful results contain their own geometry/clip data; publication needs no second source read.
+        await source.DisposeAsync();
+        foreach (var result in new[] { chosen, restored })
+        {
+            var scene = Assert.IsType<ModelDocument>(result.Model.SharedScene);
+            var evaluator = ScenePoseEvaluator.CreateSourceSpace(scene, token);
+            var pose = evaluator.CreateWorkspace(scene.DefaultSceneIndex, token);
+            if (clip)
+            {
+                evaluator.EvaluateClip(pose, 0, .5f, token);
+            }
+            else
+            {
+                evaluator.EvaluateRest(pose, token);
+            }
+            Assert.NotEmpty(pose.GetWorldPositions(0).ToArray());
+        }
+    }
+
+    /// <summary>Actual missing, malformed and self-referential outfit reads cannot publish over an admitted appearance.</summary>
+    /// <param name="failure">The real reader refusal, rather than a mock preparation exception.</param>
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("malformed")]
+    [InlineData("self")]
+    public async Task RejectedOutfitChoicePreservesPreparedAppearance(string failure)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var source = new ArchiveModelTestSource();
+        var body = source.Add("models", "body.gr2", BfbbOutfitModelSourceTests.ModelBytes());
+        source.Add("outfits", "coat.gr2", BfbbOutfitModelSourceTests.ModelBytes());
+        source.Add("outfits", "bad.gr2", [0xff]);
+        var catalog = AssetBrowserCatalog.FromArchive(source);
+        var previous = await PrepareChoiceAsync(catalog, body.Reference, Options("1"), new(), token);
+        var presented = previous;
+        var path = failure switch
+        {
+            "self" => "./models/body.gr2",
+            "malformed" => "./outfits/bad.gr2",
+            _ => "./outfits/missing.gr2"
+        };
+        var options = BfbbOutfitModelSourceTests.Options(path, null);
+        var lifetime = new ModelReadLifetime();
+        await Assert.ThrowsAsync<InvalidDataException>(async () =>
+        {
+            presented = await PrepareChoiceAsync(catalog, body.Reference, options, lifetime, token);
+        });
+        Assert.Same(previous, presented);
+        Assert.Equal("./outfits/coat.gr2", presented.ReaderOptions![GrannyModelSourceOptions.BfbbOutfitSourceOption]);
+        Assert.Equal(2, presented.Model.Triangles);
+        Assert.Equal(0, source.ActiveStreams);
+        Assert.Null(lifetime.UnretiredInput);
+        Assert.Null(lifetime.UnretiredCache);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>Cancellation in an outfit or default read cannot replace the existing scene or captured export options.</summary>
+    /// <param name="sourceDefault">Whether the canceled candidate restores the ordinary source-default model.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CanceledOutfitOrDefaultChoicePreservesPreparedAppearance(bool sourceDefault)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var source = new ArchiveModelTestSource();
+        var body = source.Add("models", "body.gr2", BfbbOutfitModelSourceTests.ModelBytes());
+        var outfit = source.Add("outfits", "coat.gr2", BfbbOutfitModelSourceTests.ModelBytes());
+        var catalog = AssetBrowserCatalog.FromArchive(source);
+        var previous = await PrepareChoiceAsync(catalog, body.Reference, Options("1"), new(), token);
+        var presented = previous;
+        var lifetime = new ModelReadLifetime();
+        using var canceled = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var reached = false;
+        source.OnOpened = reference =>
+        {
+            if (reference == (sourceDefault ? body.Reference : outfit.Reference))
+            {
+                reached = true;
+                canceled.Cancel();
+            }
+        };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+        {
+            presented = await PrepareChoiceAsync(catalog, body.Reference, sourceDefault ? new Dictionary<string, string>() : Options("1"),
+                lifetime, canceled.Token);
+        });
+        Assert.True(reached);
+        Assert.Same(previous, presented);
+        Assert.Equal(2, presented.Model.Triangles);
+        Assert.Equal(0, source.ActiveStreams);
+        Assert.Null(lifetime.UnretiredInput);
+        Assert.Null(lifetime.UnretiredCache);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>A failed reader/cache retirement cannot return a candidate; the caller can still retire its exact handles.</summary>
+    [Fact]
+    public async Task OutfitChoiceRetirementFailurePreservesPriorPreparationAndRetryOwner()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var source = new ArchiveModelTestSource();
+        var body = source.Add("models", "body.gr2", BfbbOutfitModelSourceTests.ModelBytes());
+        var outfit = source.Add("outfits", "coat.gr2", BfbbOutfitModelSourceTests.ModelBytes());
+        var catalog = AssetBrowserCatalog.FromArchive(source);
+        var previous = await PrepareChoiceAsync(catalog, body.Reference, Options("1"), new(), token);
+        var presented = previous;
+        var lifetime = new ModelReadLifetime();
+        ArchiveBfbbPreviewStream? failed = null;
+        var opens = 0;
+        source.WrapRead = (reference, input) =>
+        {
+            if (reference != outfit.Reference || ++opens != 2)
+            {
+                return input;
+            }
+            failed = new ArchiveBfbbPreviewStream(input, 1, null);
+            return failed;
+        };
+        try
+        {
+            await Assert.ThrowsAsync<IOException>(async () =>
+            {
+                presented = await PrepareChoiceAsync(catalog, body.Reference, Options("1"), lifetime, token);
+            });
+            Assert.Same(previous, presented);
+            Assert.NotNull(failed);
+            Assert.Equal(1, failed.DisposalAttempts);
+            Assert.Equal(1, source.ActiveStreams);
+            Assert.NotNull(lifetime.UnretiredCache);
+            Assert.False(source.Disposed);
+        }
+        finally
+        {
+            await lifetime.RetireAsync();
+        }
+        Assert.Equal(0, source.ActiveStreams);
+        Assert.Null(lifetime.UnretiredCache);
+        Assert.Equal(2, failed!.DisposalAttempts);
+        Assert.Equal(2, presented.Model.Triangles);
+    }
+
+    /// <summary>The actual latest-only worker discards a completed late outfit before applying a newer default restoration.</summary>
+    [Fact]
+    public async Task SupersededPreparedOutfitCannotReplaceNewerDefault()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var source = new ArchiveModelTestSource();
+        var body = source.Add("models", "body.gr2", BfbbOutfitModelSourceTests.ModelBytes());
+        source.Add("outfits", "coat.gr2", BfbbOutfitModelSourceTests.ModelBytes());
+        var catalog = AssetBrowserCatalog.FromArchive(source);
+        var previous = await PrepareChoiceAsync(catalog, body.Reference, Options("1"), new(), token);
+        var presented = previous;
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var worker = new LatestOnlyJob(maximumConcurrency: 1);
+        var publications = 0;
+        var old = worker.RunOnContextAsync(async candidateToken =>
+        {
+            var prepared = await PrepareChoiceAsync(catalog, body.Reference, Options("1"), new(), candidateToken);
+            ready.SetResult();
+            // Deliberately return a complete managed result late, even after replacement cancels its job.
+            await release.Task.WaitAsync(TimeSpan.FromSeconds(10), token);
+            return prepared;
+        }, result => { presented = result; publications++; }, token);
+        await ready.Task.WaitAsync(TimeSpan.FromSeconds(10), token);
+        Assert.Equal(0, source.ActiveStreams);
+        var current = worker.RunOnContextAsync(
+            candidateToken => PrepareChoiceAsync(catalog, body.Reference, new Dictionary<string, string>(), new(), candidateToken),
+            result => { presented = result; publications++; }, token);
+        Assert.Same(previous, presented);
+        release.SetResult();
+        await Task.WhenAll(old, current).WaitAsync(TimeSpan.FromSeconds(10), token);
+        Assert.Equal(1, publications);
+        Assert.Equal(1, presented.Model.Triangles);
+        Assert.False(presented.ReaderOptions!.ContainsKey(GrannyModelSourceOptions.BfbbOutfitSourceOption));
+        Assert.Equal(0, source.ActiveStreams);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>Outfit and captured reader options must identify the same exact selection before any payload can open.</summary>
+    [Fact]
+    public async Task MismatchedOutfitChoiceDoesNotReadSource()
+    {
+        await using var source = new ArchiveModelTestSource();
+        var body = source.Add("models", "body.gr2", BfbbOutfitModelSourceTests.ModelBytes());
+        var catalog = AssetBrowserCatalog.FromArchive(source);
+        var request = new ModelPreviewRequest(ModelSource.Granny2, "body.gr2", "body",
+            BfbbOutfitSource: "./outfits/other.gr2");
+        var retained = new ArchiveModelPreviewRequest(catalog, body.Reference, readerOptions: Options("1"), readLifetime: new());
+        await Assert.ThrowsAsync<ArgumentException>(async () => await ModelAnimationPreparation.CreateOutfitAsync(
+            request, null, retained, true, AmpleGate(), TestContext.Current.CancellationToken));
+        Assert.Empty(source.Opened);
+    }
+
+    /// <summary>Uses the same candidate factory as the UI with the real retained reader and a deterministic existing memory observation.</summary>
+    /// <param name="catalog">Exact borrowed source catalog.</param><param name="body">Selected body occurrence.</param>
+    /// <param name="options">Captured outfit/default and independent animation choices.</param><param name="lifetime">Caller-owned failed cleanup.</param>
+    /// <param name="token">Actual candidate cancellation.</param><returns>Completed source-independent appearance.</returns>
+    private static Task<ModelAnimationPreparation> PrepareChoiceAsync(AssetBrowserCatalog catalog, AssetReference body,
+        IReadOnlyDictionary<string, string> options, ModelReadLifetime lifetime, CancellationToken token)
+    {
+        var request = new ModelPreviewRequest(ModelSource.Granny2, "models/body.gr2", "body",
+            AnimationPath: options.GetValueOrDefault(GrannyModelSourceOptions.AnimationSourceOption),
+            BfbbOutfitSource: options.GetValueOrDefault(GrannyModelSourceOptions.BfbbOutfitSourceOption),
+            BfbbOutfitOccurrence: options.GetValueOrDefault(GrannyModelSourceOptions.BfbbOutfitOccurrenceOption),
+            ExplicitBindPose: options.GetValueOrDefault(GrannyModelSourceOptions.OwnAnimationOption) == "false");
+        return ModelAnimationPreparation.CreateOutfitAsync(request, null,
+            new ArchiveModelPreviewRequest(catalog, body, readerOptions: options, readLifetime: lifetime),
+            true, AmpleGate(), token);
     }
 
     /// <summary>Uses the same source-relative selection and projected original occurrence as production preview.</summary>

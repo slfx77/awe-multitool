@@ -49,6 +49,16 @@ internal sealed class ArchiveModelThumbnailSource : IAsyncDisposable
     /// <returns>Owned static pixels, or explicit unsupported-content diagnostics when no artwork is available.</returns>
     internal async Task<ThumbnailContent> ProduceAsync(AssetReference reference, int pixels, CancellationToken token,
         bool requireActor = false)
+        => (await ProduceWithCacheResultAsync(reference, pixels, requireActor, token).ConfigureAwait(false)).Content;
+
+    /// <summary>Returns prepared artwork and whether the persistent cache supplied its complete pixels.</summary>
+    /// <param name="reference">The original loose file or archive occurrence.</param>
+    /// <param name="pixels">The admitted square output extent.</param>
+    /// <param name="requireActor">Requires supported actor anatomy instead of permitting generic prop framing.</param>
+    /// <param name="token">The worker lifetime linked to source replacement.</param>
+    /// <returns>Artwork and a cache-hit flag; unsupported content is never reported as a hit.</returns>
+    internal async Task<(ThumbnailContent Content, bool CacheHit)> ProduceWithCacheResultAsync(
+        AssetReference reference, int pixels, bool requireActor, CancellationToken token)
     {
         ObjectDisposedException.ThrowIf(_stopping, this);
         var lifetime = new ModelReadLifetime();
@@ -59,7 +69,7 @@ internal sealed class ArchiveModelThumbnailSource : IAsyncDisposable
         {
             IEnumerable<DocumentText> messages = prepared.Model.SharedScene?.Diagnostics.Select(static value => value.Message) ?? [];
             if (reason is not null) messages = messages.Prepend(DocumentText.Raw(reason));
-            return new ThumbnailContent(null, messages);
+            return (new ThumbnailContent(null, messages), false);
         }
         SceneAnimationLayer[]? layers = null;
         if (prepared.Model.AnimationTimeline is { } timeline)
@@ -72,10 +82,16 @@ internal sealed class ArchiveModelThumbnailSource : IAsyncDisposable
         var capture = ModelPortraitCapture.CreateRequest(pixels, pixels, scene, layers is null ? prepared.Animation?.ClipIndex : null,
             portrait, animationLayers: layers, isCharacter: prepared.IsCharacter);
         var key = ArchiveModelThumbnailIdentity.Create(request, prepared, sceneIndex, pixels);
-        var image = await _capture.GetAsync(key, captureToken => AcquireAsync(scene, sceneIndex, captureToken), capture, token)
+        var acquired = false;
+        var image = await _capture.GetAsync(key, captureToken =>
+        {
+            // Shared invokes this factory only when valid stored artwork could not satisfy the request.
+            acquired = true;
+            return AcquireAsync(scene, sceneIndex, captureToken);
+        }, capture, token)
             .ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
-        return new ThumbnailContent(image);
+        return (new ThumbnailContent(image), !acquired);
     }
 
     /// <summary>Keeps unsuccessful reader retirement on this worker until its original source lease may retire.</summary>

@@ -195,7 +195,7 @@ public sealed class CheckedModelConversionTests
         var request = ModelWorkflow.CreateConversionRequest(inputs, output.Root, new ModelConvertOptions("glb"), 1,
             cancellationToken: token);
 
-        var result = await ModelWorkflow.ConvertAsync(request, token);
+        var result = await ModelWorkflow.ConvertAsync(request, ModelWorkflowTestMemory.CreateGate(), token);
         await ModelWorkflow.RetireReturnedResourcesAsync(result);
 
         Assert.True(result.Plan.CanExecute);

@@ -97,7 +97,8 @@ public sealed class OmtModelSourceReaderTests
         var input = Path.Combine(fixture.Root, "source.omt");
         var output = Path.Combine(fixture.Root, "selected.glb");
         await File.WriteAllBytesAsync(input, OmtNativePreviewAdmissionTests.Container(fixture.Payload), token);
-        var converted = await ModelWorkflow.ConvertAsync(input, output, "glb", 1, false, .01, 0, token);
+        var converted = await ModelWorkflow.ConvertAsync(input, output, "glb", 1, false, .01, 0,
+            null, null, null, null, ModelWorkflowTestMemory.CreateGate(), token);
         using var details = new StringWriter(CultureInfo.InvariantCulture);
         ModelConvertTextFormatter.Write(details, converted, token);
         TestContext.Current.TestOutputHelper!.WriteLine(details.ToString());
@@ -117,7 +118,8 @@ public sealed class OmtModelSourceReaderTests
         Assert.Equal(new Rgba32(255, 0, 255, 0), pixels[0, 0]);
         Assert.Equal(new Rgba32(0x11, 0x22, 0x33, 255), pixels[1, 0]);
         var originalHash = SHA256.HashData(await File.ReadAllBytesAsync(output, token));
-        var skipped = await ModelWorkflow.ConvertAsync(input, output, "glb", 1, false, .01, 0, token);
+        var skipped = await ModelWorkflow.ConvertAsync(input, output, "glb", 1, false, .01, 0,
+            null, null, null, null, ModelWorkflowTestMemory.CreateGate(), token);
         Assert.Equal(0, skipped.ExitCode);
         Assert.Equal(originalHash, SHA256.HashData(await File.ReadAllBytesAsync(output, token)));
     }

@@ -48,7 +48,7 @@ public sealed class ModelDirectoryConvertCommandTests
         using var json = new MemoryStream();
 
         var exitCode = await ModelConvertCommand.ExecuteAsync(input, output, "glb", 1, false, 1,
-            text, error, null, options, root, null, json, token);
+            text, error, null, options, root, null, json, false, ModelWorkflowTestMemory.CreateGate(), token);
 
         Assert.Equal(1, exitCode);
         Assert.Empty(text.ToString());

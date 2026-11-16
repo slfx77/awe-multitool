@@ -10,14 +10,18 @@ internal sealed class ModelExportJobOperation : IExecutableOperation<ModelExport
 {
     private readonly ModelSourceDumpOperation _sourceDump;
     private readonly Func<ModelPackageRequest, CancellationToken, Task<ModelPackageResult>> _package;
+    private readonly Func<ModelConvertRequest, CancellationToken, Task<ModelConvertResult>> _conversion;
 
     /// <summary>Uses ordinary workflows or real operations supplied with an explicit admission observer.</summary>
     /// <param name="sourceDump">The registered-reader dump operation, or null for the portable default workflow.</param>
     /// <param name="package">The registered-reader package operation, or null for the portable default workflow.</param>
-    internal ModelExportJobOperation(ModelSourceDumpOperation? sourceDump = null, ModelPackageOperation? package = null)
+    /// <param name="conversion">The registered-reader conversion operation, or null for the portable default workflow.</param>
+    internal ModelExportJobOperation(ModelSourceDumpOperation? sourceDump = null, ModelPackageOperation? package = null,
+        ModelConvertOperation? conversion = null)
     {
         _sourceDump = sourceDump ?? new ModelSourceDumpOperation();
         _package = package is null ? ModelWorkflow.PackageAsync : package.ExecuteAsync;
+        _conversion = conversion is null ? ModelWorkflow.ConvertAsync : conversion.ExecuteAsync;
     }
 
     /// <summary>Executes the same GUI/CLI handler and optionally records a batch failure without discarding earlier outputs.</summary>
@@ -37,7 +41,7 @@ internal sealed class ModelExportJobOperation : IExecutableOperation<ModelExport
                 return await _sourceDump.ExecuteAsync(sourceDump, request.InputOwner, cancellationToken).ConfigureAwait(false);
             if (request.Conversion is { } conversion)
             {
-                var converted = await ModelWorkflow.ConvertAsync(conversion, cancellationToken).ConfigureAwait(false);
+                var converted = await _conversion(conversion, cancellationToken).ConfigureAwait(false);
                 request.InputOwner?.Capture(converted);
                 try { request.ConversionCompleted!(converted); }
                 finally

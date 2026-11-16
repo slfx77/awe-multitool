@@ -46,7 +46,7 @@ public sealed class OmtCabinetModelExportTests
         var request = ModelWorkflow.CreateConversionRequest(inputs, output.Root, new ModelConvertOptions("glb", 2),
             .01, omtShapeOrdinal: 1, cancellationToken: token);
 
-        var result = await ModelWorkflow.ConvertAsync(request, token);
+        var result = await ModelWorkflow.ConvertAsync(request, ModelWorkflowTestMemory.CreateGate(), token);
         await ModelWorkflow.RetireReturnedResourcesAsync(result);
 
         Assert.True(result.Plan.CanExecute);
@@ -104,7 +104,7 @@ public sealed class OmtCabinetModelExportTests
         var request = ModelWorkflow.CreatePackageRequest(input, destination, new ModelConvertOptions("blend", 2),
             .01, omtShapeOrdinal: 1, cancellationToken: token);
 
-        var result = await ModelWorkflow.PackageAsync(request, token);
+        var result = await ModelWorkflow.PackageAsync(request, ModelWorkflowTestMemory.CreateGate(), token);
         await ModelWorkflow.RetireReturnedResourcesAsync(result);
 
         Assert.True(result.Outcome == ModelItemOutcome.Converted, result.Reason);

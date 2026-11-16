@@ -13,7 +13,8 @@ using Slfx77.Multitool.Core.Models.Export;
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
 /// <summary>Exercises encoded DDS16 through AWE's registered ASE conversion and its actual GUI-job and CLI reporting routes.</summary>
-/// <remarks>These tests retain the production memory gate. They establish encoded conversion and fidelity reporting,
+/// <remarks>These tiny fixtures use deterministic capacity observations with the production memory gate and estimates.
+/// They establish encoded conversion and fidelity reporting,
 /// not Viewer-profile export, native GPU rendering or visual parity.</remarks>
 public sealed class AseRgba16DdsConversionTests
 {
@@ -32,7 +33,7 @@ public sealed class AseRgba16DdsConversionTests
             null, null, null, report, token);
         ModelConvertResult? completed = null;
 
-        var written = await new ModelExportJobOperation().ExecuteAsync(
+        var written = await new ModelExportJobOperation(conversion: ModelWorkflowTestMemory.CreateConversionOperation()).ExecuteAsync(
             new ModelExportJobRequest(request, result => completed = result), token);
 
         var result = Assert.IsType<ModelConvertResult>(completed);
@@ -77,7 +78,7 @@ public sealed class AseRgba16DdsConversionTests
         using var json = new MemoryStream();
 
         var actualExit = await ModelConvertCommand.ExecuteAsync(fixture.ModelPath, output, "glb", 1, false, 1,
-            text, error, null, null, fixture.Root, null, json, token);
+            text, error, null, null, fixture.Root, null, json, false, ModelWorkflowTestMemory.CreateGate(), token);
 
         Assert.Equal(exitCode, actualExit);
         Assert.Empty(text.ToString());

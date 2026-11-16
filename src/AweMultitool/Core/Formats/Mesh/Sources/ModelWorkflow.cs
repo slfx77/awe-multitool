@@ -185,7 +185,16 @@ public static class ModelWorkflow
 
     /// <summary>Inspects an existing retained source without taking source or companion ownership.</summary>
     public static Task<ModelInfoResult> InfoAsync(ModelInfoRequest request, CancellationToken cancellationToken = default) =>
-        new ModelInfoOperation(CreateReaders(), CreateWriters(), ModelProcessMemoryObserver.CreateGate())
+        InfoAsync(request, ModelProcessMemoryObserver.CreateGate(), cancellationToken);
+
+    /// <summary>Retains the real inspection operation with an explicitly supplied capacity observer.</summary>
+    /// <param name="request">The retained source and captured reader choices.</param>
+    /// <param name="memoryGate">The admission gate; its fixed thresholds remain unchanged.</param>
+    /// <param name="cancellationToken">Cancels admission, inspection and cleanup.</param>
+    /// <returns>The ordinary Shared inspection result.</returns>
+    internal static Task<ModelInfoResult> InfoAsync(ModelInfoRequest request, ModelMemoryGate memoryGate,
+        CancellationToken cancellationToken) =>
+        new ModelInfoOperation(CreateReaders(), CreateWriters(), memoryGate)
             .ExecuteAsync(request, cancellationToken);
 
     /// <summary>Inspects one named loose file while retaining its containing folder and encoded companions.</summary>
@@ -333,7 +342,16 @@ public static class ModelWorkflow
     /// <param name="cancellationToken">Cancels preparation and output publication.</param>
     /// <returns>The Shared result, including any resources requiring another cleanup attempt before source release.</returns>
     public static Task<ModelPackageResult> PackageAsync(ModelPackageRequest request, CancellationToken cancellationToken = default) =>
-        new ModelPackageOperation(CreateReaders(), ModelProcessMemoryObserver.CreateGate()).ExecuteAsync(request, cancellationToken);
+        PackageAsync(request, ModelProcessMemoryObserver.CreateGate(), cancellationToken);
+
+    /// <summary>Retains package preparation and ownership with an explicitly supplied capacity observer.</summary>
+    /// <param name="request">The retained input, reader choices and package destination.</param>
+    /// <param name="memoryGate">The admission gate; its fixed thresholds remain unchanged.</param>
+    /// <param name="cancellationToken">Cancels preparation and publication.</param>
+    /// <returns>The ordinary Shared package result.</returns>
+    internal static Task<ModelPackageResult> PackageAsync(ModelPackageRequest request, ModelMemoryGate memoryGate,
+        CancellationToken cancellationToken) =>
+        new ModelPackageOperation(CreateReaders(), memoryGate).ExecuteAsync(request, cancellationToken);
 
     /// <summary>Prepares one original model and its companions as a ZIP while retaining the source through cleanup.</summary>
     /// <param name="input">The loose model beneath the selected companion root.</param>
@@ -359,11 +377,20 @@ public static class ModelWorkflow
     }
 
     /// <summary>Converts existing retained inputs through one shared registry and serial executable operation.</summary>
-    public static Task<ModelConvertResult> ConvertAsync(ModelConvertRequest request, CancellationToken cancellationToken = default)
+    public static Task<ModelConvertResult> ConvertAsync(ModelConvertRequest request, CancellationToken cancellationToken = default) =>
+        ConvertAsync(request, ModelProcessMemoryObserver.CreateGate(), cancellationToken);
+
+    /// <summary>Retains registered readers, writers and planning with an explicitly supplied capacity observer.</summary>
+    /// <param name="request">The retained sources and captured conversion choices.</param>
+    /// <param name="memoryGate">The admission gate; its fixed thresholds remain unchanged.</param>
+    /// <param name="cancellationToken">Cancels conversion and publication.</param>
+    /// <returns>The ordinary Shared conversion result.</returns>
+    internal static Task<ModelConvertResult> ConvertAsync(ModelConvertRequest request, ModelMemoryGate memoryGate,
+        CancellationToken cancellationToken)
     {
         var writers = CreateWriters();
         return new ModelConvertOperation(new ModelOutputPlanner(CreateReaders(), writers), writers,
-            ModelProcessMemoryObserver.CreateGate()).ExecuteAsync(request, cancellationToken);
+            memoryGate).ExecuteAsync(request, cancellationToken);
     }
 
     /// <summary>Converts one loose file with Shared skip, overwrite, exact destination and failure semantics.</summary>
@@ -431,11 +458,31 @@ public static class ModelWorkflow
     /// <param name="reportStream">Borrowed exclusive report stream; the caller retains ownership after success or failure.</param>
     /// <param name="cancellationToken">Cancels conversion; Shared finalizes terminal report accounting independently.</param>
     /// <returns>Unchanged per-item outcomes with report failures separate from successful model outputs.</returns>
-    public static async Task<ModelConvertResult> ConvertAsync(string input, string output, string format, double scale,
+    public static Task<ModelConvertResult> ConvertAsync(string input, string output, string format, double scale,
         bool overwrite, double? sourceMetersPerUnit, int? omtShapeOrdinal,
         IReadOnlyDictionary<string, string>? readerOptions, string? sourceRoot, string? reportPath, Stream? reportStream,
+        CancellationToken cancellationToken) =>
+        ConvertAsync(input, output, format, scale, overwrite, sourceMetersPerUnit, omtShapeOrdinal,
+            readerOptions, sourceRoot, reportPath, reportStream, ModelProcessMemoryObserver.CreateGate(), cancellationToken);
+
+    /// <summary>Converts a named file or folder through the normal ownership and reporting route with explicit admission.</summary>
+    /// <param name="input">The original loose model or folder.</param><param name="output">The model destination.</param>
+    /// <param name="format">The registered writer identifier.</param><param name="scale">The positive output multiplier.</param>
+    /// <param name="overwrite">Whether model outputs may be replaced.</param>
+    /// <param name="sourceMetersPerUnit">The explicit physical source-unit assumption.</param>
+    /// <param name="omtShapeOrdinal">Optional original OMT shape ordinal for a named file.</param>
+    /// <param name="readerOptions">Captured reader choices.</param><param name="sourceRoot">Optional companion folder.</param>
+    /// <param name="reportPath">Optional independent JSON filename.</param><param name="reportStream">Borrowed report destination.</param>
+    /// <param name="memoryGate">The admission gate; its fixed thresholds remain unchanged.</param>
+    /// <param name="cancellationToken">Cancels conversion and cleanup.</param>
+    /// <returns>The normal per-item outcomes after source retirement.</returns>
+    internal static async Task<ModelConvertResult> ConvertAsync(string input, string output, string format, double scale,
+        bool overwrite, double? sourceMetersPerUnit, int? omtShapeOrdinal,
+        IReadOnlyDictionary<string, string>? readerOptions, string? sourceRoot, string? reportPath, Stream? reportStream,
+        ModelMemoryGate memoryGate,
         CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(memoryGate);
         cancellationToken.ThrowIfCancellationRequested();
         if (Directory.Exists(input))
         {
@@ -447,7 +494,7 @@ public static class ModelWorkflow
             var batch = CreateConversionRequest(directory.Inputs, output,
                 new ModelConvertOptions(format, scale, overwrite), sourceMetersPerUnit, null, null,
                 reportPath, reportStream, cancellationToken);
-            var batchResult = await ConvertAsync(batch, cancellationToken).ConfigureAwait(false);
+            var batchResult = await ConvertAsync(batch, memoryGate, cancellationToken).ConfigureAwait(false);
             await RetireReturnedResourcesAsync(batchResult).ConfigureAwait(false);
             return batchResult;
         }
@@ -455,7 +502,7 @@ public static class ModelWorkflow
         var request = CreateConversionRequest([source.Input], output,
             new ModelConvertOptions(format, scale, overwrite), sourceMetersPerUnit, omtShapeOrdinal, readerOptions,
             reportPath, reportStream, cancellationToken);
-        var result = await ConvertAsync(request, cancellationToken).ConfigureAwait(false);
+        var result = await ConvertAsync(request, memoryGate, cancellationToken).ConfigureAwait(false);
         await RetireReturnedResourcesAsync(result).ConfigureAwait(false);
         return result;
     }
@@ -473,11 +520,30 @@ public static class ModelWorkflow
     /// <param name="cancellationToken">Cancels discovery, source reads, planning and conversion.</param>
     /// <returns>Shared per-item results, preserving successful sibling outputs and exact source provenance.</returns>
     /// <exception cref="ModelSourceRetirementException">Cleanup failed; the exception retains the ordered source owner for retry.</exception>
-    public static async Task<ModelConvertResult> ConvertArchiveAsync(string input, string output, string format,
+    public static Task<ModelConvertResult> ConvertArchiveAsync(string input, string output, string format,
         double scale, bool overwrite, double? sourceMetersPerUnit,
         IReadOnlyDictionary<string, string>? readerOptions, string? reportPath, Stream? reportStream,
+        CancellationToken cancellationToken = default) =>
+        ConvertArchiveAsync(input, output, format, scale, overwrite, sourceMetersPerUnit, readerOptions,
+            reportPath, reportStream, ModelProcessMemoryObserver.CreateGate(), cancellationToken);
+
+    /// <summary>Retains archive discovery, conversion and source retirement with explicitly supplied admission.</summary>
+    /// <param name="input">The selected archive.</param><param name="output">The model destination.</param>
+    /// <param name="format">The registered writer identifier.</param><param name="scale">The positive output multiplier.</param>
+    /// <param name="overwrite">Whether model outputs may be replaced.</param>
+    /// <param name="sourceMetersPerUnit">The explicit physical source-unit assumption.</param>
+    /// <param name="readerOptions">Captured reader choices.</param><param name="reportPath">Optional independent JSON filename.</param>
+    /// <param name="reportStream">Borrowed report destination.</param>
+    /// <param name="memoryGate">The admission gate; its fixed thresholds remain unchanged.</param>
+    /// <param name="cancellationToken">Cancels discovery, conversion and cleanup.</param>
+    /// <returns>The normal per-item outcomes after source retirement.</returns>
+    internal static async Task<ModelConvertResult> ConvertArchiveAsync(string input, string output, string format,
+        double scale, bool overwrite, double? sourceMetersPerUnit,
+        IReadOnlyDictionary<string, string>? readerOptions, string? reportPath, Stream? reportStream,
+        ModelMemoryGate memoryGate,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(memoryGate);
         cancellationToken.ThrowIfCancellationRequested();
         var capturedOptions = Options(null, null, readerOptions);
         var source = ArchiveAssetSources.Open(input, cancellationToken);
@@ -492,7 +558,7 @@ public static class ModelWorkflow
             var request = CreateConversionRequest(models.Inputs, output,
                 new ModelConvertOptions(format, scale, overwrite), sourceMetersPerUnit, null, null,
                 reportPath, reportStream, cancellationToken);
-            result = await ConvertAsync(request, cancellationToken).ConfigureAwait(false);
+            result = await ConvertAsync(request, memoryGate, cancellationToken).ConfigureAwait(false);
             owner.Capture(result);
         }
         catch (Exception failure)

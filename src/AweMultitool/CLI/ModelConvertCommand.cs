@@ -4,6 +4,7 @@ using Slfx77.Multitool.Core.Localization;
 using System.CommandLine;
 using AweMultitool.Core.Formats.Mesh.Sources;
 using Slfx77.Multitool.Core.Models.Export;
+using Slfx77.Multitool.Media.Processing.Models;
 
 namespace AweMultitool.CLI;
 
@@ -176,22 +177,43 @@ public static class ModelConvertCommand
     /// <param name="archive">Whether the input is explicitly an archive whose model records are discovered.</param>
     /// <param name="cancellationToken">Cancels discovery and conversion.</param>
     /// <returns>The unchanged shared conversion or workflow exit code.</returns>
+    internal static Task<int> ExecuteAsync(string input, string output, string format, double scale, bool overwrite,
+        double? sourceMetersPerUnit, TextWriter standardOutput, TextWriter error, int? omtShapeOrdinal,
+        IReadOnlyDictionary<string, string>? readerOptions, string? sourceRoot, string? reportPath, Stream? jsonOutput,
+        bool archive, CancellationToken cancellationToken) =>
+        ExecuteAsync(input, output, format, scale, overwrite, sourceMetersPerUnit, standardOutput, error,
+            omtShapeOrdinal, readerOptions, sourceRoot, reportPath, jsonOutput, archive,
+            ModelProcessMemoryObserver.CreateGate(), cancellationToken);
+
+    /// <summary>Runs the ordinary CLI conversion and reporting route with explicitly supplied capacity observations.</summary>
+    /// <param name="input">The original file, folder or archive.</param><param name="output">The model destination.</param>
+    /// <param name="format">The registered writer identifier.</param><param name="scale">The positive output multiplier.</param>
+    /// <param name="overwrite">Whether model outputs may be replaced.</param>
+    /// <param name="sourceMetersPerUnit">The explicit physical source-unit assumption.</param>
+    /// <param name="standardOutput">Borrowed text output.</param><param name="error">Borrowed diagnostic output.</param>
+    /// <param name="omtShapeOrdinal">Optional original named-file shape ordinal.</param>
+    /// <param name="readerOptions">Captured reader choices.</param><param name="sourceRoot">Optional companion folder.</param>
+    /// <param name="reportPath">Optional independent JSON filename.</param><param name="jsonOutput">Borrowed report stream.</param>
+    /// <param name="archive">Whether to discover model records in the explicitly selected archive.</param>
+    /// <param name="memoryGate">The admission gate; its fixed thresholds remain unchanged.</param>
+    /// <param name="cancellationToken">Cancels discovery and conversion.</param>
+    /// <returns>The normal workflow exit code and reporting behavior.</returns>
     internal static async Task<int> ExecuteAsync(string input, string output, string format, double scale, bool overwrite,
         double? sourceMetersPerUnit, TextWriter standardOutput, TextWriter error, int? omtShapeOrdinal,
         IReadOnlyDictionary<string, string>? readerOptions, string? sourceRoot, string? reportPath, Stream? jsonOutput,
-        bool archive,
-        CancellationToken cancellationToken)
+        bool archive, ModelMemoryGate memoryGate, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(memoryGate);
         try
         {
             if (archive && (sourceRoot is not null || omtShapeOrdinal is not null))
                 throw new ArgumentException(Strings.GetString("Cli.ModelConvert.ArchiveCannotBeCombinedWithSourceRoot"));
             var result = archive
                 ? await ModelWorkflow.ConvertArchiveAsync(input, output, format, scale, overwrite,
-                    sourceMetersPerUnit, readerOptions, reportPath, jsonOutput, cancellationToken).ConfigureAwait(false)
+                    sourceMetersPerUnit, readerOptions, reportPath, jsonOutput, memoryGate, cancellationToken).ConfigureAwait(false)
                 : await ModelWorkflow.ConvertAsync(input, output, format, scale, overwrite,
                     sourceMetersPerUnit, omtShapeOrdinal, readerOptions, sourceRoot, reportPath, jsonOutput,
-                    cancellationToken).ConfigureAwait(false);
+                    memoryGate, cancellationToken).ConfigureAwait(false);
             if (jsonOutput is null)
                 ModelConvertTextFormatter.Write(standardOutput, result,
                     result.ExitCode == 130 ? CancellationToken.None : cancellationToken);

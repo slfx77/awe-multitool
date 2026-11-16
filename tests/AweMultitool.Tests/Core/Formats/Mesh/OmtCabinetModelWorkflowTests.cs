@@ -41,7 +41,7 @@ public sealed class OmtCabinetModelWorkflowTests
             var input = ModelInputItem.ContainerEntry(item, cabinet.Header, originalPath, explicitlyNamed: true);
             var request = ModelWorkflow.CreateInspectionRequest(input, .01, omtShapeOrdinal: 1, cancellationToken: token);
 
-            var result = await ModelWorkflow.InfoAsync(request, token);
+            var result = await ModelWorkflow.InfoAsync(request, ModelWorkflowTestMemory.CreateGate(), token);
 
             Assert.True(result.Status == ModelInfoStatus.Completed, result.Reason);
             Assert.Equal(0, result.ExitCode);

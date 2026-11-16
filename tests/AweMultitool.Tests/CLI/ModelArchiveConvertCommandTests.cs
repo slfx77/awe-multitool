@@ -73,7 +73,7 @@ public sealed class ModelArchiveConvertCommandTests
         var options = new Dictionary<string, string> { [GrannyModelSourceOptions.OwnAnimationOption] = "false" };
 
         var result = await ModelWorkflow.ConvertArchiveAsync(fixture.Header, output.Root, "glb", 2, false,
-            .01, options, reportPath, json, token);
+            .01, options, reportPath, json, ModelWorkflowTestMemory.CreateGate(), token);
 
         Assert.True(result.Plan.CanExecute);
         Assert.Equal(1, result.ExitCode);

@@ -62,6 +62,12 @@ public sealed class Gr2IdleThumbnailTests(TestPaths paths) : IDisposable
         Assert.Equal(0, Assert.IsType<ModelThumbnailAnimation>(automatic.Animation).ClipIndex);
         var automaticScene = Assert.IsType<ModelDocument>(automatic.Model.SharedScene);
         Assert.NotNull(Gr2PortraitBinding.TryCreate(automaticScene, token));
+        var bindPose = ModelPreviewBuilder.PrepareThumbnail(request with { ExplicitBindPose = true }, _root, token);
+        Assert.Empty(bindPose.Model.SharedScene!.Animations);
+        Assert.Null(bindPose.Animation);
+        Assert.Null(bindPose.IdleBinding);
+        Assert.Null(bindPose.UnavailableIdlePath);
+        Assert.NotEqual(automatic.ContentHash, bindPose.ContentHash);
         var explicitPose = ModelPreviewBuilder.PrepareThumbnail(request with { AnimationPath = clip }, _root, token);
         Assert.Null(explicitPose.IdleBinding);
         Assert.Equal(automatic.Animation, explicitPose.Animation);

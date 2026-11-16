@@ -1,18 +1,57 @@
+<#
+.SYNOPSIS
+Checks the launched AWE window through UI Automation, without keyboard or mouse input.
+.DESCRIPTION
+Without ActorModel, retains the Explore navigation smoke. ActorModel is the exact
+source-relative original BFBB SB_Model.GR2 path under Folder. That optional journey
+requires the English UI, a resizable window of at least 1920x1080, source-default
+and explicit outfit4 selection, main-viewer source-default/bind-pose roundtrip,
+prepared portrait metadata, and source refresh. It proves observable prepared
+clip state/retention, not rendered pixels, animation playback or a persistent cache hit.
+No screenshots are taken: the existing desktop screenshot helper is not window-only.
+.PARAMETER ReviewSeconds
+Optional review pause (0-60 seconds), after refresh/reselection and inspector
+collapse, or after failure. Prints the owned PID and HWND for window-only inspection.
+.EXAMPLE
+./test-explore-smoke.ps1 -Folder 'C:/games/BFBB/DATA1' -ActorModel 'Models/People/sb/SB_Model.GR2' -ReviewSeconds 30
+#>
 param(
     [string]$Executable = (Join-Path $PSScriptRoot '../../src/AweMultitool/bin/Release/net10.0-windows10.0.26100.0/win-x64/AweMultitool.exe'),
-    [string]$Folder
+    [string]$Folder,
+    [string]$ActorModel,
+    [ValidateRange(0, 60)][int]$ReviewSeconds = 0
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 $exePath = (Resolve-Path -LiteralPath $Executable).Path
-$launch = @{ FilePath = $exePath; PassThru = $true; WindowStyle = 'Hidden' }
+# This explicitly requested GUI test needs a visible owned window; only its shell harness is hidden.
+$launch = @{ FilePath = $exePath; PassThru = $true; WindowStyle = 'Normal' }
 if ($Folder) {
     $folderPath = (Resolve-Path -LiteralPath $Folder).Path
     if (-not (Test-Path -LiteralPath $folderPath -PathType Container)) { throw 'Folder must be a directory.' }
     $launch.ArgumentList = '"' + $folderPath + '"'
 }
+if ($ActorModel) {
+    if (-not $Folder -or [IO.Path]::IsPathRooted($ActorModel)) {
+        throw 'ActorModel requires Folder and an exact source-relative BFBB SB_Model.GR2 path.'
+    }
+    $actorPath = [IO.Path]::GetFullPath($ActorModel, $folderPath)
+    $relative = [IO.Path]::GetRelativePath($folderPath, $actorPath)
+    if ($relative -eq '..' -or $relative.StartsWith('..' + [IO.Path]::DirectorySeparatorChar) -or
+        [IO.Path]::IsPathRooted($relative) -or [IO.Path]::GetFileName($actorPath) -ine 'SB_Model.GR2') {
+        throw 'ActorModel must select SB_Model.GR2 inside Folder.'
+    }
+    $outfitPath = Join-Path ([IO.Path]::GetDirectoryName($actorPath)) 'outfit4_Model.GR2'
+    foreach ($inputPath in @($actorPath, $outfitPath)) {
+        if (-not (Test-Path -LiteralPath $inputPath -PathType Leaf)) { throw "Missing actor input: $inputPath" }
+    }
+    $outfitLabel = [IO.Path]::GetRelativePath($folderPath, $outfitPath)
+}
+elseif ($ReviewSeconds) { throw 'ReviewSeconds requires ActorModel.' }
 $process = Start-Process @launch
+$window = $null
+$failure = $null
 try {
     $deadline = [DateTime]::UtcNow.AddSeconds(30)
     do {
@@ -28,16 +67,96 @@ try {
     }
     function Invoke-Button($button) {
         if ($null -eq $button) { throw 'Expected button was absent.' }
+        if ($button.Current.ProcessId -ne $process.Id) { throw 'Refusing UIA action outside the launched process.' }
         $invoke = $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
         $invoke.Invoke()
         Start-Sleep -Milliseconds 250
     }
-    function Find-ButtonByName([string]$name) {
-        $condition = [System.Windows.Automation.AndCondition]::new(
-            [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $name),
-            [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-                [System.Windows.Automation.ControlType]::Button))
-        return $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+    function Wait-Navigation([string]$stage, [scriptblock]$probe) {
+        Write-Host "Stage: $stage"
+        $navigationDeadline = [DateTime]::UtcNow.AddSeconds(10)
+        do {
+            $process.Refresh()
+            if ($process.HasExited) { throw "Owned process exited during $stage." }
+            try {
+                $value = & $probe
+                if ($value) { return $value }
+            }
+            catch [System.Windows.Automation.ElementNotAvailableException] { }
+            Start-Sleep -Milliseconds 100
+        } while ([DateTime]::UtcNow -lt $navigationDeadline)
+        throw "UIA navigation timed out during $stage."
+    }
+    function Get-NavigationItem([string]$id) {
+        return Wait-Navigation $id {
+            $item = Find-ById $id
+            if ($item -and $item.Current.ProcessId -eq $process.Id -and -not $item.Current.IsOffscreen) { return $item }
+        }
+    }
+    function Set-ApplicationNavigation([bool]$expanded) {
+        # The current WinUI template supplies TogglePaneButton. Keep navigation open
+        # during route changes; compact mode hides its child route peers.
+        $toggle = Get-NavigationItem 'TogglePaneButton'
+        $isExpanded = {
+            $item = Find-ById 'Navigation.Explore'
+            $item -and -not $item.Current.IsOffscreen -and
+                $item.Current.BoundingRectangle.Width -gt $toggle.Current.BoundingRectangle.Width + 8
+        }
+        if ([bool](& $isExpanded) -ne $expanded) { Invoke-Button $toggle }
+        $null = Wait-Navigation "application navigation expanded=$expanded" {
+            [bool](& $isExpanded) -eq $expanded
+        }
+    }
+    function Expand-NavigationItem([string]$id) {
+        $item = Get-NavigationItem $id
+        $expand = $item.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+        if ($expand.Current.ExpandCollapseState -ne [System.Windows.Automation.ExpandCollapseState]::Expanded) {
+            $expand.Expand()
+        }
+    }
+    function Select-ExploreRoute([string]$id, [string]$ExpectedSelection = $id, [string]$ExpectedContent) {
+        $retainedModels = $id -eq 'Explore.assets' -and $ExpectedSelection -eq 'Explore.assets.Models' -and
+            $ExpectedContent -eq 'Models.Workspace'
+        if ($ExpectedSelection -ne $id -and -not $retainedModels) {
+            throw 'Only the retained Models route permits parent selection, with Models.Workspace visible.'
+        }
+        Set-ApplicationNavigation $true
+        Expand-NavigationItem 'Navigation.Explore'
+        $segments = $id.Split('.')
+        if ($segments.Count -gt 2) { Expand-NavigationItem ($segments[0] + '.' + $segments[1]) }
+        $item = Get-NavigationItem $id
+        $selection = $null
+        $invoke = $null
+        if ($item.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$selection)) {
+            $selection.Select()
+        }
+        elseif ($item.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$invoke)) {
+            $invoke.Invoke()
+        }
+        else { throw "Navigation route has neither SelectionItem nor Invoke: $id" }
+        $expectedSegments = $ExpectedSelection.Split('.')
+        if ($expectedSegments.Count -gt 2) {
+            Expand-NavigationItem ($expectedSegments[0] + '.' + $expectedSegments[1])
+        }
+        $null = Wait-Navigation "selected route $ExpectedSelection" {
+            $selectionMatches = $false
+            # ExploreShell accepts either the current parent or the retained child as global selection.
+            # A parent selection alone cannot prove that its previous child content was restored.
+            $candidateIds = if ($retainedModels) { @($ExpectedSelection, $id) } else { @($id) }
+            foreach ($candidateId in $candidateIds) {
+                $selected = Find-ById $candidateId
+                $pattern = $null
+                if ($selected -and $selected.Current.ProcessId -eq $process.Id -and -not $selected.Current.IsOffscreen -and
+                    $selected.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$pattern) -and
+                    $pattern.Current.IsSelected) { $selectionMatches = $true }
+            }
+            if (-not $selectionMatches) { return }
+            if ($ExpectedContent) {
+                $content = Find-ById $ExpectedContent
+                if (-not ($content -and $content.Current.ProcessId -eq $process.Id -and -not $content.Current.IsOffscreen)) { return }
+            }
+            $true
+        }
     }
     do {
         $open = Find-ById 'Explore.OpenFolder'
@@ -45,47 +164,459 @@ try {
         Start-Sleep -Milliseconds 200
     } until ([DateTime]::UtcNow -ge $deadline)
     if ($null -eq $open) { throw 'Shared source header was absent.' }
-    foreach ($view in @('maps', 'assets', 'data', 'assets', 'maps', 'data')) {
-        $button = Find-ById "Explore.$view"
-        Invoke-Button $button
-        if ($button.Current.IsEnabled) { throw "The $view view did not become selected." }
-        Write-Output "Selected Explore.$view"
+    if (-not $ActorModel) {
+        foreach ($route in @('Explore.maps.Levels', 'Explore.assets.Textures', 'Explore.data',
+            'Explore.assets.Textures', 'Explore.maps.Levels', 'Explore.data')) {
+            Select-ExploreRoute $route
+            Write-Output "Selected $route"
+        }
+        Select-ExploreRoute 'Explore.assets.Models'
+        Select-ExploreRoute 'Explore.data'
+        Select-ExploreRoute 'Explore.assets' -ExpectedSelection 'Explore.assets.Models' -ExpectedContent 'Models.Workspace'
+        Write-Output 'Assets retained Models after navigating away and back.'
+        foreach ($route in @('Explore.assets.Audio', 'Explore.assets.Textures', 'Explore.maps.Levels',
+            'Explore.maps.Scenes', 'Explore.maps.Gen4', 'Explore.data')) {
+            Select-ExploreRoute $route
+        }
+        Write-Output 'Visited all seven native panes.'
+        $sourceButtons = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $open.Current.Name))
+        if ($sourceButtons.Count -ne 1) { throw "Expected one source picker, found $($sourceButtons.Count)." }
+        if ($Folder) {
+            $refresh = Find-ById 'Explore.Refresh'
+            if ($null -eq $refresh -or -not $refresh.Current.IsEnabled) { throw 'Startup folder was not published.' }
+            Invoke-Button $refresh
+            Write-Output 'Startup folder opened and refreshed.'
+        }
+        $errors = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                [System.Windows.Automation.ControlType]::Text)) | Where-Object { $_.Current.Name -like 'Error:*' }
+        if ($errors) { throw ($errors | ForEach-Object { $_.Current.Name } | Out-String) }
+        Write-Output 'Explore startup/navigation smoke passed.'
+
     }
-    Invoke-Button (Find-ById 'Explore.assets')
-    Invoke-Button (Find-ButtonByName 'Meshes')
-    Invoke-Button (Find-ById 'Explore.data')
-    Invoke-Button (Find-ById 'Explore.assets')
-    $meshes = Find-ButtonByName 'Meshes'
-    if ($null -eq $meshes -or $meshes.Current.IsEnabled) { throw 'Assets did not retain the Meshes pane.' }
-    Write-Output 'Assets retained Meshes after navigating away and back.'
-    Invoke-Button (Find-ButtonByName 'Audio')
-    Invoke-Button (Find-ButtonByName 'Textures')
-    Invoke-Button (Find-ById 'Explore.maps')
-    Invoke-Button (Find-ButtonByName '2D scenes')
-    Invoke-Button (Find-ButtonByName 'Walk grids')
-    Invoke-Button (Find-ById 'Explore.data')
-    Write-Output 'Visited all seven native panes.'
-    $sourceButtons = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants,
-        [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $open.Current.Name))
-    if ($sourceButtons.Count -ne 1) { throw "Expected one source picker, found $($sourceButtons.Count)." }
-    if ($Folder) {
-        $refresh = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
-            [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, 'Refresh'))
-        if ($null -eq $refresh -or -not $refresh.Current.IsEnabled) { throw 'Startup folder was not published.' }
-        Invoke-Button $refresh
-        Write-Output 'Startup folder opened and refreshed.'
+    else {
+        $journeyDeadline = [DateTime]::UtcNow.AddSeconds(180)
+        function Wait-ActorState([string]$stage, [scriptblock]$probe) {
+            Write-Host "Stage: $stage"
+            # Poll only the owned process; stale peers during replacement are retried.
+            do {
+                $process.Refresh()
+                if ($process.HasExited) { throw "Actor journey exited during $stage ($($process.ExitCode))." }
+                try {
+                    $value = & $probe
+                    if ($value) { return $value }
+                }
+                catch [System.Windows.Automation.ElementNotAvailableException] { }
+                Start-Sleep -Milliseconds 150
+            } while ([DateTime]::UtcNow -lt $journeyDeadline)
+            throw "Actor journey timed out during $stage."
+        }
+        function Find-ActorId([string]$id, [switch]$IncludePopups) {
+            $condition = [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::AutomationIdProperty, $id)
+            $roots = @($window)
+            if ($IncludePopups) {
+                $owned = [System.Windows.Automation.PropertyCondition]::new(
+                    [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)
+                $roots += @([System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+                    [System.Windows.Automation.TreeScope]::Children, $owned))
+            }
+            foreach ($root in $roots) {
+                foreach ($element in $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)) {
+                    if ($element.Current.ProcessId -eq $process.Id -and -not $element.Current.IsOffscreen) { return $element }
+                }
+            }
+        }
+        function Set-ActorBrowserView([string]$id) {
+            $button = Wait-ActorState "browser view $id" { Find-ActorId $id }
+            if ($button.Current.ProcessId -ne $process.Id) {
+                throw 'Refusing browser-view action outside the launched process.'
+            }
+            $invoke = $null
+            $toggle = $null
+            if (-not $button.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$toggle)) {
+                throw "Browser view has no observable toggle state: $id"
+            }
+            if ($button.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$invoke)) {
+                $invoke.Invoke()
+            }
+            elseif ($toggle.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::On) {
+                $toggle.Toggle()
+            }
+            $null = Wait-ActorState "selected browser view $id" {
+                $current = Find-ActorId $id
+                $current -and $current.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq
+                    [System.Windows.Automation.ToggleState]::On
+            }
+        }
+        function Select-ActorItem($item) {
+            if ($null -eq $item -or $item.Current.ProcessId -ne $process.Id) {
+                throw 'Expected a selectable item in the launched process.'
+            }
+            $selection = $item.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+            $selection.Select()
+        }
+        function Set-ActorInspector([bool]$expanded) {
+            $wanted = if ($expanded) { 'Models.InspectorPanel.Collapse' } else { 'Models.InspectorPanel.Expand' }
+            $action = if ($expanded) { 'Models.InspectorPanel.Expand' } else { 'Models.InspectorPanel.Collapse' }
+            if (-not (Find-ActorId $wanted)) { Invoke-Button (Find-ActorId $action) }
+            $null = Wait-ActorState "inspector expanded=$expanded" { Find-ActorId $wanted }
+        }
+        function Get-ActorBrowser {
+            # Models overrides the shared ItemsView ID to ModelList (including
+            # current thumbnail mode); retain the shared Gallery ID as a fallback.
+            $browser = Find-ActorId 'ModelList'
+            if ($null -eq $browser) { $browser = Find-ActorId 'Gallery' }
+            return $browser
+        }
+        function Get-ActorRow {
+            $gallery = Get-ActorBrowser
+            if ($null -eq $gallery) { return }
+            $condition = [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::NameProperty, 'SB_Model')
+            foreach ($item in $gallery.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)) {
+                $selection = $null
+                if ($item.Current.ProcessId -eq $process.Id -and -not $item.Current.IsOffscreen -and
+                    $item.Current.HelpText.IndexOf($actorPath, [StringComparison]::OrdinalIgnoreCase) -ge 0 -and
+                    $item.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$selection)) {
+                    return $item
+                }
+            }
+        }
+        function Select-ActorRow {
+            $search = Wait-ActorState 'model search' { Find-ActorId 'Browser.Search' }
+            $search.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('SB_Model')
+            $row = Wait-ActorState 'exact original model row' { Get-ActorRow }
+            Select-ActorItem $row
+            $null = Wait-ActorState 'selected native preview controls' {
+                $row = Get-ActorRow
+                $viewport = Find-ActorId 'Models.Native.Viewport'
+                $frame = Find-ActorId 'SceneCamera.Frame'
+                $row -and $viewport -and $frame -and $frame.Current.IsEnabled -and
+                    $row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected
+            }
+        }
+        function Wait-ActorThumbnail {
+            return Wait-ActorState 'source-qualified portrait metadata' {
+                $row = Get-ActorRow
+                if ($row -and $row.Current.HelpText.Contains('Character crop') -and
+                    $row.Current.HelpText.Contains('Engine-default idle:') -and
+                    $row.Current.HelpText.IndexOf('idle1', [StringComparison]::OrdinalIgnoreCase) -ge 0) { return $row.Current.HelpText }
+            }
+        }
+        function Wait-ActorMainPose([bool]$sourceDefault) {
+            $choice = if ($sourceDefault) { 'Source default' } else { 'Bind pose' }
+            return Wait-ActorState "main viewer $choice with actual prepared clip count" {
+                $combo = Find-ActorId 'AnimationCombo'
+                $details = Find-ActorId 'Models.Details'
+                $viewport = Find-ActorId 'Models.Native.Viewport'
+                $frame = Find-ActorId 'SceneCamera.Frame'
+                if (-not ($combo -and $details -and $viewport -and $frame -and $frame.Current.IsEnabled)) { return }
+                $selected = $combo.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
+                if ($selected.Count -ne 1 -or $selected[0].Current.Name -ne $choice) { return }
+                $names = @($details.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                    [System.Windows.Automation.Condition]::TrueCondition) | Where-Object {
+                        $_.Current.ProcessId -eq $process.Id -and -not $_.Current.IsOffscreen
+                    } | ForEach-Object { $_.Current.Name })
+                $animation = @($names | Where-Object { $_ -like 'Animation: *' } | Select-Object -Unique)
+                if ($animation.Count -ne 1) { return }
+                $expectedClips = if ($sourceDefault) { 'Clips: 1' } else { 'Clips: 0' }
+                $staleClips = if ($sourceDefault) { 'Clips: 0' } else { 'Clips: 1' }
+                if ($names -notcontains $expectedClips -or $names -contains $staleClips) { return }
+                if ($sourceDefault) {
+                    if ($animation[0].IndexOf('idle1', [StringComparison]::OrdinalIgnoreCase) -lt 0) { return }
+                }
+                elseif ($animation[0] -ne 'Animation: Bind pose') { return }
+                $row = Get-ActorRow
+                if (-not ($row -and $row.GetCurrentPattern(
+                    [System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected)) { return }
+                [pscustomobject]@{ Animation = $animation[0]; Clips = $expectedClips }
+            }
+        }
+        function Select-ActorAnimation([bool]$sourceDefault) {
+            $combo = Wait-ActorState 'animation selector' { Find-ActorId 'AnimationCombo' }
+            $expand = $combo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+            $expand.Expand()
+            # For the exact BFBB initial actor, PopulateAnimations places source default then bind pose.
+            $optionId = if ($sourceDefault) { 'Models.Animation.Option.0' } else { 'Models.Animation.Option.1' }
+            $expectedName = if ($sourceDefault) { 'Source default' } else { 'Bind pose' }
+            $item = Wait-ActorState "animation option $expectedName" { Find-ActorId $optionId -IncludePopups }
+            if ($item.Current.Name -ne $expectedName) { throw "Unexpected animation option: $($item.Current.Name)" }
+            Select-ActorItem $item
+            $expand.Collapse()
+            $pose = Wait-ActorMainPose $sourceDefault
+            Write-Output "Main viewer: $($pose.Animation); $($pose.Clips)."
+        }
+        function Get-VisibleOutfitOptions {
+            $owned = [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)
+            $items = [System.Windows.Automation.AndCondition]::new($owned,
+                [System.Windows.Automation.PropertyCondition]::new(
+                    [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                    [System.Windows.Automation.ControlType]::ListItem))
+            foreach ($root in @($window) + @([System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+                [System.Windows.Automation.TreeScope]::Children, $owned))) {
+                foreach ($item in $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $items)) {
+                    if (-not $item.Current.IsOffscreen -and ($item.Current.AutomationId -eq 'Models.Outfit.None' -or
+                        $item.Current.AutomationId.StartsWith('Models.Outfit.Option.'))) { $item }
+                }
+            }
+        }
+        function Find-ActorOutfitOption($combo, [bool]$sourceDefault) {
+            Write-Host 'Stage: locating virtualized outfit option (at most 10 scroll pages)'
+            $visible = @(Wait-ActorState 'owned outfit popup items' { Get-VisibleOutfitOptions })
+            for ($page = 0; $page -le 10; $page++) {
+                foreach ($item in $visible) {
+                    if (($sourceDefault -and $item.Current.AutomationId -eq 'Models.Outfit.None') -or
+                        (-not $sourceDefault -and $item.Current.Name -eq $outfitLabel)) { return $item }
+                }
+                # Raw ancestors of a proven outfit option locate its popup's own
+                # virtualizing/scroll container, never an unrelated browser scroller.
+                $containers = @($combo)
+                $parent = $visible[0]
+                for ($depth = 0; $depth -lt 20 -and $null -ne $parent; $depth++) {
+                    $parent = [System.Windows.Automation.TreeWalker]::RawViewWalker.GetParent($parent)
+                    if ($null -eq $parent -or $parent.Current.ProcessId -ne $process.Id) { break }
+                    $containers += $parent
+                    if ([System.Windows.Automation.Automation]::Compare($parent, $window)) { break }
+                }
+                $scroll = $null
+                $scrollOwner = $null
+                foreach ($container in $containers) {
+                    if ($container.Current.ProcessId -ne $process.Id) { throw 'Outfit container left the owned process.' }
+                    $itemContainer = $null
+                    if ($container.TryGetCurrentPattern([System.Windows.Automation.ItemContainerPattern]::Pattern, [ref]$itemContainer)) {
+                        try {
+                            $property = if ($sourceDefault) { [System.Windows.Automation.AutomationElement]::AutomationIdProperty }
+                                else { [System.Windows.Automation.AutomationElement]::NameProperty }
+                            $value = if ($sourceDefault) { 'Models.Outfit.None' } else { $outfitLabel }
+                            $candidate = $itemContainer.FindItemByProperty($null, $property, $value)
+                            if ($candidate -and $candidate.Current.ProcessId -eq $process.Id) {
+                                $virtual = $null
+                                if ($candidate.TryGetCurrentPattern([System.Windows.Automation.VirtualizedItemPattern]::Pattern, [ref]$virtual)) {
+                                    $virtual.Realize()
+                                }
+                                $scrollItem = $null
+                                if ($candidate.TryGetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern, [ref]$scrollItem)) {
+                                    $scrollItem.ScrollIntoView()
+                                }
+                                if (-not $candidate.Current.IsOffscreen -and
+                                    (($sourceDefault -and $candidate.Current.AutomationId -eq 'Models.Outfit.None') -or
+                                    (-not $sourceDefault -and $candidate.Current.Name -eq $outfitLabel -and
+                                        $candidate.Current.AutomationId.StartsWith('Models.Outfit.Option.')))) { return $candidate }
+                            }
+                        }
+                        catch [System.Windows.Automation.ElementNotAvailableException] { }
+                        catch [InvalidOperationException] { }
+                        catch [ArgumentException] { }
+                    }
+                    $candidateScroll = $null
+                    if ($null -eq $scroll -and $container.TryGetCurrentPattern(
+                        [System.Windows.Automation.ScrollPattern]::Pattern, [ref]$candidateScroll) -and
+                        $candidateScroll.Current.VerticallyScrollable) {
+                        $scroll = $candidateScroll
+                        $scrollOwner = $container
+                    }
+                }
+                if ($page -eq 10 -or [DateTime]::UtcNow -ge $journeyDeadline) { break }
+                if ($null -eq $scroll -or $scrollOwner.Current.ProcessId -ne $process.Id) {
+                    throw 'Owned outfit popup has no usable virtual-item or scrolling pattern.'
+                }
+                $amount = if ($sourceDefault) { [System.Windows.Automation.ScrollAmount]::LargeDecrement }
+                    else { [System.Windows.Automation.ScrollAmount]::LargeIncrement }
+                $scroll.Scroll([System.Windows.Automation.ScrollAmount]::NoAmount, $amount)
+                Start-Sleep -Milliseconds 150
+                $visible = @(Wait-ActorState "outfit page $($page + 1)" { Get-VisibleOutfitOptions })
+            }
+            throw 'Exact outfit option was not found within 10 owned-popup scroll pages.'
+        }
+        function Select-ActorOutfit([bool]$sourceDefault) {
+            $combo = Wait-ActorState 'outfit selector' { Find-ActorId 'Models.Outfit.Selection' }
+            $expand = $combo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+            $expand.Expand()
+            $item = Find-ActorOutfitOption $combo $sourceDefault
+            Select-ActorItem $item
+            $expand.Collapse()
+            $null = Wait-ActorState 'chosen outfit retained' {
+                $selected = $combo.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
+                $selected.Count -eq 1 -and $(if ($sourceDefault) {
+                    $selected[0].Current.AutomationId -eq 'Models.Outfit.None'
+                } else { $selected[0].Current.Name -eq $outfitLabel })
+            }
+        }
+
+        function Refresh-ActorWindow([string]$stage) {
+            $process.Refresh()
+            if ($process.MainWindowHandle -ne [IntPtr]::Zero) {
+                $candidate = [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
+                if ($candidate.Current.ProcessId -ne $process.Id) { throw 'Refusing a window outside the launched process.' }
+                $script:window = $candidate
+            }
+            $nodes = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                [System.Windows.Automation.Condition]::TrueCondition)
+            $visibleCount = @($nodes | Where-Object { -not $_.Current.IsOffscreen }).Count
+            Write-Output ("Owned window at {0}: PID={1}; HWND=0x{2:X}; UIA-HWND=0x{3:X}; descendants={4}; visible={5}; bounds={6}" -f
+                $stage, $process.Id, $process.MainWindowHandle.ToInt64(), $window.Current.NativeWindowHandle,
+                $nodes.Count, $visibleCount, $window.Current.BoundingRectangle)
+        }
+        Refresh-ActorWindow 'before maximizing'
+        $windowPattern = $window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern)
+        if ($windowPattern.Current.WindowVisualState -ne [System.Windows.Automation.WindowVisualState]::Maximized) {
+            $windowPattern.SetWindowVisualState([System.Windows.Automation.WindowVisualState]::Maximized)
+        }
+        Refresh-ActorWindow 'after maximizing'
+        $null = Wait-ActorState 'window at least 1920x1080' {
+            $bounds = $window.Current.BoundingRectangle
+            $bounds.Width -ge 1920 -and $bounds.Height -ge 1080
+        }
+        Select-ExploreRoute 'Explore.assets.Models'
+        $null = Wait-ActorState 'Models browser' { Find-ActorId 'Browser.View.List' }
+        Set-ActorBrowserView 'Browser.View.List'
+        Select-ActorRow
+        Set-ActorInspector $true
+        $null = Wait-ActorState 'source-default outfit' {
+            $combo = Find-ActorId 'Models.Outfit.Selection'
+            if ($combo) {
+                $selected = $combo.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
+                $selected.Count -eq 1 -and $selected[0].Current.AutomationId -eq 'Models.Outfit.None'
+            }
+        }
+        Write-Output 'Selected exact original model and source-default outfit; native preview controls are available.'
+        $defaultSelection = (Find-ActorId 'Models.Outfit.Selection').GetCurrentPattern(
+            [System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
+        if ($defaultSelection[0].Current.Name -ne 'Source default') {
+            throw "Source-default outfit has an incorrect or blank UIA Name: '$($defaultSelection[0].Current.Name)'."
+        }
+        $initialPose = Wait-ActorMainPose $true
+        Write-Output "Main viewer: $($initialPose.Animation); $($initialPose.Clips); source-default outfit label is nonblank."
+        Select-ActorAnimation $false
+        Select-ActorAnimation $true
+        Set-ActorBrowserView 'Browser.View.Thumbnails'
+        $initialMetadata = Wait-ActorThumbnail
+        Write-Output 'Thumbnail published Character crop and engine-default idle1 metadata.'
+
+        Select-ActorOutfit $false
+        $null = Wait-ActorThumbnail
+        Write-Output "Explicit outfit selected: $outfitLabel"
+        Select-ExploreRoute 'Explore.data'
+        Select-ExploreRoute 'Explore.assets' -ExpectedSelection 'Explore.assets.Models' -ExpectedContent 'Models.Workspace'
+        $null = Wait-ActorState 'retained Models selection and explicit outfit' {
+            $row = Get-ActorRow
+            $combo = Find-ActorId 'Models.Outfit.Selection'
+            if (-not ($row -and $combo)) { return }
+            $selectedOutfit = $combo.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
+            $row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected -and
+                $selectedOutfit.Count -eq 1 -and $selectedOutfit[0].Current.Name -eq $outfitLabel
+        }
+        Select-ActorOutfit $true
+        $null = Wait-ActorThumbnail
+
+        # A second explicit choice makes source-refresh reset independently observable.
+        Select-ActorOutfit $false
+        $null = Wait-ActorThumbnail
+        Invoke-Button (Find-ById 'Explore.Refresh')
+        $null = Wait-ActorState 'refresh revoked model selection' {
+            $gallery = Get-ActorBrowser
+            $gallery -and $gallery.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection().Count -eq 0
+        }
+        Select-ActorRow
+        Set-ActorInspector $true
+        $null = Wait-ActorState 'refresh reset explicit outfit' {
+            $combo = Find-ActorId 'Models.Outfit.Selection'
+            if ($combo) {
+                $selected = $combo.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
+                $selected.Count -eq 1 -and $selected[0].Current.AutomationId -eq 'Models.Outfit.None'
+            }
+        }
+        $refreshedMetadata = Wait-ActorThumbnail
+        if ($refreshedMetadata -cne $initialMetadata) { throw 'Unchanged source-default portrait metadata changed after refresh.' }
+        Set-ActorInspector $false
+        Set-ApplicationNavigation $false
+        $null = Wait-ActorState 'final native preview and collapsed inspector' {
+            (Find-ActorId 'Models.Native.Viewport') -and (Find-ActorId 'Models.InspectorPanel.Expand')
+        }
+        $bounds = $window.Current.BoundingRectangle
+        if ($bounds.Width -lt 1920 -or $bounds.Height -lt 1080) { throw 'Review window fell below 1920x1080.' }
+        Write-Output ("Actor review ready: PID={0}; HWND=0x{1:X}; window={2}x{3}; stage=refreshed/source-default/native-controls/portrait-metadata/inspector-collapsed." -f
+            $process.Id, $process.MainWindowHandle.ToInt64(), $bounds.Width, $bounds.Height)
+        Write-Output 'UI selection and metadata retention passed. Rendered pixels and persistent cache-hit proof remain unverified; no screenshot was taken.'
+        $reviewDeadline = [DateTime]::UtcNow.AddSeconds($ReviewSeconds)
+        while ([DateTime]::UtcNow -lt $reviewDeadline) {
+            $process.Refresh()
+            if ($process.HasExited) { throw 'Owned process exited during review.' }
+            Start-Sleep -Milliseconds 250
+        }
     }
-    $errors = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants,
-        [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-            [System.Windows.Automation.ControlType]::Text)) | Where-Object { $_.Current.Name -like 'Error:*' }
-    if ($errors) { throw ($errors | ForEach-Object { $_.Current.Name } | Out-String) }
-    Write-Output 'Explore startup/navigation smoke passed.'
 }
+catch {
+    $failure = $_
+    Write-Output ("UIA failure stack: " + $failure.ScriptStackTrace)
+    try {
+        if ($null -ne $window) {
+            Write-Output ("Owned window failure state: PID={0}; HWND=0x{1:X}; bounds={2}; offscreen={3}; state={4}" -f
+                $process.Id, $process.MainWindowHandle.ToInt64(), $window.Current.BoundingRectangle,
+                $window.Current.IsOffscreen,
+                $window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Current.WindowVisualState)
+            $condition = [System.Windows.Automation.AndCondition]::new(
+                [System.Windows.Automation.PropertyCondition]::new(
+                    [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id),
+                [System.Windows.Automation.AndCondition]::new(
+                    [System.Windows.Automation.PropertyCondition]::new(
+                        [System.Windows.Automation.AutomationElement]::IsOffscreenProperty, $false),
+                    [System.Windows.Automation.NotCondition]::new(
+                        [System.Windows.Automation.PropertyCondition]::new(
+                            [System.Windows.Automation.AutomationElement]::AutomationIdProperty, ''))))
+            $visible = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
+            for ($index = 0; $index -lt [Math]::Min(60, $visible.Count); $index++) {
+                $current = $visible[$index].Current
+                $name = $current.Name.Replace([char]13, ' ').Replace([char]10, ' ')
+                if ($name.Length -gt 100) { $name = $name.Substring(0, 100) }
+                Write-Output ("Owned UIA: {0} [{1}] {2}" -f $current.AutomationId, $current.ClassName, $name)
+            }
+        }
+    }
+    catch { Write-Warning ("Owned UIA failure snapshot unavailable: " + $_.Exception.Message) }
+    if ($ReviewSeconds) {
+        Write-Output "Failure review pause: owned PID=$($process.Id); $ReviewSeconds seconds before normal shutdown."
+        $failureReviewDeadline = [DateTime]::UtcNow.AddSeconds($ReviewSeconds)
+        while ([DateTime]::UtcNow -lt $failureReviewDeadline) {
+            $process.Refresh()
+            if ($process.HasExited) { break }
+            Start-Sleep -Milliseconds 250
+        }
+    }
+}
+
 finally {
-    $process.Refresh()
-    if (-not $process.HasExited) {
-        $null = $process.CloseMainWindow()
-        if (-not $process.WaitForExit(5000)) { Stop-Process -Id $process.Id -Force }
+    $shutdownFailure = $null
+    try {
+        $process.Refresh()
+        if (-not $process.HasExited) {
+            if ($null -eq $window -or $window.Current.ProcessId -ne $process.Id) {
+                throw 'No owned UIA window is available for normal shutdown.'
+            }
+            $window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
+            if (-not $process.WaitForExit(30000)) { throw 'Normal UIA shutdown did not complete within 30 seconds.' }
+        }
+        if ($process.ExitCode -ne 0) { throw "Owned application exited with code $($process.ExitCode)." }
     }
-    $process.Dispose()
+    catch {
+        $shutdownFailure = $_
+        $process.Refresh()
+        if (-not $process.HasExited) {
+            Stop-Process -Id $process.Id -Force
+            Write-Warning 'Forced cleanup of the owned process was required; this run fails shutdown acceptance.'
+        }
+    }
+    finally { $process.Dispose() }
+    if ($null -ne $shutdownFailure) {
+        if ($null -ne $failure) {
+            throw [AggregateException]::new('Journey and normal shutdown failed.',
+                [Exception[]]@($failure.Exception, $shutdownFailure.Exception))
+        }
+        throw $shutdownFailure
+    }
 }
+if ($null -ne $failure) { throw $failure }
+Write-Output 'Owned application completed normal shutdown with exit code 0.'

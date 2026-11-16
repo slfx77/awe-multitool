@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: 0BSD
+using AweMultitool.Core.Formats.Mesh.Conversion;
 using AweMultitool.Core.Formats.Mesh.Sources;
 using AweMultitool.Core.Operations;
 using Slfx77.Multitool.Core.Assets;
+using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Models.Export;
 
 namespace AweMultitool.Tests.Core.Operations;
@@ -21,6 +23,106 @@ public sealed class GrannyConversionSelectionTests
         Assert.Equal("true", Assert.Single(own).Value);
         Assert.Throws<NotSupportedException>(() =>
             ((IDictionary<string, string>)own)[GrannyModelSourceOptions.OwnAnimationOption] = "false");
+    }
+
+    /// <summary>The same immutable row choice produces distinct source-default, bind, own and selected-clip options.</summary>
+    /// <param name="choice">The actual chooser state to capture.</param>
+    [Theory]
+    [InlineData("default")]
+    [InlineData("bind")]
+    [InlineData("own")]
+    [InlineData("clip")]
+    public void PreviewChoicesRetainAnimationIntent(string choice)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "awt-selection-root");
+        var request = new ModelPreviewRequest(ModelSource.Granny2, Path.Combine(root, "body.gr2"), "body",
+            AnimateOwnAnimation: choice == "own", ExplicitBindPose: choice == "bind",
+            AnimationPath: choice == "clip" ? Path.Combine(root, "idle.gr2") : null);
+        var options = GrannyConversionSelection.CapturePhysicalSelection(root, request);
+        var expectedOwn = choice switch { "own" => "true", "bind" => "false", _ => null };
+        Assert.Equal(expectedOwn, options.GetValueOrDefault(GrannyModelSourceOptions.OwnAnimationOption));
+        Assert.Equal(choice == "clip" ? "./idle.gr2" : null,
+            options.GetValueOrDefault(GrannyModelSourceOptions.AnimationSourceOption));
+        Assert.NotEqual(request with { ExplicitBindPose = false }, request with { ExplicitBindPose = true });
+        Assert.Throws<NotSupportedException>(() =>
+            ((IDictionary<string, string>)options)[GrannyModelSourceOptions.OwnAnimationOption] = "false");
+    }
+
+    /// <summary>Conflicting animation intent fails before opening an input in either preparation route.</summary>
+    /// <param name="own">Whether bind pose conflicts with own-file or external animation.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ExplicitBindRejectsConflictingClip(bool own)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "awt-selection-root");
+        var request = new ModelPreviewRequest(ModelSource.Granny2, Path.Combine(root, "missing.gr2"), "body",
+            AnimateOwnAnimation: own, AnimationPath: own ? null : Path.Combine(root, "idle.gr2"), ExplicitBindPose: true);
+        Assert.Throws<ArgumentException>(() => GrannyConversionSelection.CapturePhysicalSelection(root, request));
+        Assert.Throws<ArgumentException>(() => ModelPreviewBuilder.Prepare(request));
+    }
+
+    /// <summary>Conversions retain the admitted default or its actual bind fallback without mutating raw-source choices.</summary>
+    /// <param name="idleAvailable">Whether preparation actually admitted its registered optional idle.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PreparedDefaultsAreAnImmutableConversionSnapshot(bool idleAvailable)
+    {
+        var explicitOptions = GrannyConversionSelection.CaptureOptions(null, null, null);
+        var binding = new ModelIdleBinding("models/idle.gr2", "fixture", "proof", DocumentText.Raw("idle"))
+        {
+            InitialOutfitPath = "models/outfit.gr2"
+        };
+        var prepared = new ModelThumbnailPreparation(new ModelPreviewPreparation(null, 1), null,
+            IdleBinding: idleAvailable ? binding : null)
+        { InitialAppearanceBinding = binding };
+        var captured = GrannyConversionSelection.CapturePreparedAppearance(explicitOptions, prepared);
+        Assert.Empty(explicitOptions);
+        Assert.Equal(idleAvailable ? "./models/idle.gr2" : null,
+            captured.GetValueOrDefault(GrannyModelSourceOptions.AnimationSourceOption));
+        Assert.Equal(idleAvailable ? null : "false",
+            captured.GetValueOrDefault(GrannyModelSourceOptions.OwnAnimationOption));
+        Assert.Equal("./models/outfit.gr2", captured[GrannyModelSourceOptions.BfbbOutfitSourceOption]);
+        Assert.Throws<NotSupportedException>(() =>
+            ((IDictionary<string, string>)captured)[GrannyModelSourceOptions.AnimationSourceOption] = "./later.gr2");
+    }
+
+    /// <summary>Explicit roles are never replaced by source defaults when conversion captures a completed preview.</summary>
+    /// <param name="choice">The explicit animation selector to preserve.</param>
+    [Theory]
+    [InlineData("bind")]
+    [InlineData("own")]
+    [InlineData("clip")]
+    [InlineData("occurrence")]
+    public void PreparedDefaultsDoNotOverrideExplicitRoles(string choice)
+    {
+        var options = new Dictionary<string, string>
+        {
+            [GrannyModelSourceOptions.BfbbOutfitSourceOption] = "./chosen.gr2",
+            [GrannyModelSourceOptions.BfbbOutfitOccurrenceOption] = "outfit-7"
+        };
+        if (choice is "bind" or "own")
+        {
+            options.Add(GrannyModelSourceOptions.OwnAnimationOption, choice == "own" ? "true" : "false");
+        }
+        else
+        {
+            options.Add(choice == "clip" ? GrannyModelSourceOptions.AnimationSourceOption :
+                GrannyModelSourceOptions.AnimationOccurrenceOption, choice == "clip" ? "./chosen-idle.gr2" : "clip-7");
+        }
+        var binding = new ModelIdleBinding("default-idle.gr2", "fixture", "proof", DocumentText.Raw("idle"))
+        {
+            InitialOutfitPath = "default-outfit.gr2"
+        };
+        var prepared = new ModelThumbnailPreparation(new ModelPreviewPreparation(null, 1), null, IdleBinding: binding)
+        {
+            InitialAppearanceBinding = binding
+        };
+        var captured = GrannyConversionSelection.CapturePreparedAppearance(options, prepared);
+        Assert.Equal(options.OrderBy(pair => pair.Key), captured.OrderBy(pair => pair.Key));
+        options.Clear();
+        Assert.Equal(3, captured.Count);
     }
 
     /// <summary>Physical clips are encoded as exact source-root paths, including a root clip with the same basename as a sibling.</summary>

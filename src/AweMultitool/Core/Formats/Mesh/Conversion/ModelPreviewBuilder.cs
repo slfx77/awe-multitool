@@ -58,7 +58,7 @@ internal static class ModelPreviewBuilder
             ? new AseCompanionIndex(Path.GetDirectoryName(Path.GetFullPath(request.Path))!, content: content) : null;
         ModelIdleBinding? idle = null;
         var selected = request with { PrepareNativeGlb = true };
-        if (request.Source == ModelSource.Granny1 && !request.AnimateOwnAnimation)
+        if (request.Source == ModelSource.Granny1 && !request.AnimateOwnAnimation && !request.ExplicitBindPose)
         {
             var registration = request.AnimationPath is { } explicitClip
                 ? GamClassTable.FindVerifiedIdle(explicitClip, content, cancellationToken)
@@ -70,7 +70,7 @@ internal static class ModelPreviewBuilder
             if (idle is not null && request.AnimationPath is null)
                 selected = selected with { AnimationPath = idle.AnimationPath };
         }
-        else if (request.Source == ModelSource.Granny2 && request.AnimationPath is null && !request.AnimateOwnAnimation)
+        else if (request.Source == ModelSource.Granny2 && request.AnimationPath is null && !request.AnimateOwnAnimation && !request.ExplicitBindPose)
         {
             idle = Gr2ModelIdleBinding.Find(request.Path, content, cancellationToken);
             if (idle is not null) selected = selected with { AnimationPath = idle.AnimationPath };
@@ -114,6 +114,10 @@ internal static class ModelPreviewBuilder
     {
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
+        if (request.ExplicitBindPose && (request.AnimateOwnAnimation || request.AnimationPath is not null))
+        {
+            throw new ArgumentException("Bind pose cannot be combined with an animation selection.", nameof(request));
+        }
         if (request.BfbbOutfitSource is not null || request.BfbbOutfitOccurrence is not null)
         {
             throw new NotSupportedException("Explicit BFBB outfit artwork requires the retained-source thumbnail operation.");

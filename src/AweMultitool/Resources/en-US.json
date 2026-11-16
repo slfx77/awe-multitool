@@ -79,6 +79,7 @@
   "Scripts.Details.Field": "Field {0}",
   "Levels.Story.Whole": "Whole story",
   "Levels.Story.Progress": "Story {0}",
+  "Models.Animation.SourceDefault": "Source default",
   "Models.Animation.BindPose": "Bind pose",
   "Models.Animation.Own": "Own animation",
   "Models.Animation.Clip": "Clip: {0}",

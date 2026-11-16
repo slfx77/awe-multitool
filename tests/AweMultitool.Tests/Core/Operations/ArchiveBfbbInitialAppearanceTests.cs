@@ -31,7 +31,10 @@ public sealed class ArchiveBfbbInitialAppearanceTests(TestPaths paths)
         await using var source = new ArchiveModelTestSource();
         var entries = Add(source, bytes);
         var lifetime = new ModelReadLifetime();
-        var options = rest ? new Dictionary<string, string> { [GrannyModelSourceOptions.OwnAnimationOption] = "false" } : null;
+        var physicalRoot = Path.Combine(Path.GetTempPath(), "awt-selection-root");
+        var selection = new ModelPreviewRequest(ModelSource.Granny2, Path.Combine(physicalRoot, BodyPath), "SB_Model",
+            ExplicitBindPose: rest);
+        var options = GrannyConversionSelection.CapturePhysicalSelection(physicalRoot, selection);
         var result = await PrepareAsync(source, entries[BodyPath], lifetime, options, token);
 
         var scene = CompleteActor(result);
@@ -53,6 +56,18 @@ public sealed class ArchiveBfbbInitialAppearanceTests(TestPaths paths)
         Assert.Null(result.UnavailableIdlePath);
         Assert.NotNull(result.ContentHash);
         Retired(source, lifetime);
+
+        // Source conversion captures exactly the admitted appearance; its raw-source option snapshot stays untouched.
+        var conversionOptions = GrannyConversionSelection.CapturePreparedAppearance(options, result);
+        Assert.Equal(rest ? "false" : null, options.GetValueOrDefault(GrannyModelSourceOptions.OwnAnimationOption));
+        Assert.False(options.ContainsKey(GrannyModelSourceOptions.AnimationSourceOption));
+        Assert.False(options.ContainsKey(GrannyModelSourceOptions.BfbbOutfitSourceOption));
+        var conversionLifetime = new ModelReadLifetime();
+        var converted = await PrepareAsync(source, entries[BodyPath], conversionLifetime, conversionOptions, token);
+        Assert.Equal(scene.Animations.Count, CompleteActor(converted).Animations.Count);
+        Assert.Equal("./" + OutfitPath, conversionOptions[GrannyModelSourceOptions.BfbbOutfitSourceOption]);
+        Assert.Equal(rest ? null : "./" + IdlePath, conversionOptions.GetValueOrDefault(GrannyModelSourceOptions.AnimationSourceOption));
+        Retired(source, conversionLifetime);
     }
 
     /// <summary>Failure of an automatic clip still produces the authored outfit in rest, with all admitted handles retired.</summary>

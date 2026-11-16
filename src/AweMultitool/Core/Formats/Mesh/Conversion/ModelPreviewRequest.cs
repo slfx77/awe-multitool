@@ -13,7 +13,9 @@ namespace AweMultitool.Core.Formats.Mesh.Conversion;
 /// <param name="IsCharacter">An explicitly qualified character role for full-model artwork framing; unknown sources remain props.</param>
 /// <param name="BfbbOutfitSource">One explicit source-relative outfit selection, or null; thumbnail preparation must use its retained source catalog.</param>
 /// <param name="BfbbOutfitOccurrence">The optional exact outfit occurrence, retained independently from its authored path.</param>
+/// <param name="ExplicitBindPose">An explicit animation opt-out; false leaves source-qualified default thumbnail selection available.</param>
 public sealed record ModelPreviewRequest(ModelSource Source, string Path, string DisplayName,
     int ChunkId = -1, bool IncludeCollision = false, bool AnimateOwnAnimation = false,
     string? AnimationPath = null, bool PrepareNativeGlb = true, int? OmtDirectoryOrdinal = null,
-    bool IsCharacter = false, string? BfbbOutfitSource = null, string? BfbbOutfitOccurrence = null);
+    bool IsCharacter = false, string? BfbbOutfitSource = null, string? BfbbOutfitOccurrence = null,
+    bool ExplicitBindPose = false);

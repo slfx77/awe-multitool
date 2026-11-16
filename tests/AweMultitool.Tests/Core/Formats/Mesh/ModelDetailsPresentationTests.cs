@@ -6,6 +6,7 @@ using AweMultitool.Core.Localization;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Inspection;
 using Slfx77.Multitool.Core.Localization;
+using Slfx77.Multitool.Core.Models;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
@@ -61,6 +62,73 @@ public sealed class ModelDetailsPresentationTests
         var selected = ModelDetailsPresentation.Create(domain, request with { AnimationPath = "absent/selected.grn" }, prepared);
         Assert.Equal("selected.grn", Values(selected.Facts)["Animation"]);
         Assert.Equal(selected.Facts[2].Value.Resolve(Strings()), selected.Facts[2].Value.Resolve(Strings(pseudo: true)));
+    }
+
+    /// <summary>A source-initial idle's retained Shared identity wins over default or stale request choices.</summary>
+    /// <param name="source">The Granny generation whose adapter retains the same source metadata field.</param>
+    [Theory]
+    [InlineData(ModelSource.Granny1)]
+    [InlineData(ModelSource.Granny2)]
+    public void SharedPreparedIdleIdentityWinsOverRequest(ModelSource source)
+    {
+        var prepared = SharedPreparation("idle1", "{\"aweAnimationSource\":\"resolved/SB_Idle1.GR2\"}");
+        var request = new ModelPreviewRequest(source, "absent/SB_Model.GR2", "SB_Model");
+        var domain = Domain(prepared);
+        var initial = ModelDetailsPresentation.Create(domain, request, prepared);
+        var selected = ModelDetailsPresentation.Create(domain,
+            request with { AnimationPath = "stale/selected.gr2", AnimateOwnAnimation = true }, prepared);
+
+        Assert.Equal("SB_Idle1.GR2", Values(initial.Facts)["Animation"]);
+        Assert.Equal("SB_Idle1.GR2", Values(selected.Facts)["Animation"]);
+        Assert.Equal("1", Values(initial.Facts)["Clips"]);
+        Assert.Equal("SB_Idle1.GR2", initial.Facts[2].Value.Resolve(Strings(pseudo: true)));
+    }
+
+    /// <summary>Prepared clip names remain authoritative when no external animation identity was retained.</summary>
+    /// <param name="source">The selected Granny family.</param>
+    [Theory]
+    [InlineData(ModelSource.Granny1)]
+    [InlineData(ModelSource.Granny2)]
+    public void SharedPreparedClipNameIsNotReportedAsBindPose(ModelSource source)
+    {
+        var prepared = SharedPreparation("source idle1");
+        var request = new ModelPreviewRequest(source, "absent/body.gr2", "body");
+        var details = ModelDetailsPresentation.Create(Domain(prepared), request, prepared);
+
+        Assert.Equal("source idle1", Values(details.Facts)["Animation"]);
+        Assert.Equal("1", Values(details.Facts)["Clips"]);
+    }
+
+    /// <summary>An actually static Shared scene cannot claim animation from request options or stale source metadata.</summary>
+    /// <param name="own">Whether the stale request asks for own-file animation.</param>
+    /// <param name="selected">An optional stale external animation selection.</param>
+    [Theory]
+    [InlineData(false, null)]
+    [InlineData(true, null)]
+    [InlineData(false, "stale/selected.gr2")]
+    public void SharedSceneWithoutClipsReportsBindPose(bool own, string? selected)
+    {
+        var prepared = SharedPreparation(null, "{\"aweAnimationSource\":\"stale/idle1.gr2\"}");
+        var request = new ModelPreviewRequest(ModelSource.Granny2, "absent/body.gr2", "body",
+            AnimationPath: selected, AnimateOwnAnimation: own);
+        var details = ModelDetailsPresentation.Create(Domain(prepared), request, prepared);
+
+        Assert.Equal("Bind pose", Values(details.Facts)["Animation"]);
+        Assert.Equal("0", Values(details.Facts)["Clips"]);
+    }
+
+    /// <summary>An unnamed own-file Shared clip retains the explicit localized choice as its display fallback.</summary>
+    [Fact]
+    public void UnnamedSharedOwnClipRetainsOwnFileCaption()
+    {
+        var prepared = SharedPreparation("");
+        var request = new ModelPreviewRequest(ModelSource.Granny2, "absent/body.gr2", "body",
+            AnimateOwnAnimation: true);
+        var details = ModelDetailsPresentation.Create(Domain(prepared), request, prepared);
+
+        Assert.Equal("Own file", Values(details.Facts)["Animation"]);
+        Assert.Equal("1", Values(details.Facts)["Clips"]);
+        Assert.NotEqual(details.Facts[2].Value.Resolve(Strings()), details.Facts[2].Value.Resolve(Strings(pseudo: true)));
     }
 
     /// <summary>Missing ASE association is stated conservatively, and both contextual notes remain live-localizable.</summary>
@@ -222,6 +290,24 @@ public sealed class ModelDetailsPresentationTests
         Assert.NotEqual(target, currentTarget);
         Assert.Equal(original.SourceIdentity, next.SourceIdentity);
         Assert.Equal("body", document.Title.Resolve(Strings()));
+    }
+
+    /// <summary>Retains a minimal validated Shared pose with an optional real transform clip and source identity.</summary>
+    /// <param name="clipName">The prepared clip name, or null for an actually static scene.</param>
+    /// <param name="extras">Optional retained adapter metadata.</param>
+    /// <returns>An owned preparation that does not read sources or encode output.</returns>
+    private static ModelPreviewPreparation SharedPreparation(string? clipName, string? extras = null)
+    {
+        SceneAnimation[] animations = clipName is null ? [] :
+        [
+            new(clipName, [], transformTracks:
+                [new SceneTransformTrack(0, SceneTransformProperty.Translation, [0, 1], [0, 0, 0, 1, 0, 0])],
+                durationSeconds: 1)
+        ];
+        var scene = new ModelDocument("Granny2", "body", [new SceneDefinition("body", [0])],
+            [new SceneNode("root", new SceneTrs(Vector3.Zero, Quaternion.Identity, Vector3.One))], [],
+            animations: animations, extrasJson: extras);
+        return ModelPreviewPreparation.FromScene(scene, clipName is null ? 1 : 2, TestContext.Current.CancellationToken);
     }
 
     /// <summary>Creates existing model metadata with an exporter that must never be invoked by presentation.</summary>

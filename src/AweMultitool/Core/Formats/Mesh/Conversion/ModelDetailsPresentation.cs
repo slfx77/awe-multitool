@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using AweMultitool.Core.Formats.Level;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Inspection;
@@ -88,12 +89,32 @@ internal static class ModelDetailsPresentation
             note: Note(request, result, associatedClass, nativeUnsupportedReason));
     }
 
-    /// <summary>Reports the actual prepared external clip before considering the captured own/bind choices.</summary>
+    /// <summary>Reports the prepared scene's actual clip/source before considering captured legacy own/bind choices.</summary>
     /// <param name="request">The selected options, independent of combo-box positions.</param>
     /// <param name="result">The result whose animation source is authoritative when available.</param>
-    /// <returns>A raw selected filename or a localized own-file/bind-pose value.</returns>
+    /// <returns>A raw prepared filename or clip name, or a localized own-file/bind-pose value.</returns>
     private static DocumentText Animation(ModelPreviewRequest request, ModelPreviewPreparation result)
     {
+        if (result.SharedScene is { } scene)
+        {
+            if (scene.Animations.Count == 0)
+            {
+                return Text("BindPose");
+            }
+            if (scene.ExtrasJson is { } extras)
+            {
+                using var metadata = JsonDocument.Parse(extras);
+                if (metadata.RootElement.TryGetProperty("aweAnimationSource", out var source) &&
+                    source.ValueKind == JsonValueKind.String && source.GetString() is { Length: > 0 } identity)
+                {
+                    return DocumentText.Raw(Path.GetFileName(identity));
+                }
+            }
+            if (!string.IsNullOrWhiteSpace(scene.Animations[0].Name))
+            {
+                return DocumentText.Raw(scene.Animations[0].Name);
+            }
+        }
         var clip = result.Document?.AnimationSourceIdentity ?? request.AnimationPath;
         if (clip is not null) return DocumentText.Raw(Path.GetFileName(clip));
         return Text(request.Source is ModelSource.Granny1 or ModelSource.Granny2 && request.AnimateOwnAnimation

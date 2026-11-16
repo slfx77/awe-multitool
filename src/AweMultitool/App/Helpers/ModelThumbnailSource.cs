@@ -174,11 +174,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
             throw new InvalidOperationException("The outfit thumbnail catalog belongs to a different source generation.");
         }
         var options = new Dictionary<string, string>(
-            GrannyConversionSelection.CapturePhysicalSelection(_root, request.AnimateOwnAnimation, request.AnimationPath),
-            StringComparer.Ordinal);
-        // This thumbnail request's false flag denotes no explicit clip; its source-qualified initial idle may apply.
-        if (!request.AnimateOwnAnimation && request.AnimationPath is null)
-            options.Remove(GrannyModelSourceOptions.OwnAnimationOption);
+            GrannyConversionSelection.CapturePhysicalSelection(_root, request), StringComparer.Ordinal);
         if (request.BfbbOutfitSource is { } outfit)
         {
             options.Add(GrannyModelSourceOptions.BfbbOutfitSourceOption, outfit);
@@ -331,6 +327,10 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
         if (prepared.Model.SharedScene is { } lightScene && ModelSourceFacing.ResolvePreviewLightDirection(lightScene) is not null)
         {
             fields = [.. fields, ModelSourceFacing.ThumbnailLightProfile];
+        }
+        if (request.ExplicitBindPose)
+        {
+            fields = [.. fields, "animation:explicit-bind-pose"];
         }
         try
         {

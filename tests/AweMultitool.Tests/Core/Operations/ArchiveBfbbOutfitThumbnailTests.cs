@@ -209,6 +209,9 @@ public sealed class ArchiveBfbbOutfitThumbnailTests
         Assert.Equal(original, selected with { BfbbOutfitSource = null, BfbbOutfitOccurrence = null });
         Assert.Null(original.BfbbOutfitSource);
         Assert.Null(original.BfbbOutfitOccurrence);
+        var explicitBind = original with { ExplicitBindPose = true };
+        Assert.NotEqual(original, explicitBind);
+        Assert.Equal(original, explicitBind with { ExplicitBindPose = false });
     }
 
     /// <summary>The standalone physical builder cannot silently ignore selected outfit fields without a retained catalog.</summary>

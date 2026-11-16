@@ -147,6 +147,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private LegacyModelDocument? _lastDocument;
     private ModelPreviewPreparation? _lastPreparation;
     private ModelPreviewRequest? _lastDetailsRequest;
+    private IReadOnlyDictionary<string, string>? _lastPreparedReaderOptions;
     private string _lastStem = "model";
     private string _lastTextureRelativeSource = "model.source";
     private string? _modelRoot;
@@ -735,7 +736,11 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 {
                     SelectedRow = current;
                     PopulateAnimations(selectExplicit: animationPath is not null);
-                    if (animateOwnAnimation) AnimationCombo.SelectedIndex = 1;
+                    if (animateOwnAnimation)
+                    {
+                        AnimationCombo.SelectedItem = AnimationCombo.Items.OfType<ComboBoxItem>()
+                            .FirstOrDefault(item => Equals(item.Tag, "Models.Animation.Own"));
+                    }
                 }
                 finally { _selectingModelSource = false; }
                 entry = current;
@@ -865,6 +870,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     {
         _lastPreparation = null;
         _lastDetailsRequest = null;
+        _lastPreparedReaderOptions = null;
         _lastDocument = null;
         _nativeFailureReporter = null;
         _resumeBrowserPreview = null;
@@ -1387,7 +1393,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Fills the animation selector without inferring a Granny clip from nearby files.</summary>
-    /// <param name="selectExplicit">Whether the second option is selected after an explicit clip choice.</param>
+    /// <param name="selectExplicit">Whether the retained explicit clip option is selected.</param>
     /// <remarks>Language changes update retained option captions without refilling or selecting an animation.</remarks>
     private void PopulateAnimations(bool selectExplicit = false)
     {
@@ -1411,6 +1417,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             }
             else if (entry?.Source is ModelSource.Granny1 or ModelSource.Granny2)
             {
+                if (IsInitialActorCandidate(entry, _modelRoot))
+                {
+                    AddAnimationOption("Models.Animation.SourceDefault");
+                }
                 AddAnimationOption("Models.Animation.BindPose");
                 if (entry.HasOwnAnimation)
                 {
@@ -1449,6 +1459,15 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         PopulateOutfits();
     }
 
+    /// <summary>Recognizes only the existing BFBB actor path before its retained-source evidence is verified.</summary>
+    /// <param name="entry">The selected source row.</param>
+    /// <param name="root">The retained source root, or null for an independent file.</param>
+    /// <returns>Whether the existing qualified initial-appearance operation applies.</returns>
+    private static bool IsInitialActorCandidate(ModelEntry entry, string? root) =>
+        entry.Source == ModelSource.Granny2 && root is not null &&
+        Gr2ModelIdleBinding.TryGetSourceEvidence(Path.GetRelativePath(root, entry.Path), out _, out _, out var profile) &&
+        profile.Identity == Gr2ModelIdleBinding.BfbbProfile;
+
     /// <summary>Offers source-default appearance and explicit retained Granny 2 outfit overrides.</summary>
     /// <remarks>Selections are scoped to the current source and base row. Language updates use retained native bindings.</remarks>
     private void PopulateOutfits()
@@ -1457,9 +1476,11 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         try
         {
             OutfitCombo.Items.Clear();
-            var none = new ComboBoxItem();
-            UiText.Bind(none, ContentControl.ContentProperty, "Models.Outfit.None");
-            UiText.Bind(none, AutomationProperties.NameProperty, "Models.Outfit.None");
+            var label = new TextBlock();
+            var none = new ComboBoxItem { Content = label };
+            var localization = Workflow.Window.Localization;
+            localization.Bind(label, TextBlock.TextProperty, "Models.Outfit.None");
+            localization.Bind(none, AutomationProperties.NameProperty, "Models.Outfit.None");
             AutomationProperties.SetAutomationId(none, "Models.Outfit.None");
             OutfitCombo.Items.Add(none);
             OutfitCombo.SelectedItem = none;
@@ -1472,9 +1493,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             foreach (var candidate in _all.OfType<ModelEntry>())
             {
                 if (candidate.Source != ModelSource.Granny2 || ReferenceEquals(candidate, entry)) { continue; }
-                var label = Path.GetRelativePath(_modelRoot!, candidate.Path);
-                var item = new ComboBoxItem { Content = label, Tag = candidate };
-                AutomationProperties.SetName(item, label);
+                var caption = Path.GetRelativePath(_modelRoot!, candidate.Path);
+                var item = new ComboBoxItem { Content = caption, Tag = candidate };
+                AutomationProperties.SetName(item, caption);
                 AutomationProperties.SetAutomationId(item,
                     "Models.Outfit.Option." + OutfitCombo.Items.Count.ToString(CultureInfo.InvariantCulture));
                 OutfitCombo.Items.Add(item);
@@ -1508,12 +1529,12 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
     /// <summary>Captures the current explicit outfit as a path within the already retained folder, alongside independent animation choices.</summary>
     /// <param name="physicalRoot">The original source root, never an artist-machine or new source authority.</param>
-    /// <param name="ownAnimation">The existing explicit own-animation selection.</param>
+    /// <param name="ownAnimation">Null for source default, false for bind pose, or true for the explicit own clip.</param>
     /// <param name="animationPath">The existing explicitly selected same-source clip, or null.</param>
     /// <param name="outfit">An existing source row explicitly selected in the contextual control, or null.</param>
     /// <returns>A copied immutable option bag shared by preview and selected source operations.</returns>
     private static IReadOnlyDictionary<string, string> CaptureModelReaderOptions(string physicalRoot,
-        bool ownAnimation, string? animationPath, ModelEntry? outfit)
+        bool? ownAnimation, string? animationPath, ModelEntry? outfit)
     {
         var animation = GrannyConversionSelection.CapturePhysicalSelection(physicalRoot, ownAnimation, animationPath);
         if (outfit is null) { return animation; }
@@ -1777,20 +1798,22 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
         var outfit = entry.Source == ModelSource.Granny2 && modelRoot is not null &&
                      _outfitSelections.TryGetValue(entry, out var chosenOutfit) ? chosenOutfit : null;
-        var initialActorCandidate = entry.Source == ModelSource.Granny2 && modelRoot is not null &&
-            Gr2ModelIdleBinding.TryGetSourceEvidence(Path.GetRelativePath(modelRoot, path), out _, out _, out var initialProfile) &&
-            initialProfile.Identity == Gr2ModelIdleBinding.BfbbProfile;
+        var initialActorCandidate = IsInitialActorCandidate(entry, modelRoot);
+        var explicitBindPose = animationOption == "Models.Animation.BindPose";
+        bool? ownAnimationSelection = animationOption == "Models.Animation.SourceDefault" ? null : animateOwnAnimation;
         var retainedAppearance = outfit is not null || initialActorCandidate;
-        var readerOptions = !retainedAppearance ? null : CaptureModelReaderOptions(modelRoot!, animateOwnAnimation, animationPath, outfit);
+        var readerOptions = !retainedAppearance ? null : CaptureModelReaderOptions(modelRoot!, ownAnimationSelection, animationPath, outfit);
         var readLifetime = retainedAppearance ? new ModelReadLifetime() : null;
         var cachedOutfitCatalog = ReferenceEquals(_outfitCatalog?.Source, sourceSnapshot?.Source) ? _outfitCatalog : null;
         AssetBrowserCatalog? preparedOutfitCatalog = null;
+        IReadOnlyDictionary<string, string>? preparedReaderOptions = null;
 
         var presentationRequest = new ModelPreviewRequest(entry.Source, path, entry.DisplayName,
             entry.ChunkId, includeCollision, animateOwnAnimation, animationPath, OmtDirectoryOrdinal: entry.OmtDirectoryOrdinal,
             IsCharacter: entry.CharacterBinding is not null,
             BfbbOutfitSource: readerOptions?.GetValueOrDefault(GrannyModelSourceOptions.BfbbOutfitSourceOption),
-            BfbbOutfitOccurrence: readerOptions?.GetValueOrDefault(GrannyModelSourceOptions.BfbbOutfitOccurrenceOption));
+            BfbbOutfitOccurrence: readerOptions?.GetValueOrDefault(GrannyModelSourceOptions.BfbbOutfitOccurrenceOption),
+            ExplicitBindPose: explicitBindPose);
 
         var stem = entry.Source switch
         {
@@ -1842,7 +1865,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         else
         {
             // Automatic native capture otherwise selects the source initial idle; preserve the visible Bind pose choice.
-            captureOptions = initialActorCandidate ? "--bind-pose" : null;
+            captureOptions = initialActorCandidate && explicitBindPose ? "--bind-pose" : null;
         }
 
         if (outfit is not null)
@@ -1917,9 +1940,13 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                                         var selectedInput = ModelWorkflow.CreateFileInput(folderSource, modelRoot!, path);
                                         var sourceRequest = new ArchiveModelPreviewRequest(catalog, selectedInput.Source.Reference,
                                             readerOptions: readerOptions, readLifetime: readLifetime);
-                                        return initialActorCandidate
-                                            ? (await AweOperations.PrepareArchiveModelThumbnailAsync(sourceRequest, token).ConfigureAwait(false)).Model
-                                            : await AweOperations.PrepareArchiveModelPreviewAsync(sourceRequest, token).ConfigureAwait(false);
+                                        if (initialActorCandidate)
+                                        {
+                                            var appearance = await AweOperations.PrepareArchiveModelThumbnailAsync(sourceRequest, token).ConfigureAwait(false);
+                                            preparedReaderOptions = GrannyConversionSelection.CapturePreparedAppearance(readerOptions!, appearance);
+                                            return appearance.Model;
+                                        }
+                                        return await AweOperations.PrepareArchiveModelPreviewAsync(sourceRequest, token).ConfigureAwait(false);
                                     }, token);
 
                                 if (token.IsCancellationRequested || Volatile.Read(ref _activePreviewRevision) != revision ||
@@ -1935,6 +1962,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                                 if (token.IsCancellationRequested || Volatile.Read(ref _activePreviewRevision) != revision) return;
                                 _lastPreparation = result;
                                 _lastDetailsRequest = presentationRequest;
+                                _lastPreparedReaderOptions = preparedReaderOptions;
                                 _lastDocument = result.Document;
                                 SetExportEnabled(result.HasContent);
                                 if (!IsCurrentPreparation(result, entry, revision, sourceSnapshot, token)) return;
@@ -2441,8 +2469,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             var selectedPath = SelectedModelPath(selected);
             var shapeOrdinal = selected.OmtDirectoryOrdinal;
             var animationChoice = (AnimationCombo.SelectedItem as ComboBoxItem)?.Tag as string;
-            var ownAnimation = selected.Source is ModelSource.Granny1 or ModelSource.Granny2 &&
-                               animationChoice == "Models.Animation.Own";
+            bool? ownAnimation = animationChoice == "Models.Animation.SourceDefault" ? null :
+                selected.Source is ModelSource.Granny1 or ModelSource.Granny2 && animationChoice == "Models.Animation.Own";
             var animationPath = selected.Source is ModelSource.Granny1 or ModelSource.Granny2 &&
                                 animationChoice == "Models.Animation.Clip" ? selected.ExplicitAnimationPath : null;
             var outfit = selected.Source == ModelSource.Granny2 && _outfitSelections.TryGetValue(selected, out var chosenOutfit)
@@ -2482,6 +2510,16 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                     status.SetStatusResource("Models.SourceConversion.AnimationOutsideSource", animationPath, physicalRoot);
                     return;
                 }
+            }
+            // Conversion follows the qualified visible appearance. Raw source dumps retain only explicit source choices.
+            if (!dump && IsInitialActorCandidate(selected, _modelRoot))
+            {
+                if (_lastPreparation?.HasContent != true || _lastDetailsRequest?.Path != selectedPath ||
+                    _lastPreparedReaderOptions is not { } preparedOptions)
+                {
+                    throw new InvalidOperationException("Prepare the selected source appearance before converting it.");
+                }
+                readerOptions = preparedOptions;
             }
             var folder = await PickFolderAsync();
             if (folder is null) return;

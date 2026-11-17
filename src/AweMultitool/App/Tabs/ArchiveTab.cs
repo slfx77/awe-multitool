@@ -70,6 +70,9 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2213",
         Justification = "RetireThumbnails transfers the loader to _thumbnailInputs before clearing it; awaited cleanup retains failed owners for RetryThumbnailInputsAsync.")]
     private ThumbnailLoader<AssetReference>? _thumbnails;
+    private double _thumbnailScale;
+    private BrowserSnapshot? _thumbnailScaleSnapshot;
+    private Task _thumbnailScaleRefresh = Task.CompletedTask;
     private Task _thumbnailRetirement = Task.CompletedTask;
     private readonly RetainedAsyncDisposal _thumbnailInputs = new();
     private readonly TextBlock _summary = new() { TextWrapping = TextWrapping.Wrap };
@@ -216,6 +219,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _gallery.ItemsView.SelectionChanged += OnSelectionChanged;
         _gallery.ItemsView.ContainerContentChanging += OnContainerContentChanging;
         _gallery.ThumbnailRequested += OnThumbnailRequested;
+        _gallery.ThumbnailScaleChanged += OnThumbnailScaleChanged;
         AutomationProperties.SetAutomationId(_gallery.ItemsView, "Archive.Entries");
         _browserWorkspace.BrowserContent = _gallery;
         var right = new Grid { RowSpacing = 8 };
@@ -631,6 +635,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     {
         if (_disposed || tile is not ArchiveGalleryItem item || !item.CanRequestThumbnail ||
             CurrentSelectionSnapshot() is not { } snapshot ||
+            (ReferenceEquals(snapshot, _thumbnailScaleSnapshot) &&
+             (!_thumbnailScaleRefresh.IsCompleted || !_thumbnailRetirement.IsCompletedSuccessfully)) ||
             !_tiles.TryGetValue(item.Entry, out var current) || !ReferenceEquals(current, item)) return;
         try { (_thumbnails ?? CreateThumbnailLoader(snapshot)).Request(item); }
         catch (Exception error)
@@ -654,7 +660,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         ArchiveThumbnailProducer? producer = null;
         try
         {
-            var scale = XamlRoot is { RasterizationScale: > 0 } root ? root.RasterizationScale : 1.0;
+            var scale = _gallery.ThumbnailScale;
             producer = new ArchiveThumbnailProducer(source, _thumbnailCache!, Workflow.MediaDecoders, snapshot);
             loader = new ThumbnailLoader<AssetReference>(DispatcherQueue,
                 Math.Max(1, (int)Math.Round(ThumbnailGallery.ThumbnailCellDips * scale)), scale,
@@ -665,6 +671,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
             // This new loader has no prior worker, so BeginSession has nothing to synchronously drain.
             loader.BeginContentSession(decode, snapshot.CancellationToken);
             _thumbnails = loader;
+            _thumbnailScale = scale;
             return loader;
         }
         catch
@@ -682,6 +689,68 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         var cleanup = _thumbnailInputs.Own(_thumbnails);
         _thumbnails = null;
         if (cleanup is not null) BeginThumbnailRetirement(cleanup);
+    }
+
+    /// <summary>Rebinds artwork at the gallery's current pixel scale without replacing catalog rows.</summary>
+    private void OnThumbnailScaleChanged(object? sender, EventArgs args)
+    {
+        if (_disposed || CurrentSelectionSnapshot() is not { } snapshot || !_thumbnailScaleRefresh.IsCompleted ||
+            (_thumbnails is not null && _thumbnailScale == _gallery.ThumbnailScale))
+        {
+            return;
+        }
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _thumbnailScaleSnapshot = snapshot;
+        _thumbnailScaleRefresh = completion.Task;
+        Track(completion.Task);
+        _ = RefreshThumbnailScaleAsync(snapshot, completion);
+    }
+
+    /// <summary>Waits for the old worker before requesting only current realized occurrences.</summary>
+    private async Task RefreshThumbnailScaleAsync(BrowserSnapshot snapshot, TaskCompletionSource completion)
+    {
+        try
+        {
+            var rows = _tiles.Values.ToArray();
+            RetireThumbnails();
+            var retirement = _thumbnailRetirement;
+            foreach (var row in rows)
+            {
+                if (_disposed || !ReferenceEquals(snapshot, CurrentSelectionSnapshot()))
+                {
+                    break;
+                }
+                row.Reset();
+            }
+            await retirement;
+            foreach (var row in rows)
+            {
+                if (_disposed || !ReferenceEquals(snapshot, CurrentSelectionSnapshot()))
+                {
+                    break;
+                }
+                if (row.IsRealized && row.CanRequestThumbnail &&
+                    _tiles.TryGetValue(row.Entry, out var current) && ReferenceEquals(row, current))
+                {
+                    (_thumbnails ?? CreateThumbnailLoader(snapshot)).Request(row);
+                }
+            }
+            completion.TrySetResult();
+            if (!_disposed && _thumbnails is not null && _thumbnailScale != _gallery.ThumbnailScale)
+            {
+                OnThumbnailScaleChanged(_gallery, EventArgs.Empty);
+            }
+        }
+        catch (Exception error)
+        {
+            // This marker joins UI work; failed owners remain in the separate retirement barrier.
+            completion.TrySetResult();
+            if (!_disposed && ReferenceEquals(snapshot, CurrentSelectionSnapshot()))
+            {
+                try { UiText.SetValue(_previewStatus, TextBlock.TextProperty, error.Message); }
+                catch (Exception reportingFailure) { System.Diagnostics.Debug.WriteLine(reportingFailure); }
+            }
+        }
     }
 
     /// <summary>Publishes the first drain before callbacks can reenter source replacement or shutdown.</summary>
@@ -1488,6 +1557,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _gallery.ItemsView.SelectionChanged -= OnSelectionChanged;
         _gallery.ItemsView.ContainerContentChanging -= OnContainerContentChanging;
         _gallery.ThumbnailRequested -= OnThumbnailRequested;
+        _gallery.ThumbnailScaleChanged -= OnThumbnailScaleChanged;
         _previewMode.SelectionChanged -= OnPreviewModeChanged;
         _contents.Failed -= OnContentFailed;
         _image.ChannelConversionFailed -= OnContentFailed;

@@ -89,6 +89,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         SoundList.SelectionChanged += SoundList_SelectionChanged;
         AudioGallery.GroupExpansionRequested += OnGroupExpansionRequested;
         AudioGallery.ThumbnailRequested += OnAudioThumbnailRequested;
+        AudioGallery.ThumbnailScaleChanged += OnAudioThumbnailScaleChanged;
         SearchToolbar.SearchChanged += Filter_TextChanged;
         SearchToolbar.SettingsFailed += OnViewSettingsFailed;
 
@@ -267,6 +268,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             SoundList.SelectionChanged -= SoundList_SelectionChanged;
             AudioGallery.GroupExpansionRequested -= OnGroupExpansionRequested;
             AudioGallery.ThumbnailRequested -= OnAudioThumbnailRequested;
+            AudioGallery.ThumbnailScaleChanged -= OnAudioThumbnailScaleChanged;
             SearchToolbar.SearchChanged -= Filter_TextChanged;
             if (_displayLanguage is { } language) language.Changed -= OnDisplayLanguageChanged;
             Detach(Workspace.Dispose);

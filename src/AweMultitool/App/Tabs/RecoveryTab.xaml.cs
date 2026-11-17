@@ -145,6 +145,7 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
             DetailsPane.Clear();
             await RetirePreviewAsync(clear: true);
             await RetireRecoveryThumbnailsAsync();
+            await _thumbnailScaleRefresh;
             if (previous is not null) await previous.DisposeAsync();
             _scanResult = null;
             if (_disposed || _context!.IsClosing) return;
@@ -375,12 +376,13 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
         Release(() => SearchToolbar.SearchChanged -= OnSearchChanged, admissionFailures);
         Release(() => SearchToolbar.SettingsFailed -= OnRecoveryViewSettingsFailed, admissionFailures);
         Release(() => RecoveryGallery.ThumbnailRequested -= OnRecoveryThumbnailRequested, admissionFailures);
+        Release(() => RecoveryGallery.ThumbnailScaleChanged -= OnRecoveryThumbnailScaleChanged, admissionFailures);
         if (_context is { } context)
             Release(() => context.Window.Localization.Language.Changed -= OnLanguageChanged, admissionFailures);
         var admission = admissionFailures.Count == 0 ? Task.CompletedTask :
             Task.FromException(new AggregateException("Recovery shutdown admission failed.", admissionFailures));
         var prerequisites = Task.WhenAll(actionRetirement, scanRetirement, exportRetirement,
-            thumbnailRetirement, _viewSettingsInitialization, admission);
+            thumbnailRetirement, _thumbnailScaleWork, _viewSettingsInitialization, admission);
         _disposePrerequisites = prerequisites;
         var drain = Task.WhenAll(prerequisites, previewRetirement);
         List<Exception> failures = [];

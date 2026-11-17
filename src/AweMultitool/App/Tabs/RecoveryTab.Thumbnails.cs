@@ -20,6 +20,9 @@ public sealed partial class RecoveryTab
 {
     private ApplicationThumbnailCache? _thumbnailCache;
     private ThumbnailLoader<RecoveryAssetRow>? _thumbnails;
+    private double _thumbnailScale;
+    private Task _thumbnailScaleRefresh = Task.CompletedTask;
+    private Task _thumbnailScaleWork = Task.CompletedTask;
     private CarveScanResult? _thumbnailScan;
     private PresentationActivity? _thumbnailActivity;
     private Task _thumbnailRetirement = Task.CompletedTask;
@@ -44,6 +47,7 @@ public sealed partial class RecoveryTab
     private void InitializeRecoveryThumbnails()
     {
         RecoveryGallery.ThumbnailRequested += OnRecoveryThumbnailRequested;
+        RecoveryGallery.ThumbnailScaleChanged += OnRecoveryThumbnailScaleChanged;
         _thumbnailActivity = new PresentationActivity(RecoveryGallery,
             OnRecoveryThumbnailsDeactivated, OnRecoveryThumbnailsActivated);
     }
@@ -75,6 +79,7 @@ public sealed partial class RecoveryTab
             _thumbnailScan is not { } scan || !ReferenceEquals(scan, _scanResult) ||
             tile is not RecoveryAssetRow { CanRequestThumbnail: true, IsRealized: true } row ||
             !ReferenceEquals(row.ThumbnailScan, scan) || !_thumbnailRetirement.IsCompletedSuccessfully ||
+            !_thumbnailScaleRefresh.IsCompleted ||
             Volatile.Read(ref _failedThumbnailInput) is not null) return;
         try { (_thumbnails ?? CreateRecoveryThumbnailLoader()).Request(row); }
         catch (Exception error) { PresentFailure(error); }
@@ -83,7 +88,7 @@ public sealed partial class RecoveryTab
     /// <summary>Starts one bounded worker borrowing the scan handles until its awaited retirement completes.</summary>
     private ThumbnailLoader<RecoveryAssetRow> CreateRecoveryThumbnailLoader()
     {
-        var scale = XamlRoot is { RasterizationScale: > 0 } root ? root.RasterizationScale : 1;
+        var scale = RecoveryGallery.ThumbnailScale;
         var producer = new CarvedThumbnailProducer(_thumbnailCache);
         var loader = new ThumbnailLoader<RecoveryAssetRow>(DispatcherQueue,
             Math.Max(1, (int)Math.Round(ThumbnailGallery.ThumbnailCellDips * scale)), scale);
@@ -93,6 +98,7 @@ public sealed partial class RecoveryTab
             loader.BeginContentSession((row, pixels, token) =>
                 ProduceRecoveryThumbnailAsync(producer, row, pixels, token).GetAwaiter().GetResult());
             _thumbnails = loader;
+            _thumbnailScale = scale;
             return loader;
         }
         catch
@@ -184,6 +190,68 @@ public sealed partial class RecoveryTab
         if (loader is not null)
             _thumbnailRetirement = DrainRecoveryThumbnailsAsync(_thumbnailRetirement, loader);
         return _thumbnailRetirement;
+    }
+
+    /// <summary>Refreshes only recovered artwork, keeping the independently retained scan and preview.</summary>
+    private void OnRecoveryThumbnailScaleChanged(object? sender, EventArgs args)
+    {
+        if (_disposed || _thumbnailScan is not { } scan || !_thumbnailScaleRefresh.IsCompleted ||
+            (_thumbnails is not null && _thumbnailScale == RecoveryGallery.ThumbnailScale))
+        {
+            return;
+        }
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _thumbnailScaleRefresh = completion.Task;
+        _thumbnailScaleWork = _thumbnailScaleWork.IsCompletedSuccessfully ? completion.Task :
+            Task.WhenAll(_thumbnailScaleWork, completion.Task);
+        _ = RefreshRecoveryThumbnailScaleAsync(scan, completion);
+    }
+
+    /// <summary>Drains borrowed range reads before requeuing the same realized rows at the latest scale.</summary>
+    private async Task RefreshRecoveryThumbnailScaleAsync(CarveScanResult scan, TaskCompletionSource completion)
+    {
+        try
+        {
+            var rows = _rows.ToArray();
+            var retirement = RetireRecoveryThumbnailsAsync();
+            foreach (var row in rows)
+            {
+                if (_disposed || !ReferenceEquals(scan, _thumbnailScan))
+                {
+                    break;
+                }
+                row.Reset();
+            }
+            await retirement;
+            foreach (var row in rows)
+            {
+                if (_disposed || _context is not { IsClosing: false } || !ReferenceEquals(scan, _thumbnailScan) ||
+                    !ReferenceEquals(scan, _scanResult) || _thumbnailActivity is not { IsActive: true } ||
+                    Volatile.Read(ref _failedThumbnailInput) is not null)
+                {
+                    break;
+                }
+                if (row.IsRealized && row.CanRequestThumbnail && ReferenceEquals(row.ThumbnailScan, scan))
+                {
+                    (_thumbnails ?? CreateRecoveryThumbnailLoader()).Request(row);
+                }
+            }
+            completion.TrySetResult();
+            if (!_disposed && _thumbnails is not null && _thumbnailScale != RecoveryGallery.ThumbnailScale)
+            {
+                OnRecoveryThumbnailScaleChanged(RecoveryGallery, EventArgs.Empty);
+            }
+        }
+        catch (Exception error)
+        {
+            // This marker joins UI work; failed owners remain in the separate retirement barrier.
+            completion.TrySetResult();
+            if (!_disposed && ReferenceEquals(scan, _thumbnailScan))
+            {
+                try { PresentFailure(error); }
+                catch (Exception reportingFailure) { System.Diagnostics.Debug.WriteLine(reportingFailure); }
+            }
+        }
     }
 
     /// <summary>Retries one failed prepared-file owner only after all callbacks have released their borrowed ranges.</summary>

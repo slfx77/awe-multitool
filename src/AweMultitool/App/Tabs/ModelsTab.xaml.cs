@@ -59,6 +59,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private Task _thumbnailRetirement = Task.CompletedTask;
     private readonly RetainedAsyncDisposal _thumbnailCleanup = new();
     private long _thumbnailSerial;
+    private string? _thumbnailRoot;
+    private CancellationToken _thumbnailSourceCancellation;
+    private double _thumbnailScale = 1;
     private DisplayLanguage? _thumbnailLanguage;
 
     /// <summary>The shared controller's single retained collection of the original thumbnail adapters.</summary>
@@ -196,6 +199,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         AutomationProperties.SetAutomationId(ModelList, "ModelList");
         ModelList.SelectionChanged += ModelList_SelectionChanged;
         ModelGallery.ThumbnailRequested += ModelThumbnailRequested;
+        ModelGallery.ThumbnailScaleChanged += ModelThumbnailScaleChanged;
         SearchToolbar.SearchChanged += Filter_TextChanged;
         _modelTypes.Changed += OnModelTypesChanged;
         SearchToolbar.SettingsFailed += ModelViewSettingsFailed;
@@ -526,11 +530,13 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
         ResetModelChecks();
         ++_thumbnailSerial;
+        _thumbnailRoot = null;
         ModelList.SelectionChanged -= ModelList_SelectionChanged;
         _modelTypes.Changed -= OnModelTypesChanged;
         ModelTypeFilters.Dispose();
         _modelFilter.Dispose();
         ModelGallery.ThumbnailRequested -= ModelThumbnailRequested;
+        ModelGallery.ThumbnailScaleChanged -= ModelThumbnailScaleChanged;
         SearchToolbar.SearchChanged -= Filter_TextChanged;
         SearchToolbar.SettingsFailed -= ModelViewSettingsFailed;
         ThumbnailCacheActions.Failed -= OnThumbnailCacheFailed;
@@ -833,6 +839,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         ResetModelChecks();
         CancelPreview();
         ++_thumbnailSerial;
+        _thumbnailRoot = null;
         var thumbnails = RetireModelThumbnails();
         _all = [];
         _animationCatalog = null;
@@ -1142,6 +1149,22 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         if (!_disposed && tile is ModelThumbnailTile { CanRequestThumbnail: true } model) _thumbnailSession?.Request(model);
     }
 
+    /// <summary>Regenerates artwork for the current display without replacing catalog, checks or preview.</summary>
+    /// <param name="sender">The retained thumbnail gallery.</param>
+    /// <param name="args">The changed display scale.</param>
+    private void ModelThumbnailScaleChanged(object? sender, EventArgs args)
+    {
+        if (_disposed || _thumbnailRoot is not { } root || _thumbnailSourceCancellation.IsCancellationRequested)
+        {
+            return;
+        }
+        if (_thumbnailSession is not null && _thumbnailScale == ModelGallery.ThumbnailScale)
+        {
+            return;
+        }
+        BeginModelThumbnails(root, _thumbnailSourceCancellation);
+    }
+
     /// <summary>Refreshes display-only text without replacing artwork, selection, source or playback.</summary>
     /// <param name="sender">The existing window language owner.</param><param name="args">The committed language change.</param>
     private void ModelThumbnailLanguageChanged(object? sender, EventArgs args)
@@ -1161,8 +1184,14 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <param name="cancellationToken">The catalog's existing source lifetime.</param>
     private void BeginModelThumbnails(string root, CancellationToken cancellationToken)
     {
+        _thumbnailRoot = root;
+        _thumbnailSourceCancellation = cancellationToken;
         var serial = ++_thumbnailSerial;
         var retirement = RetireModelThumbnails();
+        foreach (var tile in _tiles.Values)
+        {
+            tile.Reset();
+        }
         ObserveDeferredPreview(TrackPreview(_ => StartModelThumbnailsAsync(root, serial, retirement, cancellationToken)), 0, cancellationToken);
     }
 
@@ -1185,7 +1214,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         {
             lease = _modelRoot is not null ? _folder?.AcquireCurrent() : null;
             if (_modelRoot is not null && (lease is null || lease.Snapshot.CancellationToken != token)) return;
-            var scale = XamlRoot is { RasterizationScale: > 0 } xaml ? xaml.RasterizationScale : 1;
+            var scale = ModelGallery.ThumbnailScale;
 #pragma warning disable CA2000 // The loader takes the producer; the finally block retires any unadopted producer through _thumbnailCleanup.
             producer = new ModelThumbnailSource(root, _thumbnailCache, lease?.Snapshot);
 #pragma warning restore CA2000
@@ -1196,6 +1225,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             producer = null;
             lease = null;
             loader.BeginContentSession(decode, token);
+            _thumbnailScale = scale;
             _thumbnailSession = loader;
             loader = null;
             if (ModelGallery.ViewMode == BrowserViewMode.Thumbnails)

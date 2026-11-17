@@ -15,6 +15,9 @@ public sealed partial class AudioTab
         Justification = "RetireAudioThumbnails transfers the loader to _thumbnailInputs before clearing it; awaited cleanup retains failed owners for RetryAudioThumbnailInputsAsync.")]
     private ThumbnailLoader<AudioRef>? _thumbnails;
     private BrowserSnapshot? _thumbnailSnapshot;
+    private double _thumbnailScale;
+    private BrowserSnapshot? _thumbnailScaleSnapshot;
+    private Task _thumbnailScaleRefresh = Task.CompletedTask;
     private Task _thumbnailRetirement = Task.CompletedTask;
     private readonly RetainedAsyncDisposal _thumbnailInputs = new();
 
@@ -40,7 +43,9 @@ public sealed partial class AudioTab
         if (_disposed || tile is not AudioEntryRow item || !item.CanRequestThumbnail ||
             _thumbnailSnapshot is not { } snapshot || snapshot.CancellationToken.IsCancellationRequested ||
             !ReferenceEquals(item.ArtworkSnapshot, snapshot) ||
-            !ReferenceEquals(snapshot, Workflow.Workspace.Session.Current)) return;
+            !ReferenceEquals(snapshot, Workflow.Workspace.Session.Current) ||
+            (ReferenceEquals(snapshot, _thumbnailScaleSnapshot) &&
+             (!_thumbnailScaleRefresh.IsCompleted || !_thumbnailRetirement.IsCompletedSuccessfully))) return;
         try { (_thumbnails ?? CreateAudioThumbnailLoader(snapshot)).Request(item); }
         catch (Exception error)
         {
@@ -59,7 +64,7 @@ public sealed partial class AudioTab
         ThumbnailLoader<AudioRef>? loader = null;
         try
         {
-            var scale = XamlRoot is { RasterizationScale: > 0 } root ? root.RasterizationScale : 1.0;
+            var scale = AudioGallery.ThumbnailScale;
             var producer = new AudioArtworkProducer(snapshot.Source.Id, _thumbnailCache, Workflow.MediaDecoders);
             loader = new ThumbnailLoader<AudioRef>(DispatcherQueue,
                 Math.Max(1, (int)Math.Round(ThumbnailGallery.ThumbnailCellDips * scale)), scale,
@@ -67,6 +72,7 @@ public sealed partial class AudioTab
             lease = null;
             loader.BeginContentSession(producer.Produce, snapshot.CancellationToken);
             _thumbnails = loader;
+            _thumbnailScale = scale;
             return loader;
         }
         catch
@@ -81,11 +87,81 @@ public sealed partial class AudioTab
     /// <returns>The aggregate drain task shared with earlier source replacements.</returns>
     private ValueTask RetireAudioThumbnails()
     {
+        _thumbnailSnapshot = null;
+        return RetireAudioThumbnailLoader();
+    }
+
+    /// <summary>Retires artwork without changing the retained audio catalog.</summary>
+    private ValueTask RetireAudioThumbnailLoader()
+    {
         var cleanup = _thumbnailInputs.Own(_thumbnails);
         _thumbnails = null;
-        _thumbnailSnapshot = null;
         if (cleanup is not null) BeginAudioThumbnailRetirement(cleanup);
         return new ValueTask(_thumbnailRetirement);
+    }
+
+    /// <summary>Replaces only artwork when the existing gallery moves to another pixel scale.</summary>
+    private void OnAudioThumbnailScaleChanged(object? sender, EventArgs args)
+    {
+        if (_disposed || _thumbnailSnapshot is not { } snapshot || snapshot.CancellationToken.IsCancellationRequested ||
+            !_thumbnailScaleRefresh.IsCompleted || (_thumbnails is not null && _thumbnailScale == AudioGallery.ThumbnailScale))
+        {
+            return;
+        }
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _thumbnailScaleSnapshot = snapshot;
+        _thumbnailScaleRefresh = completion.Task;
+        Track(completion.Task);
+        _ = RefreshAudioThumbnailScaleAsync(snapshot, completion);
+    }
+
+    /// <summary>Drains the detached worker before requesting artwork from the same realized rows.</summary>
+    private async Task RefreshAudioThumbnailScaleAsync(BrowserSnapshot snapshot, TaskCompletionSource completion)
+    {
+        try
+        {
+            var rows = _all.SelectMany(group => group.Items).ToArray();
+            var retirement = RetireAudioThumbnailLoader();
+            foreach (var row in rows)
+            {
+                if (_disposed || !ReferenceEquals(snapshot, _thumbnailSnapshot))
+                {
+                    break;
+                }
+                row.Reset();
+            }
+            await retirement;
+            if (!_disposed && !snapshot.CancellationToken.IsCancellationRequested &&
+                ReferenceEquals(snapshot, _thumbnailSnapshot) && ReferenceEquals(snapshot, Workflow.Workspace.Session.Current))
+            {
+                foreach (var row in rows)
+                {
+                    if (_disposed || !ReferenceEquals(snapshot, _thumbnailSnapshot) || snapshot.CancellationToken.IsCancellationRequested)
+                    {
+                        break;
+                    }
+                    if (row.IsRealized && row.CanRequestThumbnail && ReferenceEquals(row.ArtworkSnapshot, snapshot))
+                    {
+                        (_thumbnails ?? CreateAudioThumbnailLoader(snapshot)).Request(row);
+                    }
+                }
+            }
+            completion.TrySetResult();
+            if (!_disposed && _thumbnails is not null && _thumbnailScale != AudioGallery.ThumbnailScale)
+            {
+                OnAudioThumbnailScaleChanged(AudioGallery, EventArgs.Empty);
+            }
+        }
+        catch (Exception error)
+        {
+            // This marker joins UI work; failed owners remain in the separate retirement barrier.
+            completion.TrySetResult();
+            if (!_disposed && ReferenceEquals(snapshot, _thumbnailSnapshot))
+            {
+                try { Workflow.Window.ReportFailure(nameof(AudioTab), error); }
+                catch (Exception reportingFailure) { System.Diagnostics.Debug.WriteLine(reportingFailure); }
+            }
+        }
     }
 
     /// <summary>Publishes the initial drain before callbacks can reenter source replacement or shutdown.</summary>

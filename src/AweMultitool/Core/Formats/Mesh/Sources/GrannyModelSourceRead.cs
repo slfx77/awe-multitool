@@ -105,7 +105,7 @@ internal static class GrannyModelSourceRead
 
     /// <summary>Checks the full declared section expansion before entering existing synchronous compression codecs.</summary>
     internal static Gr2TypeTree ParseGr2(byte[] bytes, string name, CancellationToken token,
-        int maximumExpandedBytes = MaximumExpandedBytes)
+        int maximumExpandedBytes = MaximumExpandedBytes, Gr2AnimationReadBudget? animationBudget = null)
     {
         token.ThrowIfCancellationRequested();
         if (bytes.Length >= 0x34 && UInt32(bytes, 0x30) > ModelSourceCoverage.MaximumElements - 2)
@@ -123,7 +123,7 @@ internal static class GrannyModelSourceRead
                     ? "Granny 2 expanded sections exceed 512 MiB."
                     : "Granny 2 expanded sections exceed the admitted working budget.");
         }
-        var tree = Gr2TypeTree.Parse(source);
+        var tree = Gr2TypeTree.Parse(source, animationBudget);
         token.ThrowIfCancellationRequested();
         return tree;
     }

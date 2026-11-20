@@ -9,7 +9,7 @@ namespace AweMultitool.Core.Formats.Mesh.Sources;
 /// <summary>Captures one original occurrence's bounded encoded and declared expanded sizes before memory admission.</summary>
 /// <remarks>This header observation does not replace the full container validation performed by the reader.</remarks>
 internal sealed class Gr2SourceFootprint(ModelSourceItem item, int encodedBytes, int expandedBytes,
-    int headerBytes, byte[] headerDigest)
+    long decoderWorkingBytes, int headerBytes, byte[] headerDigest)
 {
     private const int MinimumHeaderBytes = 0x58;
     private const int MaximumHeaderBytes = 64 * 1024;
@@ -20,6 +20,9 @@ internal sealed class Gr2SourceFootprint(ModelSourceItem item, int encodedBytes,
 
     /// <summary>The complete sum of declared section expansions, enforced before decompression.</summary>
     internal int ExpandedBytes { get; } = expandedBytes;
+
+    /// <summary>Largest temporary codec workspace of any sequential section decode, excluding its retained expansion.</summary>
+    internal long DecoderWorkingBytes { get; } = decoderWorkingBytes;
 
     /// <summary>Reads only a complete bounded header; the existing cache retains every opened cursor for retryable cleanup.</summary>
     /// <returns>Null for an unknown extent, unsupported format or oversized header, retaining conservative admission.</returns>
@@ -49,7 +52,10 @@ internal sealed class Gr2SourceFootprint(ModelSourceItem item, int encodedBytes,
         var header = new byte[checked((int)headerLength)];
         prefix.CopyTo(header, 0);
         await input.ReadExactlyAsync(header.AsMemory(prefix.Length), token).ConfigureAwait(false);
+        Gr2Container.ValidateSectionLayout(header, checked((int)sectionStart), checked((int)sectionCount),
+            checked((int)length), item.Reference.Path);
         long expanded = 0;
+        long decoderWorking = 0;
         for (var index = 0; index < sectionCount; index++)
         {
             token.ThrowIfCancellationRequested();
@@ -64,8 +70,16 @@ internal sealed class Gr2SourceFootprint(ModelSourceItem item, int encodedBytes,
             expanded += unpacked;
             if (expanded > GrannyModelSourceRead.MaximumExpandedBytes)
                 throw new NotSupportedException("Granny 2 expanded sections exceed 512 MiB.");
+            var working = (Gr2Compression)compression switch
+            {
+                Gr2Compression.Oodle0 => Gr2Oodle0Decoder.EstimateWorkingBytes(unpacked,
+                    Word(header, offset + 20), Word(header, offset + 24)),
+                Gr2Compression.Oodle1 => Gr2Oodle1Decoder.EstimateWorkingBytes(stored, unpacked),
+                _ => 0L
+            };
+            decoderWorking = Math.Max(decoderWorking, working);
         }
-        return new Gr2SourceFootprint(item, checked((int)length), checked((int)expanded), header.Length,
+        return new Gr2SourceFootprint(item, checked((int)length), checked((int)expanded), decoderWorking, header.Length,
             SHA256.HashData(header));
     }
 

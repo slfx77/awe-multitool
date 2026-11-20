@@ -32,6 +32,8 @@ public sealed class AseModelReadCache : IModelReadCacheScope
 
     /// <summary>The exact immutable original-source bounds for this admitted preview, or null for conservative admission.</summary>
     internal GrannyPreviewMemoryPlan? PreviewMemoryPlan { get; private set; }
+    /// <summary>The exact loose Granny model and animation bounds admitted for an ordinary conversion.</summary>
+    internal Gr2ConversionMemoryPreflight.SourcePlan? ConversionMemoryPlan { get; set; }
     /// <summary>The verified initial actor role, checked against already-read base bytes before outfit composition.</summary>
     internal ModelIdleBinding? InitialAppearanceBinding { get; init; }
     /// <summary>Only a source-qualified automatic clip may fall back to the actor's rest pose.</summary>

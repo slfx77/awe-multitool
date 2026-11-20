@@ -69,6 +69,19 @@ public sealed class Gr2ContainerTests
     }
 
     [Fact]
+    public void ValidatesAllSectionOffsetsBeforeReadingTheFirstRelocation()
+    {
+        var data = Fixture();
+        Write(data, 0xb0 + 4, 2);      // Invalid target in the first section's relocation payload.
+        Write(data, 0x84 + 28, 0xb0);  // The second section repeats the first relocation offset.
+
+        var error = Assert.Throws<InvalidDataException>(() => Gr2Container.Parse(data, "fixture.gr2"));
+
+        Assert.Contains("section 1 relocation table", error.Message);
+        Assert.Contains("overlaps", error.Message);
+    }
+
+    [Fact]
     public void RejectsAnOutOfRangeRelocationBeforeACodecCanSeeIt()
     {
         var data = Fixture();

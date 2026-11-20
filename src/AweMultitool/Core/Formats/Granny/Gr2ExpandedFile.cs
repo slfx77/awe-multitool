@@ -195,7 +195,10 @@ public sealed class Gr2ExpandedFile
     }
 
     /// <summary>Reads a NUL-terminated Windows-1252 string wholly within one section.</summary>
-    public string ReadString(Gr2Address address)
+    public string ReadString(Gr2Address address) => Windows1252.GetString(ReadStringBytes(address));
+
+    /// <summary>Exposes the validated string extent so a caller can budget a name before decoding it.</summary>
+    internal ReadOnlySpan<byte> ReadStringBytes(Gr2Address address)
     {
         RequireAddress(address, "string");
         var remaining = Sections[address.Section].Data.Span[address.Offset..];
@@ -205,7 +208,7 @@ public sealed class Gr2ExpandedFile
             throw Invalid(Container, $"string at {address} has no terminator in its section");
         }
 
-        return Windows1252.GetString(remaining[..end]);
+        return remaining[..end];
     }
 
     /// <summary>Resolves a string pointer, returning null for a null file pointer.</summary>

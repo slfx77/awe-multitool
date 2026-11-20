@@ -14,12 +14,14 @@ public sealed class Gr2TypeTree
     private const int MaximumInlineDepth = 256;
     private readonly HashSet<Gr2Address> activeDefinitions = [];
     private readonly Dictionary<Gr2Address, Gr2TypeDefinition> definitions = [];
+    private readonly Gr2AnimationReadBudget? animationBudget;
 
     private readonly object gate = new();
 
-    private Gr2TypeTree(Gr2ExpandedFile file)
+    private Gr2TypeTree(Gr2ExpandedFile file, Gr2AnimationReadBudget? animationBudget = null)
     {
         File = file;
+        this.animationBudget = animationBudget;
         RootType = GetTypeDefinition(file.Container.RootTypeDefinition);
         RootObject = CreateObject(file.Container.RootObject, RootType);
     }
@@ -35,6 +37,10 @@ public sealed class Gr2TypeTree
     {
         return Parse(Gr2ExpandedFile.Expand(container));
     }
+
+    /// <summary>Keeps the allowance with the tree for both root and lazily resolved animation schemas.</summary>
+    internal static Gr2TypeTree Parse(Gr2Container container, Gr2AnimationReadBudget? animationBudget) =>
+        new(Gr2ExpandedFile.Expand(container), animationBudget);
 
     /// <summary>Parses the root schema and object of an already-expanded file.</summary>
     public static Gr2TypeTree Parse(Gr2ExpandedFile file)
@@ -106,7 +112,9 @@ public sealed class Gr2TypeTree
             var sectionLength = File.Sections[address.Section].Data.Length;
             var availableRecords = (sectionLength - address.Offset) / MemberRecordSize;
             var recordCount = Math.Min(availableRecords, MaximumMembersPerType + 1);
-            var members = new List<Gr2TypeMember>(Math.Min(recordCount, 64));
+            var initialCapacity = Math.Min(recordCount, 64);
+            animationBudget?.ReserveDefinition(initialCapacity);
+            var members = new List<Gr2TypeMember>(initialCapacity);
             var objectOffset = 0;
             for (var index = 0; index < recordCount; index++)
             {
@@ -131,7 +139,10 @@ public sealed class Gr2TypeTree
                     break;
                 }
 
-                var name = File.ReadStringPointer(File.Add(record, 4));
+                var nameSlot = File.Add(record, 4);
+                var name = animationBudget is null
+                    ? File.ReadStringPointer(nameSlot)
+                    : animationBudget.ReadMemberName(File, nameSlot);
                 var referenceType = HasStaticReferenceType(memberType)
                     ? File.ReadPointer(File.Add(record, 8))
                     : null;

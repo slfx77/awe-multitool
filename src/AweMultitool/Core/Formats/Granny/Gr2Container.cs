@@ -112,6 +112,7 @@ public sealed class Gr2Container
                 $"{name}: section table does not end exactly at header size {headerSize}.");
         }
 
+        ValidateSectionLayout(span[..headerSize], checked((int)sectionArrayOffset), sectionCount, totalSize, name);
         var sections = new Gr2Section[sectionCount];
         for (var index = 0; index < sectionCount; index++)
         {
@@ -120,7 +121,6 @@ public sealed class Gr2Container
         }
 
         ValidateReferences(sections, name);
-        ValidateStrictTiling(sections, headerSize, data.Length, name);
 
         var rootTypeSection = ReadSectionIndex(
             span, RootTypeSectionOffset, sectionCount, name, "root type-definition section");
@@ -305,18 +305,20 @@ public sealed class Gr2Container
         }
     }
 
-    private static void ValidateStrictTiling(
-        Gr2Section[] sections, int headerSize, int fileSize, string name)
+    /// <summary>Checks the complete encoded layout before allocating any relocation or marshalling arrays.</summary>
+    internal static void ValidateSectionLayout(
+        ReadOnlySpan<byte> header, int sectionTableOffset, int sectionCount, int fileSize, string name)
     {
-        long cursor = headerSize;
-        foreach (var section in sections)
+        long cursor = header.Length;
+        for (var index = 0; index < sectionCount; index++)
         {
-            RequireNext(section.RelocationsOffset, $"section {section.Index} relocation table");
-            cursor += (long)section.Relocations.Count * RelocationRecordSize;
-            RequireNext(section.MarshallingOffset, $"section {section.Index} marshalling table");
-            cursor += (long)section.Marshalling.Count * MarshallingRecordSize;
-            RequireNext(section.DataOffset, $"section {section.Index} data");
-            cursor += section.DataSize;
+            var record = header.Slice(sectionTableOffset + index * SectionRecordSize, SectionRecordSize);
+            RequireNext(LittleEndian.U32(record, 28), index, "relocation table");
+            cursor += (long)LittleEndian.U32(record, 32) * RelocationRecordSize;
+            RequireNext(LittleEndian.U32(record, 36), index, "marshalling table");
+            cursor += (long)LittleEndian.U32(record, 40) * MarshallingRecordSize;
+            RequireNext(LittleEndian.U32(record, 4), index, "data");
+            cursor += LittleEndian.U32(record, 8);
         }
 
         if (cursor != fileSize)
@@ -325,7 +327,7 @@ public sealed class Gr2Container
                 $"{name}: section ranges end at {cursor}, not at file size {fileSize}.");
         }
 
-        void RequireNext(int offset, string description)
+        void RequireNext(uint offset, int index, string description)
         {
             if (offset == cursor)
             {
@@ -334,7 +336,7 @@ public sealed class Gr2Container
 
             var relation = offset < cursor ? "overlaps the previous range" : "leaves a gap";
             throw new InvalidDataException(
-                $"{name}: {description} begins at {offset}, {relation} at {cursor}.");
+                $"{name}: section {index} {description} begins at {offset}, {relation} at {cursor}.");
         }
     }
 

@@ -2,6 +2,7 @@
 using System.Buffers.Binary;
 using System.Numerics;
 using AweMultitool.Core.Formats.Canvas;
+using AweMultitool.Core.Formats.Granny;
 using AweMultitool.Core.Formats.Mesh.Sources;
 using AweMultitool.Tests.Core.Formats.Granny;
 using Slfx77.Multitool.Core.Models.Export;
@@ -44,6 +45,26 @@ public sealed class GrannyPreviewMemoryPlanTests
         Assert.True(Assert.Single(source.Opened).Stream.Disposed);
         Assert.False(source.Disposed);
         Assert.True(input.CanRead);
+    }
+
+    /// <summary>Codec workspace comes from the section descriptor even when the observation reads no codec data.</summary>
+    [Theory]
+    [InlineData(Gr2Compression.None)]
+    [InlineData(Gr2Compression.Oodle0)]
+    [InlineData(Gr2Compression.Oodle1)]
+    public async Task HeaderIncludesOnlyTheSelectedDecoderWorkspace(Gr2Compression codec)
+    {
+        var bytes = ModelBytes();
+        Write(bytes, 0x58, (uint)codec);
+        await using var source = new BfbbOutfitTestSource();
+        var item = new ModelSourceItem(source, source.Add("model.gr2", bytes));
+        await using var cache = new AseModelReadCache();
+        var footprint = Assert.IsType<Gr2SourceFootprint>(await Gr2SourceFootprint.TryReadAsync(
+            item, cache, TestContext.Current.CancellationToken));
+
+        Assert.Equal(codec == Gr2Compression.None, footprint.DecoderWorkingBytes == 0);
+        if (codec != Gr2Compression.None) Assert.True(footprint.DecoderWorkingBytes > footprint.ExpandedBytes);
+        Assert.Equal(0x58 + 44, Assert.Single(source.Opened).Stream.Position);
     }
 
     /// <summary>Reusing one occurrence for two read roles still reserves both independently retained expansions.</summary>

@@ -59,7 +59,7 @@ internal sealed class Gr2AnimationCurve
 
     /// <summary>Reads the raw-float curve schema used by Granny 2 transform tracks.</summary>
     public static Gr2AnimationCurve Read(
-        Gr2Object value, int dimension, string? semanticPath = null)
+        Gr2Object value, int dimension, string? semanticPath = null, Gr2AnimationReadBudget? budget = null)
     {
         ArgumentNullException.ThrowIfNull(value);
         if (dimension is not (3 or 4 or 9))
@@ -75,8 +75,8 @@ internal sealed class Gr2AnimationCurve
             throw Invalid(value, semanticPath, $"has unsupported degree {degree}");
         }
 
-        var knots = ReadFloatArray(value["Knots"], semanticPath);
-        var controls = ReadFloatArray(value["Controls"], semanticPath);
+        var knots = ReadFloatArray(value["Knots"], semanticPath, budget);
+        var controls = ReadFloatArray(value["Controls"], semanticPath, budget);
         if (controls.Length % dimension != 0 || controls.Length / dimension != knots.Length)
         {
             throw Invalid(
@@ -188,7 +188,7 @@ internal sealed class Gr2AnimationCurve
                member.Size == size;
     }
 
-    private static float[] ReadFloatArray(Gr2ObjectMember member, string? semanticPath)
+    private static float[] ReadFloatArray(Gr2ObjectMember member, string? semanticPath, Gr2AnimationReadBudget? budget)
     {
         Gr2ObjectList values;
         try
@@ -215,10 +215,12 @@ internal sealed class Gr2AnimationCurve
                 $"member '{member.Definition.Name}' is not an array of scalar Real32 values");
         }
 
+        budget?.ReserveFloats(values.Count);
         var result = new float[values.Count];
         var bytes = values.ReadRaw().Span;
         for (var index = 0; index < result.Length; index++)
         {
+            if ((index & 4095) == 0) budget?.CheckCancellation();
             result[index] = BinaryPrimitives.ReadSingleLittleEndian(
                 bytes.Slice(index * sizeof(float), sizeof(float)));
         }

@@ -40,6 +40,21 @@ public static class Gr2Oodle0Decoder
 
     private static ReadOnlySpan<int> LongLengths => [128, 192, 256, 512];
 
+    /// <summary>Bounds temporary arithmetic models independently of the three in-payload block headers.</summary>
+    internal static long EstimateWorkingBytes(uint expandedSize, uint first16Bit, uint first8Bit)
+    {
+        if (expandedSize == 0) return 0;
+        // Each active segment owns 65 length models, a byte model and the low/high offset models.
+        // Two ushort arrays grow to the declared alphabet at construction. Include array/object
+        // overhead, the sixteen totals and the enclosing segment's reference table.
+        static long ModelBytes(int alphabet) => 512 + 2L * sizeof(ushort) * ((alphabet + 5) & ~3);
+        var segmentBytes = 2048 + (MaximumLengthSymbol + 1) * ModelBytes(byte.MaxValue) +
+            ModelBytes((int)OffsetByteMask) + ModelBytes(LowOffsetMask + 1) + ModelBytes(MaximumAlphabetSize);
+        var segments = (first16Bit > 0 ? 1 : 0) + (first8Bit > first16Bit ? 1 : 0) +
+            (expandedSize > first8Bit ? 1 : 0);
+        return 4096 + segments * segmentBytes;
+    }
+
     /// <summary>Expands one section whose compression value is <see cref="Gr2Compression.Oodle0" />.</summary>
     public static byte[] Decode(Gr2Section section)
     {

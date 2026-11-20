@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using AweMultitool.Core.Formats.Granny;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Models.Catalog;
+using Slfx77.Multitool.Core.Models.Export;
 using Slfx77.Multitool.Core.Models.Sources;
 
 namespace AweMultitool.Core.Formats.Mesh.Sources;
@@ -40,11 +41,25 @@ public sealed class Gr2ModelSourceReader : IModelSourceReader, IModelSourceForma
     /// <exception cref="NotSupportedException">The purpose, expanded/source budget or existing native representation is unsupported.</exception>
     public ModelReadResult Read(ModelSourceItem item, ModelReadContext context, CancellationToken cancellationToken)
     {
+        try
+        {
+            return ReadModel(item, context, cancellationToken);
+        }
+        catch (Gr2AnimationBudgetExceededException failure) when
+            (context.CacheScope is AseModelReadCache { ConversionMemoryPlan: { BoundDecode: true } plan })
+        {
+            throw new ModelConversionMemoryBudgetException(failure.Message, failure, plan.PrepareRetry);
+        }
+    }
+
+    private ModelReadResult ReadModel(ModelSourceItem item, ModelReadContext context, CancellationToken cancellationToken)
+    {
         var units = GrannyModelSourceRead.Validate(item, context, cancellationToken);
         BfbbOutfitModelSource.ValidateOptions(context);
         var cache = context.CacheScope as AseModelReadCache;
         var memoryPlan = cache?.PreviewMemoryPlan;
-        var footprint = memoryPlan?.Require(item);
+        var footprint = memoryPlan?.Require(item) ?? cache?.ConversionMemoryPlan?.Model;
+        footprint?.ValidateIdentity(item);
         var bytes = GrannyModelSourceRead.ReadBytes(context.Input, cancellationToken, footprint);
         var source = GrannyModelSourceRead.ParseGr2(bytes, item.Reference.Path, cancellationToken,
             footprint?.ExpandedBytes ?? GrannyModelSourceRead.MaximumExpandedBytes);
@@ -85,14 +100,23 @@ public sealed class Gr2ModelSourceReader : IModelSourceReader, IModelSourceForma
         var animationItem = readAnimation ? GrannyModelSourceOptions.ResolveAnimation(context, cancellationToken) : null;
         byte[]? animationBytes = null;
         Gr2TypeTree? animation = null;
+        IReadOnlyList<Gr2AnimationClip>? clips = null;
         if (animationItem is not null)
         {
-            var animationFootprint = cache?.PreviewMemoryPlan?.Require(animationItem);
+            var conversionPlan = cache?.ConversionMemoryPlan;
+            var animationFootprint = cache?.PreviewMemoryPlan?.Require(animationItem) ?? conversionPlan?.Animation;
             animationBytes = GrannyModelSourceRead.ReadCompanion(animationItem, cancellationToken, animationFootprint, cache);
-            animation = GrannyModelSourceRead.ParseGr2(animationBytes, animationItem.Reference.Path, cancellationToken,
-                animationFootprint?.ExpandedBytes ?? GrannyModelSourceRead.MaximumExpandedBytes);
+            if (conversionPlan is not null)
+                (animation, clips) = conversionPlan.ReadAnimation(animationBytes, animationItem.Reference.Path, cancellationToken);
+            else
+            {
+                animation = GrannyModelSourceRead.ParseGr2(animationBytes, animationItem.Reference.Path, cancellationToken,
+                    animationFootprint?.ExpandedBytes ?? GrannyModelSourceRead.MaximumExpandedBytes);
+                clips = Gr2AnimationReader.Read(animation);
+            }
         }
-        var clips = own || animation is not null ? Gr2AnimationReader.Read(animation ?? source) : null;
+        else if (own)
+            clips = Gr2AnimationReader.Read(source);
         if (clips is { Count: 0 }) throw new InvalidDataException("The selected Granny 2 source contains no supported animation clips.");
         var selection = Gr2SourceAnimationSelection.Capture(source, context, own, clips?.Count ?? 0, census, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();

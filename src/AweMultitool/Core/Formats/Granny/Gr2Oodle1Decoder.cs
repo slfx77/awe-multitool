@@ -19,6 +19,23 @@ public static class Gr2Oodle1Decoder
 
     private static readonly int[] LongBackReferenceSizes = [128, 192, 256, 512];
 
+    /// <summary>Bounds temporary decoder storage independently of the compressed stream's parameter words.</summary>
+    internal static long EstimateWorkingBytes(uint storedSize, uint expandedSize)
+    {
+        if (expandedSize == 0) return 0;
+        // Each segment has 71 fixed windows. A middle window is reachable only for each 1024
+        // bytes in that segment's decoded history, with at most 8192 from the 23-bit header.
+        var midWindows = Math.Min(3L * 8192, 3L + expandedSize / 1024);
+        var fixedBytes = 4096 + 1024L * (3 * 71 + midWindows);
+        // A literal costs two symbol reads per output byte. A copy costs four and emits at least
+        // two bytes. Each read can add one ushort to each of three geometrically grown lists.
+        // 64 bytes per symbol covers their capacity growth and retired backing arrays; each
+        // window's initial lists, arrays and allocation headers have a separate fixed allowance.
+        // Include the padded output and input copy. The returned unpadded section is accounted separately.
+        return fixedBytes + storedSize + StreamPadding + expandedSize + OutputSlack +
+            128L * (expandedSize + (long)OutputSlack);
+    }
+
     /// <summary>Expands one section whose compression value is <see cref="Gr2Compression.Oodle1" />.</summary>
     public static byte[] Decode(Gr2Section section)
     {
@@ -77,7 +94,8 @@ public static class Gr2Oodle1Decoder
         var cursor = 0;
         for (var segment = 0; segment < stops.Length; segment++)
         {
-            var dictionary = new Dictionary(parameters[segment]);
+            if (cursor >= stops[segment]) continue;
+            var dictionary = new Dictionary(parameters[segment], stops[segment] - cursor);
             while (cursor < stops[segment])
             {
                 cursor += dictionary.DecompressBlock(decoder, output, cursor);
@@ -344,7 +362,7 @@ public static class Gr2Oodle1Decoder
         private int _backReferenceSize;
         private int _decodedSize;
 
-        public Dictionary(Parameters parameters)
+        public Dictionary(Parameters parameters, int segmentBytes)
         {
             _decodedValueMax = parameters.DecodedValueMax;
             _backReferenceValueMax = parameters.BackReferenceValueMax;
@@ -354,7 +372,9 @@ public static class Gr2Oodle1Decoder
 
             _lowBitWindow = new WeightedWindow(_lowBitValueMax - 1, _lowBitValueMax);
             _highBitWindow = new WeightedWindow(highBitValueMax - 1, parameters.HighBitCount + 1);
-            _midBitWindows = new WeightedWindow[highBitValueMax];
+            // DecodeValue's high symbol is selected from min(decodedSize, declared maximum).
+            // The current segment therefore cannot address any larger middle-window index.
+            _midBitWindows = new WeightedWindow[Math.Min(highBitValueMax, (segmentBytes - 1) / 1024 + 1)];
             for (var index = 0; index < _midBitWindows.Length; index++)
             {
                 _midBitWindows[index] = new WeightedWindow(midBitValueMax - 1, midBitValueMax);

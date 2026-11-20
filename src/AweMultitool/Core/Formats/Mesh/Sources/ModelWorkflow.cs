@@ -99,7 +99,7 @@ public static class ModelWorkflow
         var appOptions = Options(sourceMetersPerUnit, omtShapeOrdinal, readerOptions);
         return new(new ModelOutputRequest(inputs, output, options, reportPath, cancellationToken),
             _ => new AseModelReadCache(), item => EstimateMemory(item, appOptions), appOptions: appOptions,
-            reportStream: reportStream);
+            reportStream: reportStream) { MemoryPreflight = Gr2ConversionMemoryPreflight.Instance };
     }
 
     /// <summary>Captures inspection choices under the same retained source and companion policy as conversion.</summary>
@@ -667,7 +667,7 @@ public static class ModelWorkflow
             AseModelDocumentBuilder.MaximumGeometryBytes + 2L * AseModelReadCache.MaximumCompanionBytes + 512L * 1024 * 1024 +
                 Math.Max(8L * AseModelDonorResolver.MaximumScannedBytes,
                     GrannyModelSourceRead.MaximumExpandedBytes + 512L * 1024 * 1024) +
-                (externalAnimation ? 8L * GrannyModelLoader.MaximumSourceBytes : 0) + outfitAllowance,
+                (externalAnimation ? Gr2ConversionMemoryPreflight.ConservativeAnimationBytes : 0) + outfitAllowance,
             "8x original source size (512 MiB if unknown), 512 MiB retained geometry, 2x 128 MiB encoded companions, " +
             "512 MiB writer/image workspace, plus the larger of ASE's 8x128 MiB donor scan or Granny's 512 MiB expanded sections and 512 MiB external decoded pixels. " +
             "The formats are mutually exclusive and content recognition, not the extension, selects the reader. " +

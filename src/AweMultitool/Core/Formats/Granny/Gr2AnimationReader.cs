@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Numerics;
 using Slfx77.Multitool.Core.Models;
+using static AweMultitool.Core.Formats.Granny.Gr2AnimationSchema;
 
 namespace AweMultitool.Core.Formats.Granny;
 
@@ -8,7 +9,17 @@ namespace AweMultitool.Core.Formats.Granny;
 internal static class Gr2AnimationReader
 {
     /// <summary>Reads every root animation, or an empty list when the root has none.</summary>
-    public static IReadOnlyList<Gr2AnimationClip> Read(Gr2TypeTree tree)
+    public static IReadOnlyList<Gr2AnimationClip> Read(Gr2TypeTree tree) => Read(tree, null);
+
+    /// <summary>Reads an external animation under its occurrence-specific memory reservation.</summary>
+    internal static IReadOnlyList<Gr2AnimationClip> Read(Gr2TypeTree tree, long maximumPreparedBytes, CancellationToken token)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(maximumPreparedBytes);
+        token.ThrowIfCancellationRequested();
+        return Read(tree, new Gr2AnimationReadBudget(maximumPreparedBytes, token));
+    }
+
+    internal static IReadOnlyList<Gr2AnimationClip> Read(Gr2TypeTree tree, Gr2AnimationReadBudget? budget)
     {
         ArgumentNullException.ThrowIfNull(tree);
         var animationsMember = FindMember(tree.RootObject, "Animations");
@@ -30,10 +41,10 @@ internal static class Gr2AnimationReader
         return ReadObjects(
             animationsMember,
             "Animations",
-            static (value, index) => ReadClip(value, index));
+            budget, (value, index) => ReadClip(value, index, budget));
     }
 
-    private static Gr2AnimationClip ReadClip(Gr2Object value, int clipIndex)
+    private static Gr2AnimationClip ReadClip(Gr2Object value, int clipIndex, Gr2AnimationReadBudget? budget)
     {
         var indexedPath = $"clip[{clipIndex}]";
         var members = value.Type.Members;
@@ -45,7 +56,7 @@ internal static class Gr2AnimationReader
                 $"{indexedPath}: animation does not have a recognized reflected schema");
         }
 
-        var name = ReadString(value["Name"], indexedPath);
+        var name = ReadString(value["Name"], indexedPath, budget);
         var clipPath = PathSegment("clip", clipIndex, name);
         var duration = value["Duration"].ReadSingle();
         var timeStep = value["TimeStep"].ReadSingle();
@@ -78,11 +89,11 @@ internal static class Gr2AnimationReader
             ReadObjects(
                 value["TrackGroups"],
                 $"{clipPath}/TrackGroups",
-                (group, index) => ReadTrackGroup(group, index, clipPath)));
+                budget, (group, index) => ReadTrackGroup(group, index, clipPath, budget)));
     }
 
     private static Gr2AnimationTrackGroup ReadTrackGroup(
-        Gr2Object value, int groupIndex, string clipPath)
+        Gr2Object value, int groupIndex, string clipPath, Gr2AnimationReadBudget? budget)
     {
         var indexedPath = $"{clipPath}/group[{groupIndex}]";
         if (!IsTrackGroupSchema(value.Type))
@@ -92,7 +103,7 @@ internal static class Gr2AnimationReader
                 $"{indexedPath}: track group does not have a recognized reflected schema");
         }
 
-        var name = ReadString(value["Name"], indexedPath);
+        var name = ReadString(value["Name"], indexedPath, budget);
         var groupPath = $"{clipPath}/{PathSegment("group", groupIndex, name)}";
         var placement = ReadInitialPlacement(value, groupPath, out var rawPlacement, out var rawLimitation);
         return new Gr2AnimationTrackGroup(
@@ -101,7 +112,7 @@ internal static class Gr2AnimationReader
             ReadObjects(
                 value["TransformTracks"],
                 $"{groupPath}/TransformTracks",
-                (track, index) => ReadTransformTrack(track, index, groupPath)))
+                budget, (track, index) => ReadTransformTrack(track, index, groupPath, budget)))
         {
             AccumulationFlags = value["AccumulationFlags"].ReadInt32(),
             RootMotion = ReadRootMotionMetadata(value),
@@ -238,7 +249,7 @@ internal static class Gr2AnimationReader
     }
 
     private static Gr2TransformTrack ReadTransformTrack(
-        Gr2Object value, int trackIndex, string groupPath)
+        Gr2Object value, int trackIndex, string groupPath, Gr2AnimationReadBudget? budget)
     {
         var indexedPath = $"{groupPath}/track[{trackIndex}]";
         var members = value.Type.Members;
@@ -253,128 +264,20 @@ internal static class Gr2AnimationReader
                 $"{indexedPath}: transform track does not have the exact reflected schema");
         }
 
-        var name = ReadString(value["Name"], indexedPath);
+        var name = ReadString(value["Name"], indexedPath, budget);
         var trackPath = $"{groupPath}/{PathSegment("track", trackIndex, name)}";
         return new Gr2TransformTrack(
             name,
             Gr2AnimationCurve.Read(
-                value["PositionCurve"].ReadObject()!, 3, $"{trackPath}/PositionCurve"),
+                value["PositionCurve"].ReadObject()!, 3, $"{trackPath}/PositionCurve", budget),
             Gr2AnimationCurve.Read(
-                value["OrientationCurve"].ReadObject()!, 4, $"{trackPath}/OrientationCurve"),
+                value["OrientationCurve"].ReadObject()!, 4, $"{trackPath}/OrientationCurve", budget),
             Gr2AnimationCurve.Read(
-                value["ScaleShearCurve"].ReadObject()!, 9, $"{trackPath}/ScaleShearCurve"));
-    }
-
-    private static bool IsClipSchema(
-        IReadOnlyList<Gr2TypeMember> members, int size, bool oversampling)
-    {
-        var expectedCount = oversampling ? 5 : 4;
-        if (size != (oversampling ? 24 : 20) || members.Count != expectedCount ||
-            !IsMember(members[0], "Name", Gr2MemberType.String, 0, 4) ||
-            !IsMember(members[1], "Duration", Gr2MemberType.Real32, 4, 4) ||
-            !IsMember(members[2], "TimeStep", Gr2MemberType.Real32, 8, 4))
-        {
-            return false;
-        }
-
-        var groups = oversampling ? 4 : 3;
-        return (!oversampling ||
-                IsMember(members[3], "Oversampling", Gr2MemberType.Real32, 12, 4)) &&
-               IsMember(
-                   members[groups],
-                   "TrackGroups",
-                   Gr2MemberType.ArrayOfReferences,
-                   oversampling ? 16 : 12,
-                   8);
-    }
-
-    private static bool IsTrackGroupSchema(Gr2TypeDefinition type)
-    {
-        var members = type.Members;
-        if (members.Count < 8 ||
-            !IsMember(members[0], "Name", Gr2MemberType.String, 0, 4))
-        {
-            return false;
-        }
-
-        return members.Count switch
-        {
-            8 => type.Size == 56 &&
-                 IsScalarTrackPrefix(members) &&
-                 IsMember(members[3], "TextTracks", Gr2MemberType.ReferenceToArray, 20, 8) &&
-                 IsTrackGroupTail(members, 4, 28, false),
-            9 => type.Size == 124 &&
-                 IsScalarTrackPrefix(members) &&
-                 IsMember(members[3], "TextTracks", Gr2MemberType.ReferenceToArray, 20, 8) &&
-                 IsMember(members[4], "InitialPlacement", Gr2MemberType.Transform, 28, 68) &&
-                 IsTrackGroupTail(members, 5, 96, false),
-            10 => type.Size == 128 &&
-                  IsScalarTrackPrefix(members) &&
-                  IsMember(members[3], "TextTracks", Gr2MemberType.ReferenceToArray, 20, 8) &&
-                  IsMember(members[4], "InitialPlacement", Gr2MemberType.Transform, 28, 68) &&
-                  IsTrackGroupTail(members, 5, 96, true),
-            11 => type.Size == 136 &&
-                  IsMember(members[1], "VectorTracks", Gr2MemberType.ReferenceToArray, 4, 8) &&
-                  IsMember(members[2], "TransformTracks", Gr2MemberType.ReferenceToArray, 12, 8) &&
-                  IsMember(
-                      members[3], "TransformLODErrors", Gr2MemberType.ReferenceToArray, 20, 8) &&
-                  IsMember(members[4], "TextTracks", Gr2MemberType.ReferenceToArray, 28, 8) &&
-                  IsMember(members[5], "InitialPlacement", Gr2MemberType.Transform, 36, 68) &&
-                  IsTrackGroupTail(members, 6, 104, true),
-            _ => false
-        };
-    }
-
-    private static bool IsScalarTrackPrefix(IReadOnlyList<Gr2TypeMember> members)
-    {
-        return IsMember(members[1], "ScalarTracks", Gr2MemberType.ReferenceToArray, 4, 8) &&
-               IsMember(members[2], "TransformTracks", Gr2MemberType.ReferenceToArray, 12, 8);
-    }
-
-    private static bool IsTrackGroupTail(
-        IReadOnlyList<Gr2TypeMember> members, int start, int offset, bool rootMotion)
-    {
-        if (!IsMember(
-                members[start], "AccumulationFlags", Gr2MemberType.Int32, offset, 4) ||
-            !IsMember(
-                members[start + 1],
-                "LoopTranslation",
-                Gr2MemberType.Real32,
-                offset + 4,
-                12,
-                3) ||
-            !IsMember(
-                members[start + 2], "PeriodicLoop", Gr2MemberType.Reference, offset + 16, 4))
-        {
-            return false;
-        }
-
-        var extendedData = start + 3;
-        if (rootMotion)
-        {
-            if (!IsMember(
-                    members[extendedData],
-                    "RootMotion",
-                    Gr2MemberType.Reference,
-                    offset + 20,
-                    4))
-            {
-                return false;
-            }
-
-            extendedData++;
-        }
-
-        return IsMember(
-            members[extendedData],
-            "ExtendedData",
-            Gr2MemberType.VariantReference,
-            offset + (rootMotion ? 24 : 20),
-            8);
+                value["ScaleShearCurve"].ReadObject()!, 9, $"{trackPath}/ScaleShearCurve", budget));
     }
 
     private static T[] ReadObjects<T>(
-        Gr2ObjectMember member, string description, Func<Gr2Object, int, T> read)
+        Gr2ObjectMember member, string description, Gr2AnimationReadBudget? budget, Func<Gr2Object, int, T> read)
     {
         Gr2ObjectList values;
         try
@@ -389,6 +292,7 @@ internal static class Gr2AnimationReader
                 error);
         }
 
+        budget?.ReserveObjects(values.Count);
         var result = new T[values.Count];
         for (var index = 0; index < result.Length; index++)
         {
@@ -417,11 +321,11 @@ internal static class Gr2AnimationReader
         return result;
     }
 
-    private static string? ReadString(Gr2ObjectMember member, string semanticPath)
+    private static string? ReadString(Gr2ObjectMember member, string semanticPath, Gr2AnimationReadBudget? budget)
     {
         try
         {
-            return member.ReadString();
+            return budget is null ? member.ReadString() : budget.ReadName(member, semanticPath.Length);
         }
         catch (InvalidDataException error)
         {
@@ -456,22 +360,6 @@ internal static class Gr2AnimationReader
         }
 
         return null;
-    }
-
-    private static bool IsMember(
-        Gr2TypeMember member,
-        string name,
-        Gr2MemberType type,
-        int objectOffset,
-        int size,
-        int arrayWidth = 0)
-    {
-        return string.Equals(member.Name, name, StringComparison.Ordinal) &&
-               member.Type == type &&
-               member.ArrayWidth == arrayWidth &&
-               member.ElementCount == (arrayWidth == 0 ? 1 : arrayWidth) &&
-               member.ObjectOffset == objectOffset &&
-               member.Size == size;
     }
 
     private static float F32(ReadOnlySpan<byte> bytes, int offset)

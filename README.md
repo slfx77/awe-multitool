@@ -140,7 +140,9 @@ AweMultitool granny  model.grn --animate --textures png -o glb
 AweMultitool granny  model.gr2 --animation idle.gr2 --textures png -o glb
 ```
 
-`mesh convert` uses the same Shared GLB/Blender operation as the Models and Files panes.
+`mesh convert`, Models and Files all read the original model into the shared
+`ModelDocument`. Choose `.blend` to work in Blender or `.glb` to produce a GLB.
+Each choice runs its own writer.
 It accepts a named model or a folder scanned recursively. Folder batches preserve
 relative directories and expand each original OMT shape by its directory ordinal,
 so duplicate shape names and IDs remain distinct. Declare source units explicitly:
@@ -168,8 +170,8 @@ entries independently of the focused preview, with format, scale, source units
 and overwrite options beside the command. Compressed entries are staged one at a
 time when a reader requires seeking.
 
-`mesh package` prepares a Blender import ZIP from an original ASE, selected OMT
-shape, or Granny model without locating or launching Blender. Declare physical
+For inspection, `mesh package` saves the Blender writer's package as a ZIP from
+an original ASE, selected OMT shape, or Granny model. It runs without Blender. Declare physical
 source units explicitly; `--scale` defaults to one and existing packages are
 skipped unless `--overwrite` is supplied:
 

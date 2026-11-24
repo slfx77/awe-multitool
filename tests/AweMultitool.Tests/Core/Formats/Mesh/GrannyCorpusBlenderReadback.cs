@@ -14,12 +14,27 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 /// <summary>Reopens a real registered-writer output and returns bounded source-space skin samples and exact retained metadata.</summary>
 internal static class GrannyCorpusBlenderReadback
 {
+    /// <summary>The direct route's rows that are final without a measurement: Metadata without bounds.</summary>
+    private static readonly (string Feature, SceneElementKind Kind, string Reason)[] UnmeasuredRows =
+    [
+        ("geometry/native-position", SceneElementKind.Document, "direct-geometry-rest-position-unmeasured"),
+        ("geometry/native-normal", SceneElementKind.Document, "direct-geometry-normal-unmeasured"),
+        ("geometry/native-normal", SceneElementKind.Animation, "direct-geometry-normal-unmeasured"),
+        ("geometry/native-normal-amplitude", SceneElementKind.Document, "direct-geometry-normal-amplitude-unmeasured"),
+        ("geometry/native-normal-amplitude", SceneElementKind.Animation, "direct-geometry-normal-amplitude-unmeasured"),
+        ("geometry/native-zero-normals", SceneElementKind.Document, "direct-geometry-zero-normals-unmeasured"),
+        ("geometry/native-zero-normals", SceneElementKind.Animation, "direct-geometry-zero-normals-unmeasured")
+    ];
+
     /// <summary>Runs one hidden, bounded native readback and checks every saved vertex without importing a second source model.</summary>
     internal static async Task CheckAsync(ModelDocument source, string output, string executable,
         string directory, ModelFidelityReport fidelity, CancellationToken token)
     {
         var clip = Assert.Single(source.Animations);
         var duration = Assert.IsType<float>(clip.DurationSeconds);
+        var native = clip.MatrixTracks.Any(static track => track.Granny2Srt is not null);
+        // A raw Granny 2 clip is accepted by sampling its saved file; Granny 1 keeps the unchanged unit-scale allowance.
+        var positionLimit = native ? SampledLimit(fidelity) : .0005;
         var script = Path.Combine(directory, "readback.py");
         var receipt = Path.Combine(directory, "readback.json");
         await File.WriteAllTextAsync(script, Script, token);
@@ -46,9 +61,20 @@ internal static class GrannyCorpusBlenderReadback
         var retainedClip = Assert.Single(root.GetProperty("sources").EnumerateArray());
         Assert.Equal(0, retainedClip.GetProperty("sourceIndex").GetInt32());
         Assert.Equal(clip.Name, retainedClip.GetProperty("name").GetString());
-        Assert.Equal(duration, retainedClip.GetProperty("durationSeconds").GetSingle());
+        if (native)
+        {
+            // The direct route stores the package's own clip record, keyed to its action; the duration is the retained
+            // metadata's authored duration, which CheckRawSources compares.
+            Assert.Equal(0, retainedClip.GetProperty("directActionIndex").GetInt32());
+        }
+        else
+        {
+            // The ordinary route stores the package's own clip record (BlenderPackageAnimationSourceManifest: sourceIndex,
+            // name, outputAnimationIndex, metadata, extras), keyed to its executable action; it has no durationSeconds,
+            // and the duration is the retained metadata's authored duration, which CheckRawSources compares.
+            Assert.Equal(0, retainedClip.GetProperty("outputAnimationIndex").GetInt32());
+        }
         CheckRawSources(clip, retainedClip.GetProperty("metadata"));
-        var native = clip.MatrixTracks.Any(static track => track.Granny2Srt is not null);
         if (native)
         {
             var rest = root.GetProperty("rawRest");
@@ -69,10 +95,14 @@ internal static class GrannyCorpusBlenderReadback
         var pose = evaluator.CreateWorkspace(source.DefaultSceneIndex, token);
         var samples = root.GetProperty("samples").EnumerateArray().ToArray();
         var times = GrannyCorpusWriterAdoptionTests.SampleTimes(clip);
+        // The writer reports the rest positions and every normal of a raw Granny 2 file as not measured; the test keeps
+        // the old proof rows' limits (0.0005 units, 0.1 degree) as independent checks of the saved file.
+        double? normalLimit = native ? GrannyCorpusWriterAdoptionTests.IndependentNormalDegrees : null;
         if (native)
         {
             evaluator.EvaluateRest(pose, token);
-            CheckVertices(pose, root.GetProperty("rest"), 0, fidelity, true, false, token);
+            CheckVertices(pose, root.GetProperty("rest"), 0, GrannyCorpusWriterAdoptionTests.IndependentPositionLimit,
+                normalLimit, token);
         }
         Assert.Equal(times.Length, samples.Length);
         for (var index = 0; index < times.Length; index++)
@@ -80,19 +110,71 @@ internal static class GrannyCorpusBlenderReadback
             token.ThrowIfCancellationRequested();
             evaluator.EvaluateClip(pose, 0, times[index], token);
             Assert.Equal(times[index], samples[index].GetProperty("seconds").GetSingle());
-            CheckVertices(pose, samples[index].GetProperty("meshes"), times[index], fidelity, native, true, token);
+            CheckVertices(pose, samples[index].GetProperty("meshes"), times[index], positionLimit, normalLimit, token);
         }
     }
 
-    /// <summary>Checks actual evaluated meshes after undoing only Blender's declared output root, retaining AWE's Y-up hierarchy.</summary>
-    private static void CheckVertices(ScenePoseWorkspace pose, JsonElement meshes, float seconds,
-        ModelFidelityReport fidelity, bool native, bool animated, CancellationToken token)
+    /// <summary>Requires the direct route's sampled and unmeasured rows and returns the clip position limit they publish.</summary>
+    /// <remarks>BlendExportRouteSelection names the route. BlendSavedPoseMeasurement.Position replaces the clip's pending row
+    /// with Approximated "direct-geometry-position-sampled" within BlendFidelityBounds.Position, 0.5 mm times the export
+    /// scale, and World gives every node that moves a compared vertex the file's worst distance under the same limit.
+    /// BlendSavedPoseRows leaves the other nodes, the rest position and every normal, amplitude and zero-normal row Metadata
+    /// without bounds, because only clip positions are sampled; the readback still checks rest positions and every corner
+    /// normal itself, at the old proof rows' limits. The observed distance is the worst over the writer's own
+    /// schedule (every key time and 32 equal steps between adjacent ones), which need not contain the instants sampled
+    /// here, so it bounds nothing at those instants; the published limit does, without slack.</remarks>
+    private static double SampledLimit(ModelFidelityReport report)
     {
-        var positionLimit = native ? GrannyCorpusWriterAdoptionTests.PhaseBound(fidelity, true, animated, false) : .0005;
-        var normalLimit = native ? GrannyCorpusWriterAdoptionTests.PhaseBound(fidelity, true, animated, true) : 0;
+        var route = Assert.Single(report.Rows, static row => row.FeatureId == "export/blender-route");
+        Assert.Equal(ModelFidelityOutcome.Metadata, route.Outcome);
+        Assert.Equal("blend-route-direct-actions", route.ReasonCode);
+        var clip = Assert.Single(report.Rows, static row => row.FeatureId == "geometry/native-position" &&
+            row.Target.Kind == SceneElementKind.Animation && row.Target.Index == 0);
+        Assert.True(clip.Outcome == ModelFidelityOutcome.Approximated && clip.ReasonCode == "direct-geometry-position-sampled",
+            $"{clip.Outcome} {clip.ReasonCode}: {clip.Description}");
+        Assert.NotNull(clip.Bounds);
+        Assert.True(clip.Bounds.IsWithinLimit);
+        Assert.Equal(.0005, clip.Bounds.MaximumError);
+        foreach (var (feature, kind, reason) in UnmeasuredRows)
+        {
+            var row = Assert.Single(report.Rows, row => row.FeatureId == feature && row.Target.Kind == kind &&
+                (kind != SceneElementKind.Animation || row.Target.Index == 0));
+            Assert.Equal(ModelFidelityOutcome.Metadata, row.Outcome);
+            Assert.Equal(reason, row.ReasonCode);
+            Assert.Null(row.Bounds);
+        }
+        var world = report.Rows.Where(static row => row.FeatureId == "transform/world-composition").ToArray();
+        Assert.Contains(world, static row => row.ReasonCode == "direct-world-composition-sampled");
+        foreach (var row in world)
+        {
+            Assert.Equal(SceneElementKind.Node, row.Target.Kind);
+            if (row.ReasonCode == "direct-world-composition-unmeasured")
+            {
+                Assert.Equal(ModelFidelityOutcome.Metadata, row.Outcome);
+                Assert.Null(row.Bounds);
+            }
+            else
+            {
+                Assert.Equal("direct-world-composition-sampled", row.ReasonCode);
+                Assert.Equal(ModelFidelityOutcome.Approximated, row.Outcome);
+                Assert.NotNull(row.Bounds);
+                Assert.Equal(clip.Bounds.MaximumError, row.Bounds.MaximumError);
+                // One sampled clip, so the file's worst distance is that clip's.
+                Assert.Equal(clip.Bounds.ObservedError, row.Bounds.ObservedError);
+            }
+        }
+        return clip.Bounds.MaximumError;
+    }
+
+    /// <summary>Checks actual evaluated meshes after undoing only Blender's declared output root, retaining AWE's Y-up hierarchy.</summary>
+    /// <param name="normalLimit">The angular limit of a raw Granny 2 file's corner normals; null for Granny 1, which has none.</param>
+    private static void CheckVertices(ScenePoseWorkspace pose, JsonElement meshes, float seconds, double positionLimit,
+        double? normalLimit, CancellationToken token)
+    {
         Assert.Equal(pose.Instances.Count, meshes.GetArrayLength());
         for (var instance = 0; instance < pose.Instances.Count; instance++)
         {
+            token.ThrowIfCancellationRequested();
             var identity = pose.Instances[instance];
             var mesh = Assert.Single(meshes.EnumerateArray(), item => item.GetProperty("node").GetInt32() == identity.NodeIndex &&
                 item.GetProperty("primitive").GetInt32() == identity.PrimitiveIndex);
@@ -108,7 +190,10 @@ internal static class GrannyCorpusBlenderReadback
                     string.Create(CultureInfo.InvariantCulture,
                         $"Blender node {identity.NodeIndex}, primitive {identity.PrimitiveIndex}, vertex {vertex}, t={seconds:R}: displacement {Vector3.Distance(expected[vertex], actual):R} exceeds {positionLimit:R}."));
             }
-            if (!native) continue;
+            if (normalLimit is not { } angle)
+            {
+                continue;
+            }
             var corners = mesh.GetProperty("corners");
             var normals = mesh.GetProperty("normals");
             Assert.Equal(pose.Document.Meshes[identity.MeshIndex].Primitives[identity.PrimitiveIndex].Indices.Count,
@@ -120,7 +205,7 @@ internal static class GrannyCorpusBlenderReadback
                 var item = normals[corner];
                 var actual = new Vector3(item[0].GetSingle(), item[1].GetSingle(), item[2].GetSingle());
                 GrannyCorpusWriterAdoptionTests.CheckNormal(
-                    GrannyCorpusWriterAdoptionTests.SourceNormal(pose, identity, corners[corner].GetInt32(), token), actual, normalLimit);
+                    GrannyCorpusWriterAdoptionTests.SourceNormal(pose, identity, corners[corner].GetInt32(), token), actual, angle);
             }
         }
     }
@@ -191,7 +276,7 @@ internal static class GrannyCorpusBlenderReadback
     }
 
     private const string Script = """
-        import bpy, json, math, struct, sys
+        import base64, bpy, hashlib, json, math, struct, sys
         from mathutils import Matrix
         blend_path, receipt_path, duration = sys.argv[sys.argv.index("--") + 1:]
         def f32(value):
@@ -205,10 +290,20 @@ internal static class GrannyCorpusBlenderReadback
         meshes = sorted((obj for obj in scene.objects if obj.type == "MESH" and "mt_node_index" in obj
                          and "mt_primitive_index" in obj), key=lambda obj: (obj["mt_node_index"], obj["mt_primitive_index"]))
         assert meshes, "No retained character geometry"
+        direct = "mt_direct_source_nodes" in scene
+        if direct:
+            # The direct editable-action route keeps every original node, with its raw Granny 2 frame, in one scene table.
+            raw_rest = [{"node": index, "frame": entry["granny2Transform"]}
+                        for index, entry in enumerate(json.loads(scene["mt_direct_source_nodes"]))
+                        if entry.get("granny2Transform") is not None]
+            actions = [obj.animation_data.action for obj in scene.objects if obj.type == "ARMATURE"
+                       and obj.animation_data is not None and obj.animation_data.action is not None]
+            assert actions and all(action["mt_animation_index"] == 0 for action in actions), "Wrong source action selected"
+        else:
+            raw_rest = [{"node": obj["mt_node_index"], "frame": json.loads(obj["mt_granny2_transform"])}
+                        for obj in scene.objects if "mt_granny2_transform" in obj]
         result = {"background": bpy.app.background, "fps": scene.render.fps,
-                  "sourceIdentity": scene["mt_source_identity"],
-                  "rawRest": [{"node": obj["mt_node_index"], "frame": json.loads(obj["mt_granny2_transform"])}
-                              for obj in scene.objects if "mt_granny2_transform" in obj],
+                  "sourceIdentity": scene["mt_source_identity"], "rawRest": raw_rest,
                   "sources": json.loads(scene["mt_animation_sources"]), "samples": []}
         def sample(seconds):
             frame = seconds * 32
@@ -231,7 +326,40 @@ internal static class GrannyCorpusBlenderReadback
                 finally:
                     evaluated.to_mesh_clear()
             return sample
-        if result["rawRest"]:
+        def carrier_member(path):
+            # The source carrier keeps every package member byte as base64 texts, indexed with its length and digest.
+            index = json.loads(bpy.data.texts[scene["mt_source_carrier"]].as_string())
+            entry = next(item for item in index["entries"] if item["path"] == path)
+            data = b"".join(base64.b64decode(bpy.data.texts[name].as_string().strip(), validate=True)
+                            for name in entry["chunks"])
+            assert len(data) == entry["byteLength"], "Retained package member length differs: " + path
+            assert hashlib.sha256(data).hexdigest() == entry["sha256"], "Retained package member digest differs: " + path
+            return data
+        def direct_rest():
+            # Without its action a rig is posed by its pose-bone channels alone. Set them to the local pose defaults the
+            # package declares (restLocal), which the writer gave every pose bone before it added any action, then restore
+            # each rig's clip action and slot.
+            manifest = json.loads(carrier_member("manifest.json"))
+            owners = {obj["mt_skin_index"]: obj for obj in scene.objects if obj.type == "ARMATURE" and "mt_skin_index" in obj}
+            assigned = []
+            for rig in manifest["directRigs"]:
+                owner = owners[rig["skin"]]
+                assigned.append((owner, owner.animation_data.action, owner.animation_data.action_slot))
+                owner.animation_data.action = None
+                for bone in owner.pose.bones:
+                    rest = rig["restLocal"][bone["mt_joint_index"]]
+                    bone.rotation_mode = "QUATERNION"
+                    bone.location = rest["location"]
+                    bone.rotation_quaternion = rest["rotationQuaternion"]
+                    bone.scale = rest["scale"]
+            posed = sample(0)["meshes"]
+            for owner, action, slot in assigned:
+                owner.animation_data.action = action
+                owner.animation_data.action_slot = slot
+            return posed
+        if direct and raw_rest:
+            result["rest"] = direct_rest()
+        elif raw_rest:
             owners = [(obj, obj.animation_data.action, obj.animation_data.action_slot)
                       for obj in scene.objects if obj.animation_data is not None
                       and obj.animation_data.action is not None and "mt_local_matrix" in obj]

@@ -11,15 +11,28 @@ using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Models;
 using Slfx77.Multitool.Core.Models.Export;
 using Slfx77.Multitool.Core.Models.Sources;
+using Slfx77.Multitool.Media.Models.Import;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
 /// <summary>Exercises independent registered writers against real production-prepared character and idle sources.</summary>
 /// <remarks>These explicit corpus cases require the named installed builds. Blender additionally requires
 /// MULTITOOL_BLENDER_PATH. A present but unsupported source fails with its actual writer reason; it is not skipped.
-/// Pose comparisons qualify these retained samples against Shared's prepared source evaluator, not a new game-runtime oracle.</remarks>
+/// Pose comparisons qualify these retained samples against Shared's prepared source evaluator, not a new game-runtime oracle.
+/// A saved GLB is posed by Shared's own importer and evaluator, the reread of the writer's saved-pose check; SharpGLTF reads
+/// only its structure, because its runtime sampler does not scale CUBICSPLINE tangents by the key interval.</remarks>
 public sealed class GrannyCorpusWriterAdoptionTests(TestPaths paths)
 {
+    /// <summary>The position limit of the removed proof rows, kept where the writer now reports a phase as not measured.</summary>
+    internal const double IndependentPositionLimit = .0005;
+
+    /// <summary>The angular limit of the removed proof rows, kept where the writer now reports normals as not measured.</summary>
+    internal const double IndependentNormalDegrees = .1;
+
+    /// <summary>The native carriers the public GLB import would restore in place of the standard channels.</summary>
+    private static readonly string[] NativeCarriers =
+        ["multitoolMatrixAnimations", "multitoolNodeMatrices", "multitoolPresentationAnimations", "multitoolTransformBases"];
+
     /// <summary>Reads actual source pairs, retires their readers, writes the selected format and checks saved deformation and source metadata.</summary>
     /// <param name="game">The specific staged game edition.</param><param name="modelPath">The original model path in that installation.</param>
     /// <param name="animationPath">The independently selected idle path.</param><param name="format">The independently exercised registered writer.</param>
@@ -79,8 +92,14 @@ public sealed class GrannyCorpusWriterAdoptionTests(TestPaths paths)
                 .Select(static row => row.ReasonCode + ": " + row.Description)));
         Assert.True(result.BytesWritten > 0);
         Assert.Equal(0, result.Fidelity.PendingCount);
-        if (format == "glb") CheckGlb(document, ModelRoot.Load(output), result.Fidelity, granny1, token);
-        else await GrannyCorpusBlenderReadback.CheckAsync(document, output, blender!, temporary.Root, result.Fidelity, token);
+        if (format == "glb")
+        {
+            CheckGlb(document, output, result.Fidelity, granny1, token);
+        }
+        else
+        {
+            await GrannyCorpusBlenderReadback.CheckAsync(document, output, blender!, temporary.Root, result.Fidelity, token);
+        }
         Assert.Same(originalClip, Assert.Single(document.Animations));
         for (var index = 0; index < originalNodes.Length; index++) Assert.Same(originalNodes[index], document.Nodes[index]);
     }
@@ -147,9 +166,10 @@ public sealed class GrannyCorpusWriterAdoptionTests(TestPaths paths)
     }
 
     /// <summary>Retains actual node/palette identities and checks every output vertex at rest and repeated out-of-order clip samples.</summary>
-    private static void CheckGlb(ModelDocument source, ModelRoot graph, ModelFidelityReport fidelity, bool granny1,
+    private static void CheckGlb(ModelDocument source, string output, ModelFidelityReport fidelity, bool granny1,
         CancellationToken token)
     {
+        var graph = ModelRoot.Load(output);
         var originalClip = Assert.Single(source.Animations);
         var clip = Assert.Single(graph.LogicalAnimations);
         Assert.Equal(originalClip.Name, clip.Name);
@@ -171,32 +191,106 @@ public sealed class GrannyCorpusWriterAdoptionTests(TestPaths paths)
             }
         }
         if (granny1) CheckRawGlb(source, graph);
+        // Both generations publish the measured saved-pose row. A raw Granny 2 file also keeps its three rest rows and is held
+        // to them and to that row's limit. Granny 1 draws keep their own node rows for rest; a clip whose Granny 1 tracks were
+        // lowered by measured deviation has no node bound (the rows then read "-partly-bounded"), so every clip instant is
+        // held to the saved-pose row's limit, which the writer measured over its own dense schedule. A node whose rest bound
+        // the writer cannot prove within 0.5 mm reads "-unproved" with no bound; the writer then measures the saved rest pose
+        // in geometry/saved-rest-position, and that draw is held to its limit at rest.
+        var savedPoseLimit = SavedPoseLimit(fidelity);
+        var savedRestLimit = SavedRestLimit(fidelity);
+        double? restLimit = null;
+        double? normalLimit = null;
+        double? clipLimit = granny1 ? savedPoseLimit : null;
+        double? clipNormalLimit = null;
+        if (native is not null)
+        {
+            restLimit = StaticBound(fidelity, "transform/granny2-static-position", .0005);
+            normalLimit = StaticBound(fidelity, "transform/granny2-static-normal", .1);
+            RequireStaticNormalLength(fidelity);
+            clipLimit = savedPoseLimit;
+            // The writer reports clip normals as not measured; the test keeps the old proof rows' 0.1 degree limit as an
+            // independent check of the saved file. Granny 1 keeps no normal check, as before.
+            clipNormalLimit = IndependentNormalDegrees;
+        }
+        var saved = ReadSaved(graph, File.ReadAllBytes(output), token);
+        var savedPose = saved.CreateWorkspace(saved.Document.DefaultSceneIndex, token);
         var evaluator = CreateEvaluator(source, token);
         var pose = evaluator.CreateWorkspace(source.DefaultSceneIndex, token);
         evaluator.EvaluateRest(pose, token);
-        CheckGlbPositions(pose, graph, null, 0, fidelity, native, token);
+        saved.EvaluateRest(savedPose, token);
+        CheckGlbPositions(pose, savedPose, 0, restLimit, normalLimit, fidelity, native, savedRestLimit, token);
         foreach (var seconds in SampleTimes(originalClip))
         {
             token.ThrowIfCancellationRequested();
             evaluator.EvaluateClip(pose, 0, seconds, token);
-            CheckGlbPositions(pose, graph, clip, seconds, fidelity, native, token);
+            saved.EvaluateClip(savedPose, 0, seconds, token);
+            CheckGlbPositions(pose, savedPose, seconds, clipLimit, clipNormalLimit, fidelity, native, null, token);
         }
     }
 
-    /// <summary>Requires completed phase evidence under the writer's unchanged position or angular allowance.</summary>
-    internal static double PhaseBound(ModelFidelityReport report, bool blender, bool animated, bool normal)
+    /// <summary>Requires the writer's measured saved-pose row within its limit and returns that published limit.</summary>
+    /// <remarks>ModelGlbSavedPoseFidelity.Measured replaces the planned document row once the writer has reread its staged
+    /// file: Approximated "animation.saved-pose-measured" within 0.5 mm times the export scale, Degraded beyond it. Its
+    /// observed error is the worst vertex over the writer's own schedule (every key time and 32 equal steps between adjacent
+    /// ones), which need not contain the instants sampled here, so it bounds nothing at those instants; the published limit
+    /// does. No slack is added: this comparison poses the same saved file with the same evaluators as the writer's, and the
+    /// test allows no rounding margin anywhere else.</remarks>
+    private static double SavedPoseLimit(ModelFidelityReport report)
     {
-        var component = normal ? "normal" : "position";
-        var phase = animated ? "animated-" : "static-";
-        var feature = blender ? "geometry/native-" + component : "transform/granny2-" + phase + component;
-        var kind = animated ? SceneElementKind.Animation : SceneElementKind.Document;
-        var row = Assert.Single(report.Rows, row => row.FeatureId == feature && row.Target.Kind == kind &&
-            (!animated || row.Target.Index == 0));
-        Assert.False(row.IsPending);
+        var row = Assert.Single(report.Rows, static row => row.FeatureId == "animation/saved-pose-position");
+        Assert.Equal(SceneElementKind.Document, row.Target.Kind);
+        Assert.True(row.Outcome == ModelFidelityOutcome.Approximated && row.ReasonCode == "animation.saved-pose-measured",
+            $"{row.Outcome} {row.ReasonCode}: {row.Description}");
         Assert.NotNull(row.Bounds);
         Assert.True(row.Bounds.IsWithinLimit);
-        Assert.Equal(normal ? .1 : .0005, row.Bounds.MaximumError);
+        Assert.Equal(.0005, row.Bounds.MaximumError);
+        return row.Bounds.MaximumError;
+    }
+
+    /// <summary>Requires the writer's measured rest-pose row within its limit when it is published and returns that limit.</summary>
+    /// <remarks>ModelGlbSavedRestFidelity: planned only when the hierarchy proof leaves a node unproved at rest, then measured
+    /// at write time by rereading the staged file at rest, Approximated "geometry.saved-rest-measured" within 0.5 mm times the
+    /// export scale and Degraded beyond it. Null when the writer proved every rest bound and published no such row.</remarks>
+    private static double? SavedRestLimit(ModelFidelityReport report)
+    {
+        var row = report.Rows.SingleOrDefault(static row => row.FeatureId == "geometry/saved-rest-position");
+        if (row is null) return null;
+        Assert.Equal(SceneElementKind.Document, row.Target.Kind);
+        Assert.True(row.Outcome == ModelFidelityOutcome.Approximated && row.ReasonCode == "geometry.saved-rest-measured",
+            $"{row.Outcome} {row.ReasonCode}: {row.Description}");
+        Assert.NotNull(row.Bounds);
+        Assert.True(row.Bounds.IsWithinLimit);
+        Assert.Equal(.0005, row.Bounds.MaximumError);
+        return row.Bounds.MaximumError;
+    }
+
+    /// <summary>Requires one completed rest row of a raw Granny 2 GLB under its unchanged allowance and returns its enclosure.</summary>
+    /// <remarks>ModelGltfGranny2StaticMeasurement.Rows publishes the position (0.5 mm times the export scale) and normal
+    /// direction (0.1 degree) rows on the document, Approximated within their limits. Their observed values are complete rest
+    /// bounds under the writer's declared binary32 destination arithmetic, not samples, so they bound the reread rest pose as
+    /// they bounded the earlier reading.</remarks>
+    private static double StaticBound(ModelFidelityReport report, string feature, double limit)
+    {
+        var row = Assert.Single(report.Rows, row => row.FeatureId == feature && row.Target.Kind == SceneElementKind.Document);
+        Assert.Equal(ModelFidelityOutcome.Approximated, row.Outcome);
+        Assert.NotNull(row.Bounds);
+        Assert.True(row.Bounds.IsWithinLimit);
+        Assert.Equal(limit, row.Bounds.MaximumError);
         return Assert.IsType<double>(row.Bounds.ObservedError);
+    }
+
+    /// <summary>Requires the raw rest normal-length row in the outcome its observed change decides; it bounds no position.</summary>
+    /// <remarks>ModelGltfGranny2StaticMeasurement.Rows: a zero allowance, Degraded when any raw normal length changed toward
+    /// unit length and Converted otherwise.</remarks>
+    private static void RequireStaticNormalLength(ModelFidelityReport report)
+    {
+        var row = Assert.Single(report.Rows, static row => row.FeatureId == "transform/granny2-static-normal-length" &&
+            row.Target.Kind == SceneElementKind.Document);
+        Assert.NotNull(row.Bounds);
+        Assert.Equal(0d, row.Bounds.MaximumError);
+        var change = Assert.IsType<double>(row.Bounds.ObservedError);
+        Assert.Equal(change > 0 ? ModelFidelityOutcome.Degraded : ModelFidelityOutcome.Converted, row.Outcome);
     }
 
     /// <summary>Uses all original raw byte lanes and the exact source palette without normalizing source amplitude.</summary>
@@ -351,80 +445,161 @@ public sealed class GrannyCorpusWriterAdoptionTests(TestPaths paths)
         return [0, duration * .25f, duration * .75f, duration, duration * .25f];
     }
 
-    /// <summary>Evaluates all written skin attribute sets without applying the mesh's world placement a second time.</summary>
-    private static void CheckGlbPositions(ScenePoseWorkspace pose, ModelRoot graph, Animation? clip,
-        float seconds, ModelFidelityReport fidelity, JsonNode? native, CancellationToken token)
+    /// <summary>Poses the saved GLB through Shared's importer and evaluator in the form the writer's saved-pose check uses.</summary>
+    /// <remarks>The writer rereads its staged file through the importer's standard channels only, an option internal to
+    /// Shared. For a file without the native animation and node carriers the public import reads exactly that document, so
+    /// their absence is required first; the reread is then held to the writer's standard-form conditions and evaluated by the
+    /// same retained-geometry, source-coordinate factory. Its channel sampler scales CUBICSPLINE tangents by the key interval
+    /// as glTF requires.</remarks>
+    private static ScenePoseEvaluator ReadSaved(ModelRoot graph, byte[] bytes, CancellationToken token)
+    {
+        foreach (var carrier in NativeCarriers)
+        {
+            Assert.Null(graph.Extras?[carrier]);
+        }
+        var document = SceneGlbImporter.Read(bytes, "saved", cancellationToken: token);
+        Assert.All(document.Nodes, static node =>
+        {
+            Assert.Null(node.Granny2Transform);
+            Assert.Equal(SceneWorldComposition.Standard, node.WorldComposition);
+        });
+        var clip = Assert.Single(document.Animations);
+        Assert.Empty(clip.MatrixTracks);
+        Assert.Empty(clip.TransformBases);
+        Assert.Null(clip.Clock);
+        return ScenePoseEvaluator.CreateRetainingSourceGeometry(document, true, token);
+    }
+
+    /// <summary>Compares every source draw with its saved draw after both are posed at the same rest or clip instant.</summary>
+    /// <param name="pose">The source pose.</param><param name="saved">The saved file's pose at the same instant.</param>
+    /// <param name="seconds">The clip time named in a failure; zero at rest.</param>
+    /// <param name="phaseLimit">A phase's position bound: a raw Granny 2 phase's, or a Granny 1 clip instant's saved-pose limit;
+    /// null for Granny 1 rest, whose draws use their own node rows.</param>
+    /// <param name="normalLimit">A raw Granny 2 phase's normal limit; null for Granny 1, which has no normal check.</param>
+    /// <param name="fidelity">The completed write report.</param><param name="native">The raw Granny 2 carrier, or null.</param>
+    /// <param name="restRowLimit">At Granny 1 rest, the writer's measured rest-pose limit for a draw whose node row reads
+    /// "-unproved"; null when no rest-pose row is published, and for clips.</param>
+    /// <param name="token">Cancels the vertex traversal.</param>
+    /// <remarks>Both poses stay in source coordinates, as before this reread: AssertPrepared requires one metre per unit with
+    /// source +Y up and the export scale is one, so the writer's coordinate parent moves no vertex. A skinned saved draw is
+    /// posed from its written palette alone, without its mesh node's placement, as glTF requires.</remarks>
+    private static void CheckGlbPositions(ScenePoseWorkspace pose, ScenePoseWorkspace saved, float seconds,
+        double? phaseLimit, double? normalLimit, ModelFidelityReport fidelity, JsonNode? native, double? restRowLimit,
+        CancellationToken token)
     {
         for (var instance = 0; instance < pose.Instances.Count; instance++)
         {
             var identity = pose.Instances[instance];
-            var node = graph.LogicalNodes[OutputNode(native, identity.NodeIndex)];
+            var outputNode = OutputNode(native, identity.NodeIndex);
             var primitiveIndex = identity.PrimitiveIndex;
+            int? outputMesh = null;
             if (native is not null)
             {
                 var mapping = Assert.Single(native["primitives"]!.AsArray(), item =>
                     item!["sourceMesh"]!.GetValue<int>() == identity.MeshIndex &&
                     item["sourcePrimitive"]!.GetValue<int>() == identity.PrimitiveIndex)!;
                 primitiveIndex = mapping["outputPrimitive"]!.GetValue<int>();
-                Assert.Equal(mapping["outputMesh"]!.GetValue<int>(), node.Mesh.LogicalIndex);
+                outputMesh = mapping["outputMesh"]!.GetValue<int>();
             }
-            var primitive = node.Mesh.Primitives[primitiveIndex];
-            var positions = primitive.GetVertexAccessor("POSITION").AsVector3Array();
+            var match = Assert.Single(Enumerable.Range(0, saved.Instances.Count), index =>
+                saved.Instances[index].NodeIndex == outputNode && saved.Instances[index].PrimitiveIndex == primitiveIndex);
+            var written = saved.Instances[match];
+            if (outputMesh is { } mesh)
+            {
+                Assert.Equal(mesh, written.MeshIndex);
+            }
+            if (identity.SkinIndex is not null)
+            {
+                Assert.NotNull(written.SkinIndex);
+            }
             var expected = pose.GetWorldPositions(instance).Span;
-            Assert.Equal(expected.Length, positions.Count);
+            var actual = saved.GetWorldPositions(match).Span;
+            Assert.Equal(expected.Length, actual.Length);
             double limit;
-            if (native is null)
+            if (native is null && phaseLimit is null)
             {
-                var reason = identity.SkinIndex is null ? "node.rigid-world-positions-bounded" : "node.skinned-world-positions-bounded";
-                var row = Assert.Single(fidelity.Rows, row => row.ReasonCode == reason && row.Target.Index == identity.NodeIndex);
-                Assert.True(row.Bounds!.IsWithinLimit);
-                Assert.Equal(.0005, row.Bounds.MaximumError);
-                limit = Assert.IsType<double>(row.Bounds.ObservedError);
+                var (feature, reason) = identity.SkinIndex is null
+                    ? ("transform/rigid-world-positions", "node.rigid-world-positions")
+                    : ("transform/skinned-world-positions", "node.skinned-world-positions");
+                // "-bounded" covers rest and every clip; "-partly-bounded" covers rest and the clips whose tracks certified;
+                // "-unproved" states a bound beyond 0.5 mm, and the writer's measured rest-pose row holds that draw instead.
+                var row = Assert.Single(fidelity.Rows, row => row.FeatureId == feature &&
+                    (row.ReasonCode == reason + "-bounded" || row.ReasonCode == reason + "-partly-bounded" ||
+                     row.ReasonCode == reason + "-unproved") &&
+                    row.Target.Kind == SceneElementKind.Node && row.Target.Index == identity.NodeIndex);
+                if (row.ReasonCode == reason + "-unproved")
+                {
+                    Assert.Equal(ModelFidelityOutcome.Metadata, row.Outcome);
+                    Assert.Null(row.Bounds);
+                    limit = restRowLimit ?? throw new InvalidOperationException(
+                        $"Node {identity.NodeIndex} has no rest bound and the writer published no measured rest-pose row.");
+                }
+                else
+                {
+                    Assert.Equal(ModelFidelityOutcome.Approximated, row.Outcome);
+                    Assert.True(row.Bounds!.IsWithinLimit);
+                    Assert.Equal(.0005, row.Bounds.MaximumError);
+                    limit = Assert.IsType<double>(row.Bounds.ObservedError);
+                }
             }
-            else limit = PhaseBound(fidelity, false, clip is not null, false);
-            var normalLimit = native is null ? 0 : PhaseBound(fidelity, false, clip is not null, true);
-            var normals = native is null ? null : primitive.GetVertexAccessor("NORMAL").AsVector3Array();
-            var jointSets = new List<IList<Vector4>>();
-            var weightSets = new List<IList<Vector4>>();
-            for (var set = 0; primitive.VertexAccessors.ContainsKey("JOINTS_" + set.ToString(CultureInfo.InvariantCulture)); set++)
+            else
             {
-                var suffix = set.ToString(CultureInfo.InvariantCulture);
-                jointSets.Add(primitive.GetVertexAccessor("JOINTS_" + suffix).AsVector4Array());
-                weightSets.Add(primitive.GetVertexAccessor("WEIGHTS_" + suffix).AsVector4Array());
+                limit = phaseLimit ?? throw new ArgumentNullException(nameof(phaseLimit));
             }
-            if (identity.SkinIndex is not null) Assert.NotEmpty(jointSets);
             for (var vertex = 0; vertex < expected.Length; vertex++)
             {
                 token.ThrowIfCancellationRequested();
-                var actual = Vector3.Zero;
-                var transform = clip is null ? node.WorldMatrix : node.GetWorldMatrix(clip, seconds);
-                if (node.Skin is null)
-                    actual = Vector3.Transform(positions[vertex], transform);
-                else
-                {
-                    transform = default;
-                    for (var set = 0; set < jointSets.Count; set++)
-                    {
-                        for (var slot = 0; slot < 4; slot++)
-                        {
-                            var (joint, inverseBind) = node.Skin.GetJoint((int)jointSets[set][vertex][slot]);
-                            var world = clip is null ? joint.WorldMatrix : joint.GetWorldMatrix(clip, seconds);
-                            actual += Vector3.Transform(positions[vertex], inverseBind * world) * weightSets[set][vertex][slot];
-                            transform += (inverseBind * world) * weightSets[set][vertex][slot];
-                        }
-                    }
-                }
-                Assert.True(Vector3.Distance(expected[vertex], actual) <= limit,
+                Assert.True(Vector3.Distance(expected[vertex], actual[vertex]) <= limit,
                     string.Create(CultureInfo.InvariantCulture,
-                        $"Node {identity.NodeIndex}, primitive {identity.PrimitiveIndex}, vertex {vertex}, t={seconds:R}: displacement {Vector3.Distance(expected[vertex], actual):R} exceeds {limit:R}."));
-                if (normals is not null)
+                        $"Node {identity.NodeIndex}, primitive {identity.PrimitiveIndex}, vertex {vertex}, t={seconds:R}: displacement {Vector3.Distance(expected[vertex], actual[vertex]):R} exceeds {limit:R}."));
+                if (normalLimit is { } angle)
                 {
-                    Assert.True(Matrix4x4.Invert(transform, out var inverse));
-                    CheckNormal(SourceNormal(pose, identity, vertex, token),
-                        Vector3.TransformNormal(normals[vertex], Matrix4x4.Transpose(inverse)), normalLimit);
+                    CheckNormal(SourceNormal(pose, identity, vertex, token), SavedNormal(saved, written, vertex), angle);
                 }
             }
         }
+    }
+
+    /// <summary>Transports one saved authored normal by the saved pose's own matrices, as a glTF reader does.</summary>
+    /// <remarks>
+    ///     Morph normal displacements are added first (glTF applies morph targets before skinning). A skinned draw then
+    ///     blends each written joint's own inverse transpose by its weight, the rule glTF readers use for skinned normals
+    ///     and the one the writer's animation/saved-pose-normal row measures; an unskinned draw uses its node's world
+    ///     matrix, inverted and transposed. Inverting the blended joint matrix instead differs from the source's own
+    ///     forward rule by up to about one degree on vertices shared by joints that rotate relative to each other, which
+    ///     says nothing about the file.
+    /// </remarks>
+    private static Vector3 SavedNormal(ScenePoseWorkspace saved, ScenePoseInstance instance, int vertex)
+    {
+        var primitive = saved.Document.Meshes[instance.MeshIndex].Primitives[instance.PrimitiveIndex];
+        var normal = primitive.Vertices[vertex].Normal;
+        var morph = saved.GetMorphWeights(instance.NodeIndex).Span;
+        for (var target = 0; target < Math.Min(morph.Length, primitive.MorphTargets.Count); target++)
+        {
+            if (primitive.MorphTargets[target].NormalDeltas is { } deltas)
+            {
+                normal += deltas[vertex] * morph[target];
+            }
+        }
+        if (instance.SkinIndex is not { } skin)
+        {
+            Assert.True(Matrix4x4.Invert(saved.WorldMatrices.Span[instance.NodeIndex], out var inverse));
+            return Vector3.TransformNormal(normal, Matrix4x4.Transpose(inverse));
+        }
+        var influences = Assert.IsType<SceneSkinInfluences>(primitive.SkinInfluences);
+        var palette = saved.GetSkinMatrices(skin).Span;
+        var result = Vector3.Zero;
+        for (var slot = 0; slot < influences.InfluencesPerVertex; slot++)
+        {
+            var offset = vertex * influences.InfluencesPerVertex + slot;
+            if (influences.Weights[offset] == 0)
+            {
+                continue;
+            }
+            Assert.True(Matrix4x4.Invert(palette[influences.JointIndices[offset]], out var jointInverse));
+            result += Vector3.TransformNormal(normal, Matrix4x4.Transpose(jointInverse)) * influences.Weights[offset];
+        }
+        return result;
     }
 
     /// <summary>Checks nonexecuting raw channels, original clip timing and exact native policy identities in the saved GLB.</summary>

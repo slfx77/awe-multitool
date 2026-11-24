@@ -113,6 +113,10 @@ component is copyright (c) 2026 cppctamber / CarbonEngineJS contributors and is 
 MIT License. The complete CarbonEngineJS MIT permission and warranty notice is reproduced in the
 Granny Oodle1 section above and retained in the adapted source file.
 
+`src/AweMultitool/Assets/mesh-viewer.html` carries a second, JavaScript adaptation of the
+degree-two routine (`evaluateQuadratic`), made through `Gr2AnimationCurve.EvaluateQuadratic`. The
+page retains the same attribution and the complete MIT notice beside that routine.
+
 ## Granny Bink texture decoder
 
 The old-format entropy, plane and wavelet implementation under
@@ -125,3 +129,13 @@ additional attribution sections, is distributed in `LICENSES/granny-ro-js-MIT.tx
 The C# adaptation preserves those terms. The independently implemented newer
 entropy classes and interface contracts are owned application code under 0BSD.
 No proprietary Granny runtime, game texture, or SDK source is distributed.
+
+## three.js (Windows model viewer)
+
+`src/AweMultitool/Assets/three/` holds files vendored from the `three@0.185.1` npm package
+(three.js release r185), copyright (c) 2010-2026 three.js authors, under the MIT License:
+`three.module.min.js`, `three.core.min.js`, `controls/OrbitControls.js`, `loaders/GLTFLoader.js`,
+`utils/BufferGeometryUtils.js` and `utils/SkeletonUtils.js`. The folder's `README.md` maps each
+file to its path in the npm package, and its `LICENSE` is the package's complete license text.
+The Windows application project marks the folder, the license file included, as content copied
+with `Assets/mesh-viewer.html`, which loads these files for the model viewer.

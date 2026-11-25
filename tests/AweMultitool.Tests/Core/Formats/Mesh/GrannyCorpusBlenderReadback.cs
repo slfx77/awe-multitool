@@ -15,11 +15,11 @@ namespace AweMultitool.Tests.Core.Formats.Mesh;
 internal static class GrannyCorpusBlenderReadback
 {
     /// <summary>The direct route's rows that are final without a measurement: Metadata without bounds.</summary>
+    /// <remarks>The clip's normal row is measured on the direct route (Shared s18), so it is not listed here.</remarks>
     private static readonly (string Feature, SceneElementKind Kind, string Reason)[] UnmeasuredRows =
     [
         ("geometry/native-position", SceneElementKind.Document, "direct-geometry-rest-position-unmeasured"),
         ("geometry/native-normal", SceneElementKind.Document, "direct-geometry-normal-unmeasured"),
-        ("geometry/native-normal", SceneElementKind.Animation, "direct-geometry-normal-unmeasured"),
         ("geometry/native-normal-amplitude", SceneElementKind.Document, "direct-geometry-normal-amplitude-unmeasured"),
         ("geometry/native-normal-amplitude", SceneElementKind.Animation, "direct-geometry-normal-amplitude-unmeasured"),
         ("geometry/native-zero-normals", SceneElementKind.Document, "direct-geometry-zero-normals-unmeasured"),
@@ -33,8 +33,13 @@ internal static class GrannyCorpusBlenderReadback
         var clip = Assert.Single(source.Animations);
         var duration = Assert.IsType<float>(clip.DurationSeconds);
         var native = clip.MatrixTracks.Any(static track => track.Granny2Srt is not null);
-        // A raw Granny 2 clip is accepted by sampling its saved file; Granny 1 keeps the unchanged unit-scale allowance.
-        var positionLimit = native ? SampledLimit(fidelity) : .0005;
+        // Both generations take the direct editable-action route and are accepted by sampling their saved file: the
+        // raw Granny 2 reporter and, since Shared s18, the Granny 1 split rigs (Jimmy and Cindy).
+        var positionLimit = SampledLimit(fidelity);
+        if (!native)
+        {
+            CheckGranny1Rows(clip, fidelity);
+        }
         var script = Path.Combine(directory, "readback.py");
         var receipt = Path.Combine(directory, "readback.json");
         await File.WriteAllTextAsync(script, Script, token);
@@ -61,19 +66,9 @@ internal static class GrannyCorpusBlenderReadback
         var retainedClip = Assert.Single(root.GetProperty("sources").EnumerateArray());
         Assert.Equal(0, retainedClip.GetProperty("sourceIndex").GetInt32());
         Assert.Equal(clip.Name, retainedClip.GetProperty("name").GetString());
-        if (native)
-        {
-            // The direct route stores the package's own clip record, keyed to its action; the duration is the retained
-            // metadata's authored duration, which CheckRawSources compares.
-            Assert.Equal(0, retainedClip.GetProperty("directActionIndex").GetInt32());
-        }
-        else
-        {
-            // The ordinary route stores the package's own clip record (BlenderPackageAnimationSourceManifest: sourceIndex,
-            // name, outputAnimationIndex, metadata, extras), keyed to its executable action; it has no durationSeconds,
-            // and the duration is the retained metadata's authored duration, which CheckRawSources compares.
-            Assert.Equal(0, retainedClip.GetProperty("outputAnimationIndex").GetInt32());
-        }
+        // The direct route stores the package's own clip record, keyed to its action; the duration is the retained
+        // metadata's authored duration, which CheckRawSources compares.
+        Assert.Equal(0, retainedClip.GetProperty("directActionIndex").GetInt32());
         CheckRawSources(clip, retainedClip.GetProperty("metadata"));
         if (native)
         {
@@ -95,8 +90,9 @@ internal static class GrannyCorpusBlenderReadback
         var pose = evaluator.CreateWorkspace(source.DefaultSceneIndex, token);
         var samples = root.GetProperty("samples").EnumerateArray().ToArray();
         var times = GrannyCorpusWriterAdoptionTests.SampleTimes(clip);
-        // The writer reports the rest positions and every normal of a raw Granny 2 file as not measured; the test keeps
-        // the old proof rows' limits (0.0005 units, 0.1 degree) as independent checks of the saved file.
+        // The writer reports the rest pose as not measured and measures every clip's corner normals itself; for a raw
+        // Granny 2 file the test also keeps the old proof rows' limits (0.0005 units, 0.1 degree) as independent checks
+        // of the saved rest and clip normals.
         double? normalLimit = native ? GrannyCorpusWriterAdoptionTests.IndependentNormalDegrees : null;
         if (native)
         {
@@ -117,10 +113,11 @@ internal static class GrannyCorpusBlenderReadback
     /// <summary>Requires the direct route's sampled and unmeasured rows and returns the clip position limit they publish.</summary>
     /// <remarks>BlendExportRouteSelection names the route. BlendSavedPoseMeasurement.Position replaces the clip's pending row
     /// with Approximated "direct-geometry-position-sampled" within BlendFidelityBounds.Position, 0.5 mm times the export
-    /// scale, and World gives every node that moves a compared vertex the file's worst distance under the same limit.
-    /// BlendSavedPoseRows leaves the other nodes, the rest position and every normal, amplitude and zero-normal row Metadata
-    /// without bounds, because only clip positions are sampled; the readback still checks rest positions and every corner
-    /// normal itself, at the old proof rows' limits. The observed distance is the worst over the writer's own
+    /// scale, Normal replaces the clip's pending normal row with Approximated "direct-geometry-normal-sampled" within 0.1
+    /// degree, and World gives every node that moves a compared vertex the file's worst distance under the position limit.
+    /// BlendSavedPoseRows leaves the other nodes, the rest position and rest normal and every amplitude and zero-normal
+    /// row Metadata without bounds; the readback still checks a raw Granny 2 file's rest positions and every corner normal
+    /// itself, at the old proof rows' limits. The observed distance is the worst over the writer's own
     /// schedule (every key time and 32 equal steps between adjacent ones), which need not contain the instants sampled
     /// here, so it bounds nothing at those instants; the published limit does, without slack.</remarks>
     private static double SampledLimit(ModelFidelityReport report)
@@ -135,6 +132,14 @@ internal static class GrannyCorpusBlenderReadback
         Assert.NotNull(clip.Bounds);
         Assert.True(clip.Bounds.IsWithinLimit);
         Assert.Equal(.0005, clip.Bounds.MaximumError);
+        // The direct sampling also compares every corner normal Blender evaluates with the source rule.
+        var normal = Assert.Single(report.Rows, static row => row.FeatureId == "geometry/native-normal" &&
+            row.Target.Kind == SceneElementKind.Animation && row.Target.Index == 0);
+        Assert.True(normal.Outcome == ModelFidelityOutcome.Approximated && normal.ReasonCode == "direct-geometry-normal-sampled",
+            $"{normal.Outcome} {normal.ReasonCode}: {normal.Description}");
+        Assert.NotNull(normal.Bounds);
+        Assert.True(normal.Bounds.IsWithinLimit);
+        Assert.Equal(.1, normal.Bounds.MaximumError);
         foreach (var (feature, kind, reason) in UnmeasuredRows)
         {
             var row = Assert.Single(report.Rows, row => row.FeatureId == feature && row.Target.Kind == kind &&
@@ -164,6 +169,29 @@ internal static class GrannyCorpusBlenderReadback
             }
         }
         return clip.Bounds.MaximumError;
+    }
+
+    /// <summary>Requires the direct Granny 1 rows: editable knot-span actions, the held scale/shear statement and no
+    /// sampled matrix-lowering rows.</summary>
+    /// <remarks>Shared s18: a Granny 1 split rig the direct route can write takes it; BlendDirectRigFidelity resolves the
+    /// clip and every track's components as "direct-native-actions" and states the largest held scale/shear variation
+    /// (about 2.4e-7 for Cindy, 6.0e-7 for Jimmy) as a Metadata row; the ordinary route's per-track rows
+    /// (animation/matrix-tracks/{k}/granny-srt/{part}) are gone.</remarks>
+    private static void CheckGranny1Rows(SceneAnimation clip, ModelFidelityReport report)
+    {
+        Assert.DoesNotContain(report.Rows, static row =>
+            row.FeatureId.StartsWith("animation/matrix-tracks/", StringComparison.Ordinal) &&
+            row.FeatureId.Contains("/granny-srt/", StringComparison.Ordinal));
+        var actions = report.Rows.Where(static row => row.Target.Kind == SceneElementKind.Animation &&
+            (row.FeatureId == "clip" || row.FeatureId.StartsWith("animation/matrix-tracks/", StringComparison.Ordinal) &&
+                row.FeatureId.EndsWith("/components", StringComparison.Ordinal))).ToArray();
+        Assert.Equal(1 + clip.MatrixTracks.Count, actions.Length);
+        Assert.All(actions, static row => Assert.Equal((ModelFidelityOutcome.Converted, "direct-native-actions"),
+            (row.Outcome!.Value, row.ReasonCode)));
+        var held = Assert.Single(report.Rows, static row => row.FeatureId == "animation/granny-srt/held-scale-shear");
+        Assert.Equal((ModelFidelityOutcome.Metadata, "direct-granny1-scale-shear-held"), (held.Outcome!.Value, held.ReasonCode));
+        Assert.Null(held.Bounds);
+        Assert.Equal(0, report.Rows.Count(static row => row.Outcome == ModelFidelityOutcome.Degraded));
     }
 
     /// <summary>Checks actual evaluated meshes after undoing only Blender's declared output root, retaining AWE's Y-up hierarchy.</summary>

@@ -139,3 +139,8 @@ No proprietary Granny runtime, game texture, or SDK source is distributed.
 file to its path in the npm package, and its `LICENSE` is the package's complete license text.
 The Windows application project marks the folder, the license file included, as content copied
 with `Assets/mesh-viewer.html`, which loads these files for the model viewer.
+
+## Application icon
+
+`src/AweMultitool/Assets/AppIcon.png`, the skateboard and wrench (the same file as Neversoft Multitool's), was
+made by the project's author from royalty-free clip art that asks for no attribution. It holds no game material.

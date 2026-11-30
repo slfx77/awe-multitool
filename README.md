@@ -38,6 +38,9 @@ The *Battle for Bikini Bottom* and *Scooby-Doo 2* PC games are AWE originals, un
 console games of the same name. See **[docs/formats/awe-engine-family.md](docs/formats/awe-engine-family.md)**
 for the full survey: what decodes today, what each generation changed, and what is left to solve.
 
+What AWE supports for each game build and media type, and what remains to reach Supported, is in
+**[docs/game-compatibility.md](docs/game-compatibility.md)**.
+
 ## Getting started
 
 ```

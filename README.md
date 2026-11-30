@@ -294,5 +294,7 @@ and the Granny 2 Oodle decompressors, which adapt MIT/Boost-licensed implementat
 adapted file carries its provenance in its header; the complete inventory lives in
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
-No game assets, executables, or DLLs are included or distributed. The format readers exist for
+No game assets, executables, or DLLs are included or distributed. Four small tables of facts recovered from
+the games (class names and codes, mesh and texture names, record lengths) are embedded; they are listed in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The format readers exist for
 preservation and interoperability with discs you own.

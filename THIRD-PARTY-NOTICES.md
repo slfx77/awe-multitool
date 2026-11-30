@@ -144,3 +144,18 @@ with `Assets/mesh-viewer.html`, which loads these files for the model viewer.
 
 `src/AweMultitool/Assets/AppIcon.png`, the skateboard and wrench (the same file as Neversoft Multitool's), was
 made by the project's author from royalty-free clip art that asks for no attribution. It holds no game material.
+
+## Facts recovered from the games
+
+Four small tables of facts about the games are embedded in the program. They hold no pictures, sounds, models or
+code from the games, only names and numbers the program needs to read files the user supplies:
+
+- `src/AweMultitool/Assets/ase-classes.json` (26,401 bytes), `gam-classes.json` (12,492 bytes) and
+  `gam-classes-jn2.json` (31,185 bytes): for Jimmy Neutron: Boy Genius and its sequel, each object class's
+  four-character code, class name and constructor address, and the `.ase` mesh and texture names the class uses,
+  read from the games' executables (`Neutron.exe`) and data by the scripts in `tools/reverse-engineering/`.
+- `src/AweMultitool/Assets/scene-records.json` (4,477 bytes): the length of each kind of scene record by code and
+  version, solved against the game data by `tools/reverse-engineering/scene-record-table.py`.
+
+The games, their executables and their data files are not included; the tables are useful only beside the user's
+own copy.

@@ -16,12 +16,20 @@ public sealed class Gen4MapPresentationTests
         var positioned = Object("same", 0x100);
         var unpositioned = new LevelObject
         {
-            Code = "META", ClassName = "CGAMEOBJECT", Name = "same", Offset = 0x20, TailLength = 0,
+            Code = "META",
+            ClassName = "CGAMEOBJECT",
+            Name = "same",
+            Offset = 0x20,
+            TailLength = 0,
             Properties = [new Gen4Property("key", "first"), new Gen4Property("key", "last")]
         };
         var unnamed = new LevelObject
         {
-            Code = "NONE", ClassName = "CGAMEOBJECT", Name = "", Offset = 0x40, TailLength = 0,
+            Code = "NONE",
+            ClassName = "CGAMEOBJECT",
+            Name = "",
+            Offset = 0x40,
+            TailLength = 0,
             Properties = []
         };
         var source = Source(positioned, unpositioned, unnamed);
@@ -127,8 +135,12 @@ public sealed class Gen4MapPresentationTests
         if (change == "class")
             first = new LevelObject
             {
-                Code = first.Code, ClassName = "CGAMEOBJECT", Name = first.Name, Offset = first.Offset,
-                TailLength = first.TailLength, Properties = first.Properties
+                Code = first.Code,
+                ClassName = "CGAMEOBJECT",
+                Name = first.Name,
+                Offset = first.Offset,
+                TailLength = first.TailLength,
+                Properties = first.Properties
             };
         var second = Object("same", 20);
         var replacement = change == "order" ? Source(second, first) : Source(first, second);
@@ -183,14 +195,23 @@ public sealed class Gen4MapPresentationTests
     /// <summary>Creates a positioned production object with an independently selectable record occurrence.</summary>
     private static LevelObject Object(string name, int offset) => new()
     {
-        Code = "TEST", ClassName = "CGAMEOBJECT_C3DOBJECT", Name = name, Offset = offset, TailLength = 0,
+        Code = "TEST",
+        ClassName = "CGAMEOBJECT_C3DOBJECT",
+        Name = name,
+        Offset = offset,
+        TailLength = 0,
         Properties = [new Gen4Property("POSITION", "0,0,100")]
     };
 
     /// <summary>Creates a complete stored grid without requiring a private game installation.</summary>
     private static LevelDocument Source(params LevelObject[] objects) => new()
     {
-        Name = "synthetic level", Version = LevelDocument.FormatVersion, Parameters = new float[8], Objects = objects,
-        WalkGrid = new byte[LevelDocument.WalkGridBytes], Length = LevelDocument.WalkGridBytes, BytesConsumed = LevelDocument.WalkGridBytes
+        Name = "synthetic level",
+        Version = LevelDocument.FormatVersion,
+        Parameters = new float[8],
+        Objects = objects,
+        WalkGrid = new byte[LevelDocument.WalkGridBytes],
+        Length = LevelDocument.WalkGridBytes,
+        BytesConsumed = LevelDocument.WalkGridBytes
     };
 }

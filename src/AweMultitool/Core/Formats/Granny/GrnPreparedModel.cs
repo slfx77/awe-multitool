@@ -67,7 +67,9 @@ internal sealed class GrnPreparedModel
             throw new NotSupportedException("Granny 1 inspection requires material preparation before legacy assembly.");
         var document = new LegacyModelDocument
         {
-            Name = Name, SourceKind = ModelSourceKind.Granny1, SourceIdentity = SourceIdentity,
+            Name = Name,
+            SourceKind = ModelSourceKind.Granny1,
+            SourceIdentity = SourceIdentity,
             AnimationSourceIdentity = AnimationSourceIdentity
         };
         document.Diagnostics.AddRange(Materials.Diagnostics);
@@ -89,8 +91,12 @@ internal sealed class GrnPreparedModel
             var material = Materials.Materials[index];
             document.Materials.Add(new RenderMaterial
             {
-                Name = material.Name, BaseColor = material.BaseColor, TextureIndex = material.Texture?.ImageIndex,
-                DoubleSided = material.DoubleSided, Unlit = material.Unlit, AlphaCutoff = material.AlphaCutoff,
+                Name = material.Name,
+                BaseColor = material.BaseColor,
+                TextureIndex = material.Texture?.ImageIndex,
+                DoubleSided = material.DoubleSided,
+                Unlit = material.Unlit,
+                AlphaCutoff = material.AlphaCutoff,
                 RepeatTexture = Materials.RepeatTextures[index],
                 AlphaMode = material.AlphaMode switch
                 {
@@ -116,8 +122,11 @@ internal sealed class GrnPreparedModel
             var mesh = new ModelMesh { Name = MeshName(index) };
             mesh.Primitives.Add(new ModelPrimitive
             {
-                Name = mesh.Name, MaterialIndex = source.MaterialIndex, Vertices = vertices,
-                Indices = (int[])source.Indices.Clone(), VertexSkin = (ModelVertexSkin[])source.VertexSkin.Clone()
+                Name = mesh.Name,
+                MaterialIndex = source.MaterialIndex,
+                Vertices = vertices,
+                Indices = (int[])source.Indices.Clone(),
+                VertexSkin = (ModelVertexSkin[])source.VertexSkin.Clone()
             });
             document.Meshes.Add(mesh);
             document.Nodes.Add(new ModelNode { Name = MeshNodeName(index), MeshIndex = index, SkinIndex = 0 });

@@ -156,7 +156,13 @@ public sealed class EntityRecordExportOperationTests
     /// <returns>A document carrying every required parsed-level field.</returns>
     private static LevelDocument Level(IReadOnlyList<LevelObject> objects) => new()
     {
-        Name = "niveau é", Version = 260, Parameters = [], Objects = objects, WalkGrid = [], Length = 100, BytesConsumed = 99
+        Name = "niveau é",
+        Version = 260,
+        Parameters = [],
+        Objects = objects,
+        WalkGrid = [],
+        Length = 100,
+        BytesConsumed = 99
     };
 
     /// <summary>Constructs an entity with stable source offsets and independently supplied metadata.</summary>
@@ -165,8 +171,13 @@ public sealed class EntityRecordExportOperationTests
     /// <returns>A captured entity whose numeric fields have simple, invariant decimal representations.</returns>
     private static LevelObject Entity(string name, IReadOnlyList<Gen4Property> properties) => new()
     {
-        Code = "SPRT", ClassName = "CGAMEOBJECT_C2DSPRITE", Name = name, Offset = 40, TailLength = 240,
-        AnimCount = 2, Properties = properties
+        Code = "SPRT",
+        ClassName = "CGAMEOBJECT_C2DSPRITE",
+        Name = name,
+        Offset = 40,
+        TailLength = 240,
+        AnimCount = 2,
+        Properties = properties
     };
 
     /// <summary>Retains the previous command's JSON DOM serializer as an independent compatibility oracle.</summary>
@@ -181,15 +192,22 @@ public sealed class EntityRecordExportOperationTests
             foreach (var (key, value) in entity.Properties) properties[key] = value;
             objects.Add(new JsonObject
             {
-                ["offset"] = entity.Offset, ["code"] = entity.Code, ["class"] = entity.ClassName,
-                ["name"] = entity.Name, ["tail"] = entity.TailLength, ["animCount"] = entity.AnimCount,
+                ["offset"] = entity.Offset,
+                ["code"] = entity.Code,
+                ["class"] = entity.ClassName,
+                ["name"] = entity.Name,
+                ["tail"] = entity.TailLength,
+                ["animCount"] = entity.AnimCount,
                 ["properties"] = properties
             });
         }
         return new JsonObject
         {
-            ["name"] = level.Name, ["version"] = level.Version, ["complete"] = level.IsComplete,
-            ["hasWalkGrid"] = level.HasWalkGrid, ["objects"] = objects
+            ["name"] = level.Name,
+            ["version"] = level.Version,
+            ["complete"] = level.IsComplete,
+            ["hasWalkGrid"] = level.HasWalkGrid,
+            ["objects"] = objects
         }.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
     }
 

@@ -193,14 +193,24 @@ internal static class AseModelAppearanceBuilder
                 throw new InvalidDataException("ASE presentation requires one point domain across every pose.");
             frames.Add(new AseMeshFrame
             {
-                TimeValue = frame.TimeValue, Vertices = (Vector3[])frame.Vertices.Clone(), Faces = frame.Faces,
-                TexCoords = frame.TexCoords, SourceTexCoords = frame.SourceTexCoords, TexFaces = frame.TexFaces,
-                CornerNormals = frame.CornerNormals, FaceNormals = frame.FaceNormals,
+                TimeValue = frame.TimeValue,
+                Vertices = (Vector3[])frame.Vertices.Clone(),
+                Faces = frame.Faces,
+                TexCoords = frame.TexCoords,
+                SourceTexCoords = frame.SourceTexCoords,
+                TexFaces = frame.TexFaces,
+                CornerNormals = frame.CornerNormals,
+                FaceNormals = frame.FaceNormals,
                 CornerNormalVertexIndices = frame.CornerNormalVertexIndices
             });
         }
-        return new AseGeometryObject { Name = original.Name, MaterialRef = original.MaterialRef,
-            NodeTransform = original.NodeTransform, Frames = frames };
+        return new AseGeometryObject
+        {
+            Name = original.Name,
+            MaterialRef = original.MaterialRef,
+            NodeTransform = original.NodeTransform,
+            Frames = frames
+        };
     }
 
     /// <summary>Uses absolute source ticks and the last authored pose at each coincident time, matching existing playback.</summary>
@@ -230,9 +240,13 @@ internal static class AseModelAppearanceBuilder
     /// <summary>Retains the complete source pose domain, including duplicate times that share a playback key.</summary>
     private static string? Timing(AseGeometryObject obj) => obj.Frames.Count < 2 ? null : new JsonObject
     {
-        ["aweAsePoseTiming"] = new JsonObject { ["version"] = 1, ["coincidentKeyPolicy"] = "last-authored-pose",
+        ["aweAsePoseTiming"] = new JsonObject
+        {
+            ["version"] = 1,
+            ["coincidentKeyPolicy"] = "last-authored-pose",
             ["sourcePoseTimes"] = new JsonArray(obj.Frames.Select(frame =>
-                (JsonNode)JsonValue.Create((float)frame.TimeValue / AseParser.TicksPerSecond)).ToArray()) }
+                (JsonNode)JsonValue.Create((float)frame.TimeValue / AseParser.TicksPerSecond)).ToArray())
+        }
     }.ToJsonString();
 
     /// <summary>Finds a donor by reference identity, never by a potentially repeated object label.</summary>

@@ -180,7 +180,8 @@ public sealed class LevelComposedExportTests(TestPaths paths)
         var request = new LevelExportRequest(input, scenario, new(), output, "level",
             ShapeId: invalid == "prop and scenario" ? 1 : null,
             ShapeOrdinal: invalid switch { "ordinal and scenario" => 0, "non-shape ordinal" => 4, "absent ordinal" => 999, _ => null },
-            BorrowedSource: source) { PreserveScene = true };
+            BorrowedSource: source)
+        { PreserveScene = true };
         if (scenario is not null)
             await Assert.ThrowsAsync<ArgumentException>(() => AweOperations.ExportLevelAsync(request, token));
         else await Assert.ThrowsAsync<InvalidDataException>(() => AweOperations.ExportLevelAsync(request, token));
@@ -223,7 +224,7 @@ public sealed class LevelComposedExportTests(TestPaths paths)
         using var directory = new ModelExportTestDirectory();
         using var source = OmSceneSource.Open(path, cancellationToken: token);
         var result = await AweOperations.ExportLevelAsync(new(path, null, options, directory.Root, "composed", BorrowedSource: source)
-            { PreserveScene = true }, token);
+        { PreserveScene = true }, token);
         AssertSummary(prepared, result, source.Entries.Count(static entry => entry.Directory == OmtFile.ShapeType));
         var bytes = await File.ReadAllBytesAsync(result.OutputPath!, token);
         var json = JsonNode.Parse(bytes.AsSpan(20, BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(12))))!;

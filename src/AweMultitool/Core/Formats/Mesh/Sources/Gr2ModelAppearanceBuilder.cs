@@ -276,7 +276,7 @@ internal static class Gr2ModelAppearanceBuilder
                 SceneHandedness.RightHanded, normalizedByReader: true, provenance: SceneValueProvenance.ReverseEngineered,
                 evidence: "Prepared presentation preserves exact source-local geometry, rigs and instance placements under the existing outer Z-up to Y-up rotation. Physical source units remain unknown."),
             nativeStates: nativeStates.Concat(parts.NativeStates), diagnostics: diagnostics)
-            { SourceProvenance = sourceProvenance };
+        { SourceProvenance = sourceProvenance };
         if (parts.IsInspection || parts.UnresolvedMaterials.Count != 0) SceneValidation.ValidateStructure(result, cancellationToken);
         else SceneValidation.ValidatePose(result, cancellationToken);
         return result;

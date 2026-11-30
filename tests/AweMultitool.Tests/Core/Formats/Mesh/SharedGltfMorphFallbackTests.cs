@@ -266,8 +266,13 @@ public sealed class SharedGltfMorphFallbackTests
     /// <returns>A fresh source array, or a missing clock.</returns>
     private static float[]? Clock(string clock) => clock switch
     {
-        "missing" => null, "empty" => [], "short" => [.5f], "long" => [0, .5f, 1, 7],
-        "descending" => [1, .5f, 0], "base-last" => [2, 0, 1], "coincident" => [0, 0, .5f],
+        "missing" => null,
+        "empty" => [],
+        "short" => [.5f],
+        "long" => [0, .5f, 1, 7],
+        "descending" => [1, .5f, 0],
+        "base-last" => [2, 0, 1],
+        "coincident" => [0, 0, .5f],
         _ => throw new ArgumentOutOfRangeException(nameof(clock))
     };
 
@@ -276,8 +281,10 @@ public sealed class SharedGltfMorphFallbackTests
     /// <returns>The literal expected clock for the base and two targets.</returns>
     private static float[] EffectiveClock(string clock) => clock switch
     {
-        "missing" or "empty" => [0, 1 / 30f, 2 / 30f], "short" => [.5f, 1 / 30f, 2 / 30f],
-        "long" => [0, .5f, 1], _ => Clock(clock)!
+        "missing" or "empty" => [0, 1 / 30f, 2 / 30f],
+        "short" => [.5f, 1 / 30f, 2 / 30f],
+        "long" => [0, .5f, 1],
+        _ => Clock(clock)!
     };
 
     /// <summary>Creates distinct triangle geometry with two retained target slots and deliberately repeated mesh names.</summary>
@@ -286,19 +293,29 @@ public sealed class SharedGltfMorphFallbackTests
     /// <returns>A complete prepared source with unique node names and stable source provenance.</returns>
     private static LegacyModelDocument Fixture(ModelSourceKind kind, params float[]?[] clocks)
     {
-        var source = new LegacyModelDocument { Name = "morph clocks", SourceKind = kind,
-            SourceIdentity = "fixture:morph-clocks", ExtrasJson = "{\"sourceMarker\":37}" };
+        var source = new LegacyModelDocument
+        {
+            Name = "morph clocks",
+            SourceKind = kind,
+            SourceIdentity = "fixture:morph-clocks",
+            ExtrasJson = "{\"sourceMarker\":37}"
+        };
         source.Materials.Add(new RenderMaterial { Name = "plain", Unlit = true });
         for (var index = 0; index < clocks.Length; index++)
         {
             var shift = new Vector3(index * 3, 0, 0);
             var mesh = new ModelMesh { Name = "same", FrameTimes = clocks[index] };
-            mesh.Primitives.Add(new ModelPrimitive { Name = "triangle", MaterialIndex = 0, Indices = [0, 1, 2],
+            mesh.Primitives.Add(new ModelPrimitive
+            {
+                Name = "triangle",
+                MaterialIndex = 0,
+                Indices = [0, 1, 2],
                 Vertices = [new(shift, Vector3.UnitZ, Vector4.One, Vector2.Zero),
                     new(shift + Vector3.UnitX, Vector3.UnitZ, Vector4.One, Vector2.UnitX),
                     new(shift + Vector3.UnitY, Vector3.UnitZ, Vector4.One, Vector2.UnitY)],
                 MorphTargets = [new[] { Vector3.UnitZ, 2 * Vector3.UnitZ, 3 * Vector3.UnitZ },
-                    new[] { 2 * Vector3.UnitY, 3 * Vector3.UnitY, 4 * Vector3.UnitY }] });
+                    new[] { 2 * Vector3.UnitY, 3 * Vector3.UnitY, 4 * Vector3.UnitY }]
+            });
             source.Meshes.Add(mesh);
             source.Nodes.Add(new ModelNode { Name = "node-" + index, MeshIndex = index });
         }
@@ -338,8 +355,14 @@ public sealed class SharedGltfMorphFallbackTests
     private static void SetUnresolvedMaterial(LegacyModelDocument source)
     {
         var primitive = source.Meshes[0].Primitives[0];
-        source.Meshes[0].Primitives[0] = new ModelPrimitive { Name = primitive.Name, MaterialIndex = 999,
-            Vertices = primitive.Vertices, Indices = primitive.Indices, MorphTargets = primitive.MorphTargets };
+        source.Meshes[0].Primitives[0] = new ModelPrimitive
+        {
+            Name = primitive.Name,
+            MaterialIndex = 999,
+            Vertices = primitive.Vertices,
+            Indices = primitive.Indices,
+            MorphTargets = primitive.MorphTargets
+        };
     }
 
     /// <summary>Checks actual timestamps, complete weight vectors and native sampled poses against frozen legacy output.</summary>

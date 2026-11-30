@@ -108,7 +108,7 @@ public sealed class NativeGlbTransmissionAnimationTests
         Assert.Equal(0, binding.TextureCoordinateSet);
         Assert.Equal(1, binding.EffectiveTextureCoordinateSet);
         Assert.Equal(new SceneTextureTransform(new(.25f, .5f), new(2, -1), .125f)
-            { TextureCoordinateOverride = 1 }, binding.Transform);
+        { TextureCoordinateOverride = 1 }, binding.Transform);
         Assert.Equal(material.Texture, material.TransmissionTexture);
         var layers = material.Layers.Select((layer, index) => (layer, index)).ToArray();
         var transmissionLayer = Assert.Single(layers, item => item.layer.Role == SceneTextureLayerRole.Transmission);
@@ -172,13 +172,16 @@ public sealed class NativeGlbTransmissionAnimationTests
         material["pbrMetallicRoughness"]!["baseColorFactor"] = new JsonArray(.6f, .6f, .6f, .375f);
         var binding = new JsonObject
         {
-            ["index"] = 0, ["texCoord"] = 0,
+            ["index"] = 0,
+            ["texCoord"] = 0,
             ["extensions"] = new JsonObject
             {
                 [Transform] = new JsonObject
                 {
-                    ["offset"] = new JsonArray(.25f, .5f), ["scale"] = new JsonArray(2f, -1f),
-                    ["rotation"] = .125f, ["texCoord"] = 1
+                    ["offset"] = new JsonArray(.25f, .5f),
+                    ["scale"] = new JsonArray(2f, -1f),
+                    ["rotation"] = .125f,
+                    ["texCoord"] = 1
                 }
             }
         };

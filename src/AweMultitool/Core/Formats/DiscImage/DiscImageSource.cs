@@ -21,7 +21,10 @@ internal sealed class DiscImageSource : IDisposable
         {
             var adapted = new ArchiveEntry
             {
-                Name = entry.Name, Directory = entry.Directory, Size = entry.Length, Offset = entry.Sector
+                Name = entry.Name,
+                Directory = entry.Directory,
+                Size = entry.Length,
+                Offset = entry.Sector
             };
             entries.Add(adapted);
             _entries.Add(adapted, entry);

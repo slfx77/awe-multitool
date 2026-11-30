@@ -194,7 +194,9 @@ public sealed class ArchiveCommandExtractionTests
         using var writer = new StringWriter();
         AnsiConsole.Console = AnsiConsole.Create(new AnsiConsoleSettings
         {
-            Out = new AnsiConsoleOutput(writer), Ansi = AnsiSupport.No, ColorSystem = ColorSystemSupport.NoColors
+            Out = new AnsiConsoleOutput(writer),
+            Ansi = AnsiSupport.No,
+            ColorSystem = ColorSystemSupport.NoColors
         });
         try { return (execute(), writer.ToString()); }
         finally { AnsiConsole.Console = previous; }

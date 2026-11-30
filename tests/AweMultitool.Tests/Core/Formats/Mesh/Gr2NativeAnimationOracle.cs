@@ -154,7 +154,12 @@ internal static class Gr2NativeAnimationOracle
     /// <returns>The effective control ordinal: (t+1/2)^2 through 1/2, then 1+4(t-1/2)/5.</returns>
     private static float QuadraticOrdinal(float time) => time switch
     {
-        0 => .25f, .125f => .390625f, .5f => 1, 1.5f => 1.8f, 2 => 2.2f, 3 => 3,
+        0 => .25f,
+        .125f => .390625f,
+        .5f => 1,
+        1.5f => 1.8f,
+        2 => 2.2f,
+        3 => 3,
         _ => throw new ArgumentOutOfRangeException(nameof(time))
     };
 
@@ -165,8 +170,11 @@ internal static class Gr2NativeAnimationOracle
     /// The tolerance covers PC24 stores; exact SLERP or retention of bind shear changes the interior points materially.</remarks>
     private static (float Cosine, float Sine) RootRotation(float time) => time switch
     {
-        0 => (1, 0), .125f => (.99595491f, .08985444f), .5f => (.92978830f, .36809471f),
-        1.5f => (.36809470f, .92978830f), 2 => (0, 1),
+        0 => (1, 0),
+        .125f => (.99595491f, .08985444f),
+        .5f => (.92978830f, .36809471f),
+        1.5f => (.36809470f, .92978830f),
+        2 => (0, 1),
         _ => throw new ArgumentOutOfRangeException(nameof(time))
     };
 

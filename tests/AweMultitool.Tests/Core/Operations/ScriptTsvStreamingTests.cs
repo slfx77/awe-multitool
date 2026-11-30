@@ -151,7 +151,10 @@ public sealed class ScriptTsvStreamingTests : IDisposable
     /// <returns>A complete borrowed table for the serializer.</returns>
     private static ScriptTable Table(ScriptTableKind kind, params ScriptLine[] lines) => new()
     {
-        Name = "captured.sbt", Kind = kind, Lines = lines, BytesConsumed = 0
+        Name = "captured.sbt",
+        Kind = kind,
+        Lines = lines,
+        BytesConsumed = 0
     };
 
     /// <summary>Creates a line with its source index independent of list position.</summary>
@@ -160,7 +163,11 @@ public sealed class ScriptTsvStreamingTests : IDisposable
     /// <returns>A captured line with its original fields.</returns>
     private static ScriptLine Line(int index, string text) => new()
     {
-        Index = index, Text = text, Fields = text.Split('\t'), ByteCount = 0, EndsWithNewLine = false
+        Index = index,
+        Text = text,
+        Fields = text.Split('\t'),
+        ByteCount = 0,
+        EndsWithNewLine = false
     };
 
     /// <summary>Removes only this test's temporary root after writes and iterator disposal finish.</summary>

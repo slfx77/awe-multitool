@@ -135,8 +135,13 @@ internal static class Gr2TextureDecoder
         cancellationToken.ThrowIfCancellationRequested();
         return new ModelTexture
         {
-            Name = first!.Name, PngBytes = first.PngBytes, Width = width, Height = height,
-            HasTransparency = first.HasTransparency, HasSoftAlpha = first.HasSoftAlpha, MipLevels = lower.AsReadOnly()
+            Name = first!.Name,
+            PngBytes = first.PngBytes,
+            Width = width,
+            Height = height,
+            HasTransparency = first.HasTransparency,
+            HasSoftAlpha = first.HasSoftAlpha,
+            MipLevels = lower.AsReadOnly()
         };
     }
 

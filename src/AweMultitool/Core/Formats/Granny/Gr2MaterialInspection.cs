@@ -53,7 +53,9 @@ internal sealed class Gr2MaterialInspection(Func<string, IReadOnlyList<SceneImag
         int? group = texture is null ? null : TextureGroup(texture);
         var input = new JsonObject
         {
-            ["materialOrdinal"] = index, ["materialAddress"] = Address(address), ["name"] = name,
+            ["materialOrdinal"] = index,
+            ["materialAddress"] = Address(address),
+            ["name"] = name,
             ["diffuseTextureAddress"] = texture is null ? null : Address(texture.Address),
             ["textureGroupOrdinal"] = group,
             ["textureSelection"] = texture is null ? "untextured" : "unresolved",
@@ -123,9 +125,12 @@ internal sealed class Gr2MaterialInspection(Func<string, IReadOnlyList<SceneImag
         var embeddedRows = Retain(embedded);
         AddState(new SceneElementRef(SceneElementKind.Document), "awt.gr2.texture-group", new JsonObject
         {
-            ["textureGroupOrdinal"] = group, ["textureAddress"] = Address(texture.Address),
-            ["originalFileName"] = sourceName, ["resolutionOrder"] = "external-then-embedded",
-            ["selection"] = "unresolved", ["externalCandidates"] = externalRows,
+            ["textureGroupOrdinal"] = group,
+            ["textureAddress"] = Address(texture.Address),
+            ["originalFileName"] = sourceName,
+            ["resolutionOrder"] = "external-then-embedded",
+            ["selection"] = "unresolved",
+            ["externalCandidates"] = externalRows,
             ["embeddedConstituents"] = embeddedRows
         });
         _textureGroups.Add(texture.Address, group);

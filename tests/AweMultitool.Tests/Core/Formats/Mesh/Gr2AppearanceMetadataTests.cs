@@ -327,20 +327,37 @@ public sealed class Gr2AppearanceMetadataTests
     /// <summary>Creates a small section for isolated expanded-container admission and compressed-data checks.</summary>
     private static Gr2Section Section(int index, byte[] bytes, Gr2Compression compression = Gr2Compression.None,
         int? expandedSize = null) => new()
-    {
-        Index = index, Compression = compression, DataOffset = 0, DataSize = bytes.Length,
-        ExpandedDataSize = expandedSize ?? bytes.Length, Alignment = 4,
-        First16Bit = 0, First8Bit = expandedSize ?? bytes.Length, RelocationsOffset = 0, Relocations = [],
-        MarshallingOffset = 0, Marshalling = [], Data = bytes
-    };
+        {
+            Index = index,
+            Compression = compression,
+            DataOffset = 0,
+            DataSize = bytes.Length,
+            ExpandedDataSize = expandedSize ?? bytes.Length,
+            Alignment = 4,
+            First16Bit = 0,
+            First8Bit = expandedSize ?? bytes.Length,
+            RelocationsOffset = 0,
+            Relocations = [],
+            MarshallingOffset = 0,
+            Marshalling = [],
+            Data = bytes
+        };
 
     /// <summary>Supplies already-parsed header fields while keeping test-controlled section storage borrowed.</summary>
     private static Gr2Container Container(IReadOnlyList<Gr2Section> sections, Gr2Container template) => new()
     {
-        Name = template.Name, HeaderSize = template.HeaderSize, HeaderFormat = template.HeaderFormat,
-        Version = template.Version, TotalSize = template.TotalSize, Crc = template.Crc,
-        SectionArrayOffset = template.SectionArrayOffset, RootTypeDefinition = template.RootTypeDefinition,
-        RootObject = template.RootObject, TypeTag = template.TypeTag, ExtraTags = template.ExtraTags, Sections = sections
+        Name = template.Name,
+        HeaderSize = template.HeaderSize,
+        HeaderFormat = template.HeaderFormat,
+        Version = template.Version,
+        TotalSize = template.TotalSize,
+        Crc = template.Crc,
+        SectionArrayOffset = template.SectionArrayOffset,
+        RootTypeDefinition = template.RootTypeDefinition,
+        RootObject = template.RootObject,
+        TypeTag = template.TypeTag,
+        ExtraTags = template.ExtraTags,
+        Sections = sections
     };
 
     /// <summary>Writes explicit integer bit patterns into synthetic encoded input.</summary>

@@ -230,8 +230,14 @@ public sealed class SharedGltfTransformExportTests
         if (!browserCompatible) return source;
         var primitive = source.Meshes[0].Primitives[0];
         var binding = new ModelVertexSkin(new Vector4(count - 1, 0, 0, 0), new Vector4(1, 0, 0, 0));
-        source.Meshes[0].Primitives[0] = new ModelPrimitive { Name = primitive.Name, MaterialIndex = primitive.MaterialIndex,
-            Vertices = primitive.Vertices, Indices = primitive.Indices, VertexSkin = [binding, binding, binding] };
+        source.Meshes[0].Primitives[0] = new ModelPrimitive
+        {
+            Name = primitive.Name,
+            MaterialIndex = primitive.MaterialIndex,
+            Vertices = primitive.Vertices,
+            Indices = primitive.Indices,
+            VertexSkin = [binding, binding, binding]
+        };
         return source;
     }
 
@@ -276,8 +282,13 @@ public sealed class SharedGltfTransformExportTests
     /// <summary>Copies all source domains before export so in-place sorting or replacement cannot hide behind shared references.</summary>
     /// <param name="track">The authored track before normalization.</param>
     /// <returns>An independent snapshot of every provided channel.</returns>
-    private static ModelBoneTrack Snapshot(ModelBoneTrack track) => track with { Times = track.Times.ToArray(),
-        Translations = track.Translations?.ToArray(), Rotations = track.Rotations?.ToArray(), Scales = track.Scales?.ToArray() };
+    private static ModelBoneTrack Snapshot(ModelBoneTrack track) => track with
+    {
+        Times = track.Times.ToArray(),
+        Translations = track.Translations?.ToArray(),
+        Rotations = track.Rotations?.ToArray(),
+        Scales = track.Scales?.ToArray()
+    };
 
     /// <summary>Requires export to leave source key order, values and channel presence unchanged.</summary>
     /// <param name="expected">The independent pre-export snapshot.</param>

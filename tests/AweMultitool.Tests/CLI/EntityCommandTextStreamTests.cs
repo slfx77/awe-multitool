@@ -182,7 +182,9 @@ public sealed class EntityCommandTextStreamTests
         using var writer = new StringWriter();
         AnsiConsole.Console = AnsiConsole.Create(new AnsiConsoleSettings
         {
-            Out = new AnsiConsoleOutput(writer), Ansi = AnsiSupport.No, ColorSystem = ColorSystemSupport.NoColors
+            Out = new AnsiConsoleOutput(writer),
+            Ansi = AnsiSupport.No,
+            ColorSystem = ColorSystemSupport.NoColors
         });
         AnsiConsole.Console.Profile.Width = 512;
         try { return (execute(), writer.ToString()); }

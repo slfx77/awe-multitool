@@ -121,7 +121,8 @@ public sealed class FixCommandTests
     {
         var console = AnsiConsole.Create(new AnsiConsoleSettings
         {
-            Out = new AnsiConsoleOutput(writer), Ansi = AnsiSupport.No,
+            Out = new AnsiConsoleOutput(writer),
+            Ansi = AnsiSupport.No,
             ColorSystem = ColorSystemSupport.NoColors
         });
         console.Profile.Width = 2048;

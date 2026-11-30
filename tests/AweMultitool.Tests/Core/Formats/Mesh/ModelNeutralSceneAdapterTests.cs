@@ -100,7 +100,9 @@ public sealed class ModelNeutralSceneAdapterTests
         }
         var binding = Assert.Single(GrnModelBuilder.ParseSkin(new GrannyRecord
         {
-            Tag = 0xca5e0702, Payload = payload, DescendantCount = 0
+            Tag = 0xca5e0702,
+            Payload = payload,
+            DescendantCount = 0
         }, 1, 5, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(5, binding.AllInfluences!.Count);
         Assert.Equal(new Vector4(0, 1, 2, 3), binding.Joints);
@@ -222,8 +224,10 @@ public sealed class ModelNeutralSceneAdapterTests
     {
         var document = new LegacyModelDocument
         {
-            Name = "skin", SourceKind = ModelSourceKind.Granny1,
-            SourceIdentity = "fixture:model", AnimationSourceIdentity = "fixture:animation"
+            Name = "skin",
+            SourceKind = ModelSourceKind.Granny1,
+            SourceIdentity = "fixture:model",
+            AnimationSourceIdentity = "fixture:animation"
         };
         document.Materials.Add(new RenderMaterial { Name = "plain", Unlit = true });
         document.Meshes.Add(Mesh(binding));
@@ -232,7 +236,8 @@ public sealed class ModelNeutralSceneAdapterTests
             var translation = new Vector3(joint + 1, 0, 0);
             document.Nodes.Add(new ModelNode
             {
-                Name = "same", Transform = Matrix4x4.CreateTranslation(translation),
+                Name = "same",
+                Transform = Matrix4x4.CreateTranslation(translation),
                 LocalTrs = new ModelTrs(translation, Quaternion.Identity, Vector3.One)
             });
         }
@@ -242,7 +247,9 @@ public sealed class ModelNeutralSceneAdapterTests
         document.Nodes.Add(root);
         document.Skins.Add(new ModelSkin
         {
-            Name = "skin", JointNodeIndices = [0, 1, 2, 3, 4], SkeletonRootNodeIndex = 6,
+            Name = "skin",
+            JointNodeIndices = [0, 1, 2, 3, 4],
+            SkeletonRootNodeIndex = 6,
             InverseBindMatrices = [Matrix4x4.Identity, Matrix4x4.Identity, Matrix4x4.Identity, Matrix4x4.Identity, Matrix4x4.Identity]
         });
         var definition = new ModelScene { Name = "skin" };
@@ -262,7 +269,9 @@ public sealed class ModelNeutralSceneAdapterTests
         var mesh = new ModelMesh { Name = "mesh" };
         mesh.Primitives.Add(new ModelPrimitive
         {
-            Name = "triangle", MaterialIndex = 0, Indices = [0, 1, 2],
+            Name = "triangle",
+            MaterialIndex = 0,
+            Indices = [0, 1, 2],
             Vertices =
             [
                 new ModelVertex(Vector3.Zero, Vector3.UnitZ, Vector4.One, Vector2.Zero),

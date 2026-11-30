@@ -190,8 +190,12 @@ public sealed class GrnCompanionMaterialProjectionTests
     private static GrnMaterialPreparation Prepared(GrnMaterialSource[] sources, GrnTextureSource[] textures) =>
         GrnMaterialPreparation.Prepare(sources, textures, _ => new ModelTexture
         {
-            Name = "unrelated-file", PngBytes = [1, 2, 3], Width = 1, Height = 1,
-            HasTransparency = true, HasSoftAlpha = true
+            Name = "unrelated-file",
+            PngBytes = [1, 2, 3],
+            Width = 1,
+            Height = 1,
+            HasTransparency = true,
+            HasSoftAlpha = true
         }, TestContext.Current.CancellationToken);
 
     /// <summary>Builds and strictly parses original revision-one fields and optional bounded trailer padding.</summary>

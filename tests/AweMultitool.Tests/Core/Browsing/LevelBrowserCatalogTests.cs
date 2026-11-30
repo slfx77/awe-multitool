@@ -148,9 +148,16 @@ public sealed class LevelBrowserCatalogTests
     [Fact]
     public void SearchFieldsExposeScenarioIdentityAndInvariantNumbers()
     {
-        var target = new LevelEntry { DisplayName = "display-token", Summary = "summary-token", Path = "container-path.omt",
-            Kind = ContainerKind.Level, ShapeId = 1729, ShapeCount = 314,
-            Scenario = new LevelScenario("geometry-stem.omt", Path.Combine("entity-folder", "population-stem.gam")) };
+        var target = new LevelEntry
+        {
+            DisplayName = "display-token",
+            Summary = "summary-token",
+            Path = "container-path.omt",
+            Kind = ContainerKind.Level,
+            ShapeId = 1729,
+            ShapeCount = 314,
+            Scenario = new LevelScenario("geometry-stem.omt", Path.Combine("entity-folder", "population-stem.gam"))
+        };
         var decoy = new LevelEntry { DisplayName = "decoy", Summary = "other", Path = "other.omt", Kind = ContainerKind.Prop };
         using var browser = new BrowserFilterController<LevelEntry>(LevelBrowserCatalog.SearchFields);
         browser.ReplaceItems([decoy, target]);

@@ -44,7 +44,7 @@ public sealed class InstallShieldAssetSource : IArchiveAssetSource
         if (headerInfo.Length != headerLength)
             throw new IOException("The cabinet header changed while it was opened; refresh before browsing.");
         _stamps = new Dictionary<string, (long, DateTime)>(StringComparer.Ordinal)
-            { [HeaderPath] = (headerLength, headerInfo.LastWriteTimeUtc) };
+        { [HeaderPath] = (headerLength, headerInfo.LastWriteTimeUtc) };
         HeaderSha256 = ReadHeaderHash(header, headerLength, cancellationToken);
         _cabinet = InstallShieldCabinet.OpenHeader(HeaderPath, header, cancellationToken);
         try

@@ -269,7 +269,12 @@ public sealed class CanvasCheckSelectionTests
     /// <returns>An immutable image handle requiring no fixture data.</returns>
     private static CanvasRef Image(string path, int offset, CanvasOrigin origin = CanvasOrigin.LiveChunk) => new()
     {
-        SourcePath = path, Offset = offset, Length = 16, ChunkId = 2, Name = "same image", Origin = origin
+        SourcePath = path,
+        Offset = offset,
+        Length = 16,
+        ChunkId = 2,
+        Name = "same image",
+        Origin = origin
     };
 
     /// <summary>Groups directory-listed handles under an exact container identity.</summary>
@@ -278,7 +283,10 @@ public sealed class CanvasCheckSelectionTests
     /// <returns>A source catalog with an intentionally nonunique label.</returns>
     private static CanvasSource Container(string path, params CanvasRef[] live) => new()
     {
-        Path = path, DisplayName = "same container", IsLooseFiles = false, Live = live
+        Path = path,
+        DisplayName = "same container",
+        IsLooseFiles = false,
+        Live = live
     };
 
     /// <summary>Groups loose files without flattening their full pathname identities.</summary>
@@ -286,6 +294,9 @@ public sealed class CanvasCheckSelectionTests
     /// <returns>The single loose-file catalog group.</returns>
     private static CanvasSource Loose(params CanvasRef[] live) => new()
     {
-        Path = "", DisplayName = "Loose", IsLooseFiles = true, Live = live
+        Path = "",
+        DisplayName = "Loose",
+        IsLooseFiles = true,
+        Live = live
     };
 }

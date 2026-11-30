@@ -106,7 +106,8 @@ public sealed class ModelSourceExportInputOwnerTests
             Assert.False(source.Disposed);
             Assert.Equal(1, source.Inputs[1].RetirementAttempts);
             throw observerFailure;
-        } : null;
+        }
+        : null;
         var request = new ModelExportJobRequest(dump, report, owner);
         await using var job = new OwnedSequentialJob<ModelExportJobRequest, bool>(Operation());
 

@@ -171,7 +171,7 @@ internal sealed class ModelPreviewPreparation
             cancellationToken.ThrowIfCancellationRequested();
             var timeline = AweGlbTimelineReader.Read(scene, cancellationToken);
             var result = new ModelPreviewPreparation(null, 1, bytes)
-                { SharedScene = scene, SourceGlbSha256 = fingerprint, _timeline = timeline };
+            { SharedScene = scene, SourceGlbSha256 = fingerprint, _timeline = timeline };
             result._triangles = SceneValidation.CountSceneTriangles(scene, cancellationToken);
             return result;
         }
@@ -179,7 +179,7 @@ internal sealed class ModelPreviewPreparation
         {
             cancellationToken.ThrowIfCancellationRequested();
             return new ModelPreviewPreparation(null, 1, bytes)
-                { NativeUnsupportedReason = failure.Message, SourceGlbSha256 = fingerprint };
+            { NativeUnsupportedReason = failure.Message, SourceGlbSha256 = fingerprint };
         }
     }
 

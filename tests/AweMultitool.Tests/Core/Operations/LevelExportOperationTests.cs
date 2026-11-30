@@ -74,7 +74,8 @@ public sealed class LevelExportOperationTests
         var input = await WriteSourceAsync(directory);
         var output = Path.Combine(directory.Root, "export");
         var result = await AweOperations.ExportLevelAsync(new(input, null,
-            new() { IncludeCollision = includeCollision }, output, "collision", ShapeId: 3) { PreserveScene = preserveScene },
+            new() { IncludeCollision = includeCollision }, output, "collision", ShapeId: 3)
+        { PreserveScene = preserveScene },
             TestContext.Current.CancellationToken);
 
         Assert.Equal(1, result.Summary.ShapeCount);
@@ -102,7 +103,8 @@ public sealed class LevelExportOperationTests
         var output = Path.Combine(directory.Root, "export");
 
         var result = await AweOperations.ExportLevelAsync(new(input, null, new(), output, "selected",
-            ShapeId: 1, ShapeOrdinal: 1) { PreserveScene = preserveScene }, token);
+            ShapeId: 1, ShapeOrdinal: 1)
+        { PreserveScene = preserveScene }, token);
         var primitive = Assert.Single(Assert.Single(ModelRoot.Load(result.OutputPath!).LogicalMeshes).Primitives);
         Assert.Equal(new Vector3(9, 2, -6), primitive.GetVertexAccessor("POSITION").AsVector3Array()[0]);
         await Assert.ThrowsAsync<InvalidOperationException>(() => AweOperations.ExportLevelAsync(
@@ -133,7 +135,7 @@ public sealed class LevelExportOperationTests
         Assert.Equal(original, await File.ReadAllBytesAsync(target, token));
         Assert.Single(Directory.GetFiles(output));
         var result = await AweOperations.ExportLevelAsync(new(input, null, new(), output, "level", Overwrite: true)
-            { PreserveScene = preserveScene }, token);
+        { PreserveScene = preserveScene }, token);
         Assert.Equal(target, result.OutputPath);
         Assert.Equal(2, ModelRoot.Load(target).LogicalMeshes.Sum(static mesh =>
             mesh.Primitives.Sum(static primitive => primitive.GetTriangleIndices().Count())));
@@ -180,7 +182,7 @@ public sealed class LevelExportOperationTests
         var output = Path.Combine(directory.Root, "export");
         var expected = new InvalidOperationException("observer failed");
         var request = new LevelExportRequest(input, null, new(), output, "level")
-            { PreserveScene = preserveScene, Assembled = _ => throw expected };
+        { PreserveScene = preserveScene, Assembled = _ => throw expected };
 
         var actual = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             AweOperations.ExportLevelAsync(request, TestContext.Current.CancellationToken));
@@ -204,7 +206,7 @@ public sealed class LevelExportOperationTests
         var output = Path.Combine(directory.Root, "export");
         await Assert.ThrowsAsync<ArgumentException>(() => AweOperations.ExportLevelAsync(new(
             Path.Combine(directory.Root, "other.omt"), null, new(), output, "level", BorrowedSource: source)
-            { PreserveScene = preserveScene }, token));
+        { PreserveScene = preserveScene }, token));
         Assert.False(Directory.Exists(output));
         using var cursor = source.OpenRead(source.Entries[0], token);
         Assert.NotEqual(-1, cursor.ReadByte());
@@ -222,7 +224,7 @@ public sealed class LevelExportOperationTests
         await canceled.CancelAsync();
         var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => AweOperations.ExportLevelAsync(
             new(Path.Combine(directory.Root, "missing.omt"), null, new(), directory.Root, "level")
-                { PreserveScene = preserveScene }, canceled.Token));
+            { PreserveScene = preserveScene }, canceled.Token));
         Assert.Equal(canceled.Token, error.CancellationToken);
         Assert.False(Directory.Exists(directory.Root));
     }

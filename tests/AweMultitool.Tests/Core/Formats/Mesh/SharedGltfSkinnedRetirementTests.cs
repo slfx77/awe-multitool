@@ -21,8 +21,14 @@ public sealed class SharedGltfSkinnedRetirementTests
         var source = Fixture();
         var primitive = source.Meshes[0].Primitives[0];
         var binding = new ModelVertexSkin(new Vector4(-1, 99, 1.9f, 0), new Vector4(.125f, .25f, .125f, .5f));
-        source.Meshes[0].Primitives[0] = new ModelPrimitive { Name = primitive.Name, MaterialIndex = 0,
-            Vertices = primitive.Vertices, Indices = primitive.Indices, VertexSkin = [binding, binding, binding] };
+        source.Meshes[0].Primitives[0] = new ModelPrimitive
+        {
+            Name = primitive.Name,
+            MaterialIndex = 0,
+            Vertices = primitive.Vertices,
+            Indices = primitive.Indices,
+            VertexSkin = [binding, binding, binding]
+        };
         var graph = CompareBaseline(source, disk);
         var exported = Assert.Single(Assert.Single(graph.LogicalMeshes).Primitives);
         Assert.All(exported.GetVertexAccessor("JOINTS_0").AsVector4Array(), static value => Assert.Equal(new Vector4(0, 1, 0, 0), value));
@@ -156,22 +162,37 @@ public sealed class SharedGltfSkinnedRetirementTests
     /// <returns>An owned fixture whose node indices are root zero, joint one and mesh two.</returns>
     private static LegacyModelDocument Fixture()
     {
-        var source = new LegacyModelDocument { Name = "generic skin", SourceKind = ModelSourceKind.Generic,
-            SourceIdentity = "fixture:generic-skinned-retirement" };
+        var source = new LegacyModelDocument
+        {
+            Name = "generic skin",
+            SourceKind = ModelSourceKind.Generic,
+            SourceIdentity = "fixture:generic-skinned-retirement"
+        };
         source.Materials.Add(new RenderMaterial { Name = "plain", Unlit = true });
         var binding = new ModelVertexSkin(new Vector4(0, 1, 0, 0), new Vector4(.25f, .75f, 0, 0));
         var mesh = new ModelMesh { Name = "triangle" };
-        mesh.Primitives.Add(new ModelPrimitive { Name = "triangle", MaterialIndex = 0, Indices = [0, 1, 2],
+        mesh.Primitives.Add(new ModelPrimitive
+        {
+            Name = "triangle",
+            MaterialIndex = 0,
+            Indices = [0, 1, 2],
             Vertices = [new(Vector3.Zero, Vector3.UnitZ, Vector4.One, Vector2.Zero),
                 new(Vector3.UnitX, Vector3.UnitZ, Vector4.One, Vector2.UnitX),
-                new(Vector3.UnitY, Vector3.UnitZ, Vector4.One, Vector2.UnitY)], VertexSkin = [binding, binding, binding] });
+                new(Vector3.UnitY, Vector3.UnitZ, Vector4.One, Vector2.UnitY)],
+            VertexSkin = [binding, binding, binding]
+        });
         source.Meshes.Add(mesh);
         source.Nodes.Add(new ModelNode { Name = "root", LocalTrs = new ModelTrs(Vector3.Zero, Quaternion.Identity, Vector3.One) });
         source.Nodes.Add(new ModelNode { Name = "joint", LocalTrs = new ModelTrs(Vector3.Zero, Quaternion.Identity, Vector3.One) });
         source.Nodes.Add(new ModelNode { Name = "mesh", MeshIndex = 0, SkinIndex = 0 });
         source.Nodes[0].ChildNodeIndices.AddRange([1, 2]);
-        source.Skins.Add(new ModelSkin { Name = "skin", JointNodeIndices = [0, 1],
-            InverseBindMatrices = [Matrix4x4.Identity, Matrix4x4.Identity], SkeletonRootNodeIndex = 0 });
+        source.Skins.Add(new ModelSkin
+        {
+            Name = "skin",
+            JointNodeIndices = [0, 1],
+            InverseBindMatrices = [Matrix4x4.Identity, Matrix4x4.Identity],
+            SkeletonRootNodeIndex = 0
+        });
         var scene = new ModelScene { Name = "scene" };
         scene.RootNodeIndices.Add(0);
         source.Scenes.Add(scene);

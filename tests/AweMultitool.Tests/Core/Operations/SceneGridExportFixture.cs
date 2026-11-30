@@ -48,7 +48,12 @@ internal static class SceneGridExportFixture
     /// <returns>A borrowed-memory record.</returns>
     internal static SceneRecord Record(string code, int version, int offset, byte[] bytes) => new()
     {
-        Code = code, Version = version, Offset = offset, Length = bytes.Length, ExtraBlocks = 0, Data = bytes
+        Code = code,
+        Version = version,
+        Offset = offset,
+        Length = bytes.Length,
+        ExtraBlocks = 0,
+        Data = bytes
     };
 
     /// <summary>Retains supplied record order without source-file discovery.</summary>
@@ -56,8 +61,13 @@ internal static class SceneGridExportFixture
     /// <returns>A caller-owned in-memory scene.</returns>
     internal static SceneDocument Scene(IReadOnlyList<SceneRecord> records) => new()
     {
-        Name = "room.scn", Generation = SceneGeneration.Generation2, SelfPath = "", Records = records,
-        HasTerminator = false, BytesConsumed = 0, Length = 0
+        Name = "room.scn",
+        Generation = SceneGeneration.Generation2,
+        SelfPath = "",
+        Records = records,
+        HasTerminator = false,
+        BytesConsumed = 0,
+        Length = 0
     };
 
     /// <summary>Creates one parseable generation-two scene for retained-source ownership checks.</summary>

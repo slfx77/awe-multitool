@@ -303,9 +303,15 @@ internal sealed class AseModelSourceTextures(ModelSourceItem owner, Cancellation
     /// <param name="length">Consumed payload extent.</param><param name="sha256">Whole loose-image digest when all bytes were read.</param>
     private void Remember(ModelSourceItem item, long? offset, long length, string? sha256) =>
         NativeStates.Add(new SceneNativeState(new(SceneElementKind.Document), "awt.ase.preview-texture", 1,
-            new JsonObject { ["path"] = item.Reference.Path, ["sourceId"] = item.Reference.SourceId,
-                ["occurrence"] = item.Reference.OccurrenceId, ["offset"] = offset, ["length"] = length,
-                ["sha256"] = sha256 }.ToJsonString(), new SceneSourceLocation(item.Reference.ToString(),
+            new JsonObject
+            {
+                ["path"] = item.Reference.Path,
+                ["sourceId"] = item.Reference.SourceId,
+                ["occurrence"] = item.Reference.OccurrenceId,
+                ["offset"] = offset,
+                ["length"] = length,
+                ["sha256"] = sha256
+            }.ToJsonString(), new SceneSourceLocation(item.Reference.ToString(),
                 byteOffset: offset ?? 0, byteLength: length, assetReference: item.Reference)));
 
     /// <summary>Retains bounded contextual failures without changing the source's existing missing-texture fallback.</summary>

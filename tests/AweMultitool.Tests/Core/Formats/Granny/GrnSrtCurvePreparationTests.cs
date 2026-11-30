@@ -202,13 +202,19 @@ public sealed class GrnSrtCurvePreparationTests
         (uint Degree, float[] Times, Vector3[] Values)? position = null,
         (uint Degree, float[] Times, Quaternion[] Values)? rotation = null,
         (uint Degree, float[] Times, Matrix4x4[] Values)? scale = null, uint curveType = 1) => new()
-    {
-        CurveType = curveType,
-        PositionDegree = position?.Degree ?? 0, PositionTimes = position?.Times ?? [], Positions = position?.Values ?? [],
-        OrientationDegree = rotation?.Degree ?? 0, OrientationTimes = rotation?.Times ?? [], Orientations = rotation?.Values ?? [],
-        ScaleShearDegree = scale?.Degree ?? 0, ScaleTimes = scale?.Times ?? [], ScaleShearMatrices = scale?.Values ?? [],
-        Scales = [new Vector3(999, float.NaN, -10)]
-    };
+        {
+            CurveType = curveType,
+            PositionDegree = position?.Degree ?? 0,
+            PositionTimes = position?.Times ?? [],
+            Positions = position?.Values ?? [],
+            OrientationDegree = rotation?.Degree ?? 0,
+            OrientationTimes = rotation?.Times ?? [],
+            Orientations = rotation?.Values ?? [],
+            ScaleShearDegree = scale?.Degree ?? 0,
+            ScaleTimes = scale?.Times ?? [],
+            ScaleShearMatrices = scale?.Values ?? [],
+            Scales = [new Vector3(999, float.NaN, -10)]
+        };
 
     /// <summary>Checks Float32 ownership without numeric equality hiding a changed signed zero.</summary>
     /// <param name="expected">The original source lane bits.</param>

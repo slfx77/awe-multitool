@@ -126,8 +126,11 @@ public sealed class AweGlbTimelineReaderTests
     {
         var policy = JsonNode.Parse(Policy)!;
         var extras = new JsonObject { ["aweAnimationTimeline"] = policy };
-        var root = new JsonObject { ["glTF"] = new JsonObject
-            { ["animations"] = new JsonArray(new JsonObject(), new JsonObject()), ["extras"] = extras } };
+        var root = new JsonObject
+        {
+            ["glTF"] = new JsonObject
+            { ["animations"] = new JsonArray(new JsonObject(), new JsonObject()), ["extras"] = extras }
+        };
         if (failure == "both envelopes") root["aweAnimationTimeline"] = policy.DeepClone();
         if (failure == "legacy matrix") extras["aweMatrixAnimations"] = new JsonObject { ["version"] = 1, ["clips"] = new JsonArray() };
         if (failure == "unwitnessed native clip")

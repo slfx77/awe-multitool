@@ -156,13 +156,17 @@ public sealed class GrnModelInspectionTests
     private static byte[] MalformedTextureModel(uint encoding)
     {
         var original = GrnModelAppearanceBuilderTests.TexturedModel(true);
-        var model = new GrannyFile { Name = original.Name, Sections = [new GrannySection
+        var model = new GrannyFile
+        {
+            Name = original.Name,
+            Sections = [new GrannySection
         {
             Tag = GrannyFile.BodySectionTag,
             Records = original.Body!.Records.Select(record => record.Code == 0x0303
                 ? new GrannyRecord { Tag = record.Tag, DescendantCount = record.DescendantCount, Payload = PixelRecord(encoding) }
                 : record).ToArray()
-        }] };
+        }]
+        };
         return GrannyModelSourceFixture.Encode(model);
     }
 

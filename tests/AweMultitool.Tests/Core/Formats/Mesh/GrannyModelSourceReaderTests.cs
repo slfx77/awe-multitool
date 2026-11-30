@@ -88,9 +88,13 @@ public sealed class GrannyModelSourceReaderTests
     public async Task Granny1CensusIncludesUnknownSourceRecords()
     {
         var file = GrnModelBuilderTests.BoneModel([GrnModelBuilderTests.BonePayload(0)]);
-        var extended = new GrannyFile { Name = file.Name, Sections = [new GrannySection
+        var extended = new GrannyFile
+        {
+            Name = file.Name,
+            Sections = [new GrannySection
         { Tag = file.Sections[0].Tag, Records = [.. file.Sections[0].Records,
-            new GrannyRecord { Tag = 0xca5e7777, DescendantCount = 0, Payload = UnknownPayload }] }] };
+            new GrannyRecord { Tag = 0xca5e7777, DescendantCount = 0, Payload = UnknownPayload }] }]
+        };
         await using var source = new GrannyModelSourceTestSource();
         var baseline = await ReadAsync(source, source.Add("base.grn", GrannyModelSourceFixture.Encode(file)));
         var result = await ReadAsync(source, source.Add("extra.grn", GrannyModelSourceFixture.Encode(extended)));
@@ -135,8 +139,11 @@ public sealed class GrannyModelSourceReaderTests
         // Captures one explicit path and optional occurrence under the same borrowed model.
         ModelReadContext Context(string path, string? occurrence = null) => new(item, input, cache,
             appOptions: occurrence is null ? new Dictionary<string, string> { [GrannyModelSourceOptions.AnimationSourceOption] = path }
-                : new Dictionary<string, string> { [GrannyModelSourceOptions.AnimationSourceOption] = path,
-                    [GrannyModelSourceOptions.AnimationOccurrenceOption] = occurrence });
+                : new Dictionary<string, string>
+                {
+                    [GrannyModelSourceOptions.AnimationSourceOption] = path,
+                    [GrannyModelSourceOptions.AnimationOccurrenceOption] = occurrence
+                });
         Assert.Equal(sibling.Reference, GrannyModelSourceOptions.ResolveAnimation(Context("idle.grn"), TestContext.Current.CancellationToken)!.Reference);
         Assert.Throws<InvalidDataException>(() => GrannyModelSourceOptions.ResolveAnimation(Context("./idle.grn"), TestContext.Current.CancellationToken));
         Assert.Equal(root.Reference, GrannyModelSourceOptions.ResolveAnimation(Context("./idle.grn", "root-1"), TestContext.Current.CancellationToken)!.Reference);

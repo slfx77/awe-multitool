@@ -572,8 +572,13 @@ public sealed class Gr2ModelIdleBindingTests
         var length = records.Sum(record => record.Length) + 4;
         return new SceneDocument
         {
-            Name = "synthetic-idle.sb5", SelfPath = selfPath, Generation = generation, Records = records,
-            HasTerminator = terminated, Length = length, BytesConsumed = completeBytes ? length : length - 1
+            Name = "synthetic-idle.sb5",
+            SelfPath = selfPath,
+            Generation = generation,
+            Records = records,
+            HasTerminator = terminated,
+            Length = length,
+            BytesConsumed = completeBytes ? length : length - 1
         };
     }
 

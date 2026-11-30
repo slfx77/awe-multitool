@@ -168,8 +168,11 @@ public sealed class DialogueAudioPresentationTests
     private static DialogueAudioCandidate Candidate(string root, string relative, char digest, int length) =>
         new(new AudioRef
         {
-            Origin = AudioOrigin.LooseFile, SourcePath = Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar)),
-            RelativePath = relative, Name = Path.GetFileName(relative), Length = length
+            Origin = AudioOrigin.LooseFile,
+            SourcePath = Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar)),
+            RelativePath = relative,
+            Name = Path.GetFileName(relative),
+            Length = length
         }, new string(digest, 64));
 
     /// <summary>Decodes and hashes an independently authored original XOR table through the production reader.</summary>

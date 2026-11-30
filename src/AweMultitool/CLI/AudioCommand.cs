@@ -136,8 +136,11 @@ public static class AudioCommand
                     throw new IOException(Strings.GetString("Cli.Audio.TheAudioPayloadExceedsTheSupportedSigned"));
                 var reference = new AudioRef
                 {
-                    Origin = AudioOrigin.LooseFile, SourcePath = file, Name = name,
-                    RelativePath = Path.GetRelativePath(input, file), Length = (int)source.Length
+                    Origin = AudioOrigin.LooseFile,
+                    SourcePath = file,
+                    Name = name,
+                    RelativePath = Path.GetRelativePath(input, file),
+                    Length = (int)source.Length
                 };
                 var displayName = directoryInput ? reference.RelativePath : name;
                 var request = directoryInput ? plan.Plan(reference) : plan.PlanDirectLoose(reference);
@@ -156,9 +159,12 @@ public static class AudioCommand
                         throw new IOException(Strings.GetString("Cli.Audio.TheAudioPayloadExceedsTheSupportedSigned"));
                     var reference = new AudioRef
                     {
-                        Origin = AudioOrigin.LooseFile, PayloadKind = AudioPayloadKind.EncodedCandidate,
-                        SourcePath = file, Name = Path.GetFileNameWithoutExtension(file),
-                        RelativePath = Path.GetRelativePath(input, file), Length = (int)source.Length
+                        Origin = AudioOrigin.LooseFile,
+                        PayloadKind = AudioPayloadKind.EncodedCandidate,
+                        SourcePath = file,
+                        Name = Path.GetFileNameWithoutExtension(file),
+                        RelativePath = Path.GetRelativePath(input, file),
+                        Length = (int)source.Length
                     };
                     var displayName = directoryInput ? reference.RelativePath : Path.GetFileName(file);
                     AnsiConsole.MarkupLine(string.Format(CultureInfo.CurrentCulture, Strings.GetString("Cli.Audio.UnprobedEncodedCandidateBytesCodecDurationAnd"), Markup.Escape(displayName), source.Length));
@@ -196,8 +202,12 @@ public static class AudioCommand
                 cancellationToken.ThrowIfCancellationRequested();
                 var reference = new AudioRef
                 {
-                    Origin = AudioOrigin.LiveChunk, SourcePath = file, Name = entry.Name,
-                    ChunkId = entry.Id, Offset = (int)entry.Offset, Length = (int)entry.Size
+                    Origin = AudioOrigin.LiveChunk,
+                    SourcePath = file,
+                    Name = entry.Name,
+                    ChunkId = entry.Id,
+                    Offset = (int)entry.Offset,
+                    Length = (int)entry.Size
                 };
                 using var payload = reader.OpenRead(reference);
                 failed += Report(payload, plan.Plan(reference), entry.Name, list, metadata,

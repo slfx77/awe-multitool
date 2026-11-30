@@ -130,14 +130,23 @@ public static class ArchiveBrowseCommand
                         {
                             if (item.Result.Value is { } result)
                             {
-                                exports.Add(new JsonObject { ["id"] = result.Identity, ["path"] = result.OutputPath,
-                                    ["bytes"] = result.Length, ["sha256"] = result.Sha256, ["error"] = null });
+                                exports.Add(new JsonObject
+                                {
+                                    ["id"] = result.Identity,
+                                    ["path"] = result.OutputPath,
+                                    ["bytes"] = result.Length,
+                                    ["sha256"] = result.Sha256,
+                                    ["error"] = null
+                                });
                             }
                             else
                             {
                                 failed = true;
-                                exports.Add(new JsonObject { ["id"] = item.Input.Reference.Path,
-                                    ["error"] = item.Result.Failure!.Message });
+                                exports.Add(new JsonObject
+                                {
+                                    ["id"] = item.Input.Reference.Path,
+                                    ["error"] = item.Result.Failure!.Message
+                                });
                             }
                         }
                     }
@@ -216,19 +225,28 @@ public static class ArchiveBrowseCommand
         foreach (var entry in entries)
             rows.Add(new JsonObject
             {
-                ["id"] = entry.Reference.Path, ["index"] = entry.Index, ["originalPath"] = entry.OriginalPath,
-                ["bytes"] = entry.Length, ["exportPath"] = entry.ExportPath,
+                ["id"] = entry.Reference.Path,
+                ["index"] = entry.Index,
+                ["originalPath"] = entry.OriginalPath,
+                ["bytes"] = entry.Length,
+                ["exportPath"] = entry.ExportPath,
                 ["conflictingPath"] = entry.HasConflictingPath
             });
         return new JsonObject
         {
-            ["schemaVersion"] = 1, ["format"] = "folder", ["sourcePath"] = catalog.SourcePath,
-            ["sourceId"] = catalog.Source.Id, ["catalogSha256"] = catalog.CatalogFingerprint,
+            ["schemaVersion"] = 1,
+            ["format"] = "folder",
+            ["sourcePath"] = catalog.SourcePath,
+            ["sourceId"] = catalog.Source.Id,
+            ["catalogSha256"] = catalog.CatalogFingerprint,
             ["catalogHashScope"] = AssetBrowserCatalog.FolderCatalogFingerprintScope,
-            ["totalEntries"] = catalog.Catalog.Count, ["entries"] = rows,
+            ["totalEntries"] = catalog.Catalog.Count,
+            ["entries"] = rows,
             ["capabilities"] = new JsonObject
             {
-                ["catalog"] = true, ["selectedRawExport"] = true, ["streamedRawExport"] = true,
+                ["catalog"] = true,
+                ["selectedRawExport"] = true,
+                ["streamedRawExport"] = true,
                 ["nestedArchiveBrowsing"] = false,
                 ["cancellation"] = "During catalog traversal, entry reads and output copying."
             }
@@ -243,10 +261,17 @@ public static class ArchiveBrowseCommand
         {
             var row = new JsonObject
             {
-                ["id"] = entry.Reference.Path, ["index"] = entry.Index, ["originalPath"] = entry.OriginalPath,
-                ["bytes"] = entry.Length, ["storedBytes"] = entry.StoredLength, ["volume"] = entry.Volume,
-                ["offset"] = entry.Offset, ["compressed"] = entry.IsCompressed, ["exportPath"] = entry.ExportPath,
-                ["conflictingPath"] = entry.HasConflictingPath, ["withinReadLimit"] = entry.CanRead
+                ["id"] = entry.Reference.Path,
+                ["index"] = entry.Index,
+                ["originalPath"] = entry.OriginalPath,
+                ["bytes"] = entry.Length,
+                ["storedBytes"] = entry.StoredLength,
+                ["volume"] = entry.Volume,
+                ["offset"] = entry.Offset,
+                ["compressed"] = entry.IsCompressed,
+                ["exportPath"] = entry.ExportPath,
+                ["conflictingPath"] = entry.HasConflictingPath,
+                ["withinReadLimit"] = entry.CanRead
             };
             if (entry.OmtEntry is { } omt)
             {
@@ -267,14 +292,23 @@ public static class ArchiveBrowseCommand
         }
         var result = new JsonObject
         {
-            ["schemaVersion"] = 1, ["sourceId"] = source.Id, ["headerPath"] = source.SourcePath,
-            ["headerSha256"] = source.CatalogFingerprint, ["majorVersion"] = source.FormatVersion,
-            ["totalEntries"] = source.Catalog.Count, ["entries"] = rows,
+            ["schemaVersion"] = 1,
+            ["sourceId"] = source.Id,
+            ["headerPath"] = source.SourcePath,
+            ["headerSha256"] = source.CatalogFingerprint,
+            ["majorVersion"] = source.FormatVersion,
+            ["totalEntries"] = source.Catalog.Count,
+            ["entries"] = rows,
             ["capabilities"] = new JsonObject
             {
-                ["catalog"] = true, ["selectedRawExport"] = true, ["maximumEntryBytes"] = ArchiveCatalogEntry.MaximumEntryBytes,
-                ["nestedArchiveBrowsing"] = false, ["spanningPayloads"] = false, ["obfuscatedPayloads"] = false,
-                ["nativeCompanionPreviews"] = false, ["cancellation"] = "Before and after each bounded native decode, and during output copying."
+                ["catalog"] = true,
+                ["selectedRawExport"] = true,
+                ["maximumEntryBytes"] = ArchiveCatalogEntry.MaximumEntryBytes,
+                ["nestedArchiveBrowsing"] = false,
+                ["spanningPayloads"] = false,
+                ["obfuscatedPayloads"] = false,
+                ["nativeCompanionPreviews"] = false,
+                ["cancellation"] = "Before and after each bounded native decode, and during output copying."
             }
         };
         if (source.Kind == ArchiveSourceKind.Omt)

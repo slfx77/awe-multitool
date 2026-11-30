@@ -83,18 +83,34 @@ internal sealed class Gr2MipTextureFixture
         }
         var section = new Gr2Section
         {
-            Index = 0, Compression = Gr2Compression.None, DataOffset = 0,
-            DataSize = data.Length, ExpandedDataSize = data.Length, Alignment = 4,
-            First16Bit = data.Length, First8Bit = data.Length,
-            RelocationsOffset = 0, Relocations = relocations, MarshallingOffset = 0,
-            Marshalling = [], Data = data
+            Index = 0,
+            Compression = Gr2Compression.None,
+            DataOffset = 0,
+            DataSize = data.Length,
+            ExpandedDataSize = data.Length,
+            Alignment = 4,
+            First16Bit = data.Length,
+            First8Bit = data.Length,
+            RelocationsOffset = 0,
+            Relocations = relocations,
+            MarshallingOffset = 0,
+            Marshalling = [],
+            Data = data
         };
         var container = new Gr2Container
         {
-            Name = "authored-mips.gr2", HeaderSize = 0, HeaderFormat = 0, Version = 6,
-            TotalSize = data.Length, Crc = 0, SectionArrayOffset = 0,
-            RootTypeDefinition = new Gr2Address(0, 0), RootObject = new Gr2Address(0, 1024),
-            TypeTag = 0x8000000b, ExtraTags = [0u, 0u, 0u, 0u], Sections = [section]
+            Name = "authored-mips.gr2",
+            HeaderSize = 0,
+            HeaderFormat = 0,
+            Version = 6,
+            TotalSize = data.Length,
+            Crc = 0,
+            SectionArrayOffset = 0,
+            RootTypeDefinition = new Gr2Address(0, 0),
+            RootObject = new Gr2Address(0, 1024),
+            TypeTag = 0x8000000b,
+            ExtraTags = [0u, 0u, 0u, 0u],
+            Sections = [section]
         };
         return Gr2TypeTree.Parse(container).RootObject;
     }

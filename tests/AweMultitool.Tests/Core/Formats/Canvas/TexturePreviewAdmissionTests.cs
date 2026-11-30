@@ -99,7 +99,8 @@ public sealed class TexturePreviewAdmissionTests
         payload.CopyTo(embedded, 17);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         using var input = new DdsReadProbeStream(embedded, maximumRead: 4,
-            cancellation: cancellation, cancelAtPosition: 18) { Position = 17 };
+            cancellation: cancellation, cancelAtPosition: 18)
+        { Position = 17 };
         var policy = new ImageFramePolicy(16, 16, 2, 256);
 
         var error = Assert.ThrowsAny<OperationCanceledException>(() => canvas

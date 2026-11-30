@@ -129,7 +129,9 @@ public sealed class AseNeutralSceneAdapterTests
             var modelMesh = new ModelMesh { Name = "same", FrameTimes = new[] { 0f, mesh == 0 ? 1f : 5f } };
             modelMesh.Primitives.Add(new ModelPrimitive
             {
-                Name = "same", MaterialIndex = 0, Indices = [0, 1, 2],
+                Name = "same",
+                MaterialIndex = 0,
+                Indices = [0, 1, 2],
                 Vertices =
                 [
                     new ModelVertex(Vector3.Zero, Vector3.UnitZ, Vector4.One, Vector2.Zero),

@@ -58,7 +58,10 @@ public sealed class AudioExportOperationTests : IDisposable
         await File.WriteAllBytesAsync(source, payload, token);
         var reference = new AudioRef
         {
-            Origin = AudioOrigin.LooseFile, SourcePath = source, Name = "broken", Length = payload.Length
+            Origin = AudioOrigin.LooseFile,
+            SourcePath = source,
+            Name = "broken",
+            Length = payload.Length
         };
         var guiOutput = Path.Combine(_root, "gui");
         var cliOutput = Path.Combine(_root, "cli");
@@ -158,7 +161,10 @@ public sealed class AudioExportOperationTests : IDisposable
         using (var original = File.OpenRead(source)) expected = await SHA256.HashDataAsync(original, token);
         var reference = new AudioRef
         {
-            Origin = AudioOrigin.LooseFile, SourcePath = source, Name = "large", Length = (int)new FileInfo(source).Length
+            Origin = AudioOrigin.LooseFile,
+            SourcePath = source,
+            Name = "large",
+            Length = (int)new FileInfo(source).Length
         };
         await using var reader = new AudioExportReadSession();
         var allocatedBefore = GC.GetTotalAllocatedBytes(precise: true);
@@ -215,8 +221,12 @@ public sealed class AudioExportOperationTests : IDisposable
         await File.WriteAllBytesAsync(source, bytes, cancellationToken);
         return new AudioRef
         {
-            Origin = AudioOrigin.LiveChunk, SourcePath = source, Name = "voice",
-            Offset = 17, Length = payload.Length, ChunkId = 7
+            Origin = AudioOrigin.LiveChunk,
+            SourcePath = source,
+            Name = "voice",
+            Offset = 17,
+            Length = payload.Length,
+            ChunkId = 7
         };
     }
 

@@ -243,7 +243,10 @@ public sealed class CarvedShapePreviewOperationTests
     /// <returns>The recovered Shape at the fixture offset.</returns>
     private static CarvedAsset Asset(int length) => new()
     {
-        Kind = CarvedKind.Shape, Origin = CarvedOrigin.UnreferencedGap,
-        Offset = 128, Length = length, Description = "authored recovered triangle"
+        Kind = CarvedKind.Shape,
+        Origin = CarvedOrigin.UnreferencedGap,
+        Offset = 128,
+        Length = length,
+        Description = "authored recovered triangle"
     };
 }

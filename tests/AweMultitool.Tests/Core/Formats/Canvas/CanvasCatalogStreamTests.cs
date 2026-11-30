@@ -24,7 +24,8 @@ public sealed class CanvasCatalogStreamTests(TestPaths paths)
         var directoryBytes = container[oldDirectory..];
         using var source = new GuardedWaveMetadataStream(origin + directory + directoryBytes.Length,
             (origin, header), (origin + 32, canvas[..30]), (origin + 160, canvas[..30]),
-            (origin + 288, "bad!"u8.ToArray()), (origin + directory, directoryBytes)) { Position = origin };
+            (origin + 288, "bad!"u8.ToArray()), (origin + directory, directoryBytes))
+        { Position = origin };
 
         var actual = CanvasCatalog.ReadLive("images.omt", source, TestContext.Current.CancellationToken);
 
@@ -56,7 +57,8 @@ public sealed class CanvasCatalogStreamTests(TestPaths paths)
         var bufferOffset = prefix.Length + entryCount * 6L + (inverseCube ? 4096 : 0);
         const int origin = StreamingOmtCarverFixture.Origin;
         using var source = new GuardedWaveMetadataStream(origin + bufferOffset + 4,
-            (origin, prefix), (origin + bufferOffset, new byte[4])) { Position = origin };
+            (origin, prefix), (origin + bufferOffset, new byte[4]))
+        { Position = origin };
         var before = GC.GetAllocatedBytesForCurrentThread();
 
         var valid = OmCvDecoder.TryReadInfo(source, out var info, TestContext.Current.CancellationToken);

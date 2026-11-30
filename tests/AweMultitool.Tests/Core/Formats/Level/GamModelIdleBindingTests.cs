@@ -107,7 +107,9 @@ public sealed class GamModelIdleBindingTests(TestPaths paths)
         var digest = Convert.FromHexString(VerifiedRevision);
         var heuristicOnly = new GamClassEntry
         {
-            Code = "TEST", Class = "Synthetic", Grn = "chosen.grn",
+            Code = "TEST",
+            Class = "Synthetic",
+            Grn = "chosen.grn",
             AnimationRegistrations = [Registration("authored-idle.grn")]
         };
         Assert.Null(GamClassTable.MatchVerifiedIdleForModel(source, digest, [heuristicOnly]));
@@ -221,7 +223,10 @@ public sealed class GamModelIdleBindingTests(TestPaths paths)
     /// <returns>An isolated catalog row.</returns>
     private static GamClassEntry Entry(string code, params GamAnimationRegistration[] registrations) => new()
     {
-        Code = code, Class = "Synthetic", GrnFiles = ["chosen.grn"], AnimationRegistrations = registrations
+        Code = code,
+        Class = "Synthetic",
+        GrnFiles = ["chosen.grn"],
+        AnimationRegistrations = registrations
     };
 
     /// <summary>Creates a verified synthetic role for a source filename.</summary>

@@ -197,7 +197,8 @@ public sealed class ArchivePreviewMaterializationTests
             {
                 Assert.Equal(token, currentToken);
                 cancellation = requested.CancelAsync();
-            } : null);
+            }
+        : null);
         var catalog = AssetBrowserCatalog.FromArchive(source);
         var reference = cabinet.Catalog[0].Reference;
         Task<ArchiveEntryMaterialization> preparation = previewAdmission

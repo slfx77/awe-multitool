@@ -148,16 +148,25 @@ public static class OmtModelMaterialBuilder
         var target = new SceneElementRef(SceneElementKind.Material, materialIndex);
         var data = new JsonObject
         {
-            ["version"] = material.Version, ["materialType"] = material.MaterialType,
+            ["version"] = material.Version,
+            ["materialType"] = material.MaterialType,
             ["inverseAlphaBits"] = source.InverseAlphaBits,
-            ["diffuseU16"] = Rgb(source.Diffuse), ["emissionU16"] = Rgb(source.Emission),
-            ["specularU16"] = Rgb(source.Specular), ["ambientU16"] = Rgb(source.Ambient),
-            ["noFogFlag"] = source.NoFogFlag, ["gouraudFlag"] = source.GouraudFlag,
-            ["shadedFlag"] = source.ShadedFlag, ["containFlag"] = source.ContainFlag,
-            ["textureLink"] = Link(source.TextureLink), ["twoSidedFlag"] = raster.TwoSidedFlag,
-            ["priorityKey"] = raster.PriorityKey, ["correctSortingBits"] = Bits(raster.CorrectSorting),
-            ["backCorrectSortingBits"] = Bits(raster.BackCorrectSorting), ["sortReferencePoint"] = raster.SortReferencePoint,
-            ["fieldsBytesConsumed"] = source.FieldsBytesConsumed, ["payloadLength"] = source.PayloadLength,
+            ["diffuseU16"] = Rgb(source.Diffuse),
+            ["emissionU16"] = Rgb(source.Emission),
+            ["specularU16"] = Rgb(source.Specular),
+            ["ambientU16"] = Rgb(source.Ambient),
+            ["noFogFlag"] = source.NoFogFlag,
+            ["gouraudFlag"] = source.GouraudFlag,
+            ["shadedFlag"] = source.ShadedFlag,
+            ["containFlag"] = source.ContainFlag,
+            ["textureLink"] = Link(source.TextureLink),
+            ["twoSidedFlag"] = raster.TwoSidedFlag,
+            ["priorityKey"] = raster.PriorityKey,
+            ["correctSortingBits"] = Bits(raster.CorrectSorting),
+            ["backCorrectSortingBits"] = Bits(raster.BackCorrectSorting),
+            ["sortReferencePoint"] = raster.SortReferencePoint,
+            ["fieldsBytesConsumed"] = source.FieldsBytesConsumed,
+            ["payloadLength"] = source.PayloadLength,
             ["trailerLength"] = source.Trailer.Length,
             ["projection"] = "Declared flat/lit types; lit Lambert assumption; texture RGB replacement with opacity multiplication; fog/interpolation/sorting unrepresented."
         };
@@ -168,7 +177,9 @@ public static class OmtModelMaterialBuilder
             var length = Math.Min(TrailerSegmentBytes, source.Trailer.Length - offset);
             var segment = new JsonObject
             {
-                ["offset"] = offset, ["length"] = length, ["encoding"] = "base64",
+                ["offset"] = offset,
+                ["length"] = length,
+                ["encoding"] = "base64",
                 ["bytes"] = Convert.ToBase64String(source.Trailer.Span.Slice(offset, length))
             };
             rows.Add(new(target, "awt.omt.material.trailer", 1, segment.ToJsonString()));
@@ -188,7 +199,9 @@ public static class OmtModelMaterialBuilder
     /// <returns>Original flag, type and ID fields, or null.</returns>
     private static JsonObject? Link(OmStreamLinkSource? link) => link is null ? null : new JsonObject
     {
-        ["filledFlag"] = link.FilledFlag, ["chunkTypeCode"] = link.ChunkTypeCode, ["chunkId"] = link.ChunkId
+        ["filledFlag"] = link.FilledFlag,
+        ["chunkTypeCode"] = link.ChunkTypeCode,
+        ["chunkId"] = link.ChunkId
     };
 
     /// <summary>Retains original float bits even for nonfinite native sorting corrections.</summary>

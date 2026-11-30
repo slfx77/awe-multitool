@@ -17,7 +17,8 @@ public sealed partial class ArchiveTab
 {
     private readonly NativeScenePreview _nativeModelHost = new()
     {
-        Visibility = Visibility.Collapsed, AutomationPrefix = "Archive.Native"
+        Visibility = Visibility.Collapsed,
+        AutomationPrefix = "Archive.Native"
     };
     private readonly PresentationActivity _modelActivity;
     private NativeModelPresenter? _nativeModelPresenter;

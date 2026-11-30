@@ -19,7 +19,10 @@ internal sealed class LooseImageThumbnailFixture : IDisposable
         File.WriteAllBytes(SourcePath, payload);
         Reference = new CanvasRef
         {
-            Origin = CanvasOrigin.LooseFile, SourcePath = SourcePath, Name = "renamed", Length = payload.Length
+            Origin = CanvasOrigin.LooseFile,
+            SourcePath = SourcePath,
+            Name = "renamed",
+            Length = payload.Length
         };
     }
 

@@ -289,7 +289,7 @@ public sealed class BfbbCaptureOptionsTests(TestPaths paths)
         var scene = new ModelDocument("Granny2", "original", [], [], [], sourceIdentity: digest,
             sourceBasis: new SceneSourceBasis(Vector3.UnitY, Vector3.UnitZ, SceneHandedness.RightHanded,
                 normalizedByReader: true))
-            { SourceProvenance = new SceneSourceProvenance("same-label", digest) };
+        { SourceProvenance = new SceneSourceProvenance("same-label", digest) };
         var failure = Assert.Throws<InvalidDataException>(() =>
             ModelPortraitBinding.RequireCaptureBinding(scene, TestContext.Current.CancellationToken));
         Assert.Equal("BFBB portrait region: A standalone base must have its original single palette.", failure.Message);

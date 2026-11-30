@@ -195,9 +195,14 @@ internal static class GrannyModelSourceRead
     /// <summary>Records the exact model or animation occurrence and original same-read digest.</summary>
     private static SceneNativeState Provenance(ModelSourceItem item, byte[] bytes, string role) => new(
         new(SceneElementKind.Document), "awt.granny.source", 1,
-        new JsonObject { ["role"] = role, ["sha256"] = Convert.ToHexStringLower(SHA256.HashData(bytes)),
-            ["sourceId"] = item.Reference.SourceId, ["path"] = item.Reference.Path,
-            ["occurrence"] = item.Reference.OccurrenceId }.ToJsonString(),
+        new JsonObject
+        {
+            ["role"] = role,
+            ["sha256"] = Convert.ToHexStringLower(SHA256.HashData(bytes)),
+            ["sourceId"] = item.Reference.SourceId,
+            ["path"] = item.Reference.Path,
+            ["occurrence"] = item.Reference.OccurrenceId
+        }.ToJsonString(),
         new SceneSourceLocation(item.Reference.ToString(), assetReference: item.Reference));
 
     /// <summary>Copies full source bytes in cancellable bounded rows, retaining their original offsets and role.</summary>

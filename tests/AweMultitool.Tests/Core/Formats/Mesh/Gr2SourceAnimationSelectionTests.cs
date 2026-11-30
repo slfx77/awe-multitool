@@ -190,9 +190,18 @@ public sealed class Gr2SourceAnimationSelectionTests
         if (count > 1) relocations.Add(new Gr2Relocation(shift + 1044, new Gr2Address(0, shift + 1056)));
         var combined = Gr2TypeTree.Parse(new Gr2Container
         {
-            Name = "embedded-animation.gr2", HeaderSize = 0, HeaderFormat = 0, Version = 6, TotalSize = data.Length,
-            Crc = 0, SectionArrayOffset = 0, RootTypeDefinition = new Gr2Address(0, 0), RootObject = new Gr2Address(0, 2048),
-            TypeTag = 0x8000000b, ExtraTags = [0u, 0u, 0u, 0u], Sections = [new Gr2Section
+            Name = "embedded-animation.gr2",
+            HeaderSize = 0,
+            HeaderFormat = 0,
+            Version = 6,
+            TotalSize = data.Length,
+            Crc = 0,
+            SectionArrayOffset = 0,
+            RootTypeDefinition = new Gr2Address(0, 0),
+            RootObject = new Gr2Address(0, 2048),
+            TypeTag = 0x8000000b,
+            ExtraTags = [0u, 0u, 0u, 0u],
+            Sections = [new Gr2Section
             {
                 Index = 0, Compression = Gr2Compression.None, DataOffset = 0, DataSize = data.Length,
                 ExpandedDataSize = data.Length, Alignment = 4, First16Bit = data.Length, First8Bit = data.Length,

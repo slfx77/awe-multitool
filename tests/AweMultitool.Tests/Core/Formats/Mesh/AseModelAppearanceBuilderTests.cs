@@ -253,23 +253,33 @@ public sealed class AseModelAppearanceBuilderTests
     /// <summary>Creates an authored scene with explicit material and source identity.</summary>
     private static AseScene Scene(IReadOnlyList<AseGeometryObject> objects, IReadOnlyList<AseMaterial>? materials = null) => new()
     {
-        Name = "model", SourceFile = "model.ASE", SourceIdentity = "fixture/model/occurrence-4", Objects = objects,
+        Name = "model",
+        SourceFile = "model.ASE",
+        SourceIdentity = "fixture/model/occurrence-4",
+        Objects = objects,
         Materials = materials ?? [new AseMaterial { Name = "surface", Diffuse = new(.2f, .4f, .6f), Transparency = .25f }]
     };
 
     /// <summary>Creates an original object; the reference transform must not be applied to world-space vertices again.</summary>
     private static AseGeometryObject Object(string name, IReadOnlyList<AseMeshFrame> frames, Matrix4x4? transform = null) => new()
     {
-        Name = name, MaterialRef = 0, Frames = frames, NodeTransform = transform ?? Matrix4x4.Identity
+        Name = name,
+        MaterialRef = 0,
+        Frames = frames,
+        NodeTransform = transform ?? Matrix4x4.Identity
     };
 
     /// <summary>Creates independently owned source frame arrays, with explicit portable UVs and authored corner directions.</summary>
     private static AseMeshFrame Frame(Vector3[] positions, AseFace[] faces, int tick = 0,
         Vector3[]? normals = null, Vector2[]? texCoords = null, AseTextureFace[]? texFaces = null) => new()
-    {
-        Vertices = positions, Faces = faces, TimeValue = tick, CornerNormals = normals ?? [],
-        TexCoords = texCoords ?? [], TexFaces = texFaces ?? []
-    };
+        {
+            Vertices = positions,
+            Faces = faces,
+            TimeValue = tick,
+            CornerNormals = normals ?? [],
+            TexCoords = texCoords ?? [],
+            TexFaces = texFaces ?? []
+        };
 
     /// <summary>Supplies a two-triangle square with deliberately distinct authored normal directions.</summary>
     private static AseMeshFrame Square() => Frame(
@@ -293,8 +303,12 @@ public sealed class AseModelAppearanceBuilderTests
             normals: Enumerable.Repeat(Vector3.UnitZ, 3).ToArray())).ToArray();
         return new AseScene
         {
-            Name = "animated", SourceFile = "animated.ASE", Objects = [Object("animated", frames)],
-            Materials = [new AseMaterial { Name = "surface" }], FrameSpeed = 24, TicksPerFrame = 160
+            Name = "animated",
+            SourceFile = "animated.ASE",
+            Objects = [Object("animated", frames)],
+            Materials = [new AseMaterial { Name = "surface" }],
+            FrameSpeed = 24,
+            TicksPerFrame = 160
         };
     }
 

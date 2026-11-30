@@ -370,19 +370,19 @@ public sealed class SceneCorpusTests(TestPaths paths)
                         walks++;
                         break;
                     case "IDLE":
-                    {
-                        var blocks = BinaryPrimitives.ReadUInt16LittleEndian(
-                            record.Data.Span.Slice(8, 2));
-                        var fixedLength = game == AweGame.Movie ? 10 : 34;
-                        if (game == AweGame.LightsCameraPants)
                         {
-                            Assert.Equal(0, blocks);
-                        }
+                            var blocks = BinaryPrimitives.ReadUInt16LittleEndian(
+                                record.Data.Span.Slice(8, 2));
+                            var fixedLength = game == AweGame.Movie ? 10 : 34;
+                            if (game == AweGame.LightsCameraPants)
+                            {
+                                Assert.Equal(0, blocks);
+                            }
 
-                        Assert.Equal(fixedLength + blocks * 512, record.Length);
-                        idles++;
-                        break;
-                    }
+                            Assert.Equal(fixedLength + blocks * 512, record.Length);
+                            idles++;
+                            break;
+                        }
                     case "EVNT":
                         Assert.Equal(6 + record.Version * 512, record.Length);
                         events++;

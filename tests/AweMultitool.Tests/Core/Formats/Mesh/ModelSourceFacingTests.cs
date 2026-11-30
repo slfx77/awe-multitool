@@ -487,8 +487,11 @@ public sealed class ModelSourceFacingTests(TestPaths paths)
         var extras = JsonNode.Parse(result.ExtrasJson!)!.AsObject();
         extras["aweBfbbOutfitBinding"] = new JsonObject
         {
-            ["version"] = 1, ["selectionIdentity"] = "explicit-choice", ["baseSource"] = body.SourceIdentity,
-            ["outfitSource"] = outfit.SourceIdentity, ["policy"] = "ascii-authored-name-map-source-inverse-times-base-world"
+            ["version"] = 1,
+            ["selectionIdentity"] = "explicit-choice",
+            ["baseSource"] = body.SourceIdentity,
+            ["outfitSource"] = outfit.SourceIdentity,
+            ["policy"] = "ascii-authored-name-map-source-inverse-times-base-world"
         };
         return Copy(result, extras.ToJsonString(), "awt.bfbb.appearance");
     }

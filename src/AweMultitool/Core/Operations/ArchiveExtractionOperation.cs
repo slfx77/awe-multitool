@@ -85,8 +85,11 @@ internal sealed class ArchiveExtractionOperation : IExecutableOperation<ArchiveE
     /// <returns>The original record for other types, or an equivalent Wave record with the appended extension.</returns>
     private static ArchiveEntry WithOmtOutputName(ArchiveEntry entry) => entry.Directory != OmtFile.WaveType ? entry : new ArchiveEntry
     {
-        Name = entry.Name + ".wav", Directory = entry.Directory, Size = entry.Size,
-        Offset = entry.Offset, Id = entry.Id
+        Name = entry.Name + ".wav",
+        Directory = entry.Directory,
+        Size = entry.Size,
+        Offset = entry.Offset,
+        Id = entry.Id
     };
 
     /// <summary>Applies one shared ordered runner without adding another scheduler, collision policy or failure catcher.</summary>

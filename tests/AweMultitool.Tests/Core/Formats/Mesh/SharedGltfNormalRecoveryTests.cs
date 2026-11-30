@@ -165,13 +165,18 @@ public sealed class SharedGltfNormalRecoveryTests
         var binding = skinned ? source.Meshes[0].Primitives[0].VertexSkin![0] : default;
         var invalid = new Vector3(BitConverter.UInt32BitsToSingle(OriginalBits[0]),
             BitConverter.UInt32BitsToSingle(OriginalBits[1]), BitConverter.UInt32BitsToSingle(OriginalBits[2]));
-        var primitive = new ModelPrimitive { Name = "triangle and degenerate", MaterialIndex = 0,
+        var primitive = new ModelPrimitive
+        {
+            Name = "triangle and degenerate",
+            MaterialIndex = 0,
             Vertices = [new(Vector3.Zero, invalid, Vector4.One, Vector2.Zero),
                 new(Vector3.UnitX, Vector3.UnitY, Vector4.One, Vector2.UnitX),
                 new(Vector3.UnitY, -Vector3.UnitZ, Vector4.One, Vector2.UnitY),
                 new(2 * Vector3.UnitX, new Vector3(float.PositiveInfinity, 0, 0), Vector4.One, Vector2.One)],
-            Indices = [0, 1, 2, 3, 3, 3], VertexSkin = skinned ? [binding, binding, binding, binding] : null,
-            ExtrasJson = "{\"author\":\"kept\"}" };
+            Indices = [0, 1, 2, 3, 3, 3],
+            VertexSkin = skinned ? [binding, binding, binding, binding] : null,
+            ExtrasJson = "{\"author\":\"kept\"}"
+        };
         source.Meshes[0].Primitives.Clear();
         source.Meshes[0].Primitives.Add(primitive);
         return source;
@@ -183,8 +188,12 @@ public sealed class SharedGltfNormalRecoveryTests
     /// <returns>An independent wrapper borrowing unchanged buffers.</returns>
     private static ModelPrimitive Copy(ModelPrimitive source, int[]? indices = null, int? material = null, string? extras = null) => new()
     {
-        Name = source.Name, MaterialIndex = material ?? source.MaterialIndex, Vertices = source.Vertices,
-        Indices = indices ?? source.Indices, VertexSkin = source.VertexSkin, MorphTargets = source.MorphTargets,
+        Name = source.Name,
+        MaterialIndex = material ?? source.MaterialIndex,
+        Vertices = source.Vertices,
+        Indices = indices ?? source.Indices,
+        VertexSkin = source.VertexSkin,
+        MorphTargets = source.MorphTargets,
         ExtrasJson = extras ?? source.ExtrasJson
     };
 

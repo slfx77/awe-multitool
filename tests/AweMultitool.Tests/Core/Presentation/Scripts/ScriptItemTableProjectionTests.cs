@@ -60,15 +60,27 @@ public sealed class ScriptItemTableProjectionTests
         string[] fields = ["café", "入口", ""];
         var line = new ScriptLine
         {
-            Index = 10002, Text = "café\t入口\t", Fields = fields, ByteCount = 1234, EndsWithNewLine = true
+            Index = 10002,
+            Text = "café\t入口\t",
+            Fields = fields,
+            ByteCount = 1234,
+            EndsWithNewLine = true
         };
         var duplicate = new ScriptLine
         {
-            Index = 10003, Text = line.Text, Fields = fields, ByteCount = 10, EndsWithNewLine = false
+            Index = 10003,
+            Text = line.Text,
+            Fields = fields,
+            ByteCount = 10,
+            EndsWithNewLine = false
         };
         var empty = new ScriptLine
         {
-            Index = 2, Text = "", Fields = [""], ByteCount = 0, EndsWithNewLine = false
+            Index = 2,
+            Text = "",
+            Fields = [""],
+            ByteCount = 0,
+            EndsWithNewLine = false
         };
         ScriptLine[] source = [line, duplicate, empty];
         var previousCulture = CultureInfo.CurrentCulture;

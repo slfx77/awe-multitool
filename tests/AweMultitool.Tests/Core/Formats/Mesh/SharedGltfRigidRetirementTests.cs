@@ -19,10 +19,20 @@ public sealed class SharedGltfRigidRetirementTests
     public void RawWorldPlacementsIgnoreLocalTrsAndKeepInstances(bool disk)
     {
         var source = Fixture();
-        source.Nodes[0] = new ModelNode { Name = "parent", Transform = Matrix4x4.CreateTranslation(10, 0, 0),
-            LocalTrs = new ModelTrs(new Vector3(100, 0, 0), Quaternion.Identity, Vector3.One), ChildNodeIndices = { 1, 2 } };
-        source.Nodes[1] = new ModelNode { Name = "first", MeshIndex = 0, Transform = Matrix4x4.CreateTranslation(0, 2, 0),
-            LocalTrs = new ModelTrs(new Vector3(0, 200, 0), Quaternion.Identity, Vector3.One) };
+        source.Nodes[0] = new ModelNode
+        {
+            Name = "parent",
+            Transform = Matrix4x4.CreateTranslation(10, 0, 0),
+            LocalTrs = new ModelTrs(new Vector3(100, 0, 0), Quaternion.Identity, Vector3.One),
+            ChildNodeIndices = { 1, 2 }
+        };
+        source.Nodes[1] = new ModelNode
+        {
+            Name = "first",
+            MeshIndex = 0,
+            Transform = Matrix4x4.CreateTranslation(0, 2, 0),
+            LocalTrs = new ModelTrs(new Vector3(0, 200, 0), Quaternion.Identity, Vector3.One)
+        };
         source.Nodes.Add(new ModelNode { Name = "second", MeshIndex = 0, Transform = Matrix4x4.CreateTranslation(-4, 0, 0) });
         var original = source.Nodes.ToArray();
         var graph = Export(source, disk, 2);
@@ -48,8 +58,14 @@ public sealed class SharedGltfRigidRetirementTests
         var source = Fixture();
         var primitive = source.Meshes[0].Primitives[0];
         var invalid = new ModelVertexSkin(new Vector4(float.NaN), new Vector4(float.NaN));
-        source.Meshes[0].Primitives[0] = new ModelPrimitive { Name = primitive.Name, MaterialIndex = 0,
-            Vertices = primitive.Vertices, Indices = primitive.Indices, VertexSkin = [invalid] };
+        source.Meshes[0].Primitives[0] = new ModelPrimitive
+        {
+            Name = primitive.Name,
+            MaterialIndex = 0,
+            Vertices = primitive.Vertices,
+            Indices = primitive.Indices,
+            VertexSkin = [invalid]
+        };
         source.Nodes[1] = new ModelNode { Name = "first", MeshIndex = 0, SkinIndex = 999 };
         var clip = new ModelSkeletalAnimation { Name = "ignored", Duration = float.NaN };
         clip.Tracks.Add(new ModelBoneTrack(999, [float.NaN], [new Vector3(float.NaN)], null, null));
@@ -74,10 +90,19 @@ public sealed class SharedGltfRigidRetirementTests
     public void FirstVisitControlsRepeatedPlacementsAndSky(bool disk)
     {
         var source = Fixture();
-        source.Nodes[0] = new ModelNode { Name = "sky parent", Transform = Matrix4x4.CreateTranslation(10, 0, 0),
-            Sky = true, ChildNodeIndices = { 1, 1, -1, 999 } };
-        source.Nodes.Add(new ModelNode { Name = "later parent", Transform = Matrix4x4.CreateTranslation(100, 0, 0),
-            ChildNodeIndices = { 1, 3 } });
+        source.Nodes[0] = new ModelNode
+        {
+            Name = "sky parent",
+            Transform = Matrix4x4.CreateTranslation(10, 0, 0),
+            Sky = true,
+            ChildNodeIndices = { 1, 1, -1, 999 }
+        };
+        source.Nodes.Add(new ModelNode
+        {
+            Name = "later parent",
+            Transform = Matrix4x4.CreateTranslation(100, 0, 0),
+            ChildNodeIndices = { 1, 3 }
+        });
         source.Nodes.Add(new ModelNode { Name = "ordinary", MeshIndex = 0, Transform = Matrix4x4.CreateTranslation(0, 3, 0) });
         source.Scenes[0].RootNodeIndices.AddRange([2, 1]);
         var graph = Export(source, disk, 2);
@@ -102,11 +127,22 @@ public sealed class SharedGltfRigidRetirementTests
         var source = Fixture();
         var invalidTransform = Matrix4x4.Identity;
         invalidTransform.M11 = float.NaN;
-        source.Nodes.Add(new ModelNode { Name = "unused", MeshIndex = 1, Transform = invalidTransform,
-            LocalTrs = new ModelTrs(new Vector3(float.NaN), Quaternion.Identity, Vector3.One), ChildNodeIndices = { 999 } });
+        source.Nodes.Add(new ModelNode
+        {
+            Name = "unused",
+            MeshIndex = 1,
+            Transform = invalidTransform,
+            LocalTrs = new ModelTrs(new Vector3(float.NaN), Quaternion.Identity, Vector3.One),
+            ChildNodeIndices = { 999 }
+        });
         var invalid = new ModelMesh { Name = "unused", FrameTimes = [float.NaN] };
-        invalid.Primitives.Add(new ModelPrimitive { Name = "bad", MaterialIndex = 0,
-            Vertices = [new(new Vector3(float.NaN), Vector3.Zero, Vector4.One, Vector2.Zero)], Indices = [0] });
+        invalid.Primitives.Add(new ModelPrimitive
+        {
+            Name = "bad",
+            MaterialIndex = 0,
+            Vertices = [new(new Vector3(float.NaN), Vector3.Zero, Vector4.One, Vector2.Zero)],
+            Indices = [0]
+        });
         source.Meshes.Add(invalid);
         var graph = Export(source, disk, 1);
         AssertGeometry(source.Meshes[0].Primitives[0], Assert.Single(MeshNode(graph, "first").Mesh!.Primitives));
@@ -124,8 +160,13 @@ public sealed class SharedGltfRigidRetirementTests
     {
         var source = Fixture();
         var primitive = source.Meshes[0].Primitives[0];
-        source.Meshes[0].Primitives[0] = new ModelPrimitive { Name = "stale", MaterialIndex = 0,
-            Vertices = primitive.Vertices, Indices = [99, 98, 97] };
+        source.Meshes[0].Primitives[0] = new ModelPrimitive
+        {
+            Name = "stale",
+            MaterialIndex = 0,
+            Vertices = primitive.Vertices,
+            Indices = [99, 98, 97]
+        };
         source.Nodes[1] = new ModelNode { Name = "first", MeshIndex = 0, Transform = Matrix4x4.CreateScale(0) };
         source.ExtrasJson = "not-json";
         using var output = new ModelExportTestDirectory();
@@ -215,8 +256,13 @@ public sealed class SharedGltfRigidRetirementTests
     {
         var source = Fixture();
         source.Materials[0].AlphaMode = (ModelAlphaMode)99;
-        source.Nodes[1] = new ModelNode { Name = "first", MeshIndex = 0, Billboard = (ModelBillboard)99,
-            Flipbook = new ModelFlipbook(-7, 2, 3, 1250) };
+        source.Nodes[1] = new ModelNode
+        {
+            Name = "first",
+            MeshIndex = 0,
+            Billboard = (ModelBillboard)99,
+            Flipbook = new ModelFlipbook(-7, 2, 3, 1250)
+        };
         var graph = Export(source, disk, 1);
         var node = MeshNode(graph, "first");
         Assert.Equal("spherical", node.Extras!["billboard"]!.GetValue<string>());
@@ -271,8 +317,12 @@ public sealed class SharedGltfRigidRetirementTests
     /// <returns>The minimal mutable source fixture with independent authored geometry.</returns>
     private static LegacyModelDocument Fixture(ModelSourceKind sourceKind = ModelSourceKind.Generic)
     {
-        var source = new LegacyModelDocument { Name = "generic rigid", SourceKind = sourceKind,
-            SourceIdentity = "fixture:rigid-retirement" };
+        var source = new LegacyModelDocument
+        {
+            Name = "generic rigid",
+            SourceKind = sourceKind,
+            SourceIdentity = "fixture:rigid-retirement"
+        };
         source.Materials.Add(new RenderMaterial { Name = "plain", Unlit = true });
         var mesh = new ModelMesh { Name = "same" };
         mesh.Primitives.Add(Triangle());
@@ -287,10 +337,15 @@ public sealed class SharedGltfRigidRetirementTests
 
     /// <summary>Creates one indexed unit triangle with finite authored appearance attributes.</summary>
     /// <returns>Owned vertices and indices reused only within the fixture.</returns>
-    private static ModelPrimitive Triangle() => new() { Name = "triangle", MaterialIndex = 0, Indices = [0, 1, 2],
+    private static ModelPrimitive Triangle() => new()
+    {
+        Name = "triangle",
+        MaterialIndex = 0,
+        Indices = [0, 1, 2],
         Vertices = [new(Vector3.Zero, Vector3.UnitZ, Vector4.One, Vector2.Zero),
             new(Vector3.UnitX, Vector3.UnitZ, Vector4.One, Vector2.UnitX),
-            new(Vector3.UnitY, Vector3.UnitZ, Vector4.One, Vector2.UnitY)] };
+            new(Vector3.UnitY, Vector3.UnitZ, Vector4.One, Vector2.UnitY)]
+    };
 
     /// <summary>Adds an independently specified constant delta to every vertex without sharing target arrays.</summary>
     /// <param name="mesh">The source mesh receiving one target.</param>
@@ -298,8 +353,14 @@ public sealed class SharedGltfRigidRetirementTests
     private static void AddMorph(ModelMesh mesh, Vector3 delta)
     {
         var primitive = mesh.Primitives[0];
-        mesh.Primitives[0] = new ModelPrimitive { Name = primitive.Name, MaterialIndex = primitive.MaterialIndex,
-            Vertices = primitive.Vertices, Indices = primitive.Indices, MorphTargets = [new[] { delta, delta, delta }] };
+        mesh.Primitives[0] = new ModelPrimitive
+        {
+            Name = primitive.Name,
+            MaterialIndex = primitive.MaterialIndex,
+            Vertices = primitive.Vertices,
+            Indices = primitive.Indices,
+            MorphTargets = [new[] { delta, delta, delta }]
+        };
     }
 
     /// <summary>Invokes actual browser or staged file output and requires the common graph writer.</summary>

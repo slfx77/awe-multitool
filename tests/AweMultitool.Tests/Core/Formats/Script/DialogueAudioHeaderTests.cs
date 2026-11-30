@@ -26,8 +26,11 @@ public sealed class DialogueAudioHeaderTests
         ]);
         var candidate = new DialogueAudioCandidate(new AudioRef
         {
-            Origin = AudioOrigin.LooseFile, SourcePath = Path.Combine(root, "VO", "scene", "sceneabc.sbv"),
-            RelativePath = "VO/scene/sceneabc.sbv", Name = "sceneabc", Length = 44
+            Origin = AudioOrigin.LooseFile,
+            SourcePath = Path.Combine(root, "VO", "scene", "sceneabc.sbv"),
+            RelativePath = "VO/scene/sceneabc.sbv",
+            Name = "sceneabc",
+            Length = 44
         }, "original-wave-hash");
         var token = TestContext.Current.CancellationToken;
         var legacy = DialogueTable.FromScript(table);
@@ -141,7 +144,9 @@ public sealed class DialogueAudioHeaderTests
     /// <returns>A decoded source table requiring no fixture files or sample payloads.</returns>
     private static ScriptTable Table(IReadOnlyList<ScriptLine> lines) => new()
     {
-        Name = "scene.sbt", Kind = ScriptTableKind.Dialogue, Lines = lines,
+        Name = "scene.sbt",
+        Kind = ScriptTableKind.Dialogue,
+        Lines = lines,
         BytesConsumed = 2 + lines.Sum(line => 2 + line.ByteCount)
     };
 
@@ -152,6 +157,10 @@ public sealed class DialogueAudioHeaderTests
     /// <returns>A line whose strings are retained by the resolver.</returns>
     private static ScriptLine Line(int index, string text, IReadOnlyList<string>? fields = null) => new()
     {
-        Index = index, Text = text, Fields = fields ?? text.Split('\t'), ByteCount = text.Length, EndsWithNewLine = false
+        Index = index,
+        Text = text,
+        Fields = fields ?? text.Split('\t'),
+        ByteCount = text.Length,
+        EndsWithNewLine = false
     };
 }

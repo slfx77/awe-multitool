@@ -159,8 +159,11 @@ public sealed class OmtThumbnailProducer
     private ThumbnailCacheKey? CreateKey(CanvasRef reference, int cellPixels, ReadOnlySpan<byte> fingerprint)
     {
         string[] fields;
-        try { fields = ["awt-omt-thumbnail-key-v1", _recipe, Path.GetFullPath(_source.Path),
-            reference.SourcePath, reference.Name, reference.RelativeDirectory, "companions:none"]; }
+        try
+        {
+            fields = ["awt-omt-thumbnail-key-v1", _recipe, Path.GetFullPath(_source.Path),
+            reference.SourcePath, reference.Name, reference.RelativeDirectory, "companions:none"];
+        }
         catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
         try
         {

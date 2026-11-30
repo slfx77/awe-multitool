@@ -203,11 +203,17 @@ public sealed class GrnExternalAnimationBindingTests
     /// <param name="ids">One-based source object references in clip-track order.</param><returns>The synthetic source clip.</returns>
     private static GrnClip Clip(params uint[] ids) => new()
     {
-        Name = "external", Duration = 0,
+        Name = "external",
+        Duration = 0,
         Tracks = ids.Select(id => new GrnBoneCurves
         {
-            ObjectId = id, PositionTimes = [], Positions = [], OrientationTimes = [],
-            Orientations = [], ScaleTimes = [], Scales = []
+            ObjectId = id,
+            PositionTimes = [],
+            Positions = [],
+            OrientationTimes = [],
+            Orientations = [],
+            ScaleTimes = [],
+            Scales = []
         }).ToArray()
     };
 

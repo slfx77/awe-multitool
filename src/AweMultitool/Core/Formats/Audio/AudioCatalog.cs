@@ -163,8 +163,12 @@ public static class AudioCatalog
             using var payload = new ReadOnlyFileRangeStream(source.SafeFileHandle, entry.Offset, entry.Size);
             found.Add(new AudioRef
             {
-                Origin = AudioOrigin.LiveChunk, SourcePath = omtPath, Name = entry.Name,
-                ChunkId = entry.Id, Offset = (int)entry.Offset, Length = (int)entry.Size,
+                Origin = AudioOrigin.LiveChunk,
+                SourcePath = omtPath,
+                Name = entry.Name,
+                ChunkId = entry.Id,
+                Offset = (int)entry.Offset,
+                Length = (int)entry.Size,
                 Info = Describe(payload, cancellationToken)
             });
         }
@@ -204,9 +208,13 @@ public static class AudioCatalog
             if (asset.Kind != CarvedKind.Wave) continue;
             found.Add(new AudioRef
             {
-                Origin = AudioOrigin.Recovered, SourcePath = omtPath, Name = asset.SuggestedName,
-                Offset = asset.Offset, Length = asset.Length,
-                IsDuplicateOfLiveChunk = asset.IsDuplicate, IsSilent = asset.IsSilent,
+                Origin = AudioOrigin.Recovered,
+                SourcePath = omtPath,
+                Name = asset.SuggestedName,
+                Offset = asset.Offset,
+                Length = asset.Length,
+                IsDuplicateOfLiveChunk = asset.IsDuplicate,
+                IsSilent = asset.IsSilent,
                 Info = Describe(WaveFile.Read(reader.Slice(asset.Offset, asset.Length)))
             });
         }
@@ -257,9 +265,12 @@ public static class AudioCatalog
     /// <returns>A loose-file reference carrying no sample bytes.</returns>
     private static AudioRef LooseReference(string root, string path, int length, AudioInfo? info) => new()
     {
-        Origin = AudioOrigin.LooseFile, SourcePath = path,
-        RelativePath = Path.GetRelativePath(root, path), Name = Path.GetFileNameWithoutExtension(path),
-        Length = length, Info = info
+        Origin = AudioOrigin.LooseFile,
+        SourcePath = path,
+        RelativePath = Path.GetRelativePath(root, path),
+        Name = Path.GetFileNameWithoutExtension(path),
+        Length = length,
+        Info = info
     };
 
     /// <summary>Projects one already-read WAVE into legacy catalog facts and optional display timing.</summary>
@@ -291,7 +302,8 @@ public static class AudioCatalog
     /// <param name="wave">The format-specific metadata parsed without retaining sample bytes.</param>
     /// <returns>Legacy facts plus explicit optional display timing.</returns>
     private static AudioInfo Describe(WaveFile wave) => new(wave.Format, wave.Duration, wave.FrameCount,
-        wave.Loops.Count, wave.Cues.Count, WaveLoopRenderer.CanRender(wave)) { DisplayDuration = wave.DisplayDuration };
+        wave.Loops.Count, wave.Cues.Count, WaveLoopRenderer.CanRender(wave))
+    { DisplayDuration = wave.DisplayDuration };
 
     private static TimeSpan Total(IReadOnlyList<AudioRef> sounds)
     {

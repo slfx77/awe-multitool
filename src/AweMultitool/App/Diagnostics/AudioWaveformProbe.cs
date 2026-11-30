@@ -68,7 +68,7 @@ internal static class AudioWaveformProbe
             await WaitAsync(() => audio.WaveformProbePreview.IsPresentationActive &&
                 audio.TrySelectWaveformProbeInput("cached-tone.wav"), "catalog selection", audio, token);
             await WaitAsync(() => audio.WaveformProbeSession.Player?.PlaybackSession is
-                { PlaybackState: MediaPlaybackState.Playing, Position: var position } && position > TimeSpan.Zero,
+            { PlaybackState: MediaPlaybackState.Playing, Position: var position } && position > TimeSpan.Zero,
                 "cold native playback", audio, token);
             var formatTag = audio.WaveformProbeFormatTag ??
                 throw new InvalidOperationException("The selected fixture has no WAVE format metadata.");
@@ -122,7 +122,7 @@ internal static class AudioWaveformProbe
             Require(EqualEnvelope(cold, audio.WaveformProbePreview.AudioWaveform.Envelope!),
                 "warm-envelope-exactly-matches-cold-envelope", checks);
             await WaitAsync(() => audio.WaveformProbeSession.Player?.PlaybackSession is
-                { PlaybackState: MediaPlaybackState.Playing, Position: var position } && position > TimeSpan.Zero,
+            { PlaybackState: MediaPlaybackState.Playing, Position: var position } && position > TimeSpan.Zero,
                 "warm native playback", audio, token);
             checks.Add("warm-native-player-clock-advanced");
             await window.Workspace.OpenFolderAsync(emptySource, cancellationToken: token);

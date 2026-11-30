@@ -270,7 +270,12 @@ public sealed class AudioCheckSelectionTests
     /// <returns>An immutable occurrence requiring no fixture payload.</returns>
     private static AudioRef Sound(string path, int offset, AudioOrigin origin = AudioOrigin.LiveChunk) => new()
     {
-        SourcePath = path, Offset = offset, Length = 16, ChunkId = 2, Name = "same name", Origin = origin
+        SourcePath = path,
+        Offset = offset,
+        Length = 16,
+        ChunkId = 2,
+        Name = "same name",
+        Origin = origin
     };
 
     /// <summary>Creates one container catalog around exact retained leaf handles.</summary>
@@ -279,6 +284,9 @@ public sealed class AudioCheckSelectionTests
     /// <returns>An immutable catalog whose list is copied by the selection adapter.</returns>
     private static AudioSource Bank(string path, params AudioRef[] live) => new()
     {
-        Path = path, DisplayName = "same bank name", IsLooseFiles = false, Live = live
+        Path = path,
+        DisplayName = "same bank name",
+        IsLooseFiles = false,
+        Live = live
     };
 }

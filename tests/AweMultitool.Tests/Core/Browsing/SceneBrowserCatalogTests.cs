@@ -106,8 +106,10 @@ public sealed class SceneBrowserCatalogTests(TestPaths paths)
         using var directory = new ModelExportTestDirectory();
         var scene = new SceneEntry
         {
-            Path = Path.Combine(directory.Root, "scenes", "room.sb4"), Stem = "room",
-            RelativePath = Path.Combine("scenes", "room.sb4"), Generation = SceneGeneration.Generation3,
+            Path = Path.Combine(directory.Root, "scenes", "room.sb4"),
+            Stem = "room",
+            RelativePath = Path.Combine("scenes", "room.sb4"),
+            Generation = SceneGeneration.Generation3,
             ArtContainer = "original-art-path"
         };
         var sceneItem = new SceneBrowserItem(scene);

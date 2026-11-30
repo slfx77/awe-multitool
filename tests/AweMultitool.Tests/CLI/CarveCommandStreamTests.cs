@@ -367,7 +367,8 @@ public sealed class CarveCommandStreamTests
         using var writer = new StringWriter();
         AnsiConsole.Console = AnsiConsole.Create(new AnsiConsoleSettings
         {
-            Out = new AnsiConsoleOutput(writer), Ansi = AnsiSupport.No,
+            Out = new AnsiConsoleOutput(writer),
+            Ansi = AnsiSupport.No,
             ColorSystem = ColorSystemSupport.NoColors
         });
         AnsiConsole.Console.Profile.Width = 512;

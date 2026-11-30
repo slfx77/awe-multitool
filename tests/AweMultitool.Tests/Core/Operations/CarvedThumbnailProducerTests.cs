@@ -135,7 +135,10 @@ public sealed class CarvedThumbnailProducerTests
     /// <returns>A canvas with explicit unreferenced-gap provenance.</returns>
     private static CarvedAsset Asset(int offset, int length) => new()
     {
-        Kind = CarvedKind.Canvas, Origin = CarvedOrigin.UnreferencedGap,
-        Offset = offset, Length = length, Description = "thumbnail fixture"
+        Kind = CarvedKind.Canvas,
+        Origin = CarvedOrigin.UnreferencedGap,
+        Offset = offset,
+        Length = length,
+        Description = "thumbnail fixture"
     };
 }

@@ -100,12 +100,12 @@ public sealed class NativeGlbClearcoatTests
         Assert.Equal(-2f, material.ClearcoatNormalScale);
         AssertBinding(material.ClearcoatTexture, 1, 7,
             new SceneTextureTransform(new Vector2(.125f, .25f), new Vector2(2, -1), .5f)
-                { TextureCoordinateOverride = 0 });
+            { TextureCoordinateOverride = 0 });
         AssertBinding(material.ClearcoatRoughnessTexture, 2, 1,
             new SceneTextureTransform(new Vector2(-.5f, .75f), new Vector2(.5f, 3), -.25f));
         AssertBinding(material.ClearcoatNormalTexture, 3, 0,
             new SceneTextureTransform(new Vector2(.875f, .625f), new Vector2(-2, .25f), .75f)
-                { TextureCoordinateOverride = 1 });
+            { TextureCoordinateOverride = 1 });
         Assert.Equal(.65f, material.NormalScale);
         Assert.Equal(.8f, material.RoughnessFactor);
         Assert.Equal(0f, material.MetallicFactor);
@@ -113,7 +113,7 @@ public sealed class NativeGlbClearcoatTests
         {
             TextureCoordinateSet = 1,
             Transform = new SceneTextureTransform(new Vector2(-.5f, .125f), new Vector2(-1, 2))
-                { TextureCoordinateOverride = 0 }
+            { TextureCoordinateOverride = 0 }
         }, material.NormalTexture);
         // The base normal map permits this authored GLB to omit TANGENT while retaining the coat's independent map.
         Assert.Null(primitive.Tangents);

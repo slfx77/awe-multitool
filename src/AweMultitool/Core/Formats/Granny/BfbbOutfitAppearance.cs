@@ -81,13 +81,16 @@ internal static class BfbbOutfitAppearance
         skins[outfitMap.SkinOffset] = new SceneSkin(outfitSkin.Name,
             baseJoints, outfitSkin.InverseBindMatrices,
             baseSkin.SkeletonRootNodeIndex is { } root ? baseMap.NodeOffset + root : null,
-            outfitSkin.ExtrasJson) { BindMode = outfitSkin.BindMode };
+            outfitSkin.ExtrasJson)
+        { BindMode = outfitSkin.BindMode };
         var graph = BfbbOutfitGraph.Repair(result, baseMap, outfitMap, baseJoints, cancellationToken);
         var extras = JsonNode.Parse(result.ExtrasJson!)!.AsObject();
         extras.Add(MetadataKey, new JsonObject
         {
-            ["version"] = 1, ["selectionIdentity"] = selectionIdentity,
-            ["baseSource"] = baseModel.SourceIdentity, ["outfitSource"] = outfitModel.SourceIdentity,
+            ["version"] = 1,
+            ["selectionIdentity"] = selectionIdentity,
+            ["baseSource"] = baseModel.SourceIdentity,
+            ["outfitSource"] = outfitModel.SourceIdentity,
             ["policy"] = "ascii-authored-name-map-source-inverse-times-base-world",
             ["evidence"] = "BFBB PC sb3.exe 78090f8c9a5408e40a12c5d9256c12688e2c6fd25b42bf4cc9e1e5d116628a07: 0x45F1A0 / 0x45E0E0 / 0x45E2E0; Granny2 befa33fb43f03c6d0b9cbb302bfd7eb7efa2ba8ec682f75f63ac5cd03653570d: 0x1001A590 / 0x1001A6D0 / 0x10021080"
         });
@@ -97,7 +100,7 @@ internal static class BfbbOutfitAppearance
             result.Diagnostics.Concat([new SceneDiagnostic("awt.bfbb.explicit-outfit", DocumentText.Raw(
                 "One explicitly selected outfit retains its source inverse binds and uses the base actor joint worlds through the proven ASCII bone-name lookup. Bone-zero/duplicate destination aliases, independent outfit clips, default selection and full native deformation parity remain open."))]),
             result.Units, result.SourceBasis, result.NativeStates, result.LayerSets, result.Palettes, result.Cameras)
-            { ReflectedFaces = result.ReflectedFaces, SourceProvenance = result.SourceProvenance };
+        { ReflectedFaces = result.ReflectedFaces, SourceProvenance = result.SourceProvenance };
         SceneValidation.ValidateStructure(document, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         return document;

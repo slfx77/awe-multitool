@@ -19,7 +19,8 @@ public sealed class NativeCaptureAdmissionTests
         var document = Fixture(1);
         document.Nodes[0] = new ModelNode
         {
-            Name = "world", MeshIndex = 0,
+            Name = "world",
+            MeshIndex = 0,
             LocalTrs = new ModelTrs(Vector3.Zero, Quaternion.Identity, Vector3.One)
         };
         var components = new ModelSkeletalAnimation { Name = "translation", Duration = 2 };
@@ -75,7 +76,9 @@ public sealed class NativeCaptureAdmissionTests
         var document = Fixture(1);
         document.Nodes.Add(new ModelNode
         {
-            Name = "alternate", MeshIndex = 0, Transform = Matrix4x4.CreateTranslation(20, 0, 0)
+            Name = "alternate",
+            MeshIndex = 0,
+            Transform = Matrix4x4.CreateTranslation(20, 0, 0)
         });
         document.Scenes.Add(new ModelScene { Name = "world", RootNodeIndices = { 1 } });
         var token = TestContext.Current.CancellationToken;
@@ -149,19 +152,25 @@ public sealed class NativeCaptureAdmissionTests
         var document = Fixture(0);
         document.Nodes.Add(new ModelNode
         {
-            Name = "sprite", MeshIndex = 0, Billboard = ModelBillboard.Axial,
+            Name = "sprite",
+            MeshIndex = 0,
+            Billboard = ModelBillboard.Axial,
             Transform = Matrix4x4.CreateTranslation(20, 0, 0)
         });
         for (var frame = 0; frame < 2; frame++)
             document.Nodes.Add(new ModelNode
             {
-                Name = "frame", MeshIndex = 0, Flipbook = new ModelFlipbook(7, frame, 2, 100),
+                Name = "frame",
+                MeshIndex = 0,
+                Flipbook = new ModelFlipbook(7, frame, 2, 100),
                 Transform = Matrix4x4.CreateTranslation(40 * (frame + 1), 0, 0)
             });
         document.Nodes.Add(new ModelNode { Name = "sky parent", Sky = true, ChildNodeIndices = { 5 } });
         document.Nodes.Add(new ModelNode
         {
-            Name = "sky geometry", MeshIndex = 0, Transform = Matrix4x4.CreateTranslation(1000, 0, 0)
+            Name = "sky geometry",
+            MeshIndex = 0,
+            Transform = Matrix4x4.CreateTranslation(1000, 0, 0)
         });
         document.Scenes[0].RootNodeIndices.AddRange([1, 2, 3, 4]);
 
@@ -209,7 +218,9 @@ public sealed class NativeCaptureAdmissionTests
         var mesh = new ModelMesh { Name = "triangle" };
         mesh.Primitives.Add(new ModelPrimitive
         {
-            Name = "face", MaterialIndex = 0, Indices = [0, 1, 2],
+            Name = "face",
+            MaterialIndex = 0,
+            Indices = [0, 1, 2],
             Vertices =
             [
                 new ModelVertex(Vector3.Zero, Vector3.UnitZ, Vector4.One, Vector2.Zero),

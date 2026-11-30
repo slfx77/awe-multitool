@@ -380,7 +380,7 @@ public sealed class OmtThumbnailProducerTests
             (payload, name) => { Interlocked.Increment(ref decodes); return OmCvDecoder.Decode(payload, name, out _, TestContext.Current.CancellationToken); });
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var worker = new Thread(() => CompleteProduction(producer, fixture.Reference, completion, token))
-            { IsBackground = true };
+        { IsBackground = true };
 
         worker.Start();
         try

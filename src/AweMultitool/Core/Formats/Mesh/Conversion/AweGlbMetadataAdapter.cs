@@ -95,12 +95,22 @@ internal static class AweGlbMetadataAdapter
             nodes[index] = (!matrixTarget || componentNodes.Contains(index)) && node.LocalTrs is { } trs
                 ? new SceneNode(node.Name, trs, node.Children, node.MeshIndex, node.ExtrasJson, node.SkinIndex,
                     presentation, node.MorphWeights, node.CameraIndex)
-                { Visible = node.Visible, Role = node.Role, Billboard = node.Billboard, RestPoseProvenance = node.RestPoseProvenance,
-                    WorldComposition = node.WorldComposition }
+                {
+                    Visible = node.Visible,
+                    Role = node.Role,
+                    Billboard = node.Billboard,
+                    RestPoseProvenance = node.RestPoseProvenance,
+                    WorldComposition = node.WorldComposition
+                }
                 : new SceneNode(node.Name, node.LocalTransform, node.Children, node.MeshIndex, node.ExtrasJson,
                     node.SkinIndex, presentation, node.MorphWeights, node.CameraIndex)
-                { Visible = node.Visible, Role = node.Role, Billboard = node.Billboard, RestPoseProvenance = node.RestPoseProvenance,
-                    WorldComposition = node.WorldComposition };
+                {
+                    Visible = node.Visible,
+                    Role = node.Role,
+                    Billboard = node.Billboard,
+                    RestPoseProvenance = node.RestPoseProvenance,
+                    WorldComposition = node.WorldComposition
+                };
             changed = true;
         }
         var materials = imported.Materials.ToArray();
@@ -226,17 +236,28 @@ internal static class AweGlbMetadataAdapter
         ? SceneMaterial.FromSource(source.Name, declared, AdditiveState(source.RenderState), source.ExtrasJson)
         : new(source.Name, source.BaseColor,
         source.Texture, SceneAlphaMode.Additive, source.AlphaCutoff, source.DoubleSided, source.Unlit, source.ExtrasJson)
-    {
-        LightingModel = source.LightingModel, NormalTexture = source.NormalTexture, NormalScale = source.NormalScale,
-        MetallicRoughnessTexture = source.MetallicRoughnessTexture, MetallicFactor = source.MetallicFactor,
-        RoughnessFactor = source.RoughnessFactor, SpecularTexture = source.SpecularTexture, SpecularFactor = source.SpecularFactor,
-        SpecularColorTexture = source.SpecularColorTexture, SpecularColorFactor = source.SpecularColorFactor,
-        OcclusionTexture = source.OcclusionTexture, OcclusionStrength = source.OcclusionStrength,
-        EmissiveTexture = source.EmissiveTexture, EmissiveFactor = source.EmissiveFactor,
-        EmissiveStrength = source.EmissiveStrength, IndexOfRefraction = source.IndexOfRefraction,
-        TransmissionFactor = source.TransmissionFactor, TransmissionTexture = source.TransmissionTexture,
-        Source = source.Source, RenderState = AdditiveState(source.RenderState)
-    };
+        {
+            LightingModel = source.LightingModel,
+            NormalTexture = source.NormalTexture,
+            NormalScale = source.NormalScale,
+            MetallicRoughnessTexture = source.MetallicRoughnessTexture,
+            MetallicFactor = source.MetallicFactor,
+            RoughnessFactor = source.RoughnessFactor,
+            SpecularTexture = source.SpecularTexture,
+            SpecularFactor = source.SpecularFactor,
+            SpecularColorTexture = source.SpecularColorTexture,
+            SpecularColorFactor = source.SpecularColorFactor,
+            OcclusionTexture = source.OcclusionTexture,
+            OcclusionStrength = source.OcclusionStrength,
+            EmissiveTexture = source.EmissiveTexture,
+            EmissiveFactor = source.EmissiveFactor,
+            EmissiveStrength = source.EmissiveStrength,
+            IndexOfRefraction = source.IndexOfRefraction,
+            TransmissionFactor = source.TransmissionFactor,
+            TransmissionTexture = source.TransmissionTexture,
+            Source = source.Source,
+            RenderState = AdditiveState(source.RenderState)
+        };
 
     /// <summary>Updates declared source alpha algebra without losing unrelated original raster declarations.</summary>
     /// <param name="state">Existing prepared source state, or null for an ordinary portable material.</param>

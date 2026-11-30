@@ -157,7 +157,9 @@ public sealed class OmtNativePreviewAdmissionTests
         var original = document.Meshes[0].Primitives[0];
         document.Meshes[0].Primitives[0] = new ModelPrimitive
         {
-            Name = original.Name, Vertices = original.Vertices, Indices = original.Indices,
+            Name = original.Name,
+            Vertices = original.Vertices,
+            Indices = original.Indices,
             MaterialIndex = materialIndex
         };
         Assert.False(NativeModelPreviewAdmission.TryAdapt(document, out _, out var reason,

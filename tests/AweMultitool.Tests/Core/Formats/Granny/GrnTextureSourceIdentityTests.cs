@@ -134,7 +134,9 @@ public sealed class GrnTextureSourceIdentityTests
     /// <returns>The synthetic source record.</returns>
     private static GrannyRecord Record(int code, byte[] payload, int descendants = 0) => new()
     {
-        Tag = 0xca5e0000u | (uint)code, Payload = payload, DescendantCount = descendants
+        Tag = 0xca5e0000u | (uint)code,
+        Payload = payload,
+        DescendantCount = descendants
     };
 
     /// <summary>Encodes independent metadata indices in the source little-endian word layout.</summary>

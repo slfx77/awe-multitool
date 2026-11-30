@@ -67,7 +67,9 @@ public sealed class GrannyBlenderAnimationIntegrationTests
             var input = ModelInputItem.File(item, Path.Combine(directory, "body.gr2"));
             var writerOptions = new Dictionary<string, string>(StringComparer.Ordinal)
             {
-                ["blender"] = executable, ["blender-memory"] = "2", ["blender-timeout"] = "1"
+                ["blender"] = executable,
+                ["blender-memory"] = "2",
+                ["blender-timeout"] = "1"
             };
             var request = ModelWorkflow.CreateConversionRequest([input], output,
                 new ModelConvertOptions("blend", 1, false, writerOptions: writerOptions), 1,
@@ -94,8 +96,10 @@ public sealed class GrannyBlenderAnimationIntegrationTests
             await File.WriteAllTextAsync(script, ReadbackScript, token);
             var start = new ProcessStartInfo(executable)
             {
-                UseShellExecute = false, CreateNoWindow = true,
-                RedirectStandardOutput = true, RedirectStandardError = true
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
             };
             foreach (var argument in new[] { "--background", "--factory-startup", "--python-exit-code", "1", "--python", script, "--", output, receipt })
                 start.ArgumentList.Add(argument);

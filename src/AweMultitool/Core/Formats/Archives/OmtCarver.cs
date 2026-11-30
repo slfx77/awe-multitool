@@ -239,7 +239,10 @@ public static class OmtCarver
             var silent = IsUniform(payload.Slice(wave.DataOffset, wave.DataLength), buffer);
             return new CarvedAsset
             {
-                Kind = CarvedKind.Wave, Origin = origin, Offset = offset, Length = (int)declared,
+                Kind = CarvedKind.Wave,
+                Origin = origin,
+                Offset = offset,
+                Length = (int)declared,
                 IsSilent = silent,
                 Description = $"{wave.Format.Describe()}, {wave.Duration.TotalSeconds:F2}s" +
                               (silent ? ", silent" : "")
@@ -263,7 +266,10 @@ public static class OmtCarver
             var image = OmCvDecoder.Decode(available, "carved", out var consumed);
             return new CarvedAsset
             {
-                Kind = CarvedKind.Canvas, Origin = origin, Offset = offset, Length = consumed,
+                Kind = CarvedKind.Canvas,
+                Origin = origin,
+                Offset = offset,
+                Length = consumed,
                 Description = $"{image.Width}x{image.Height} {image.Depth}bpp"
             };
         }
@@ -286,7 +292,9 @@ public static class OmtCarver
             if (shape.Vertices.Length == 0 || shape.Polygons.Length == 0) return null;
             return new CarvedAsset
             {
-                Kind = CarvedKind.Shape, Origin = origin, Offset = offset,
+                Kind = CarvedKind.Shape,
+                Origin = origin,
+                Offset = offset,
                 Length = shape.BytesConsumed > 0 ? shape.BytesConsumed : checked((int)available.Length),
                 Description = $"{shape.Vertices.Length} verts, {shape.Polygons.Length} polys, {shape.TriangleCount} tris"
             };

@@ -69,8 +69,11 @@ public static class AseModelDocumentBuilder
         native.Add(new SceneNativeState(new(SceneElementKind.Document), "awt.ase.scene", 1,
             new JsonObject
             {
-                ["revision"] = scene.Revision, ["firstFrame"] = scene.FirstFrame, ["lastFrame"] = scene.LastFrame,
-                ["frameSpeed"] = scene.FrameSpeed, ["ticksPerFrame"] = scene.TicksPerFrame,
+                ["revision"] = scene.Revision,
+                ["firstFrame"] = scene.FirstFrame,
+                ["lastFrame"] = scene.LastFrame,
+                ["frameSpeed"] = scene.FrameSpeed,
+                ["ticksPerFrame"] = scene.TicksPerFrame,
                 ["presentationOriginTicks"] = origin,
                 ["timingEvidence"] = "Parser declarations; the source reader establishes which tags were authored.",
                 ["interpolation"] = "Linear interpolation is an explicit preview assumption, not an ASE interpolation declaration.",
@@ -90,7 +93,8 @@ public static class AseModelDocumentBuilder
             var target = new SceneElementRef(SceneElementKind.Node, objectIndex);
             native.Add(new SceneNativeState(target, "awt.ase.object", 1, new JsonObject
             {
-                ["objectIndex"] = objectIndex, ["materialRef"] = obj.MaterialRef,
+                ["objectIndex"] = objectIndex,
+                ["materialRef"] = obj.MaterialRef,
                 ["nodeTransform"] = Matrix(obj.NodeTransform),
                 ["transformUse"] = "Reference only: ASE mesh vertices already contain world-space positions.",
                 ["frameTicks"] = Integers(obj.Frames.Select(frame => frame.TimeValue))
@@ -131,9 +135,12 @@ public static class AseModelDocumentBuilder
                 var frame = obj.Frames[frameIndex];
                 native.Add(new SceneNativeState(target, "awt.ase.frame", 1, new JsonObject
                 {
-                    ["frameIndex"] = frameIndex, ["timeValue"] = frame.TimeValue,
-                    ["vertexCount"] = frame.Vertices.Length, ["faceCount"] = frame.Faces.Length,
-                    ["textureVertexCount"] = frame.TexCoords.Length, ["textureFaceCount"] = frame.TexFaces.Length,
+                    ["frameIndex"] = frameIndex,
+                    ["timeValue"] = frame.TimeValue,
+                    ["vertexCount"] = frame.Vertices.Length,
+                    ["faceCount"] = frame.Faces.Length,
+                    ["textureVertexCount"] = frame.TexCoords.Length,
+                    ["textureFaceCount"] = frame.TexFaces.Length,
                     ["hasRawTextureCoordinates"] = frame.SourceTexCoords.Length > 0,
                     ["hasAuthoredFaceNormals"] = frame.FaceNormals.Length > 0,
                     ["cornerNormalReferenceCount"] = frame.CornerNormalVertexIndices.Length,
@@ -193,8 +200,10 @@ public static class AseModelDocumentBuilder
         native.Add(new SceneNativeState(new(SceneElementKind.Material, index), "awt.ase.material", 1,
             new JsonObject
             {
-                ["sourcePath"] = Integers(path), ["diffuse"] = Vector(material.Diffuse),
-                ["transparency"] = material.Transparency, ["diffuseBitmap"] = material.DiffuseBitmap,
+                ["sourcePath"] = Integers(path),
+                ["diffuse"] = Vector(material.Diffuse),
+                ["transparency"] = material.Transparency,
+                ["diffuseBitmap"] = material.DiffuseBitmap,
                 ["submaterialCount"] = material.SubMaterials.Count,
                 ["opacityInterpretation"] = "1 minus original ASE transparency; original scalar remains above."
             }.ToJsonString()));
@@ -443,7 +452,9 @@ public static class AseModelDocumentBuilder
         if (values.Length == 0) return;
         native.Add(new SceneNativeState(target, kind, 1, new JsonObject
         {
-            ["frameIndex"] = frameIndex, ["count"] = values.Length, ["encoding"] = "float32-le-xyz"
+            ["frameIndex"] = frameIndex,
+            ["count"] = values.Length,
+            ["encoding"] = "float32-le-xyz"
         }.ToJsonString(), rawBytes: Encode(values)));
     }
 

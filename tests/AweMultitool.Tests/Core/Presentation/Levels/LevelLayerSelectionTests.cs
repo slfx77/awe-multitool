@@ -22,7 +22,10 @@ public sealed class LevelLayerSelectionTests
         Assert.Equal(1, changes);
         Assert.Equal(new LevelAssemblyOptions
         {
-            IncludeSprites = false, IncludeEntityMeshes = false, IncludeSky = false, StoryProgress = 137
+            IncludeSprites = false,
+            IncludeEntityMeshes = false,
+            IncludeSky = false,
+            StoryProgress = 137
         }, captured);
         layers.Selection.SelectAll(false);
         Assert.Equal(1, changes);
@@ -74,8 +77,12 @@ public sealed class LevelLayerSelectionTests
         Assert.Empty(layers.Selection.Options);
         layers.SetSelection(new()
         {
-            IncludeSprites = false, IncludeEntityMeshes = true, IncludeEditorIcons = true,
-            IncludeCollision = true, IncludeSky = false, StoryProgress = 19
+            IncludeSprites = false,
+            IncludeEntityMeshes = true,
+            IncludeEditorIcons = true,
+            IncludeCollision = true,
+            IncludeSky = false,
+            StoryProgress = 19
         });
         Assert.Empty(layers.Selection.Options);
 

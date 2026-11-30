@@ -114,10 +114,12 @@ internal sealed class LevelExportOperation : IExecutableOperation<LevelExportReq
         var scene = prepared.Preparation.SharedScene ?? throw new InvalidDataException("Composed level preparation has no shared scene.");
         var summary = new LevelExportSummary(shapes, scene.Materials.Count, scene.Images.Count,
             prepared.Preparation.Triangles, prepared.EntityCount, prepared.SpriteCount, prepared.MeshCount,
-            prepared.SkyContainer, prepared.Warnings) { AnimationCount = scene.Animations.Count };
+            prepared.SkyContainer, prepared.Warnings)
+        { AnimationCount = scene.Animations.Count };
         request.Assembled?.Invoke(summary);
         var exported = await AweOperations.ExportModelAsync(new ModelExportRequest(prepared.Preparation,
-            request.OutputDirectory, request.Stem) { Overwrite = request.Overwrite }, cancellationToken).ConfigureAwait(false);
+            request.OutputDirectory, request.Stem)
+        { Overwrite = request.Overwrite }, cancellationToken).ConfigureAwait(false);
         return new LevelExportResult(summary, exported);
     }
 }

@@ -234,7 +234,7 @@ internal static class GrnModelAppearanceBuilder
             nativeStates: nativeStates.Concat(parts.Materials.NativeStates), extrasJson: extras.ToJsonString(), diagnostics:
             parts.Materials.Diagnostics.Append(new SceneDiagnostic("awt.grn.derived-appearance", DocumentText.Raw(
                 "Prepared appearance preserves existing skin palettes, authored scale/shear, selected animation and texture-slot rules. Parsed source records remain separate from derived presentation; encoded file layout is not reconstructed."))))
-            { SourceProvenance = sourceProvenance };
+        { SourceProvenance = sourceProvenance };
         if (parts.Materials.IsInspection) SceneValidation.ValidateStructure(result, cancellationToken);
         else SceneValidation.Validate(result, cancellationToken);
         return result;

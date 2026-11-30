@@ -205,8 +205,12 @@ internal sealed class ArchivePreviewOperation : IExecutableOperation<ArchivePrev
         token.ThrowIfCancellationRequested();
         return new ArchivePreviewResult(false, image)
         {
-            Level = request.MipLevel, Mips = mips, MipDiagnostic = mipDiagnostic,
-            FrameIndex = request.FrameIndex, Frames = frames, FrameDiagnostic = frameDiagnostic
+            Level = request.MipLevel,
+            Mips = mips,
+            MipDiagnostic = mipDiagnostic,
+            FrameIndex = request.FrameIndex,
+            Frames = frames,
+            FrameDiagnostic = frameDiagnostic
         };
     }
 

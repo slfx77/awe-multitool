@@ -94,7 +94,9 @@ public sealed class Gr2JointNameMetadataTests
         var skin = Assert.Single(model.Skins);
         model.Skins[0] = new ModelSkin
         {
-            Name = skin.Name, JointNodeIndices = skin.JointNodeIndices, InverseBindMatrices = skin.InverseBindMatrices,
+            Name = skin.Name,
+            JointNodeIndices = skin.JointNodeIndices,
+            InverseBindMatrices = skin.InverseBindMatrices,
             LegacyExportInverseBindMatrices = skin.LegacyExportInverseBindMatrices,
             SkeletonRootNodeIndex = skin.SkeletonRootNodeIndex
         };
@@ -234,9 +236,17 @@ public sealed class Gr2JointNameMetadataTests
         }
         return Gr2TypeTree.Parse(new Gr2Container
         {
-            Name = "authored-names.gr2", HeaderSize = 0, HeaderFormat = 0, Version = 6, TotalSize = data.Length,
-            Crc = 0, SectionArrayOffset = 0, RootTypeDefinition = new Gr2Address(0, 0),
-            RootObject = new Gr2Address(0, 2048), TypeTag = 0x8000000b, ExtraTags = [0u, 0u, 0u, 0u],
+            Name = "authored-names.gr2",
+            HeaderSize = 0,
+            HeaderFormat = 0,
+            Version = 6,
+            TotalSize = data.Length,
+            Crc = 0,
+            SectionArrayOffset = 0,
+            RootTypeDefinition = new Gr2Address(0, 0),
+            RootObject = new Gr2Address(0, 2048),
+            TypeTag = 0x8000000b,
+            ExtraTags = [0u, 0u, 0u, 0u],
             Sections = [new Gr2Section
             {
                 Index = 0, Compression = Gr2Compression.None, DataOffset = 0, DataSize = data.Length,

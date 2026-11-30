@@ -49,7 +49,9 @@ internal static class GrnCompanionMaterialProjection
         return new SceneMaterial(prepared.Name, prepared.BaseColor, prepared.Texture, prepared.AlphaMode,
             prepared.AlphaCutoff, prepared.DoubleSided, unlit.Value, prepared.ExtrasJson)
         {
-            LightingModel = prepared.LightingModel, Source = inspection, RenderState = prepared.RenderState
+            LightingModel = prepared.LightingModel,
+            Source = inspection,
+            RenderState = prepared.RenderState
         };
     }
 
@@ -69,18 +71,27 @@ internal static class GrnCompanionMaterialProjection
         var source = binding.Material.Source;
         var data = new JsonObject
         {
-            ["registrationName"] = registrationName, ["materialName"] = binding.Material.Name,
-            ["chunkId"] = binding.ChunkId, ["directoryOrdinal"] = binding.DirectoryOrdinal,
-            ["containerSha256"] = binding.ContainerSha256, ["payloadSha256"] = binding.PayloadSha256,
-            ["revision"] = binding.Material.Version, ["materialType"] = binding.Material.MaterialType,
-            ["inverseAlphaBits"] = source?.InverseAlphaBits, ["noFogFlag"] = source?.NoFogFlag,
-            ["gouraudFlag"] = source?.GouraudFlag, ["shadedFlag"] = source?.ShadedFlag,
-            ["containFlag"] = source?.ContainFlag, ["diffuseRgb16"] = Color(source?.Diffuse),
-            ["emissionRgb16"] = Color(source?.Emission), ["specularRgb16"] = Color(source?.Specular),
+            ["registrationName"] = registrationName,
+            ["materialName"] = binding.Material.Name,
+            ["chunkId"] = binding.ChunkId,
+            ["directoryOrdinal"] = binding.DirectoryOrdinal,
+            ["containerSha256"] = binding.ContainerSha256,
+            ["payloadSha256"] = binding.PayloadSha256,
+            ["revision"] = binding.Material.Version,
+            ["materialType"] = binding.Material.MaterialType,
+            ["inverseAlphaBits"] = source?.InverseAlphaBits,
+            ["noFogFlag"] = source?.NoFogFlag,
+            ["gouraudFlag"] = source?.GouraudFlag,
+            ["shadedFlag"] = source?.ShadedFlag,
+            ["containFlag"] = source?.ContainFlag,
+            ["diffuseRgb16"] = Color(source?.Diffuse),
+            ["emissionRgb16"] = Color(source?.Emission),
+            ["specularRgb16"] = Color(source?.Specular),
             ["ambientRgb16"] = Color(source?.Ambient),
             ["textureLink"] = source?.TextureLink is { } link ? new JsonObject
             {
-                ["filledFlag"] = link.FilledFlag, ["chunkTypeCode"] = link.ChunkTypeCode,
+                ["filledFlag"] = link.FilledFlag,
+                ["chunkTypeCode"] = link.ChunkTypeCode,
                 ["chunkId"] = link.ChunkId
             } : null,
             ["originalBytes"] = binding.OriginalBytes.Length,

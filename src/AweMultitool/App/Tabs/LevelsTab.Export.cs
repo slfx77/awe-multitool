@@ -105,7 +105,8 @@ public sealed partial class LevelsTab
                 if (folder is null || !CanExportLevelSource(snapshot, revision)) return;
                 LevelExportSummary? assembled = null;
                 var request = new LevelExportRequest(path, scenario, options, folder, stem,
-                    shapeId, shapeOrdinal, overwrite) { PreserveScene = preserveScene, Assembled = summary => assembled = summary };
+                    shapeId, shapeOrdinal, overwrite)
+                { PreserveScene = preserveScene, Assembled = summary => assembled = summary };
                 var captions = new ExportStatusText<LevelExportRequest, LevelExportResult>(
                     _ => DocumentText.Resource("Levels.Export.Running", name),
                     _ => DocumentText.Resource("Levels.Export.Running", name),

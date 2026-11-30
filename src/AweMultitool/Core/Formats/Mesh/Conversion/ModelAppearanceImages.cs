@@ -57,8 +57,11 @@ internal sealed class ModelAppearanceImages
         {
             ["aweSourceImage"] = new JsonObject
             {
-                ["chunkId"] = texture.SourceChunkId, ["width"] = texture.Width, ["height"] = texture.Height,
-                ["hasTransparency"] = texture.HasTransparency, ["hasSoftAlpha"] = texture.HasSoftAlpha
+                ["chunkId"] = texture.SourceChunkId,
+                ["width"] = texture.Width,
+                ["height"] = texture.Height,
+                ["hasTransparency"] = texture.HasTransparency,
+                ["hasSoftAlpha"] = texture.HasSoftAlpha
             }
         }), texture.MipLevels);
         token.ThrowIfCancellationRequested();

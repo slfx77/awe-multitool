@@ -14,8 +14,10 @@ public sealed partial class ArchiveTab
 {
     private readonly ComboBox _modelShapes = new()
     {
-        MinWidth = 0, HorizontalAlignment = HorizontalAlignment.Stretch,
-        VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed,
+        MinWidth = 0,
+        HorizontalAlignment = HorizontalAlignment.Stretch,
+        VerticalAlignment = VerticalAlignment.Top,
+        Visibility = Visibility.Collapsed,
         DisplayMemberPath = nameof(ArchiveModelShapeChoice.Caption)
     };
     private PresentationActivity? _modelShapeActivity;

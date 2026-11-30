@@ -206,8 +206,13 @@ public sealed class SharedGltfRestExportTests
         source.Skins.Clear();
         source.SkeletalAnimations.Clear();
         var original = source.Meshes[0].Primitives[0];
-        source.Meshes[0].Primitives[0] = new ModelPrimitive { Name = original.Name, MaterialIndex = original.MaterialIndex,
-            Vertices = original.Vertices, Indices = original.Indices };
+        source.Meshes[0].Primitives[0] = new ModelPrimitive
+        {
+            Name = original.Name,
+            MaterialIndex = original.MaterialIndex,
+            Vertices = original.Vertices,
+            Indices = original.Indices
+        };
         source.Nodes.Clear();
         source.Nodes.Add(new ModelNode { Name = "raw parent", Transform = RawMatrix(singular), ChildNodeIndices = { 1 } });
         source.Nodes.Add(new ModelNode { Name = "translated mesh", MeshIndex = 0, Transform = Matrix4x4.CreateTranslation(2, 3, 0) });

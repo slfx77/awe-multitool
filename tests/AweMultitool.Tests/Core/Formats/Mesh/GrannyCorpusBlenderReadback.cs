@@ -45,7 +45,10 @@ internal static class GrannyCorpusBlenderReadback
         await File.WriteAllTextAsync(script, Script, token);
         var start = new ProcessStartInfo(executable)
         {
-            UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
         };
         foreach (var argument in new[] { "--background", "--factory-startup", "--python-exit-code", "1", "--python", script,
                      "--", output, receipt, duration.ToString("R", CultureInfo.InvariantCulture) })

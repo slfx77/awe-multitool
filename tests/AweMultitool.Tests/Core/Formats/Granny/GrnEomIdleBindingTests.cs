@@ -145,8 +145,13 @@ public sealed class GrnEomIdleBindingTests(TestPaths paths)
         var length = records.Sum(static record => record.Length);
         return new SceneDocument
         {
-            Name = GrnEomIdleBinding.ScenePath, SelfPath = string.Empty, Generation = SceneGeneration.Generation2,
-            Records = records, HasTerminator = false, Length = length, BytesConsumed = complete ? length : length - 1
+            Name = GrnEomIdleBinding.ScenePath,
+            SelfPath = string.Empty,
+            Generation = SceneGeneration.Generation2,
+            Records = records,
+            HasTerminator = false,
+            Length = length,
+            BytesConsumed = complete ? length : length - 1
         };
     }
 

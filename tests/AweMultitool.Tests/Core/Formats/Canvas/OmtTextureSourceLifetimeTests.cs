@@ -185,8 +185,11 @@ public sealed class OmtTextureSourceLifetimeTests
         File.WriteAllBytes(fixture.Source.Path, fixture.Container);
         var entry = new SceneEntry
         {
-            Path = Path.Combine(fixture.Root, "scene.scn"), Stem = "scene", RelativePath = "scene.scn",
-            Generation = SceneGeneration.Generation2, ArtContainer = fixture.Source.Path
+            Path = Path.Combine(fixture.Root, "scene.scn"),
+            Stem = "scene",
+            RelativePath = "scene.scn",
+            Generation = SceneGeneration.Generation2,
+            ArtContainer = fixture.Source.Path
         };
         Assert.Throws<InvalidDataException>(() => SceneArtLibrary.ForScene(entry, fixture.Root, cancellationToken));
         using var exclusive = File.Open(fixture.Source.Path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);

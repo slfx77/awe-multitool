@@ -224,10 +224,15 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
         _siblingSource = source;
         _retainedBytes += source.BudgetedBytes;
         NativeStates.Add(new SceneNativeState(new(SceneElementKind.Document), "awt.granny.companion", 1,
-            new JsonObject { ["path"] = item.Reference.Path, ["sourceId"] = item.Reference.SourceId,
-                ["occurrence"] = item.Reference.OccurrenceId, ["length"] = source.Length,
+            new JsonObject
+            {
+                ["path"] = item.Reference.Path,
+                ["sourceId"] = item.Reference.SourceId,
+                ["occurrence"] = item.Reference.OccurrenceId,
+                ["length"] = source.Length,
                 ["sha256"] = source.Sha256,
-                ["retention"] = "Original consumed companion identity and digest; image interpretation uses the existing Granny appearance rules." }.ToJsonString(),
+                ["retention"] = "Original consumed companion identity and digest; image interpretation uses the existing Granny appearance rules."
+            }.ToJsonString(),
             new SceneSourceLocation(item.Reference.ToString(), assetReference: item.Reference)));
         return source;
     }
@@ -246,9 +251,10 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
         return RetainImage(key, Path.GetFileName(item.Reference.Path), metadata, bytes,
             new SceneSourceLocation(item.Reference.ToString(), byteOffset: 0, byteLength: bytes.Length,
                 assetReference: item.Reference), new JsonObject
-            {
-                ["candidateKind"] = "loose", ["sourceExtension"] = Path.GetExtension(item.Reference.Path)
-            });
+                {
+                    ["candidateKind"] = "loose",
+                    ["sourceExtension"] = Path.GetExtension(item.Reference.Path)
+                });
     }
 
     /// <summary>Owns an exact full canvas payload, retaining its ordinal even when labels or byte ranges repeat.</summary>
@@ -274,8 +280,14 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
         return RetainImage(key, canvas.Name, metadata, payload,
             new SceneSourceLocation(item.Reference.ToString(),
                 string.Create(CultureInfo.InvariantCulture, $"canvas:{ordinal}"), canvas.Offset, canvas.Length, item.Reference),
-            new JsonObject { ["candidateKind"] = "sibling-canvas", ["canvasOrdinal"] = ordinal,
-                ["chunkId"] = canvas.ChunkId, ["canvasOffset"] = canvas.Offset, ["canvasLength"] = canvas.Length });
+            new JsonObject
+            {
+                ["candidateKind"] = "sibling-canvas",
+                ["canvasOrdinal"] = ordinal,
+                ["chunkId"] = canvas.ChunkId,
+                ["canvasOffset"] = canvas.Offset,
+                ["canvasLength"] = canvas.Length
+            });
     }
 
     /// <summary>Copies a pre-admitted encoded candidate once and publishes its immutable source identity and header diagnostics.</summary>
@@ -439,8 +451,15 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
             PngExporter.Encode(new DecodedImage(image.Width, image.Height, image.Rgba), token);
         token.ThrowIfCancellationRequested();
         if (isPng) _bytes.TryAdd(reference, png);
-        return new ModelTexture { Name = stem, PngBytes = png, Width = image.Width, Height = image.Height,
-            HasTransparency = alpha.HasTransparency, HasSoftAlpha = alpha.HasSoftAlpha };
+        return new ModelTexture
+        {
+            Name = stem,
+            PngBytes = png,
+            Width = image.Width,
+            Height = image.Height,
+            HasTransparency = alpha.HasTransparency,
+            HasSoftAlpha = alpha.HasSoftAlpha
+        };
     }
 
     /// <summary>Reads declared DDS dimensions without entering its pixel decoder.</summary>
@@ -558,10 +577,15 @@ internal sealed class GrannyModelSourceTextures(ModelReadContext context, bool a
     private void RememberLoose(ModelSourceItem item, long length, string sha256)
     {
         NativeStates.Add(new SceneNativeState(new(SceneElementKind.Document), "awt.granny.companion", 1,
-            new JsonObject { ["path"] = item.Reference.Path, ["sourceId"] = item.Reference.SourceId,
-                ["occurrence"] = item.Reference.OccurrenceId, ["length"] = length,
+            new JsonObject
+            {
+                ["path"] = item.Reference.Path,
+                ["sourceId"] = item.Reference.SourceId,
+                ["occurrence"] = item.Reference.OccurrenceId,
+                ["length"] = length,
                 ["sha256"] = sha256,
-                ["retention"] = "Original consumed companion identity and digest; image interpretation uses the existing Granny appearance rules." }.ToJsonString(),
+                ["retention"] = "Original consumed companion identity and digest; image interpretation uses the existing Granny appearance rules."
+            }.ToJsonString(),
             new SceneSourceLocation(item.Reference.ToString(), assetReference: item.Reference)));
     }
 

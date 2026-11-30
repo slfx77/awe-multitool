@@ -201,7 +201,9 @@ public sealed class TextureSourcePreparationTests : IDisposable
         File.WriteAllBytes(path, bytes);
         return new CanvasSource
         {
-            Path = path, DisplayName = name, IsLooseFiles = false,
+            Path = path,
+            DisplayName = name,
+            IsLooseFiles = false,
             Live = CanvasCatalog.ReadLive(path, bytes)
         };
     }

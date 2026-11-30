@@ -365,7 +365,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                 {
                     entry = new ModelEntry
                     {
-                        Path = path, Source = ModelSource.Ase, DisplayName = Path.GetFileNameWithoutExtension(path), IsChild = false,
+                        Path = path,
+                        Source = ModelSource.Ase,
+                        DisplayName = Path.GetFileNameWithoutExtension(path),
+                        IsChild = false,
                         Summary = ""
                     };
                     _all.Add(entry);
@@ -2546,8 +2549,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
     /// <summary>Admits direct source conversion only when the selected reader has an exact model identity.</summary>
     private static bool SupportsSourceConversion(ModelEntry? entry) => entry is
-        { Source: ModelSource.Ase or ModelSource.Granny1 or ModelSource.Granny2 } or
-        { Source: ModelSource.Shape, OmtDirectoryOrdinal: not null };
+    { Source: ModelSource.Ase or ModelSource.Granny1 or ModelSource.Granny2 } or
+    { Source: ModelSource.Shape, OmtDirectoryOrdinal: not null };
 
     /// <summary>Captures the selected original model or ASE animation file without depending on preview preparation.</summary>
     /// <param name="entry">The current catalog occurrence, retained independently from checked export selection.</param>

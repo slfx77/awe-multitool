@@ -174,7 +174,9 @@ public sealed class SceneBrowserExportOperationTests
         Directory.CreateDirectory(directory.Root);
         var entry = new SceneEntry
         {
-            Path = Path.Combine(directory.Root, "missing.scn"), Stem = "missing", RelativePath = "missing.scn",
+            Path = Path.Combine(directory.Root, "missing.scn"),
+            Stem = "missing",
+            RelativePath = "missing.scn",
             Generation = SceneGeneration.Generation2
         };
         var destination = Path.Combine(directory.Root, "selected", metadata ? "scene.custom" : "image.custom");
@@ -226,7 +228,9 @@ public sealed class SceneBrowserExportOperationTests
         await File.WriteAllBytesAsync(path, SceneFileSourceFixture.Create("generation2"), cancellationToken);
         return new SceneEntry
         {
-            Path = path, Stem = Path.GetFileNameWithoutExtension(path), RelativePath = relative,
+            Path = path,
+            Stem = Path.GetFileNameWithoutExtension(path),
+            RelativePath = relative,
             Generation = SceneGeneration.Generation2
         };
     }

@@ -203,8 +203,12 @@ internal static class BfbbOutfitGraph
             throw new NotSupportedException("BFBB source scene already declares projected dependency metadata; no original field is overwritten.");
         extras.Add(MetadataKey, new JsonObject
         {
-            ["version"] = 1, ["policy"] = "explicit-base-rig-dependency-projection", ["baseScene"] = baseSceneIndex,
-            ["originalRoots"] = original, ["addedRoots"] = added, ["rigidAttachmentsReparented"] = reparentedRigid
+            ["version"] = 1,
+            ["policy"] = "explicit-base-rig-dependency-projection",
+            ["baseScene"] = baseSceneIndex,
+            ["originalRoots"] = original,
+            ["addedRoots"] = added,
+            ["rigidAttachmentsReparented"] = reparentedRigid
         });
         token.ThrowIfCancellationRequested();
         return new SceneDefinition(scene.Name, roots, SceneJson.Serialize(extras));
@@ -217,31 +221,43 @@ internal static class BfbbOutfitGraph
             return new SceneNode(source.Name, granny, children, source.MeshIndex, source.ExtrasJson, source.SkinIndex,
                 source.Presentation, source.MorphWeights, source.CameraIndex)
             {
-                Visible = source.Visible, Role = source.Role, Billboard = source.Billboard,
-                RestPoseProvenance = source.RestPoseProvenance, WorldComposition = source.WorldComposition,
+                Visible = source.Visible,
+                Role = source.Role,
+                Billboard = source.Billboard,
+                RestPoseProvenance = source.RestPoseProvenance,
+                WorldComposition = source.WorldComposition,
                 RigidSkinBinding = source.RigidSkinBinding
             };
         if (source.LocalLinearTrs is { } linear)
             return new SceneNode(source.Name, linear, children, source.MeshIndex, source.ExtrasJson, source.SkinIndex,
                 source.Presentation, source.MorphWeights, source.CameraIndex)
             {
-                Visible = source.Visible, Role = source.Role, Billboard = source.Billboard,
-                RestPoseProvenance = source.RestPoseProvenance, WorldComposition = source.WorldComposition,
+                Visible = source.Visible,
+                Role = source.Role,
+                Billboard = source.Billboard,
+                RestPoseProvenance = source.RestPoseProvenance,
+                WorldComposition = source.WorldComposition,
                 RigidSkinBinding = source.RigidSkinBinding
             };
         if (source.LocalTrs is { } trs)
             return new SceneNode(source.Name, trs, children, source.MeshIndex, source.ExtrasJson, source.SkinIndex,
                 source.Presentation, source.MorphWeights, source.CameraIndex)
             {
-                Visible = source.Visible, Role = source.Role, Billboard = source.Billboard,
-                RestPoseProvenance = source.RestPoseProvenance, WorldComposition = source.WorldComposition,
+                Visible = source.Visible,
+                Role = source.Role,
+                Billboard = source.Billboard,
+                RestPoseProvenance = source.RestPoseProvenance,
+                WorldComposition = source.WorldComposition,
                 RigidSkinBinding = source.RigidSkinBinding
             };
         return new SceneNode(source.Name, source.LocalTransform, children, source.MeshIndex, source.ExtrasJson, source.SkinIndex,
             source.Presentation, source.MorphWeights, source.CameraIndex)
         {
-            Visible = source.Visible, Role = source.Role, Billboard = source.Billboard,
-            RestPoseProvenance = source.RestPoseProvenance, WorldComposition = source.WorldComposition,
+            Visible = source.Visible,
+            Role = source.Role,
+            Billboard = source.Billboard,
+            RestPoseProvenance = source.RestPoseProvenance,
+            WorldComposition = source.WorldComposition,
             RigidSkinBinding = source.RigidSkinBinding
         };
     }

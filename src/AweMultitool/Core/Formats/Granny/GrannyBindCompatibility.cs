@@ -46,8 +46,16 @@ internal static class GrannyBindCompatibility
             }
             if (node.LocalTrs is not null)
                 throw new InvalidDataException("A Granny bind projection cannot replace an explicit animated TRS node.");
-            var projected = new ModelNode { Name = node.Name, Transform = transform, MeshIndex = node.MeshIndex,
-                SkinIndex = node.SkinIndex, Sky = node.Sky, Billboard = node.Billboard, Flipbook = node.Flipbook };
+            var projected = new ModelNode
+            {
+                Name = node.Name,
+                Transform = transform,
+                MeshIndex = node.MeshIndex,
+                SkinIndex = node.SkinIndex,
+                Sky = node.Sky,
+                Billboard = node.Billboard,
+                Flipbook = node.Flipbook
+            };
             foreach (var child in node.ChildNodeIndices)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -69,21 +77,42 @@ internal static class GrannyBindCompatibility
             }
             if (binds.Length != skin.JointNodeIndices.Length)
                 throw new InvalidDataException("A Granny bind projection must retain the complete joint palette.");
-            skins.Add(new ModelSkin { Name = skin.Name, JointNodeIndices = skin.JointNodeIndices, JointNames = skin.JointNames,
-                InverseBindMatrices = binds, SkeletonRootNodeIndex = skin.SkeletonRootNodeIndex });
-            skinMetadata.Add(new JsonObject { ["skin"] = index,
+            skins.Add(new ModelSkin
+            {
+                Name = skin.Name,
+                JointNodeIndices = skin.JointNodeIndices,
+                JointNames = skin.JointNames,
+                InverseBindMatrices = binds,
+                SkeletonRootNodeIndex = skin.SkeletonRootNodeIndex
+            });
+            skinMetadata.Add(new JsonObject
+            {
+                ["skin"] = index,
                 ["sourceInverseBinds"] = Matrices(skin.InverseBindMatrices, cancellationToken),
-                ["projectedInverseBinds"] = Matrices(binds, cancellationToken) });
+                ["projectedInverseBinds"] = Matrices(binds, cancellationToken)
+            });
         }
         var extras = SourceExtras(source);
         if (extras.ContainsKey("aweGrannyBindCompatibility"))
             throw new InvalidDataException("Source metadata already declares Granny bind compatibility.");
-        extras.Add("aweGrannyBindCompatibility", new JsonObject { ["version"] = 1,
-            ["policy"] = "diagonal-scale-bind", ["nodes"] = nodeMetadata, ["skins"] = skinMetadata });
-        var result = new LegacyModelDocument { Name = source.Name, SourceKind = source.SourceKind,
-            SourceIdentity = source.SourceIdentity, AnimationSourceIdentity = source.AnimationSourceIdentity,
-            ExtrasJson = SceneJson.Serialize(extras), Animation = source.Animation, TriangleCount = source.TriangleCount,
-            RequiresLegacyBindExport = source.RequiresLegacyBindExport };
+        extras.Add("aweGrannyBindCompatibility", new JsonObject
+        {
+            ["version"] = 1,
+            ["policy"] = "diagonal-scale-bind",
+            ["nodes"] = nodeMetadata,
+            ["skins"] = skinMetadata
+        });
+        var result = new LegacyModelDocument
+        {
+            Name = source.Name,
+            SourceKind = source.SourceKind,
+            SourceIdentity = source.SourceIdentity,
+            AnimationSourceIdentity = source.AnimationSourceIdentity,
+            ExtrasJson = SceneJson.Serialize(extras),
+            Animation = source.Animation,
+            TriangleCount = source.TriangleCount,
+            RequiresLegacyBindExport = source.RequiresLegacyBindExport
+        };
         result.Nodes.AddRange(nodes);
         result.Skins.AddRange(skins);
         result.Scenes.AddRange(source.Scenes);
@@ -304,9 +333,15 @@ internal static class GrannyBindCompatibility
         }
         if (protocol["nodes"] is not JsonArray nodes)
             throw new InvalidDataException("Granny unresolved-bind provenance requires a node array.");
-        nodes.Add(new JsonObject { ["node"] = nodeIndex, ["bone"] = boneIndex, ["name"] = boneName,
-            ["sourceWorld"] = Matrix(sourceWorld), ["projectedWorld"] = Matrix(projectedWorld),
-            ["projectedInverse"] = Matrix(projectedInverse) });
+        nodes.Add(new JsonObject
+        {
+            ["node"] = nodeIndex,
+            ["bone"] = boneIndex,
+            ["name"] = boneName,
+            ["sourceWorld"] = Matrix(sourceWorld),
+            ["projectedWorld"] = Matrix(projectedWorld),
+            ["projectedInverse"] = Matrix(projectedInverse)
+        });
         var serialized = SceneJson.Serialize(extras);
         if (!limitations.Contains(UnresolvedBindLimitation)) limitations.Add(UnresolvedBindLimitation);
         return (serialized, true);

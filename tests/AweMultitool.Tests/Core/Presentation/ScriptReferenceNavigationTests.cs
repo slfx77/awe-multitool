@@ -40,7 +40,9 @@ public sealed class ScriptReferenceNavigationTests : IDisposable
         _level = Assert.Single(_catalog.Levels);
         _table = new ScriptTable
         {
-            Name = "same.sbt", Kind = ScriptTableKind.Script, BytesConsumed = 0,
+            Name = "same.sbt",
+            Kind = ScriptTableKind.Script,
+            BytesConsumed = 0,
             Lines = [new ScriptLine { Index = 0, Text = "same", Fields = ["same"], ByteCount = 4, EndsWithNewLine = true }]
         };
         _presentation = CreatePresentation(_sourceIdentity, 7);

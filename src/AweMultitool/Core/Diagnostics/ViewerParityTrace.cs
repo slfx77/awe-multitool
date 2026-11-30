@@ -14,7 +14,8 @@ internal sealed class ViewerParityTrace : IAsyncDisposable
     // Resolve only this opt-in diagnostic stream explicitly; do not change application JSON defaults.
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
-        IncludeFields = true, TypeInfoResolver = new DefaultJsonTypeInfoResolver()
+        IncludeFields = true,
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver()
     };
     private readonly Channel<string> _queue = Channel.CreateBounded<string>(256);
     private readonly Task _writer;
@@ -75,8 +76,10 @@ internal sealed class ViewerParityTrace : IAsyncDisposable
         }
         await writer.WriteLineAsync(JsonSerializer.Serialize(new
         {
-            kind = "trace-closed", droppedEvents = Interlocked.Read(ref _dropped),
-            visualParity = "not-assessed", nativeReadback = "not-integrated"
+            kind = "trace-closed",
+            droppedEvents = Interlocked.Read(ref _dropped),
+            visualParity = "not-assessed",
+            nativeReadback = "not-integrated"
         }, JsonOptions)).ConfigureAwait(false);
     }
 }

@@ -107,7 +107,9 @@ public sealed class SharedGltfExportTests
         var original = document.Meshes[0].Primitives[0];
         document.Meshes[0].Primitives[0] = new ModelPrimitive
         {
-            Name = original.Name, MaterialIndex = 0, Vertices = original.Vertices,
+            Name = original.Name,
+            MaterialIndex = 0,
+            Vertices = original.Vertices,
             Indices = [0, 1, 2, 0, 1, 99]
         };
         var (bytes, triangles) = GltfModelExporter.BuildGlbBytes(document);
@@ -145,16 +147,27 @@ public sealed class SharedGltfExportTests
             document.Nodes.Add(new ModelNode { Name = "joint-" + joint });
             document.Nodes[0].ChildNodeIndices.Add(joint);
         }
-        document.Skins[0] = new ModelSkin { Name = "skin", JointNodeIndices = [0, 1, 3, 4, 5],
+        document.Skins[0] = new ModelSkin
+        {
+            Name = "skin",
+            JointNodeIndices = [0, 1, 3, 4, 5],
             InverseBindMatrices = [Matrix4x4.Identity, Matrix4x4.CreateTranslation(0, -1, 0),
-                Matrix4x4.Identity, Matrix4x4.Identity, Matrix4x4.Identity], SkeletonRootNodeIndex = 0 };
+                Matrix4x4.Identity, Matrix4x4.Identity, Matrix4x4.Identity],
+            SkeletonRootNodeIndex = 0
+        };
         var original = document.Meshes[0].Primitives[0];
         var binding = original.VertexSkin![0] with
         {
             AllInfluences = [new(0, .2f), new(1, .2f), new(2, .2f), new(3, .2f), new(4, .2f)]
         };
-        document.Meshes[0].Primitives[0] = new ModelPrimitive { Name = original.Name, MaterialIndex = 0,
-            Vertices = original.Vertices, Indices = original.Indices, VertexSkin = [binding, binding, binding] };
+        document.Meshes[0].Primitives[0] = new ModelPrimitive
+        {
+            Name = original.Name,
+            MaterialIndex = 0,
+            Vertices = original.Vertices,
+            Indices = original.Indices,
+            VertexSkin = [binding, binding, binding]
+        };
         Assert.True(ModelNeutralSceneAdapter.TryAdapt(document, out var native, out var reason,
             TestContext.Current.CancellationToken), reason);
         Assert.Equal(5, native!.Meshes[0].Primitives[0].SkinInfluences!.InfluencesPerVertex);
@@ -326,7 +339,9 @@ public sealed class SharedGltfExportTests
         var mesh = new ModelMesh { Name = "triangle" };
         mesh.Primitives.Add(new ModelPrimitive
         {
-            Name = "triangle", MaterialIndex = 0, Indices = [0, 1, 2],
+            Name = "triangle",
+            MaterialIndex = 0,
+            Indices = [0, 1, 2],
             Vertices =
             [
                 new ModelVertex(Vector3.Zero, Vector3.UnitZ, Vector4.One, Vector2.Zero),
@@ -353,16 +368,31 @@ public sealed class SharedGltfExportTests
         var document = Rigid(kind);
         document.Nodes.Clear();
         document.Nodes.Add(new ModelNode { Name = "root", LocalTrs = new ModelTrs(Vector3.Zero, Quaternion.Identity, Vector3.One) });
-        document.Nodes.Add(new ModelNode { Name = "joint", Transform = Matrix4x4.CreateTranslation(0, 1, 0),
-            LocalTrs = new ModelTrs(Vector3.UnitY, Quaternion.Identity, Vector3.One) });
+        document.Nodes.Add(new ModelNode
+        {
+            Name = "joint",
+            Transform = Matrix4x4.CreateTranslation(0, 1, 0),
+            LocalTrs = new ModelTrs(Vector3.UnitY, Quaternion.Identity, Vector3.One)
+        });
         document.Nodes.Add(new ModelNode { Name = "mesh", MeshIndex = 0, SkinIndex = 0 });
         document.Nodes[0].ChildNodeIndices.AddRange([1, 2]);
-        document.Skins.Add(new ModelSkin { Name = "skin", JointNodeIndices = [0, 1],
-            InverseBindMatrices = [Matrix4x4.Identity, Matrix4x4.CreateTranslation(0, -1, 0)], SkeletonRootNodeIndex = 0 });
+        document.Skins.Add(new ModelSkin
+        {
+            Name = "skin",
+            JointNodeIndices = [0, 1],
+            InverseBindMatrices = [Matrix4x4.Identity, Matrix4x4.CreateTranslation(0, -1, 0)],
+            SkeletonRootNodeIndex = 0
+        });
         var original = document.Meshes[0].Primitives[0];
         var binding = new ModelVertexSkin(new Vector4(0, 1, 0, 0), new Vector4(.25f, .75f, 0, 0));
-        document.Meshes[0].Primitives[0] = new ModelPrimitive { Name = original.Name, MaterialIndex = 0,
-            Vertices = original.Vertices, Indices = original.Indices, VertexSkin = [binding, binding, binding] };
+        document.Meshes[0].Primitives[0] = new ModelPrimitive
+        {
+            Name = original.Name,
+            MaterialIndex = 0,
+            Vertices = original.Vertices,
+            Indices = original.Indices,
+            VertexSkin = [binding, binding, binding]
+        };
         var clip = new ModelSkeletalAnimation { Name = "move", Duration = 1 };
         clip.Tracks.Add(new ModelBoneTrack(1, [0, 1], [Vector3.UnitY, new Vector3(0, 3, 0)], null, null));
         document.SkeletalAnimations.Add(clip);
@@ -381,17 +411,25 @@ public sealed class SharedGltfExportTests
         for (var joint = 3; joint <= lastNode; joint++)
         {
             var translation = joint == lastNode ? new Vector3(0, 8, 0) : Vector3.Zero;
-            document.Nodes.Add(new ModelNode { Name = "joint-" + joint,
+            document.Nodes.Add(new ModelNode
+            {
+                Name = "joint-" + joint,
                 Transform = Matrix4x4.CreateTranslation(translation),
-                LocalTrs = matrixAnimation ? null : new ModelTrs(translation, Quaternion.Identity, Vector3.One) });
+                LocalTrs = matrixAnimation ? null : new ModelTrs(translation, Quaternion.Identity, Vector3.One)
+            });
             document.Nodes[0].ChildNodeIndices.Add(joint);
         }
         var inverseBinds = Enumerable.Repeat(Matrix4x4.Identity, influenceCount).ToArray();
         inverseBinds[1] = Matrix4x4.CreateTranslation(0, -1, 0);
         inverseBinds[^1] = Matrix4x4.CreateTranslation(0, -2, 0);
-        document.Skins[0] = new ModelSkin { Name = "skin", JointNodeIndices =
+        document.Skins[0] = new ModelSkin
+        {
+            Name = "skin",
+            JointNodeIndices =
             Enumerable.Range(0, influenceCount + 1).Where(static index => index != 2).ToArray(),
-            InverseBindMatrices = inverseBinds, SkeletonRootNodeIndex = 0 };
+            InverseBindMatrices = inverseBinds,
+            SkeletonRootNodeIndex = 0
+        };
         float[] weights = influenceCount == 5
             ? [.125f, .125f, .125f, .125f, .5f]
             : [.0625f, .0625f, .0625f, .0625f, .0625f, .0625f, .0625f, .0625f, .25f, .25f];
@@ -400,8 +438,14 @@ public sealed class SharedGltfExportTests
         {
             AllInfluences = weights.Select(static (weight, index) => new ModelVertexInfluence(index, weight)).ToArray()
         };
-        document.Meshes[0].Primitives[0] = new ModelPrimitive { Name = original.Name, MaterialIndex = 0,
-            Vertices = original.Vertices, Indices = original.Indices, VertexSkin = [binding, binding, binding] };
+        document.Meshes[0].Primitives[0] = new ModelPrimitive
+        {
+            Name = original.Name,
+            MaterialIndex = 0,
+            Vertices = original.Vertices,
+            Indices = original.Indices,
+            VertexSkin = [binding, binding, binding]
+        };
         var clip = document.SkeletalAnimations[0];
         clip.Tracks.Clear();
         if (matrixAnimation)

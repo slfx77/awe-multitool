@@ -237,8 +237,10 @@ public sealed class SharedGltfBrowserSkinTests
         var complete = primitive.VertexSkin![0].AllInfluences;
         source.Meshes[0].Primitives[0] = new ModelPrimitive
         {
-            Name = primitive.Name, MaterialIndex = primitive.MaterialIndex,
-            Vertices = primitive.Vertices, Indices = primitive.Indices,
+            Name = primitive.Name,
+            MaterialIndex = primitive.MaterialIndex,
+            Vertices = primitive.Vertices,
+            Indices = primitive.Indices,
             VertexSkin =
             [
                 new ModelVertexSkin(new Vector4(3, 1, 0, 2), new Vector4(.125f, .5f, .25f, .125f)) { AllInfluences = complete },
@@ -257,14 +259,24 @@ public sealed class SharedGltfBrowserSkinTests
         var source = SharedGltfExportTests.FullInfluenceSkin(kind, 5, false);
         var primitive = source.Meshes[0].Primitives[0];
         var binding = new ModelVertexSkin(new Vector4(5, 4, 1, 0), new Vector4(.5f, .25f, .125f, .125f))
-            { AllInfluences = primitive.VertexSkin![0].AllInfluences };
-        source.Meshes[0].Primitives[0] = new ModelPrimitive { Name = primitive.Name, MaterialIndex = primitive.MaterialIndex,
-            Vertices = primitive.Vertices, Indices = primitive.Indices, VertexSkin = [binding, binding, binding] };
+        { AllInfluences = primitive.VertexSkin![0].AllInfluences };
+        source.Meshes[0].Primitives[0] = new ModelPrimitive
+        {
+            Name = primitive.Name,
+            MaterialIndex = primitive.MaterialIndex,
+            Vertices = primitive.Vertices,
+            Indices = primitive.Indices,
+            VertexSkin = [binding, binding, binding]
+        };
         source.Nodes.Add(new ModelNode { Name = "joint-extra" });
         source.Nodes[0].ChildNodeIndices.Add(source.Nodes.Count - 1);
-        source.Skins.Add(new ModelSkin { Name = "skin-wide", SkeletonRootNodeIndex = 0,
+        source.Skins.Add(new ModelSkin
+        {
+            Name = "skin-wide",
+            SkeletonRootNodeIndex = 0,
             JointNodeIndices = [.. source.Skins[0].JointNodeIndices, source.Nodes.Count - 1],
-            InverseBindMatrices = [.. source.Skins[0].InverseBindMatrices, Matrix4x4.Identity] });
+            InverseBindMatrices = [.. source.Skins[0].InverseBindMatrices, Matrix4x4.Identity]
+        });
         source.Nodes.Add(new ModelNode { Name = "mesh-wide", MeshIndex = 0, SkinIndex = 1 });
         source.Nodes[0].ChildNodeIndices.Add(source.Nodes.Count - 1);
         source.RecomputeTriangleCount();
@@ -278,9 +290,15 @@ public sealed class SharedGltfBrowserSkinTests
     {
         var source = SharedGltfExportTests.FullInfluenceSkin(kind, 5, false);
         var primitive = source.Meshes[0].Primitives[0];
-        source.Meshes[0].Primitives[0] = new ModelPrimitive { Name = primitive.Name, MaterialIndex = primitive.MaterialIndex,
-            Vertices = primitive.Vertices, Indices = primitive.Indices, VertexSkin = primitive.VertexSkin,
-            MorphTargets = [Enumerable.Repeat(new Vector3(0, 2, 0), primitive.Vertices.Length).ToArray()] };
+        source.Meshes[0].Primitives[0] = new ModelPrimitive
+        {
+            Name = primitive.Name,
+            MaterialIndex = primitive.MaterialIndex,
+            Vertices = primitive.Vertices,
+            Indices = primitive.Indices,
+            VertexSkin = primitive.VertexSkin,
+            MorphTargets = [Enumerable.Repeat(new Vector3(0, 2, 0), primitive.Vertices.Length).ToArray()]
+        };
         source.Animation = new ModelMorphAnimation("morph", MorphFrameTimes);
         source.Nodes.Add(new ModelNode { Name = "mesh-rigid", MeshIndex = 0 });
         source.Nodes[0].ChildNodeIndices.Add(source.Nodes.Count - 1);
@@ -295,9 +313,15 @@ public sealed class SharedGltfBrowserSkinTests
     {
         var source = SharedGltfExportTests.FullInfluenceSkin(kind, 5, true);
         var primitive = source.Meshes[0].Primitives[0];
-        source.Meshes[0].Primitives[0] = new ModelPrimitive { Name = primitive.Name, MaterialIndex = primitive.MaterialIndex,
-            Vertices = primitive.Vertices, Indices = primitive.Indices, VertexSkin = primitive.VertexSkin,
-            MorphTargets = [Enumerable.Repeat(Vector3.UnitY, primitive.Vertices.Length).ToArray()] };
+        source.Meshes[0].Primitives[0] = new ModelPrimitive
+        {
+            Name = primitive.Name,
+            MaterialIndex = primitive.MaterialIndex,
+            Vertices = primitive.Vertices,
+            Indices = primitive.Indices,
+            VertexSkin = primitive.VertexSkin,
+            MorphTargets = [Enumerable.Repeat(Vector3.UnitY, primitive.Vertices.Length).ToArray()]
+        };
         source.Animation = new ModelMorphAnimation("move", MorphFrameTimes);
         return source;
     }

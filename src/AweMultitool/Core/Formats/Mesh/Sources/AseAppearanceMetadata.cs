@@ -27,7 +27,9 @@ internal sealed class AseAppearanceMetadata
         States.Add(new SceneNativeState(new(SceneElementKind.Node, node), "awt.ase.appearance-object", 1,
             new JsonObject
             {
-                ["role"] = role, ["name"] = obj.Name, ["materialRef"] = obj.MaterialRef,
+                ["role"] = role,
+                ["name"] = obj.Name,
+                ["materialRef"] = obj.MaterialRef,
                 ["referenceTransform"] = new JsonArray(matrix.M11, matrix.M12, matrix.M13, matrix.M14,
                     matrix.M21, matrix.M22, matrix.M23, matrix.M24, matrix.M31, matrix.M32, matrix.M33, matrix.M34,
                     matrix.M41, matrix.M42, matrix.M43, matrix.M44),
@@ -74,12 +76,18 @@ internal sealed class AseAppearanceMetadata
             States.Add(new SceneNativeState(new(SceneElementKind.Node, node), "awt.ase.appearance-frame", 1,
                 new JsonObject
                 {
-                    ["role"] = role, ["frameIndex"] = index, ["timeValue"] = frame.TimeValue,
+                    ["role"] = role,
+                    ["frameIndex"] = index,
+                    ["timeValue"] = frame.TimeValue,
                     ["encoding"] = "Sequential little-endian float32 vectors and int32 indices, in the field order listed below.",
-                    ["positions"] = frame.Vertices.Length, ["facesAbcMaterial"] = frame.Faces.Length,
-                    ["portableUv"] = frame.TexCoords.Length, ["sourceUvw"] = frame.SourceTexCoords.Length,
-                    ["textureFacesAbc"] = frame.TexFaces.Length, ["cornerNormals"] = frame.CornerNormals.Length,
-                    ["faceNormals"] = frame.FaceNormals.Length, ["normalPointIndices"] = frame.CornerNormalVertexIndices.Length
+                    ["positions"] = frame.Vertices.Length,
+                    ["facesAbcMaterial"] = frame.Faces.Length,
+                    ["portableUv"] = frame.TexCoords.Length,
+                    ["sourceUvw"] = frame.SourceTexCoords.Length,
+                    ["textureFacesAbc"] = frame.TexFaces.Length,
+                    ["cornerNormals"] = frame.CornerNormals.Length,
+                    ["faceNormals"] = frame.FaceNormals.Length,
+                    ["normalPointIndices"] = frame.CornerNormalVertexIndices.Length
                 }.ToJsonString(), rawBytes: buffer.GetBuffer().AsMemory(0, (int)length)));
             _bytes += length;
         }

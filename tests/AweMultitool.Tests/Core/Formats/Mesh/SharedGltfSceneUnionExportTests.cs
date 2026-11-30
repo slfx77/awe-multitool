@@ -314,10 +314,16 @@ public sealed class SharedGltfSceneUnionExportTests
         var source = new LegacyModelDocument { Name = "scene union", SourceKind = ModelSourceKind.Omt, SourceIdentity = "fixture:scene-union" };
         source.Materials.Add(new RenderMaterial { Name = "plain", Unlit = true });
         var mesh = new ModelMesh { Name = "triangle" };
-        mesh.Primitives.Add(new ModelPrimitive { Name = "triangle", MaterialIndex = 0, Indices = [0, 1, 2], Vertices =
+        mesh.Primitives.Add(new ModelPrimitive
+        {
+            Name = "triangle",
+            MaterialIndex = 0,
+            Indices = [0, 1, 2],
+            Vertices =
             [new ModelVertex(Vector3.Zero, Vector3.UnitZ, Vector4.One, Vector2.Zero),
              new ModelVertex(Vector3.UnitX, Vector3.UnitZ, Vector4.One, Vector2.UnitX),
-             new ModelVertex(Vector3.UnitY, Vector3.UnitZ, Vector4.One, Vector2.UnitY)] });
+             new ModelVertex(Vector3.UnitY, Vector3.UnitZ, Vector4.One, Vector2.UnitY)]
+        });
         source.Meshes.Add(mesh);
         source.Nodes.AddRange(nodes);
         return source;

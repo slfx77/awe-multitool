@@ -162,15 +162,27 @@ public sealed class SharedGltfTextureFallbackTests
     private static LegacyModelDocument Effects(ModelSourceKind kind)
     {
         var original = NativeLegacyGlbFixture.Effects();
-        var result = new LegacyModelDocument { Name = original.Name, SourceKind = kind,
-            SourceIdentity = original.SourceIdentity, ExtrasJson = "{\"sourceMarker\":37}" };
+        var result = new LegacyModelDocument
+        {
+            Name = original.Name,
+            SourceKind = kind,
+            SourceIdentity = original.SourceIdentity,
+            ExtrasJson = "{\"sourceMarker\":37}"
+        };
         result.Nodes.AddRange(original.Nodes);
         result.Meshes.AddRange(original.Meshes);
         result.Scenes.AddRange(original.Scenes);
         result.Materials.AddRange(original.Materials);
         result.Textures.Add(new ModelTexture { Name = "missing", Width = 7, Height = 9, PngBytes = [], SourceChunkId = 41 });
-        result.Textures.Add(new ModelTexture { Name = "valid", Width = 2, Height = 2, PngBytes = Png(2),
-            MipLevels = [new SceneImageMipLevel(1, 1, Png(1))], SourceChunkId = 42 });
+        result.Textures.Add(new ModelTexture
+        {
+            Name = "valid",
+            Width = 2,
+            Height = 2,
+            PngBytes = Png(2),
+            MipLevels = [new SceneImageMipLevel(1, 1, Png(1))],
+            SourceChunkId = 42
+        });
         result.Textures.Add(new ModelTexture { Name = "unused", PngBytes = [], SourceChunkId = 43 });
         result.Materials[0].TextureIndex = 0;
         result.Materials[0].BaseColor = new Vector4(.25f, .5f, .75f, .6f);

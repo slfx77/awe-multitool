@@ -91,44 +91,44 @@ internal static class BinkPlaneDecoder
                         break;
 
                     case BlockType.Run:
-                    {
-                        Span<byte> pixels = stackalloc byte[BlockArea];
-                        DecodeRunBlock(reader, bundles, pixels);
-                        BinkDsp.Raw8x8(
-                            paddedPlane, stride, paddedHeight, stride, x, y, pixels);
-                        break;
-                    }
+                        {
+                            Span<byte> pixels = stackalloc byte[BlockArea];
+                            DecodeRunBlock(reader, bundles, pixels);
+                            BinkDsp.Raw8x8(
+                                paddedPlane, stride, paddedHeight, stride, x, y, pixels);
+                            break;
+                        }
 
                     case BlockType.Residue:
-                    {
-                        CopyMotionBlock(
-                            bundles,
-                            paddedPlane,
-                            stride,
-                            paddedHeight,
-                            x,
-                            y);
-                        Span<int> residue = stackalloc int[BlockArea];
-                        BinkDsp.ReadResidue(reader, residue, (int)reader.GetBits(7));
-                        BinkDsp.AddResidue8x8(
-                            paddedPlane, stride, paddedHeight, stride, x, y, residue);
-                        break;
-                    }
+                        {
+                            CopyMotionBlock(
+                                bundles,
+                                paddedPlane,
+                                stride,
+                                paddedHeight,
+                                x,
+                                y);
+                            Span<int> residue = stackalloc int[BlockArea];
+                            BinkDsp.ReadResidue(reader, residue, (int)reader.GetBits(7));
+                            BinkDsp.AddResidue8x8(
+                                paddedPlane, stride, paddedHeight, stride, x, y, residue);
+                            break;
+                        }
 
                     case BlockType.Intra:
-                    {
-                        Span<int> coefficients = stackalloc int[BlockArea];
-                        coefficients.Clear();
-                        coefficients[0] = bundles.IntraDc();
-                        BinkDsp.ReadDctCoefficients(
-                            reader,
-                            coefficients,
-                            -1,
-                            BinkQuantizationKind.Intra);
-                        BinkDsp.IdctPut(
-                            paddedPlane, stride, paddedHeight, stride, x, y, coefficients);
-                        break;
-                    }
+                        {
+                            Span<int> coefficients = stackalloc int[BlockArea];
+                            coefficients.Clear();
+                            coefficients[0] = bundles.IntraDc();
+                            BinkDsp.ReadDctCoefficients(
+                                reader,
+                                coefficients,
+                                -1,
+                                BinkQuantizationKind.Intra);
+                            BinkDsp.IdctPut(
+                                paddedPlane, stride, paddedHeight, stride, x, y, coefficients);
+                            break;
+                        }
 
                     case BlockType.Fill:
                         BinkDsp.Fill8x8(
@@ -142,26 +142,26 @@ internal static class BinkPlaneDecoder
                         break;
 
                     case BlockType.Inter:
-                    {
-                        CopyMotionBlock(
-                            bundles,
-                            paddedPlane,
-                            stride,
-                            paddedHeight,
-                            x,
-                            y);
-                        Span<int> coefficients = stackalloc int[BlockArea];
-                        coefficients.Clear();
-                        coefficients[0] = bundles.InterDc();
-                        BinkDsp.ReadDctCoefficients(
-                            reader,
-                            coefficients,
-                            -1,
-                            BinkQuantizationKind.Inter);
-                        BinkDsp.IdctAdd(
-                            paddedPlane, stride, paddedHeight, stride, x, y, coefficients);
-                        break;
-                    }
+                        {
+                            CopyMotionBlock(
+                                bundles,
+                                paddedPlane,
+                                stride,
+                                paddedHeight,
+                                x,
+                                y);
+                            Span<int> coefficients = stackalloc int[BlockArea];
+                            coefficients.Clear();
+                            coefficients[0] = bundles.InterDc();
+                            BinkDsp.ReadDctCoefficients(
+                                reader,
+                                coefficients,
+                                -1,
+                                BinkQuantizationKind.Inter);
+                            BinkDsp.IdctAdd(
+                                paddedPlane, stride, paddedHeight, stride, x, y, coefficients);
+                            break;
+                        }
 
                     case BlockType.Pattern:
                         DecodePatternBlock(
@@ -174,17 +174,17 @@ internal static class BinkPlaneDecoder
                         break;
 
                     case BlockType.Raw:
-                    {
-                        Span<byte> pixels = stackalloc byte[BlockArea];
-                        for (var index = 0; index < pixels.Length; index++)
                         {
-                            pixels[index] = bundles.Color();
-                        }
+                            Span<byte> pixels = stackalloc byte[BlockArea];
+                            for (var index = 0; index < pixels.Length; index++)
+                            {
+                                pixels[index] = bundles.Color();
+                            }
 
-                        BinkDsp.Raw8x8(
-                            paddedPlane, stride, paddedHeight, stride, x, y, pixels);
-                        break;
-                    }
+                            BinkDsp.Raw8x8(
+                                paddedPlane, stride, paddedHeight, stride, x, y, pixels);
+                            break;
+                        }
 
                     default:
                         throw new InvalidDataException(
@@ -220,45 +220,45 @@ internal static class BinkPlaneDecoder
                 break;
 
             case BlockType.Intra:
-            {
-                Span<int> coefficients = stackalloc int[BlockArea];
-                coefficients.Clear();
-                coefficients[0] = bundles.IntraDc();
-                BinkDsp.ReadDctCoefficients(
-                    reader,
-                    coefficients,
-                    -1,
-                    BinkQuantizationKind.Intra);
-                BinkDsp.IdctPut(pixels, BlockSide, BlockSide, BlockSide, 0, 0, coefficients);
-                break;
-            }
+                {
+                    Span<int> coefficients = stackalloc int[BlockArea];
+                    coefficients.Clear();
+                    coefficients[0] = bundles.IntraDc();
+                    BinkDsp.ReadDctCoefficients(
+                        reader,
+                        coefficients,
+                        -1,
+                        BinkQuantizationKind.Intra);
+                    BinkDsp.IdctPut(pixels, BlockSide, BlockSide, BlockSide, 0, 0, coefficients);
+                    break;
+                }
 
             case BlockType.Fill:
                 pixels.Fill(bundles.Color());
                 break;
 
             case BlockType.Pattern:
-            {
-                var color0 = bundles.Color();
-                var color1 = bundles.Color();
-                Span<byte> rowPatterns = stackalloc byte[BlockSide];
-                for (var row = 0; row < rowPatterns.Length; row++)
                 {
-                    rowPatterns[row] = bundles.Pattern();
-                }
+                    var color0 = bundles.Color();
+                    var color1 = bundles.Color();
+                    Span<byte> rowPatterns = stackalloc byte[BlockSide];
+                    for (var row = 0; row < rowPatterns.Length; row++)
+                    {
+                        rowPatterns[row] = bundles.Pattern();
+                    }
 
-                BinkDsp.Pattern8x8(
-                    pixels,
-                    BlockSide,
-                    BlockSide,
-                    BlockSide,
-                    0,
-                    0,
-                    color0,
-                    color1,
-                    rowPatterns);
-                break;
-            }
+                    BinkDsp.Pattern8x8(
+                        pixels,
+                        BlockSide,
+                        BlockSide,
+                        BlockSide,
+                        0,
+                        0,
+                        color0,
+                        color1,
+                        rowPatterns);
+                    break;
+                }
 
             case BlockType.Raw:
                 for (var index = 0; index < pixels.Length; index++)

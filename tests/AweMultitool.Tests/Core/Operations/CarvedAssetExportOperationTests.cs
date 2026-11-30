@@ -24,8 +24,11 @@ public sealed class CarvedAssetExportOperationTests
         var output = Path.Combine(directory.Root, "output");
         var asset = new CarvedAsset
         {
-            Kind = CarvedKind.Wave, Origin = CarvedOrigin.UnreferencedGap,
-            Offset = 128, Length = wave.Length, Description = "fixture sound"
+            Kind = CarvedKind.Wave,
+            Origin = CarvedOrigin.UnreferencedGap,
+            Offset = 128,
+            Length = wave.Length,
+            Description = "fixture sound"
         };
 
         var success = await AweOperations.ExportCarvedAsync(
@@ -143,7 +146,10 @@ public sealed class CarvedAssetExportOperationTests
     /// <returns>A captured occurrence for the operation under test.</returns>
     private static CarvedAsset Asset(int offset, int length, CarvedKind kind = CarvedKind.Wave) => new()
     {
-        Kind = kind, Origin = CarvedOrigin.UnreferencedGap,
-        Offset = offset, Length = length, Description = "fixture occurrence"
+        Kind = kind,
+        Origin = CarvedOrigin.UnreferencedGap,
+        Offset = offset,
+        Length = length,
+        Description = "fixture occurrence"
     };
 }

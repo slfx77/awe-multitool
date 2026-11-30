@@ -62,11 +62,14 @@ public sealed class AseModelDocumentBuilderTests
         {
             Vertices = original.Vertices,
             Faces = [new(0, 1, 2, 1), new(2, 1, 0, 0), new(0, 2, 1, 1)],
-            TexCoords = [], TexFaces = [], CornerNormals = []
+            TexCoords = [],
+            TexFaces = [],
+            CornerNormals = []
         };
         var material = new AseMaterial
         {
-            Name = "same", SubMaterials = [new() { Name = "same" }, new() { Name = "same" }]
+            Name = "same",
+            SubMaterials = [new() { Name = "same" }, new() { Name = "same" }]
         };
         var scene = Scene([new AseGeometryObject { Name = "mesh", MaterialRef = 0, Frames = [frame] }], [material]);
         var result = AseModelDocumentBuilder.Build(scene, SceneUnits.Unknown,
@@ -213,29 +216,44 @@ public sealed class AseModelDocumentBuilderTests
     {
         TimeValue = tick,
         Vertices = [new(1 + offset, 2, 3), new(2 + offset, 2, 3), new(1 + offset, 3, 3), new(50 + offset, 60, 70)],
-        Faces = [new(0, 1, 2, 0)], TexCoords = [], TexFaces = [], CornerNormals = []
+        Faces = [new(0, 1, 2, 0)],
+        TexCoords = [],
+        TexFaces = [],
+        CornerNormals = []
     };
 
     /// <summary>Builds authored corner data with nonunit normals and a nonzero texture W component.</summary>
     private static AseMeshFrame TexturedFrame(int tick = 0) => new()
     {
-        TimeValue = tick, Vertices = Frame().Vertices, Faces = [new(0, 1, 2, 0)],
+        TimeValue = tick,
+        Vertices = Frame().Vertices,
+        Faces = [new(0, 1, 2, 0)],
         TexCoords = [new(.25f, .25f), new(.5f, .75f), new(.75f, .5f)],
         SourceTexCoords = [new(.25f, .75f, 7), new(.5f, .25f, 8), new(.75f, .5f, 9)],
-        TexFaces = [new(0, 1, 2)], CornerNormals = [new(0, 0, 2), new(0, 0, 3), new(0, 0, 4)],
-        FaceNormals = [new(0, 0, 5)], CornerNormalVertexIndices = [0, 1, 2]
+        TexFaces = [new(0, 1, 2)],
+        CornerNormals = [new(0, 0, 2), new(0, 0, 3), new(0, 0, 4)],
+        FaceNormals = [new(0, 0, 5)],
+        CornerNormalVertexIndices = [0, 1, 2]
     };
 
     /// <summary>Creates an exact parser object without supplying a material by inference.</summary>
     private static AseGeometryObject Object(string name, AseMeshFrame[] frames, Matrix4x4? transform = null) => new()
     {
-        Name = name, Frames = frames, NodeTransform = transform ?? Matrix4x4.Identity
+        Name = name,
+        Frames = frames,
+        NodeTransform = transform ?? Matrix4x4.Identity
     };
 
     /// <summary>Creates a scene with explicit synthetic timing and an opaque identity.</summary>
     private static AseScene Scene(AseGeometryObject[] objects, AseMaterial[]? materials = null) => new()
     {
-        Name = "source", SourceIdentity = "fixture:ase", Objects = objects, Materials = materials ?? [],
-        FirstFrame = 0, LastFrame = 60, FrameSpeed = 30, TicksPerFrame = 160
+        Name = "source",
+        SourceIdentity = "fixture:ase",
+        Objects = objects,
+        Materials = materials ?? [],
+        FirstFrame = 0,
+        LastFrame = 60,
+        FrameSpeed = 30,
+        TicksPerFrame = 160
     };
 }

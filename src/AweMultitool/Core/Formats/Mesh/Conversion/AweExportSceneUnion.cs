@@ -70,12 +70,22 @@ internal static class AweExportSceneUnion
                 nodes[index] = node.LocalTrs is { } trs
                     ? new SceneNode(node.Name, trs, children[index], node.MeshIndex, node.ExtrasJson,
                         node.SkinIndex, node.Presentation, node.MorphWeights, node.CameraIndex)
-                    { Visible = node.Visible, Role = node.Role, Billboard = node.Billboard, RestPoseProvenance = node.RestPoseProvenance,
-                        WorldComposition = node.WorldComposition }
+                    {
+                        Visible = node.Visible,
+                        Role = node.Role,
+                        Billboard = node.Billboard,
+                        RestPoseProvenance = node.RestPoseProvenance,
+                        WorldComposition = node.WorldComposition
+                    }
                     : new SceneNode(node.Name, node.LocalTransform, children[index], node.MeshIndex, node.ExtrasJson,
                         node.SkinIndex, node.Presentation, node.MorphWeights, node.CameraIndex)
-                    { Visible = node.Visible, Role = node.Role, Billboard = node.Billboard, RestPoseProvenance = node.RestPoseProvenance,
-                        WorldComposition = node.WorldComposition };
+                    {
+                        Visible = node.Visible,
+                        Role = node.Role,
+                        Billboard = node.Billboard,
+                        RestPoseProvenance = node.RestPoseProvenance,
+                        WorldComposition = node.WorldComposition
+                    };
             }
         }
         var sourceScenes = new JsonArray();
@@ -83,15 +93,24 @@ internal static class AweExportSceneUnion
         {
             cancellationToken.ThrowIfCancellationRequested();
             var scene = source.Scenes[index];
-            var metadata = new JsonObject { ["scene"] = index, ["name"] = scene.Name,
-                ["roots"] = Indices(scene.RootNodeIndices, cancellationToken) };
+            var metadata = new JsonObject
+            {
+                ["scene"] = index,
+                ["name"] = scene.Name,
+                ["roots"] = Indices(scene.RootNodeIndices, cancellationToken)
+            };
             if (scene.ExtrasJson is not null) metadata["extras"] = JsonNode.Parse(scene.ExtrasJson);
             sourceScenes.Add(metadata);
         }
-        var unionMetadata = new JsonObject { ["aweSceneUnion"] = new JsonObject
+        var unionMetadata = new JsonObject
         {
-            ["version"] = 1, ["sourceScenes"] = sourceScenes, ["sourceChildren"] = changedEdges
-        } };
+            ["aweSceneUnion"] = new JsonObject
+            {
+                ["version"] = 1,
+                ["sourceScenes"] = sourceScenes,
+                ["sourceChildren"] = changedEdges
+            }
+        };
         return new ModelDocument(source.SourceFormat, source.Name,
             [new SceneDefinition(source.Name, roots, SceneJson.Serialize(unionMetadata))], nodes, source.Meshes,
             source.Materials, source.Images, source.Samplers, source.Animations, sourceIdentity: source.SourceIdentity,

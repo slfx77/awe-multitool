@@ -240,8 +240,16 @@ public sealed class Gr2ReporterIdleBindingTests(TestPaths paths)
     private static SceneDocument Document(IReadOnlyList<SceneRecord> records, string selfPath = Scene)
     {
         var length = records.Sum(record => record.Length) + 4;
-        return new SceneDocument { Name = "reporter-idle.sb5", SelfPath = selfPath, Generation = SceneGeneration.Generation3,
-            Records = records, HasTerminator = true, Length = length, BytesConsumed = length };
+        return new SceneDocument
+        {
+            Name = "reporter-idle.sb5",
+            SelfPath = selfPath,
+            Generation = SceneGeneration.Generation3,
+            Records = records,
+            HasTerminator = true,
+            Length = length,
+            BytesConsumed = length
+        };
     }
 
     /// <summary>Builds a synthetic full installation path without creating or reading files.</summary>

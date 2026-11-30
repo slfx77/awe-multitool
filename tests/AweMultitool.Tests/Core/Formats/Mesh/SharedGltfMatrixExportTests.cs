@@ -139,8 +139,15 @@ public sealed class SharedGltfMatrixExportTests
             art = stream.ToArray();
         }
         var originalBytes = (byte[])art.Clone();
-        source.Textures.Add(new ModelTexture { Name = "matrix effect art", PngBytes = art,
-            Width = 2, Height = 2, HasTransparency = true, HasSoftAlpha = true });
+        source.Textures.Add(new ModelTexture
+        {
+            Name = "matrix effect art",
+            PngBytes = art,
+            Width = 2,
+            Height = 2,
+            HasTransparency = true,
+            HasSoftAlpha = true
+        });
         var factor = new Vector4(.8f, .6f, .4f, .3f);
         source.Materials[0].TextureIndex = 0;
         source.Materials[0].AlphaMode = ModelAlphaMode.Add;
@@ -295,8 +302,11 @@ public sealed class SharedGltfMatrixExportTests
             invalid.MatrixTracks.AddRange(original.MatrixTracks);
             source.SkeletalAnimations[0] = invalid;
         }
-        else source.Nodes[1] = new ModelNode { Name = "scale-shear",
-            LocalTrs = new ModelTrs(Vector3.Zero, Quaternion.Identity, Vector3.One) };
+        else source.Nodes[1] = new ModelNode
+        {
+            Name = "scale-shear",
+            LocalTrs = new ModelTrs(Vector3.Zero, Quaternion.Identity, Vector3.One)
+        };
         Assert.Throws<InvalidDataException>(() => GltfModelExporter.BuildGlbBytes(source));
     }
 
@@ -314,8 +324,11 @@ public sealed class SharedGltfMatrixExportTests
         var primitive = mesh.Primitives[0];
         mesh.Primitives[0] = new ModelPrimitive
         {
-            Name = primitive.Name, MaterialIndex = primitive.MaterialIndex,
-            Vertices = primitive.Vertices, Indices = primitive.Indices, VertexSkin = primitive.VertexSkin,
+            Name = primitive.Name,
+            MaterialIndex = primitive.MaterialIndex,
+            Vertices = primitive.Vertices,
+            Indices = primitive.Indices,
+            VertexSkin = primitive.VertexSkin,
             MorphTargets = [Enumerable.Repeat(Vector3.UnitY, primitive.Vertices.Length).ToArray()]
         };
         Assert.Null(source.Animation);
@@ -340,10 +353,18 @@ public sealed class SharedGltfMatrixExportTests
         if (nonIdentityRest)
         {
             var translation = new Vector3(2, -1, 3);
-            source.Nodes[0] = new ModelNode { Name = "root", Transform = Matrix4x4.CreateTranslation(translation),
-                LocalTrs = new ModelTrs(translation, Quaternion.Identity, Vector3.One), ChildNodeIndices = { 1 } };
-            source.Nodes[1] = new ModelNode { Name = "scale-shear",
-                Transform = Matrix4x4.CreateScale(1.5f, .5f, 2) * Matrix4x4.CreateTranslation(-2, 3, 1) };
+            source.Nodes[0] = new ModelNode
+            {
+                Name = "root",
+                Transform = Matrix4x4.CreateTranslation(translation),
+                LocalTrs = new ModelTrs(translation, Quaternion.Identity, Vector3.One),
+                ChildNodeIndices = { 1 }
+            };
+            source.Nodes[1] = new ModelNode
+            {
+                Name = "scale-shear",
+                Transform = Matrix4x4.CreateScale(1.5f, .5f, 2) * Matrix4x4.CreateTranslation(-2, 3, 1)
+            };
         }
         source.RecomputeTriangleCount();
         return source;

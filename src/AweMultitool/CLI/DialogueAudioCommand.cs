@@ -84,21 +84,35 @@ public static class DialogueAudioCommand
             foreach (var candidate in row.Candidates)
                 candidates.Add(new JsonObject
                 {
-                    ["path"] = candidate.Audio.RelativePath.Replace('\\', '/'), ["sha256"] = candidate.Sha256,
-                    ["bytes"] = candidate.Audio.Length, ["origin"] = candidate.Audio.Origin.ToString()
+                    ["path"] = candidate.Audio.RelativePath.Replace('\\', '/'),
+                    ["sha256"] = candidate.Sha256,
+                    ["bytes"] = candidate.Audio.Length,
+                    ["origin"] = candidate.Audio.Origin.ToString()
                 });
             rows.Add(new JsonObject
             {
-                ["id"] = row.Id, ["lineIndex"] = row.LineIndex, ["scene"] = row.Scene,
-                ["conversation"] = row.Conversation, ["thread"] = row.Thread, ["nest"] = row.Nest,
-                ["speaker"] = row.Speaker, ["text"] = row.Text, ["expectedPath"] = row.ExpectedPath,
-                ["status"] = row.Status.ToString(), ["reason"] = row.Reason, ["candidates"] = candidates
+                ["id"] = row.Id,
+                ["lineIndex"] = row.LineIndex,
+                ["scene"] = row.Scene,
+                ["conversation"] = row.Conversation,
+                ["thread"] = row.Thread,
+                ["nest"] = row.Nest,
+                ["speaker"] = row.Speaker,
+                ["text"] = row.Text,
+                ["expectedPath"] = row.ExpectedPath,
+                ["status"] = row.Status.ToString(),
+                ["reason"] = row.Reason,
+                ["candidates"] = candidates
             });
         }
         return new JsonObject
         {
-            ["schemaVersion"] = 1, ["profile"] = report.Profile, ["sourceRoot"] = report.SourceRoot,
-            ["tablePath"] = report.TablePath, ["tableSha256"] = report.TableSha256, ["rows"] = rows
+            ["schemaVersion"] = 1,
+            ["profile"] = report.Profile,
+            ["sourceRoot"] = report.SourceRoot,
+            ["tablePath"] = report.TablePath,
+            ["tableSha256"] = report.TableSha256,
+            ["rows"] = rows
         };
     }
 

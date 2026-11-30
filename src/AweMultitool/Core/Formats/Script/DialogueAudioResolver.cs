@@ -121,8 +121,11 @@ public static class DialogueAudioResolver
         for (var index = 0; index < rows.Count; index++)
         {
             if (rows[index].ExpectedPath is { } expected && duplicateKeys.Contains(expected))
-                rows[index] = rows[index] with { Status = DialogueAudioStatus.Ambiguous,
-                    Reason = "Multiple source rows declare the same scene/conversation/thread/nest identity." };
+                rows[index] = rows[index] with
+                {
+                    Status = DialogueAudioStatus.Ambiguous,
+                    Reason = "Multiple source rows declare the same scene/conversation/thread/nest identity."
+                };
         }
         cancellationToken.ThrowIfCancellationRequested();
         return new DialogueAudioReport(Profile, root, relative, tableSha256, rows);

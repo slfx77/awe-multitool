@@ -22,7 +22,8 @@ public sealed class NativeFlipbookAdmissionTests
         document.Scenes[0].RootNodeIndices.Remove(0);
         document.Nodes[0] = new ModelNode
         {
-            Name = "unselected world", MeshIndex = 0,
+            Name = "unselected world",
+            MeshIndex = 0,
             Transform = Matrix4x4.CreateTranslation(1000000, 1000000, 1000000)
         };
         var transforms = document.Nodes.Select(static node => node.Transform).ToArray();
@@ -305,7 +306,9 @@ public sealed class NativeFlipbookAdmissionTests
         var mesh = new ModelMesh { Name = "triangle" };
         mesh.Primitives.Add(new ModelPrimitive
         {
-            Name = "face", MaterialIndex = 0, Indices = [0, 1, 2],
+            Name = "face",
+            MaterialIndex = 0,
+            Indices = [0, 1, 2],
             Vertices =
             [
                 new ModelVertex(Vector3.Zero, Vector3.UnitZ, Vector4.One, Vector2.Zero),
@@ -324,7 +327,9 @@ public sealed class NativeFlipbookAdmissionTests
                 scene.RootNodeIndices.Add(document.Nodes.Count);
                 document.Nodes.Add(new ModelNode
                 {
-                    Name = "atom", MeshIndex = 0, Billboard = ModelBillboard.Axial,
+                    Name = "atom",
+                    MeshIndex = 0,
+                    Billboard = ModelBillboard.Axial,
                     Transform = Matrix4x4.CreateTranslation(1000 * (group + 1), frame, 0),
                     Flipbook = new ModelFlipbook(group == 0 ? 7 : -12, frame, FrameCount, group == 0 ? AtomPeriodMs : secondPeriodMs)
                 });

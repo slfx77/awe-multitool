@@ -85,11 +85,16 @@ internal static class OmtModelAppearanceBuilder
                 meshes.Add(new SceneMesh(shape.Name, primitives));
             }
             nodes.Add(new SceneNode(shape.Name, Matrix4x4.Identity, meshIndex: meshIndex,
-                extrasJson: new JsonObject { ["aweOmtAppearance"] = new JsonObject
+                extrasJson: new JsonObject
                 {
-                    ["directoryOrdinal"] = ordinal, ["chunkId"] = entry.Id,
-                    ["includeCollision"] = includeCollision, ["drawable"] = meshIndex.HasValue
-                }}.ToJsonString()));
+                    ["aweOmtAppearance"] = new JsonObject
+                    {
+                        ["directoryOrdinal"] = ordinal,
+                        ["chunkId"] = entry.Id,
+                        ["includeCollision"] = includeCollision,
+                        ["drawable"] = meshIndex.HasValue
+                    }
+                }.ToJsonString()));
         }
         var completedMeshes = materials.Complete(meshes, input.CancellationToken);
         var document = new ModelDocument("OMT", name, [new SceneDefinition(name, Enumerable.Range(0, nodes.Count))],

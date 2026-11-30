@@ -156,7 +156,8 @@ public sealed class ModelRawGlbExportTests
     /// <returns>A request which explicitly skips native scene preparation.</returns>
     private static ModelExportRequest Request(string source, string output, string stem, bool overwrite = true) =>
         new(new ModelPreviewRequest(ModelSource.Glb, source, "opaque source", PrepareNativeGlb: false),
-            null, output, stem) { Overwrite = overwrite };
+            null, output, stem)
+        { Overwrite = overwrite };
 
     /// <summary>Writes a valid legacy header and deterministic opaque body with a fixed-size fixture buffer.</summary>
     /// <param name="path">The unique test-owned source path.</param>

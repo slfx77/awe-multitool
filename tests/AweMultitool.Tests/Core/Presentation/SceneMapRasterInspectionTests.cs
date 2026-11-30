@@ -199,7 +199,8 @@ public sealed class SceneMapRasterInspectionTests
         var json = JsonSerializer.Serialize(placement, FixtureJson);
         var withoutMask = JsonSerializer.Serialize(placement with
         {
-            Coverage = null, CoverageUnavailableReason = "Fixture fallback."
+            Coverage = null,
+            CoverageUnavailableReason = "Fixture fallback."
         }, FixtureJson);
 
         Assert.Equal(json, withoutMask);

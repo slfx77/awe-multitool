@@ -86,7 +86,12 @@ internal static class Gr2CompatibilityAppearanceOracle
     /// at the endpoint, rather than the native stored-knot result k=3.</remarks>
     private static float QuadraticOrdinal(float time) => time switch
     {
-        0 => .25f, .125f => .390625f, .5f => 1, 1.5f => 1.84f, 2 => 2.29f, 3 => 3.25f,
+        0 => .25f,
+        .125f => .390625f,
+        .5f => 1,
+        1.5f => 1.84f,
+        2 => 2.29f,
+        3 => 3.25f,
         _ => throw new ArgumentOutOfRangeException(nameof(time))
     };
 

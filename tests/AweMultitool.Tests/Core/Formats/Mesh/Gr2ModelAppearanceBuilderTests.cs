@@ -421,7 +421,11 @@ public sealed class Gr2ModelAppearanceBuilderTests
     /// <summary>Provides a distinguishable soft-alpha PNG through the existing application image encoder.</summary>
     private static ModelTexture Texture(byte red, byte green, byte blue) => new()
     {
-        Name = "callback", Width = 1, Height = 1, HasTransparency = true, HasSoftAlpha = true,
+        Name = "callback",
+        Width = 1,
+        Height = 1,
+        HasTransparency = true,
+        HasSoftAlpha = true,
         PngBytes = ImageWriter.WritePngToMemory(1, 1, [red, green, blue, 127])
     };
 
@@ -441,17 +445,36 @@ public sealed class Gr2ModelAppearanceBuilderTests
     /// <summary>Wraps owned fixture bytes and logical relocations in the production expanded-section input.</summary>
     private static Gr2Section Section(byte[] data, IReadOnlyList<Gr2Relocation> relocations, int index) => new()
     {
-        Index = index, Compression = Gr2Compression.None, DataOffset = 0, DataSize = data.Length, ExpandedDataSize = data.Length,
-        Alignment = 4, First16Bit = data.Length, First8Bit = data.Length, RelocationsOffset = 0,
-        Relocations = relocations, MarshallingOffset = 0, Marshalling = [], Data = data
+        Index = index,
+        Compression = Gr2Compression.None,
+        DataOffset = 0,
+        DataSize = data.Length,
+        ExpandedDataSize = data.Length,
+        Alignment = 4,
+        First16Bit = data.Length,
+        First8Bit = data.Length,
+        RelocationsOffset = 0,
+        Relocations = relocations,
+        MarshallingOffset = 0,
+        Marshalling = [],
+        Data = data
     };
 
     /// <summary>Reuses the model fixture's original root addresses and production reflection parser for composed sections.</summary>
     private static Gr2TypeTree Parse(IReadOnlyList<Gr2Section> sections) => Gr2TypeTree.Parse(new Gr2Container
     {
-        Name = "model.gr2", HeaderSize = 0, HeaderFormat = 0, Version = 6, TotalSize = sections.Sum(section => section.DataSize),
-        Crc = 0, SectionArrayOffset = 0, RootTypeDefinition = new Gr2Address(0, 0), RootObject = new Gr2Address(0, 2048),
-        TypeTag = 0x8000000b, ExtraTags = [0u, 0u, 0u, 0u], Sections = sections
+        Name = "model.gr2",
+        HeaderSize = 0,
+        HeaderFormat = 0,
+        Version = 6,
+        TotalSize = sections.Sum(section => section.DataSize),
+        Crc = 0,
+        SectionArrayOffset = 0,
+        RootTypeDefinition = new Gr2Address(0, 0),
+        RootObject = new Gr2Address(0, 2048),
+        TypeTag = 0x8000000b,
+        ExtraTags = [0u, 0u, 0u, 0u],
+        Sections = sections
     });
 
     /// <summary>Copies source section bytes before preparation to detect writes into borrowed source memory.</summary>

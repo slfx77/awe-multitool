@@ -133,8 +133,12 @@ public sealed class GrannyProjectedBindExportTests
             case "wrong-transform":
                 var index = first["node"]!.GetValue<int>();
                 var original = source.Nodes[index];
-                var unchanged = new ModelNode { Name = original.Name, Transform = original.Transform,
-                    LegacyExportTransform = damage == "unchanged-path" ? original.Transform : Matrix4x4.CreateScale(2) };
+                var unchanged = new ModelNode
+                {
+                    Name = original.Name,
+                    Transform = original.Transform,
+                    LegacyExportTransform = damage == "unchanged-path" ? original.Transform : Matrix4x4.CreateScale(2)
+                };
                 unchanged.ChildNodeIndices.AddRange(original.ChildNodeIndices);
                 source.Nodes[index] = unchanged;
                 break;
@@ -184,14 +188,25 @@ public sealed class GrannyProjectedBindExportTests
             source.Nodes.Add(new ModelNode { Name = "extra-joint-" + index });
             inverseBinds.Add(Matrix4x4.Identity);
         }
-        source.Skins[0] = new ModelSkin { Name = skin.Name, JointNodeIndices = joints.ToArray(),
-            InverseBindMatrices = inverseBinds.ToArray(), SkeletonRootNodeIndex = skin.SkeletonRootNodeIndex };
+        source.Skins[0] = new ModelSkin
+        {
+            Name = skin.Name,
+            JointNodeIndices = joints.ToArray(),
+            InverseBindMatrices = inverseBinds.ToArray(),
+            SkeletonRootNodeIndex = skin.SkeletonRootNodeIndex
+        };
         var primitive = source.Meshes[0].Primitives[0];
         var binding = primitive.VertexSkin![0] with
         {
             AllInfluences = Enumerable.Range(0, 5).Select(static index => new ModelVertexInfluence(index, .2f)).ToArray()
         };
-        source.Meshes[0].Primitives[0] = new ModelPrimitive { Name = primitive.Name, MaterialIndex = primitive.MaterialIndex,
-            Vertices = primitive.Vertices, Indices = primitive.Indices, VertexSkin = [binding, binding, binding] };
+        source.Meshes[0].Primitives[0] = new ModelPrimitive
+        {
+            Name = primitive.Name,
+            MaterialIndex = primitive.MaterialIndex,
+            Vertices = primitive.Vertices,
+            Indices = primitive.Indices,
+            VertexSkin = [binding, binding, binding]
+        };
     }
 }

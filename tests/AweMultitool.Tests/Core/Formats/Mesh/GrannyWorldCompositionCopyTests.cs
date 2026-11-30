@@ -20,7 +20,7 @@ public sealed class GrannyWorldCompositionCopyTests
         var nodes = basis.Nodes.ToArray();
         var target = nodes[1];
         nodes[1] = new SceneNode(target.Name, target.LocalTransform, target.Children)
-            { WorldComposition = SceneWorldComposition.Granny1Pc53 };
+        { WorldComposition = SceneWorldComposition.Granny1Pc53 };
         var source = new ModelDocument(basis.SourceFormat, basis.Name, basis.Scenes, nodes, basis.Meshes,
             basis.Materials, basis.Images, basis.Samplers, basis.Animations, skins: basis.Skins);
         var bytes = GltfExporter.Encode(SceneGltfBuilder.Build(source, GltfExportIntent.Viewer, token), token);

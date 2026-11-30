@@ -240,8 +240,14 @@ public sealed class OmtModelAppearanceBuilderTests
         Assert.Throws<ArgumentException>(() => OmtModelAppearanceBuilder.BuildShape(source, peer.Entries[0], "foreign",
             cancellationToken: TestContext.Current.CancellationToken));
         var entry = source.Entries[0];
-        var copied = new ArchiveEntry { Name = entry.Name, Directory = entry.Directory, Id = entry.Id,
-            Offset = entry.Offset, Size = entry.Size };
+        var copied = new ArchiveEntry
+        {
+            Name = entry.Name,
+            Directory = entry.Directory,
+            Id = entry.Id,
+            Offset = entry.Offset,
+            Size = entry.Size
+        };
         Assert.Throws<ArgumentException>(() => OmtModelAppearanceBuilder.BuildShape(source, copied, "copied",
             cancellationToken: TestContext.Current.CancellationToken));
         Assert.Single(OmtModelAppearanceBuilder.BuildShape(source, entry, "valid",

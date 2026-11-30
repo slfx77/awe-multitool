@@ -184,7 +184,10 @@ public sealed class CarvedCanvasPreviewOperationTests
     /// <returns>A canvas occurrence at the fixture's retained container-relative offset.</returns>
     private static CarvedAsset Asset(int length) => new()
     {
-        Kind = CarvedKind.Canvas, Origin = CarvedOrigin.UnreferencedGap,
-        Offset = 128, Length = length, Description = "independent preview fixture"
+        Kind = CarvedKind.Canvas,
+        Origin = CarvedOrigin.UnreferencedGap,
+        Offset = 128,
+        Length = length,
+        Description = "independent preview fixture"
     };
 }

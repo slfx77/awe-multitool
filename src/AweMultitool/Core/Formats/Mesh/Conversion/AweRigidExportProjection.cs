@@ -74,8 +74,15 @@ internal static class AweRigidExportProjection
                 if (legacyRigidPolicy)
                     Matrix4x4Factory.GuardMatrix("matrix", world, Matrix4x4Factory.MatrixCheck.WorldTransform);
                 else if (!Matrix4x4Factory.IsValid(world, Matrix4x4Factory.MatrixCheck.LocalTransform)) return false;
-                nodes[frame.Node] = new ModelNode { Name = original.Name, MeshIndex = mesh, Transform = world,
-                    Sky = sky, Billboard = original.Billboard, Flipbook = original.Flipbook };
+                nodes[frame.Node] = new ModelNode
+                {
+                    Name = original.Name,
+                    MeshIndex = mesh,
+                    Transform = world,
+                    Sky = sky,
+                    Billboard = original.Billboard,
+                    Flipbook = original.Flipbook
+                };
                 roots.Add(frame.Node);
                 selectedMeshes[mesh] = true;
             }
@@ -112,9 +119,14 @@ internal static class AweRigidExportProjection
             if (!legacyRigidPolicy && !ordinaryMatrix) return false;
             var exported = nodes[index] is not null;
             nodes[index] ??= new ModelNode { Name = original.Name };
-            var row = new JsonObject { ["sourceNode"] = index, ["sourceMesh"] = original.MeshIndex,
+            var row = new JsonObject
+            {
+                ["sourceNode"] = index,
+                ["sourceMesh"] = original.MeshIndex,
                 ["sourceTransform"] = Matrix(original.Transform, exactBits: !ordinaryMatrix),
-                ["sourceChildren"] = Indices(original.ChildNodeIndices, token), ["exported"] = exported };
+                ["sourceChildren"] = Indices(original.ChildNodeIndices, token),
+                ["exported"] = exported
+            };
             if (legacyRigidPolicy)
             {
                 row["visited"] = visited[index];
@@ -142,8 +154,13 @@ internal static class AweRigidExportProjection
             : new JsonObject();
         const string key = "aweRigidExportProjection";
         if (extras.ContainsKey(key)) throw new InvalidDataException("Source metadata already declares rigid export projection.");
-        var projection = new JsonObject { ["version"] = 1, ["policy"] = "composed-rigid-world",
-            ["nodes"] = metadata, ["sourceScenes"] = scenes };
+        var projection = new JsonObject
+        {
+            ["version"] = 1,
+            ["policy"] = "composed-rigid-world",
+            ["nodes"] = metadata,
+            ["sourceScenes"] = scenes
+        };
         if (legacyRigidPolicy)
         {
             projection["legacyRigidPolicy"] = true;
@@ -197,10 +214,17 @@ internal static class AweRigidExportProjection
     /// <returns>A document sharing materials, textures and diagnostics, with empty hierarchy, mesh and clip collections.</returns>
     private static LegacyModelDocument CopyDocument(LegacyModelDocument source, string? extras, CancellationToken token)
     {
-        var result = new LegacyModelDocument { Name = source.Name, SourceKind = source.SourceKind,
-            SourceIdentity = source.SourceIdentity, AnimationSourceIdentity = source.AnimationSourceIdentity,
-            ExtrasJson = extras, Animation = source.Animation, TriangleCount = source.TriangleCount,
-            RequiresLegacyBindExport = source.RequiresLegacyBindExport };
+        var result = new LegacyModelDocument
+        {
+            Name = source.Name,
+            SourceKind = source.SourceKind,
+            SourceIdentity = source.SourceIdentity,
+            AnimationSourceIdentity = source.AnimationSourceIdentity,
+            ExtrasJson = extras,
+            Animation = source.Animation,
+            TriangleCount = source.TriangleCount,
+            RequiresLegacyBindExport = source.RequiresLegacyBindExport
+        };
         result.Materials.AddRange(source.Materials);
         result.Textures.AddRange(source.Textures);
         result.Diagnostics.AddRange(source.Diagnostics);
@@ -231,8 +255,13 @@ internal static class AweRigidExportProjection
                 if (mesh.Primitives[primitive].VertexSkin is { } skin)
                     ignored.Add(new JsonObject { ["sourcePrimitive"] = primitive, ["sourceRowCount"] = skin.Count });
             }
-            rows.Add(new JsonObject { ["sourceMesh"] = index, ["name"] = mesh.Name, ["exported"] = selected[index],
-                ["ignoredVertexSkin"] = ignored });
+            rows.Add(new JsonObject
+            {
+                ["sourceMesh"] = index,
+                ["name"] = mesh.Name,
+                ["exported"] = selected[index],
+                ["ignoredVertexSkin"] = ignored
+            });
             if (!selected[index])
             {
                 result.Meshes.Add(new ModelMesh { Name = mesh.Name, FrameTimes = mesh.FrameTimes });
@@ -247,8 +276,12 @@ internal static class AweRigidExportProjection
                     token.ThrowIfCancellationRequested();
                     copy.Primitives.Add(primitive.VertexSkin is null ? primitive : new ModelPrimitive
                     {
-                        Name = primitive.Name, MaterialIndex = primitive.MaterialIndex, Vertices = primitive.Vertices,
-                        Indices = primitive.Indices, MorphTargets = primitive.MorphTargets, ExtrasJson = primitive.ExtrasJson
+                        Name = primitive.Name,
+                        MaterialIndex = primitive.MaterialIndex,
+                        Vertices = primitive.Vertices,
+                        Indices = primitive.Indices,
+                        MorphTargets = primitive.MorphTargets,
+                        ExtrasJson = primitive.ExtrasJson
                     });
                 }
                 copies.Add(mesh, copy);
@@ -269,9 +302,15 @@ internal static class AweRigidExportProjection
         {
             token.ThrowIfCancellationRequested();
             var clip = source.SkeletalAnimations[index];
-            rows.Add(new JsonObject { ["sourceClip"] = index, ["name"] = clip.Name,
-                ["duration"] = Float(clip.Duration), ["standardTrackCount"] = clip.Tracks.Count,
-                ["matrixTrackCount"] = clip.MatrixTracks.Count, ["transformBasisCount"] = clip.TransformBases.Count });
+            rows.Add(new JsonObject
+            {
+                ["sourceClip"] = index,
+                ["name"] = clip.Name,
+                ["duration"] = Float(clip.Duration),
+                ["standardTrackCount"] = clip.Tracks.Count,
+                ["matrixTrackCount"] = clip.MatrixTracks.Count,
+                ["transformBasisCount"] = clip.TransformBases.Count
+            });
         }
         return rows;
     }

@@ -145,8 +145,11 @@ internal static class Gr2NativeSrtRig
             children, source.MeshIndex, source.ExtrasJson, source.SkinIndex,
             source.Presentation, source.MorphWeights, source.CameraIndex)
         {
-            Visible = source.Visible, RestPoseProvenance = source.RestPoseProvenance,
-            Role = source.Role, Billboard = source.Billboard, WorldComposition = source.WorldComposition,
+            Visible = source.Visible,
+            RestPoseProvenance = source.RestPoseProvenance,
+            Role = source.Role,
+            Billboard = source.Billboard,
+            WorldComposition = source.WorldComposition,
             RigidSkinBinding = rigidBinding
         };
 

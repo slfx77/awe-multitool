@@ -121,7 +121,8 @@ internal sealed class ArchiveModelThumbnailOperation : IExecutableOperation<Arch
         var hash = fingerprint.Complete();
         return ModelThumbnailPreparation.Create(model, hash, idle, unavailableIdle,
             explicitAnimation: model.SharedScene?.Animations.Count > 0, isCharacter: initialAppearance is not null)
-            with { InitialAppearanceBinding = initialAppearance };
+            with
+        { InitialAppearanceBinding = initialAppearance };
     }
 
     /// <summary>Transfers each cursor to exact-read observation, using the captured occurrence extent for forward-only inputs.</summary>

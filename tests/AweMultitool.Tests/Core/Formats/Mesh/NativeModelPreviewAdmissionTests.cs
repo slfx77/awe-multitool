@@ -196,8 +196,11 @@ public sealed class NativeModelPreviewAdmissionTests
                 var primitive = document.Meshes[0].Primitives[0];
                 document.Meshes[0].Primitives[0] = new ModelPrimitive
                 {
-                    Name = primitive.Name, MaterialIndex = primitive.MaterialIndex, Vertices = primitive.Vertices,
-                    Indices = primitive.Indices, MorphTargets = [new Vector3[primitive.Vertices.Length]]
+                    Name = primitive.Name,
+                    MaterialIndex = primitive.MaterialIndex,
+                    Vertices = primitive.Vertices,
+                    Indices = primitive.Indices,
+                    MorphTargets = [new Vector3[primitive.Vertices.Length]]
                 };
                 break;
             case "multiple-scenes": document.Scenes.Add(new ModelScene { Name = "other" }); break;

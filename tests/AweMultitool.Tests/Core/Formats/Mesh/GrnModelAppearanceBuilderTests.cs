@@ -430,7 +430,8 @@ public sealed class GrnModelAppearanceBuilderTests
     /// <summary>Builds a semantic source whose encoded records are consumed by the production Granny readers.</summary>
     private static GrannyFile File(IEnumerable<GrannyRecord> records, string name = "model.grn") => new()
     {
-        Name = name, Sections = [new GrannySection { Tag = GrannyFile.BodySectionTag, Records = records.ToArray() }]
+        Name = name,
+        Sections = [new GrannySection { Tag = GrannyFile.BodySectionTag, Records = records.ToArray() }]
     };
 
     /// <summary>Creates one owned source record with its original subtree extent.</summary>

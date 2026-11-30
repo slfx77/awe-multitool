@@ -85,12 +85,12 @@ public sealed class Gr2ObjectMember
             case Gr2MemberType.Inline:
                 return Owner.Tree.CreateObject(slot, RequireReferenceType());
             case Gr2MemberType.Reference:
-            {
-                var target = file.ReadPointer(slot);
-                return target is { } address
-                    ? Owner.Tree.CreateObject(address, RequireReferenceType())
-                    : null;
-            }
+                {
+                    var target = file.ReadPointer(slot);
+                    return target is { } address
+                        ? Owner.Tree.CreateObject(address, RequireReferenceType())
+                        : null;
+                }
             case Gr2MemberType.VariantReference:
                 return ReadVariantObject(slot);
             case Gr2MemberType.EmptyReference:

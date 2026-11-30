@@ -196,8 +196,14 @@ public sealed class OmtAssetSource : IArchiveAssetSource
     /// <summary>Applies the existing Wave extraction extension only to planned output descriptors, never original metadata.</summary>
     private static ArchiveEntry OutputDescriptor(ArchiveEntry entry) => entry.Directory != OmtFile.WaveType ? entry : new ArchiveEntry
     {
-        Name = entry.Name + ".wav", Directory = entry.Directory, Size = entry.Size, Offset = entry.Offset,
-        Id = entry.Id, Volume = entry.Volume, IsCompressed = entry.IsCompressed, CompressedSize = entry.CompressedSize
+        Name = entry.Name + ".wav",
+        Directory = entry.Directory,
+        Size = entry.Size,
+        Offset = entry.Offset,
+        Id = entry.Id,
+        Volume = entry.Volume,
+        IsCompressed = entry.IsCompressed,
+        CompressedSize = entry.CompressedSize
     };
 
     /// <summary>Hashes exact length/header/directory bytes through a fixed 64 KiB buffer, skipping all unrelated asset payloads.</summary>

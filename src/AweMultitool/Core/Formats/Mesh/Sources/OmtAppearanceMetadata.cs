@@ -163,13 +163,23 @@ internal sealed class OmtAppearanceMetadata
     /// <summary>Describes the original occurrence and a self-delimiting little-endian parsed-value packet.</summary>
     private string Describe(OmShape shape, ArchiveEntry entry, int directoryOrdinal) => new JsonObject
     {
-        ["sourceIdentity"] = _sourceIdentity, ["directoryOrdinal"] = directoryOrdinal,
-        ["chunkType"] = entry.Directory, ["chunkId"] = entry.Id, ["entryName"] = entry.Name,
-        ["entryOffset"] = entry.Offset, ["entryLength"] = entry.Size, ["isCompressed"] = entry.IsCompressed,
-        ["compressedLength"] = entry.CompressedSize, ["volume"] = entry.Volume,
-        ["shapeName"] = shape.Name, ["revision"] = shape.Version, ["bytesConsumed"] = shape.BytesConsumed,
-        ["positions"] = shape.Vertices.Length, ["normals"] = shape.Normals.Length,
-        ["polygons"] = shape.Polygons.Length, ["hasStrictShapeMetadata"] = shape.Source is not null,
+        ["sourceIdentity"] = _sourceIdentity,
+        ["directoryOrdinal"] = directoryOrdinal,
+        ["chunkType"] = entry.Directory,
+        ["chunkId"] = entry.Id,
+        ["entryName"] = entry.Name,
+        ["entryOffset"] = entry.Offset,
+        ["entryLength"] = entry.Size,
+        ["isCompressed"] = entry.IsCompressed,
+        ["compressedLength"] = entry.CompressedSize,
+        ["volume"] = entry.Volume,
+        ["shapeName"] = shape.Name,
+        ["revision"] = shape.Version,
+        ["bytesConsumed"] = shape.BytesConsumed,
+        ["positions"] = shape.Vertices.Length,
+        ["normals"] = shape.Normals.Length,
+        ["polygons"] = shape.Polygons.Length,
+        ["hasStrictShapeMetadata"] = shape.Source is not null,
         ["retention"] = "Parsed original fields only; this packet is not the original encoded chunk or a claim that the parser retained unknown bytes.",
         ["encoding"] = "Little-endian int32/uint32/int16/uint16 and exact float32 bits; booleans use one byte (0 or 1).",
         ["packetLayout"] = "revision:i32, bytesConsumed:i32, visualSphere:float32[4], pointCount:i32, normalCount:i32, polygonCount:i32, " +
@@ -186,23 +196,34 @@ internal sealed class OmtAppearanceMetadata
     /// <summary>Describes the parsed material packet and its exact source occurrence without claiming stored-byte reconstruction.</summary>
     private string DescribeMaterial(OmMaterial material, ArchiveEntry entry, int directoryOrdinal, int materialIndex,
         int? imageIndex) => new JsonObject
-    {
-        ["sourceIdentity"] = _sourceIdentity, ["directoryOrdinal"] = directoryOrdinal,
-        ["chunkType"] = entry.Directory, ["chunkId"] = entry.Id, ["entryName"] = entry.Name,
-        ["entryOffset"] = entry.Offset, ["entryLength"] = entry.Size, ["isCompressed"] = entry.IsCompressed,
-        ["compressedLength"] = entry.CompressedSize, ["volume"] = entry.Volume,
-        ["materialName"] = material.Name, ["revision"] = material.Version, ["materialType"] = material.MaterialType,
-        ["alphaBits"] = BitConverter.SingleToInt32Bits(material.Alpha), ["gouraud"] = material.Gouraud,
-        ["textureChunkId"] = material.TextureChunkId, ["bytesConsumed"] = material.BytesConsumed,
-        ["materialIndex"] = materialIndex, ["imageIndex"] = imageIndex,
-        ["hasStrictMaterialMetadata"] = material.Source is not null,
-        ["strictMetadataRetention"] = "Presence only; strict source conversion owns those additional declarations.",
-        ["retention"] = "Exact parsed material properties before preview derivation; this packet is not the original encoded chunk.",
-        ["alphaInterpretation"] = "OmMaterial.Alpha is parsed opacity (1 - stored alphaChannel), not the original stored transparency bits.",
-        ["encoding"] = "Little-endian int32 and exact float32 bits; Gouraud uses one byte (0 or 1).",
-        ["packetLayout"] = "revision:i32, materialType:i32, alpha:float32, diffuse:float32[3], emission:float32[3], " +
+        {
+            ["sourceIdentity"] = _sourceIdentity,
+            ["directoryOrdinal"] = directoryOrdinal,
+            ["chunkType"] = entry.Directory,
+            ["chunkId"] = entry.Id,
+            ["entryName"] = entry.Name,
+            ["entryOffset"] = entry.Offset,
+            ["entryLength"] = entry.Size,
+            ["isCompressed"] = entry.IsCompressed,
+            ["compressedLength"] = entry.CompressedSize,
+            ["volume"] = entry.Volume,
+            ["materialName"] = material.Name,
+            ["revision"] = material.Version,
+            ["materialType"] = material.MaterialType,
+            ["alphaBits"] = BitConverter.SingleToInt32Bits(material.Alpha),
+            ["gouraud"] = material.Gouraud,
+            ["textureChunkId"] = material.TextureChunkId,
+            ["bytesConsumed"] = material.BytesConsumed,
+            ["materialIndex"] = materialIndex,
+            ["imageIndex"] = imageIndex,
+            ["hasStrictMaterialMetadata"] = material.Source is not null,
+            ["strictMetadataRetention"] = "Presence only; strict source conversion owns those additional declarations.",
+            ["retention"] = "Exact parsed material properties before preview derivation; this packet is not the original encoded chunk.",
+            ["alphaInterpretation"] = "OmMaterial.Alpha is parsed opacity (1 - stored alphaChannel), not the original stored transparency bits.",
+            ["encoding"] = "Little-endian int32 and exact float32 bits; Gouraud uses one byte (0 or 1).",
+            ["packetLayout"] = "revision:i32, materialType:i32, alpha:float32, diffuse:float32[3], emission:float32[3], " +
             "specular:float32[3], ambient:float32[3], gouraud:u8, textureChunkId:i32, bytesConsumed:i32"
-    }.ToJsonString();
+        }.ToJsonString();
 
     /// <summary>Writes original polygon values in declared order without triangulation, normal repair or material resolution.</summary>
     private static void WritePolygon(BinaryWriter writer, OmPolygon polygon, CancellationToken token)

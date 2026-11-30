@@ -161,13 +161,20 @@ internal static class Gr2TextureInspection
             Gr2MemberType.VariantReference or Gr2MemberType.EmptyReference ? layoutMember.ReadObject() : null;
         return new JsonObject
         {
-            ["textureAddress"] = Address(texture.Address), ["originalFileName"] = originalName,
-            ["declaredWidth"] = width, ["declaredHeight"] = height, ["declaredEncoding"] = encoding,
+            ["textureAddress"] = Address(texture.Address),
+            ["originalFileName"] = originalName,
+            ["declaredWidth"] = width,
+            ["declaredHeight"] = height,
+            ["declaredEncoding"] = encoding,
             ["declaredSubFormat"] = Int32(texture, "SubFormat"),
-            ["widthMember"] = Field(texture, "Width"), ["heightMember"] = Field(texture, "Height"),
-            ["encodingMember"] = Field(texture, "Encoding"), ["subFormatMember"] = Field(texture, "SubFormat"),
-            ["fromFileNameMember"] = Field(texture, "FromFileName"), ["imagesMember"] = Field(texture, "Images"),
-            ["layoutMember"] = Field(texture, "Layout"), ["layoutAddress"] = Address(layout?.Address),
+            ["widthMember"] = Field(texture, "Width"),
+            ["heightMember"] = Field(texture, "Height"),
+            ["encodingMember"] = Field(texture, "Encoding"),
+            ["subFormatMember"] = Field(texture, "SubFormat"),
+            ["fromFileNameMember"] = Field(texture, "FromFileName"),
+            ["imagesMember"] = Field(texture, "Images"),
+            ["layoutMember"] = Field(texture, "Layout"),
+            ["layoutAddress"] = Address(layout?.Address),
             ["layout"] = layout is null ? null : new JsonObject
             {
                 ["bytesPerPixel"] = Int32(layout, "BytesPerPixel"),
@@ -238,8 +245,10 @@ internal static class Gr2TextureInspection
         if (member is null) return null;
         var result = new JsonObject
         {
-            ["type"] = member.Definition.Type.ToString(), ["elementCount"] = member.Definition.ElementCount,
-            ["address"] = Address(member.Address), ["definitionAddress"] = Address(member.Definition.DefinitionAddress)
+            ["type"] = member.Definition.Type.ToString(),
+            ["elementCount"] = member.Definition.ElementCount,
+            ["address"] = Address(member.Address),
+            ["definitionAddress"] = Address(member.Definition.DefinitionAddress)
         };
         if (member.Definition.Type is Gr2MemberType.ReferenceToArray or Gr2MemberType.ArrayOfReferences or Gr2MemberType.ReferenceToVariantArray)
         {

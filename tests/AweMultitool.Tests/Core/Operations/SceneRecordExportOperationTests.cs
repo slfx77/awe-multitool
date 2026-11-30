@@ -152,8 +152,13 @@ public sealed class SceneRecordExportOperationTests
     /// <returns>The intentionally incomplete scene used by publication checks.</returns>
     private static SceneDocument Scene(IReadOnlyList<SceneRecord> records) => new()
     {
-        Name = "roomé", Generation = SceneGeneration.Generation2, SelfPath = "Scenes\\room&.scn",
-        Records = records, HasTerminator = false, BytesConsumed = 56, Length = 57
+        Name = "roomé",
+        Generation = SceneGeneration.Generation2,
+        SelfPath = "Scenes\\room&.scn",
+        Records = records,
+        HasTerminator = false,
+        BytesConsumed = 56,
+        Length = 57
     };
 
     /// <summary>Constructs a short-layout body with independently encoded name and signed fractional coordinates.</summary>
@@ -169,8 +174,13 @@ public sealed class SceneRecordExportOperationTests
         BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(42), -2.5f);
         return new SceneRecord
         {
-            Code = "2DOB", Version = 17, Offset = 6, Length = bytes.Length, ExtraBlocks = 3,
-            Data = bytes, TrailingData = new byte[] { 0x13, 0x37 }
+            Code = "2DOB",
+            Version = 17,
+            Offset = 6,
+            Length = bytes.Length,
+            ExtraBlocks = 3,
+            Data = bytes,
+            TrailingData = new byte[] { 0x13, 0x37 }
         };
     }
 }

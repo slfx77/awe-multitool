@@ -51,7 +51,10 @@ public sealed class DiscImageAssetSource : IArchiveAssetSource
                 var entry = image.Entries[index];
                 descriptors[index] = new ArchiveEntry
                 {
-                    Name = entry.Name, Directory = entry.Directory, Size = entry.Length, Offset = entry.Sector
+                    Name = entry.Name,
+                    Directory = entry.Directory,
+                    Size = entry.Length,
+                    Offset = entry.Sector
                 };
             }
             var planned = ArchiveExportPaths.Plan(descriptors, cancellationToken);

@@ -117,18 +117,29 @@ internal static class AweExportNormalRecovery
         }
         extras.Add(MetadataName, new JsonObject
         {
-            ["version"] = 1, ["policy"] = "unlit-nonfinite-normal-placeholder",
-            ["sourceMesh"] = mapping.Mesh, ["sourcePrimitive"] = mapping.Primitive,
-            ["placeholder"] = new JsonArray(0, 0, 1), ["unlitShadingErrorBound"] = 0,
-            ["sourceDirectionRecovered"] = false, ["relightingAngularErrorBoundRadians"] = null,
+            ["version"] = 1,
+            ["policy"] = "unlit-nonfinite-normal-placeholder",
+            ["sourceMesh"] = mapping.Mesh,
+            ["sourcePrimitive"] = mapping.Primitive,
+            ["placeholder"] = new JsonArray(0, 0, 1),
+            ["unlitShadingErrorBound"] = 0,
+            ["sourceDirectionRecovered"] = false,
+            ["relightingAngularErrorBoundRadians"] = null,
             ["vertices"] = rows
         });
         token.ThrowIfCancellationRequested();
         var encoded = SceneJson.Serialize(extras);
         token.ThrowIfCancellationRequested();
-        return new ModelPrimitive { Name = source.Name, MaterialIndex = source.MaterialIndex,
-            Vertices = vertices, Indices = source.Indices, VertexSkin = source.VertexSkin,
-            MorphTargets = source.MorphTargets, ExtrasJson = encoded };
+        return new ModelPrimitive
+        {
+            Name = source.Name,
+            MaterialIndex = source.MaterialIndex,
+            Vertices = vertices,
+            Indices = source.Indices,
+            VertexSkin = source.VertexSkin,
+            MorphTargets = source.MorphTargets,
+            ExtrasJson = encoded
+        };
     }
 
     /// <summary>Indexes original identities through the existing geometry-compaction receipt when present.</summary>
@@ -164,10 +175,17 @@ internal static class AweExportNormalRecovery
     /// <returns>An owned document shell preserving source metadata, diagnostics, animation and scene order.</returns>
     private static LegacyModelDocument Snapshot(LegacyModelDocument source, CancellationToken token)
     {
-        var result = new LegacyModelDocument { Name = source.Name, SourceKind = source.SourceKind,
-            SourceIdentity = source.SourceIdentity, AnimationSourceIdentity = source.AnimationSourceIdentity,
-            ExtrasJson = source.ExtrasJson, Animation = source.Animation, TriangleCount = source.TriangleCount,
-            RequiresLegacyBindExport = source.RequiresLegacyBindExport };
+        var result = new LegacyModelDocument
+        {
+            Name = source.Name,
+            SourceKind = source.SourceKind,
+            SourceIdentity = source.SourceIdentity,
+            AnimationSourceIdentity = source.AnimationSourceIdentity,
+            ExtrasJson = source.ExtrasJson,
+            Animation = source.Animation,
+            TriangleCount = source.TriangleCount,
+            RequiresLegacyBindExport = source.RequiresLegacyBindExport
+        };
         CopyCollection(source.Scenes, result.Scenes, token);
         CopyCollection(source.Nodes, result.Nodes, token);
         CopyCollection(source.Meshes, result.Meshes, token);

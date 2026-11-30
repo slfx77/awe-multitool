@@ -228,8 +228,11 @@ public sealed class GrnPortraitBindingTests(TestPaths paths)
         var old = model.Skins[0];
         model.Skins[0] = new ModelSkin
         {
-            Name = old.Name, JointNodeIndices = old.JointNodeIndices, JointNames = names,
-            InverseBindMatrices = old.InverseBindMatrices, SkeletonRootNodeIndex = old.SkeletonRootNodeIndex
+            Name = old.Name,
+            JointNodeIndices = old.JointNodeIndices,
+            JointNames = names,
+            InverseBindMatrices = old.InverseBindMatrices,
+            SkeletonRootNodeIndex = old.SkeletonRootNodeIndex
         };
     }
 

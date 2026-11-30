@@ -69,7 +69,7 @@ public sealed class NativeMixedMatrixComponentClipTests
             : new SceneTrs(new Vector3(5, 6, 7), new Quaternion(0, 0, 1, 0), new Vector3(2, 3, 4));
         var nodes = basis.Nodes.ToArray();
         nodes[1] = new SceneNode(nodes[1].Name, components, nodes[1].Children)
-            { WorldComposition = SceneWorldComposition.Granny1Pc53 };
+        { WorldComposition = SceneWorldComposition.Granny1Pc53 };
         var start = components.Translation;
         var clips = basis.Animations.ToList();
         clips.Add(new SceneAnimation("component", [], transformTracks:

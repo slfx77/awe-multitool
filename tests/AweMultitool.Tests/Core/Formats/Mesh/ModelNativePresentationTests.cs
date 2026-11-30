@@ -84,8 +84,11 @@ public sealed class ModelNativePresentationTests
         }
         document.Nodes[3] = new ModelNode
         {
-            Name = original.Name, MeshIndex = original.MeshIndex, Transform = transform,
-            Billboard = mode, Flipbook = flipbook
+            Name = original.Name,
+            MeshIndex = original.MeshIndex,
+            Transform = transform,
+            Billboard = mode,
+            Flipbook = flipbook
         };
         Assert.False(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason,
             TestContext.Current.CancellationToken));
@@ -197,14 +200,20 @@ public sealed class ModelNativePresentationTests
         document.Scenes[0].RootNodeIndices.AddRange([0, 2]);
         document.Skins.Add(new ModelSkin
         {
-            Name = "skin", JointNodeIndices = [2], InverseBindMatrices = [Matrix4x4.Identity], SkeletonRootNodeIndex = 2
+            Name = "skin",
+            JointNodeIndices = [2],
+            InverseBindMatrices = [Matrix4x4.Identity],
+            SkeletonRootNodeIndex = 2
         });
         var primitive = document.Meshes[0].Primitives[0];
         var binding = new ModelVertexSkin(Vector4.Zero, new Vector4(1, 0, 0, 0));
         document.Meshes[0].Primitives[0] = new ModelPrimitive
         {
-            Name = primitive.Name, MaterialIndex = primitive.MaterialIndex, Vertices = primitive.Vertices,
-            Indices = primitive.Indices, VertexSkin = [binding, binding, binding]
+            Name = primitive.Name,
+            MaterialIndex = primitive.MaterialIndex,
+            Vertices = primitive.Vertices,
+            Indices = primitive.Indices,
+            VertexSkin = [binding, binding, binding]
         };
         Assert.False(NativeModelPreviewAdmission.TryAdapt(document, out var scene, out var reason,
             TestContext.Current.CancellationToken));
@@ -253,7 +262,9 @@ public sealed class ModelNativePresentationTests
         var mesh = new ModelMesh { Name = "triangle" };
         mesh.Primitives.Add(new ModelPrimitive
         {
-            Name = "triangle", MaterialIndex = 0, Indices = [0, 1, 2],
+            Name = "triangle",
+            MaterialIndex = 0,
+            Indices = [0, 1, 2],
             Vertices =
             [
                 new ModelVertex(Vector3.Zero, Vector3.UnitZ, Vector4.One, Vector2.Zero),
@@ -265,19 +276,26 @@ public sealed class ModelNativePresentationTests
         document.Nodes.Add(new ModelNode { Name = "same", MeshIndex = 0 });
         document.Nodes.Add(new ModelNode
         {
-            Name = "same", Sky = true, Transform = Matrix4x4.CreateTranslation(1000, 1000, 1000), ChildNodeIndices = { 2 }
+            Name = "same",
+            Sky = true,
+            Transform = Matrix4x4.CreateTranslation(1000, 1000, 1000),
+            ChildNodeIndices = { 2 }
         });
         document.Nodes.Add(new ModelNode { Name = "same", MeshIndex = 0 });
         document.Nodes.Add(new ModelNode
         {
-            Name = "same", MeshIndex = 0, Billboard = ModelBillboard.Axial,
+            Name = "same",
+            MeshIndex = 0,
+            Billboard = ModelBillboard.Axial,
             Transform = Matrix4x4.CreateScale(2, 3, 1) * Matrix4x4.CreateTranslation(4000, 0, 0)
         });
         var rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, 0.25f);
         var translation = new Vector3(-4000, 0, 0);
         document.Nodes.Add(new ModelNode
         {
-            Name = "same", MeshIndex = 0, Billboard = ModelBillboard.Spherical,
+            Name = "same",
+            MeshIndex = 0,
+            Billboard = ModelBillboard.Spherical,
             LocalTrs = new ModelTrs(translation, rotation, new Vector3(2, 3, 1)),
             Transform = Matrix4x4.CreateScale(2, 3, 1) * Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(translation)
         });

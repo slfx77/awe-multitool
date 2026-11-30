@@ -147,7 +147,9 @@ public sealed class DialogueAudioOperationTests
         {
             Audio = candidate.Audio with
             {
-                Origin = origin, Offset = offset, Length = negativeLength ? -1 : candidate.Audio.Length
+                Origin = origin,
+                Offset = offset,
+                Length = negativeLength ? -1 : candidate.Audio.Length
             }
         };
         var output = Path.Combine(directory.Root, "not-created");

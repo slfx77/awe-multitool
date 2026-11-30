@@ -50,7 +50,8 @@ public sealed class ChapterIndexStreamTests
         var payload = CreateChapter();
         using var cancellation = new CancellationTokenSource();
         using var stream = new DdsReadProbeStream(Embed(payload), maximumRead: 7,
-            cancellation: cancellation, cancelAtPosition: Origin + 2 + 14) { Position = Origin };
+            cancellation: cancellation, cancelAtPosition: Origin + 2 + 14)
+        { Position = Origin };
         if (beforeParsing) cancellation.Cancel();
 
         var error = Assert.Throws<OperationCanceledException>(() => ChapterIndex.Parse(stream, cancellationToken: cancellation.Token));

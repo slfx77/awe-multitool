@@ -89,8 +89,11 @@ internal static class Gr2RetainedRigFixture
         ];
         var skin = new ModelSkin
         {
-            Name = "palette", JointNodeIndices = [2, 3], JointNames = ["source-child", "source-parent"],
-            InverseBindMatrices = [Matrix4x4.Identity, Matrix4x4.Identity], SkeletonRootNodeIndex = 1
+            Name = "palette",
+            JointNodeIndices = [2, 3],
+            JointNames = ["source-child", "source-parent"],
+            InverseBindMatrices = [Matrix4x4.Identity, Matrix4x4.Identity],
+            SkeletonRootNodeIndex = 1
         };
         var main = new ModelScene { Name = "main" };
         main.RootNodeIndices.Add(7);

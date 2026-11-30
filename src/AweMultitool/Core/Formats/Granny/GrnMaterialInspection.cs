@@ -75,10 +75,12 @@ internal static class GrnMaterialInspection
             }
             AddState(states, new SceneElementRef(SceneElementKind.Document), "awt.grn.texture-slot", new JsonObject
             {
-                ["slot"] = slot, ["originalFileName"] = texture.FileName,
+                ["slot"] = slot,
+                ["originalFileName"] = texture.FileName,
                 ["registrationName"] = texture.RegistrationName,
                 ["candidateOrder"] = "embedded-then-external",
-                ["selection"] = "unresolved", ["missingCandidates"] = candidates.Count == 0,
+                ["selection"] = "unresolved",
+                ["missingCandidates"] = candidates.Count == 0,
                 ["candidates"] = candidates
             }, ref stateCharacters);
         }
@@ -103,7 +105,8 @@ internal static class GrnMaterialInspection
                 materials[index] = new SceneMaterial(name, source.BaseColor, doubleSided: true, unlit: true);
             AddState(states, new SceneElementRef(SceneElementKind.Material, index), "awt.grn.material-input", new JsonObject
             {
-                ["materialOrdinal"] = index, ["textureSlot"] = source.TextureSlot,
+                ["materialOrdinal"] = index,
+                ["textureSlot"] = source.TextureSlot,
                 ["baseColor"] = new JsonArray(source.BaseColor.X, source.BaseColor.Y, source.BaseColor.Z, source.BaseColor.W),
                 ["textureSelection"] = source.TextureSlot.HasValue ? "unresolved" : "untextured"
             }, ref stateCharacters);
@@ -150,9 +153,14 @@ internal static class GrnMaterialInspection
             string.Create(CultureInfo.InvariantCulture, $"texture-slot:{slot}/pixel-record:{ordinal}"));
         var metadata = new JsonObject
         {
-            ["textureSlot"] = slot, ["embeddedOrdinal"] = ordinal, ["tag"] = record.Tag,
-            ["descendantCount"] = record.DescendantCount, ["hasCompleteHeader"] = hasHeader,
-            ["declaredWidth"] = width, ["declaredHeight"] = height, ["declaredFormat"] = format,
+            ["textureSlot"] = slot,
+            ["embeddedOrdinal"] = ordinal,
+            ["tag"] = record.Tag,
+            ["descendantCount"] = record.DescendantCount,
+            ["hasCompleteHeader"] = hasHeader,
+            ["declaredWidth"] = width,
+            ["declaredHeight"] = height,
+            ["declaredFormat"] = format,
             ["headerRecognizedEncoding"] = format is 0 or 4 or 5
         };
         return new SceneImage(name, new SceneImageSource(Container, descriptor,
@@ -162,7 +170,10 @@ internal static class GrnMaterialInspection
     /// <summary>Records one image occurrence without treating its label or descriptor as successful decoder admission.</summary>
     private static JsonObject Candidate(int imageIndex, string name, string origin, int ordinal) => new()
     {
-        ["imageIndex"] = imageIndex, ["name"] = name, ["origin"] = origin, ["ordinal"] = ordinal
+        ["imageIndex"] = imageIndex,
+        ["name"] = name,
+        ["origin"] = origin,
+        ["ordinal"] = ordinal
     };
 
     /// <summary>Retains bounded native mappings independently of source buffers and candidate resolvers.</summary>

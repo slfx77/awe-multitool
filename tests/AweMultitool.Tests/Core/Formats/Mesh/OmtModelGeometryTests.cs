@@ -188,7 +188,9 @@ public sealed class OmtModelGeometryTests
         var shape = Shape();
         var polygon = new OmPolygon
         {
-            Vertices = new OmPolygonVertex[8193], Source = shape.Polygons[0].Source, Normal = Vector3.UnitZ
+            Vertices = new OmPolygonVertex[8193],
+            Source = shape.Polygons[0].Source,
+            Normal = Vector3.UnitZ
         };
         Assert.Throws<NotSupportedException>(() => Build(Copy(shape, [polygon]), [0]));
     }
@@ -213,8 +215,14 @@ public sealed class OmtModelGeometryTests
     /// <summary>Changes only the polygon domain while preserving exact source pools and declarations.</summary>
     private static OmShape Copy(OmShape source, OmPolygon[] polygons) => new()
     {
-        Name = source.Name, Version = source.Version, Vertices = source.Vertices, Normals = source.Normals,
-        VisualSphere = source.VisualSphere, Polygons = polygons, Source = source.Source, BytesConsumed = source.BytesConsumed
+        Name = source.Name,
+        Version = source.Version,
+        Vertices = source.Vertices,
+        Normals = source.Normals,
+        VisualSphere = source.VisualSphere,
+        Polygons = polygons,
+        Source = source.Source,
+        BytesConsumed = source.BytesConsumed
     };
 
     /// <summary>Encodes a real revision-two shape with a clockwise quad, unused coincident points and complete native declarations.</summary>

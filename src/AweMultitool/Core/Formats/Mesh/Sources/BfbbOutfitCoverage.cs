@@ -36,14 +36,19 @@ internal static class BfbbOutfitCoverage
             cancellationToken.ThrowIfCancellationRequested();
             classifications.Add(new JsonObject
             {
-                ["identity"] = row.ElementIdentity, ["kind"] = row.Kind.ToString(), ["reason"] = row.Reason
+                ["identity"] = row.ElementIdentity,
+                ["kind"] = row.Kind.ToString(),
+                ["reason"] = row.Reason
             });
         }
         var payload = new JsonObject
         {
-            ["sourceId"] = coverage.Source.SourceId, ["path"] = coverage.Source.Path,
-            ["occurrence"] = coverage.Source.OccurrenceId, ["censusEvidence"] = coverage.CensusEvidence,
-            ["elements"] = elements, ["classifications"] = classifications
+            ["sourceId"] = coverage.Source.SourceId,
+            ["path"] = coverage.Source.Path,
+            ["occurrence"] = coverage.Source.OccurrenceId,
+            ["censusEvidence"] = coverage.CensusEvidence,
+            ["elements"] = elements,
+            ["classifications"] = classifications
         }.ToJsonString(new JsonSerializerOptions { Encoder = JavaScriptEncoder.Default });
         cancellationToken.ThrowIfCancellationRequested();
         if (payload.Length > SceneNativeState.MaximumPayloadCharacters) throw TooLarge();

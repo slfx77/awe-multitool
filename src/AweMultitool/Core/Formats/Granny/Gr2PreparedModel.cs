@@ -133,8 +133,11 @@ internal sealed class Gr2PreparedModel
             throw new NotSupportedException("Granny 2 inspection requires material preparation before legacy assembly.");
         var document = new LegacyModelDocument
         {
-            Name = Name, SourceKind = ModelSourceKind.Granny2, SourceIdentity = SourceIdentity,
-            AnimationSourceIdentity = AnimationSourceIdentity, ExtrasJson = ExtrasJson,
+            Name = Name,
+            SourceKind = ModelSourceKind.Granny2,
+            SourceIdentity = SourceIdentity,
+            AnimationSourceIdentity = AnimationSourceIdentity,
+            ExtrasJson = ExtrasJson,
             RequiresLegacyBindExport = RequiresLegacyBindExport
         };
         foreach (var node in Nodes)

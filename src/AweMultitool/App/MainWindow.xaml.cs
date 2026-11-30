@@ -335,12 +335,15 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             _parityTrace = new Core.Diagnostics.ViewerParityTrace(parity.ReportPath);
             _parityTrace.Record("route-opened", new
             {
-                schema = "awt-viewer-parity-v1", parity.SourcePath,
+                schema = "awt-viewer-parity-v1",
+                parity.SourcePath,
                 sharedCommit = Core.Diagnostics.ViewerParityTrace.ReadSourceCommit(
                     typeof(Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics).Assembly),
                 admissionProfile = Core.Formats.Mesh.Conversion.NativeModelPreviewAdmission.Profile,
-                nativeRendering = "interactive-candidate", visualParity = "not-assessed",
-                nativeReadback = "not-integrated", captureBackend = "existing-WebView2-command-preserved"
+                nativeRendering = "interactive-candidate",
+                visualParity = "not-assessed",
+                nativeReadback = "not-integrated",
+                captureBackend = "existing-WebView2-command-preserved"
             });
         }
         _nativeGraphics = new Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics();
@@ -410,7 +413,9 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     {
         var group = new NavigationViewItem
         {
-            Icon = new FontIcon { Glyph = "\uE90F" }, IsExpanded = true, SelectsOnInvoked = false
+            Icon = new FontIcon { Glyph = "\uE90F" },
+            IsExpanded = true,
+            SelectsOnInvoked = false
         };
         UiText.Bind(group, ContentControl.ContentProperty, "Recovery.NavigationGroup");
         AutomationProperties.SetAutomationId(group, "Navigation.Recovery");

@@ -162,8 +162,11 @@ internal static class AweExportSkinProjection
             cancellationToken.ThrowIfCancellationRequested();
             var node = source.Nodes[index];
             if (!node.ChildNodeIndices.SequenceEqual(children[index]))
-                changedChildren.Add(new JsonObject { ["sourceNode"] = index,
-                    ["sourceChildren"] = HierarchyIndices(node.ChildNodeIndices, cancellationToken) });
+                changedChildren.Add(new JsonObject
+                {
+                    ["sourceNode"] = index,
+                    ["sourceChildren"] = HierarchyIndices(node.ChildNodeIndices, cancellationToken)
+                });
             if (!retainedNodes.Contains(index))
             {
                 omittedNodes.Add((JsonNode?)JsonValue.Create(index));
@@ -213,8 +216,12 @@ internal static class AweExportSkinProjection
                             LegacyExportInverseBindMatrices = skin.LegacyExportInverseBindMatrices,
                             SkeletonRootNodeIndex = null
                         });
-                        skinMetadata.Add(new JsonObject { ["sourceSkin"] = sourceSkin,
-                            ["preparedSkin"] = preparedSkin, ["sourceSkeletonRoot"] = skin.SkeletonRootNodeIndex });
+                        skinMetadata.Add(new JsonObject
+                        {
+                            ["sourceSkin"] = sourceSkin,
+                            ["preparedSkin"] = preparedSkin,
+                            ["sourceSkeletonRoot"] = skin.SkeletonRootNodeIndex
+                        });
                     }
                     skinIndex = preparedSkin;
                 }
@@ -224,9 +231,15 @@ internal static class AweExportSkinProjection
             else if (node.SkinIndex.HasValue && omission is null)
                 omission = "no-mesh-attachment";
             if (meshIndex != node.MeshIndex || skinIndex != node.SkinIndex || omission is not null)
-                bindings.Add(new JsonObject { ["sourceNode"] = index, ["sourceMesh"] = node.MeshIndex,
-                    ["preparedMesh"] = meshIndex, ["sourceSkin"] = node.SkinIndex,
-                    ["preparedSkin"] = skinIndex, ["reason"] = omission ?? "skin-index-remap" });
+                bindings.Add(new JsonObject
+                {
+                    ["sourceNode"] = index,
+                    ["sourceMesh"] = node.MeshIndex,
+                    ["preparedMesh"] = meshIndex,
+                    ["sourceSkin"] = node.SkinIndex,
+                    ["preparedSkin"] = skinIndex,
+                    ["reason"] = omission ?? "skin-index-remap"
+                });
 
             var localTrs = node.LocalTrs;
             if (localTrs is null && standardTargets.Contains(index) && !matrixTargets.Contains(index))
@@ -243,8 +256,12 @@ internal static class AweExportSkinProjection
         {
             cancellationToken.ThrowIfCancellationRequested();
             var originalScene = source.Scenes[index];
-            sourceScenes.Add(new JsonObject { ["sourceScene"] = index, ["name"] = originalScene.Name,
-                ["sourceRoots"] = HierarchyIndices(originalScene.RootNodeIndices, cancellationToken) });
+            sourceScenes.Add(new JsonObject
+            {
+                ["sourceScene"] = index,
+                ["name"] = originalScene.Name,
+                ["sourceRoots"] = HierarchyIndices(originalScene.RootNodeIndices, cancellationToken)
+            });
         }
         extras.Add(metadataName, new JsonObject
         {
@@ -340,9 +357,15 @@ internal static class AweExportSkinProjection
     {
         var result = new ModelNode
         {
-            Name = source.Name, MeshIndex = meshIndex, SkinIndex = skinIndex, Transform = source.Transform,
-            LegacyExportTransform = source.LegacyExportTransform, LocalTrs = localTrs,
-            Billboard = source.Billboard, Sky = effectiveSky, Flipbook = source.Flipbook
+            Name = source.Name,
+            MeshIndex = meshIndex,
+            SkinIndex = skinIndex,
+            Transform = source.Transform,
+            LegacyExportTransform = source.LegacyExportTransform,
+            LocalTrs = localTrs,
+            Billboard = source.Billboard,
+            Sky = effectiveSky,
+            Flipbook = source.Flipbook
         };
         foreach (var child in children)
         {

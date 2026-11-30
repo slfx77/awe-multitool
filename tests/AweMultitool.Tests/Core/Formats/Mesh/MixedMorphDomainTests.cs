@@ -182,8 +182,12 @@ public sealed class MixedMorphDomainTests
         };
         document.Meshes[0].Primitives[1] = new ModelPrimitive
         {
-            Name = original.Name, MaterialIndex = original.MaterialIndex, Vertices = original.Vertices,
-            Indices = original.Indices, ExtrasJson = original.ExtrasJson, MorphTargets = [deltas]
+            Name = original.Name,
+            MaterialIndex = original.MaterialIndex,
+            Vertices = original.Vertices,
+            Indices = original.Indices,
+            ExtrasJson = original.ExtrasJson,
+            MorphTargets = [deltas]
         };
         var assertUnchanged = Snapshot(document);
         Assert.Throws<InvalidDataException>(() => ModelNeutralSceneAdapter.TryAdaptForNative(document, out _, out _,
@@ -345,20 +349,29 @@ public sealed class MixedMorphDomainTests
     {
         var document = new LegacyModelDocument
         {
-            Name = "same", SourceKind = ModelSourceKind.Ase, SourceIdentity = "fixture:mixed-ase",
-            AnimationSourceIdentity = "fixture:mixed-poses", ExtrasJson = "{\"fixtureProvenance\":\"mixed-domain-source\"}"
+            Name = "same",
+            SourceKind = ModelSourceKind.Ase,
+            SourceIdentity = "fixture:mixed-ase",
+            AnimationSourceIdentity = "fixture:mixed-poses",
+            ExtrasJson = "{\"fixtureProvenance\":\"mixed-domain-source\"}"
         };
         document.Materials.Add(new RenderMaterial
         {
-            Name = "authored surface", BaseColor = MaterialColor, AlphaMode = ModelAlphaMode.Mask,
-            AlphaCutoff = .25f, DoubleSided = true, Unlit = true
+            Name = "authored surface",
+            BaseColor = MaterialColor,
+            AlphaMode = ModelAlphaMode.Mask,
+            AlphaCutoff = .25f,
+            DoubleSided = true,
+            Unlit = true
         });
         var mesh = new ModelMesh { Name = "same", FrameTimes = PoseTimes.ToArray() };
         for (var primitive = 0; primitive < 3; primitive++)
         {
             mesh.Primitives.Add(new ModelPrimitive
             {
-                Name = "same", MaterialIndex = 0, Indices = TriangleIndices.ToArray(),
+                Name = "same",
+                MaterialIndex = 0,
+                Indices = TriangleIndices.ToArray(),
                 ExtrasJson = new JsonObject { ["sourcePrimitive"] = primitive }.ToJsonString(),
                 Vertices = Enumerable.Range(0, 4).Select(vertex => new ModelVertex(
                     RestPosition(primitive, vertex), Vector3.UnitZ,

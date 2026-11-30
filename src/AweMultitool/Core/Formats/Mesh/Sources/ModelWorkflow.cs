@@ -99,7 +99,8 @@ public static class ModelWorkflow
         var appOptions = Options(sourceMetersPerUnit, omtShapeOrdinal, readerOptions);
         return new(new ModelOutputRequest(inputs, output, options, reportPath, cancellationToken),
             _ => new AseModelReadCache(), item => EstimateMemory(item, appOptions), appOptions: appOptions,
-            reportStream: reportStream) { MemoryPreflight = Gr2ConversionMemoryPreflight.Instance };
+            reportStream: reportStream)
+        { MemoryPreflight = Gr2ConversionMemoryPreflight.Instance };
     }
 
     /// <summary>Captures inspection choices under the same retained source and companion policy as conversion.</summary>

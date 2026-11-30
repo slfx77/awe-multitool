@@ -180,8 +180,13 @@ public sealed class ArchiveDetailsPresentationTests
         new AssetReference("absent-cabinet", "records/identity {2}"),
         new ArchiveEntry
         {
-            Directory = "..\\Authored {0}", Name = "voice {1}.wav", Volume = 3, Offset = 4_294_967_301,
-            Size = decoded, CompressedSize = stored, IsCompressed = compressed
+            Directory = "..\\Authored {0}",
+            Name = "voice {1}.wav",
+            Volume = 3,
+            Offset = 4_294_967_301,
+            Size = decoded,
+            CompressedSize = stored,
+            IsCompressed = compressed
         }, "safe/voice {3} [record-7].wav", conflictingPath);
 
     /// <summary>Resolves copied property rows through the actual application display catalog.</summary>

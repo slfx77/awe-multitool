@@ -243,13 +243,17 @@ public static class OmtModelGeometryBuilder
         var target = new SceneElementRef(shape.Polygons.Length == 0 ? SceneElementKind.Node : SceneElementKind.Mesh, 0);
         native.Add(new(target, "awt.omt.shape", 1, new JsonObject
         {
-            ["revision"] = shape.Version, ["bytesConsumed"] = shape.BytesConsumed,
-            ["visualSphereBits"] = Bits(shape.VisualSphere), ["globalSphereBits"] = Bits(source.GlobalBoundingSphere),
+            ["revision"] = shape.Version,
+            ["bytesConsumed"] = shape.BytesConsumed,
+            ["visualSphereBits"] = Bits(shape.VisualSphere),
+            ["globalSphereBits"] = Bits(source.GlobalBoundingSphere),
             ["customFarZClipBits"] = BitConverter.SingleToInt32Bits(source.CustomFarZClip),
             ["customFarZClipFlag"] = source.CustomFarZClipFlag,
-            ["pointCount"] = shape.Vertices.Length, ["normalCount"] = shape.Normals.Length,
+            ["pointCount"] = shape.Vertices.Length,
+            ["normalCount"] = shape.Normals.Length,
             ["pointTablePrimitiveIndex"] = shape.Polygons.Length == 0 ? null : JsonValue.Create(0),
-            ["polygonCount"] = shape.Polygons.Length, ["boundingSphereCount"] = source.BoundingSpheres.Count,
+            ["polygonCount"] = shape.Polygons.Length,
+            ["boundingSphereCount"] = source.BoundingSpheres.Count,
             ["nonFiniteNormals"] = source.NormalSummary.NonFiniteNormals,
             ["zeroNormals"] = source.NormalSummary.ZeroNormals,
             ["nonFinitePolygonNormals"] = source.NormalSummary.NonFinitePolygonNormals,
@@ -284,17 +288,23 @@ public static class OmtModelGeometryBuilder
         var link = source.MaterialLink;
         native.Add(new(new(SceneElementKind.Primitive, 0, index), "awt.omt.polygon", 1, new JsonObject
         {
-            ["polygonIndex"] = index, ["cornerCount"] = polygon.Vertices.Length,
+            ["polygonIndex"] = index,
+            ["cornerCount"] = polygon.Vertices.Length,
             ["normalBits"] = new JsonArray(BitConverter.SingleToInt32Bits(polygon.Normal.X),
                 BitConverter.SingleToInt32Bits(polygon.Normal.Y), BitConverter.SingleToInt32Bits(polygon.Normal.Z)),
-            ["twoSidedFlag"] = source.TwoSidedFlag, ["selectedFlag"] = source.SelectedFlag,
-            ["priorityKey"] = source.PriorityKey, ["userId"] = source.UserId,
+            ["twoSidedFlag"] = source.TwoSidedFlag,
+            ["selectedFlag"] = source.SelectedFlag,
+            ["priorityKey"] = source.PriorityKey,
+            ["userId"] = source.UserId,
             ["correctSortingBits"] = BitConverter.SingleToInt32Bits(source.CorrectSorting),
             ["backCorrectSortingBits"] = BitConverter.SingleToInt32Bits(source.BackCorrectSorting),
-            ["sortReferencePoint"] = source.SortReferencePoint, ["loadMaterialFlag"] = source.LoadMaterialFlag,
+            ["sortReferencePoint"] = source.SortReferencePoint,
+            ["loadMaterialFlag"] = source.LoadMaterialFlag,
             ["materialLink"] = link is null ? null : new JsonObject
             {
-                ["filledFlag"] = link.FilledFlag, ["chunkTypeCode"] = link.ChunkTypeCode, ["chunkId"] = link.ChunkId
+                ["filledFlag"] = link.FilledFlag,
+                ["chunkTypeCode"] = link.ChunkTypeCode,
+                ["chunkId"] = link.ChunkId
             },
             ["normalPolicy"] = flat ? "DerivedFlat" : "AuthoredIndexed",
             ["normalPolicyEvidence"] = flat ? "At least one indexed corner direction is zero or nonfinite; flat shading is derived, not authored." :

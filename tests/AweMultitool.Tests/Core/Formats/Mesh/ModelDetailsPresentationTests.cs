@@ -378,7 +378,9 @@ public sealed class ModelDetailsPresentationTests
         var mesh = new ModelMesh { Name = "triangle" };
         mesh.Primitives.Add(new ModelPrimitive
         {
-            Name = "face", MaterialIndex = 0, Indices = [0, 1, 2],
+            Name = "face",
+            MaterialIndex = 0,
+            Indices = [0, 1, 2],
             Vertices =
             [
                 new ModelVertex(Vector3.Zero, Vector3.UnitZ, Vector4.One, Vector2.Zero),
@@ -496,10 +498,19 @@ public sealed class ModelDetailsPresentationTests
     /// <returns>A source-independent preparation containing only the facts under test.</returns>
     private static ModelPreviewPreparation Preparation(string? animationSource = null, bool textured = false, int frames = 7)
     {
-        var document = new LegacyModelDocument { Name = "body", SourceKind = ModelSourceKind.Granny1,
-            AnimationSourceIdentity = animationSource, TriangleCount = 1234 };
-        document.Skins.Add(new ModelSkin { Name = "skin", JointNodeIndices = [0, 1, 2],
-            InverseBindMatrices = [Matrix4x4.Identity, Matrix4x4.Identity, Matrix4x4.Identity] });
+        var document = new LegacyModelDocument
+        {
+            Name = "body",
+            SourceKind = ModelSourceKind.Granny1,
+            AnimationSourceIdentity = animationSource,
+            TriangleCount = 1234
+        };
+        document.Skins.Add(new ModelSkin
+        {
+            Name = "skin",
+            JointNodeIndices = [0, 1, 2],
+            InverseBindMatrices = [Matrix4x4.Identity, Matrix4x4.Identity, Matrix4x4.Identity]
+        });
         document.SkeletalAnimations.Add(new ModelSkeletalAnimation { Name = "one" });
         document.SkeletalAnimations.Add(new ModelSkeletalAnimation { Name = "two" });
         if (textured)

@@ -729,9 +729,13 @@ public static class GrnModelBuilder
         {
             cancellationToken.ThrowIfCancellationRequested();
             scaleShearNode[b] = nodes.Count;
-            nodes.Add(new ModelNode { Name = $"bone{b}_scaleShear", Transform = scaleShear[b],
+            nodes.Add(new ModelNode
+            {
+                Name = $"bone{b}_scaleShear",
+                Transform = scaleShear[b],
                 LegacyExportTransform = legacyScaleShear is not null && legacyScaleShear[b] != scaleShear[b]
-                    ? legacyScaleShear[b] : null });
+                    ? legacyScaleShear[b] : null
+            });
             nodes[b].ChildNodeIndices.Add(scaleShearNode[b]);
         }
 
@@ -1008,7 +1012,8 @@ public static class GrnModelBuilder
                 if (bindRelative || GrnTranslationCurvePreparation.TryCreate(curves, bone, limitations,
                         cancellationToken, out translationCurve))
                     animation.Tracks.Add(new ModelBoneTrack(
-                        bone, curves.PositionTimes, translations, null, null) { TranslationCurve = translationCurve });
+                        bone, curves.PositionTimes, translations, null, null)
+                    { TranslationCurve = translationCurve });
             }
 
             AddScaleShearTrack(limitations, animation, curves, jointNodes[bone], cancellationToken);

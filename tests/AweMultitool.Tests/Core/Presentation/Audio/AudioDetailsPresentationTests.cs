@@ -311,14 +311,21 @@ public sealed class AudioDetailsPresentationTests
     {
         PayloadKind = AudioPayloadKind.EncodedCandidate,
         SourcePath = Path.Combine("absent", "scene", "voice {1}.Mp3"),
-        RelativePath = "scene/voice {1}.Mp3", Length = 8192, ChunkId = -1
+        RelativePath = "scene/voice {1}.Mp3",
+        Length = 8192,
+        ChunkId = -1
     };
 
     /// <summary>Creates a catalog occurrence whose paths need not exist because presentation performs no I/O.</summary>
     private static AudioRef Reference(byte[] payload, AudioOrigin origin = AudioOrigin.LiveChunk) => new()
     {
-        Origin = origin, SourcePath = Path.Combine("absent", "same {voice}.omt"),
-        Name = "same {voice}", RelativePath = "scene/voice {1}.sbv", ChunkId = 417, Offset = 1024, Length = payload.Length
+        Origin = origin,
+        SourcePath = Path.Combine("absent", "same {voice}.omt"),
+        Name = "same {voice}",
+        RelativePath = "scene/voice {1}.sbv",
+        ChunkId = 417,
+        Offset = 1024,
+        Length = payload.Length
     };
 
     /// <summary>Uses independent little-endian RIFF chunks to encode two loops, labeled/unlabeled markers and all retained credit tags.</summary>

@@ -62,15 +62,35 @@ public sealed class SharedGltfRigidProjectionTests
     {
         var source = Rigid(ModelSourceKind.Omt);
         var parent = source.Nodes[0];
-        source.Nodes[0] = new ModelNode { Name = parent.Name, Transform = parent.Transform, Sky = true,
-            ChildNodeIndices = { 1, 2 } };
+        source.Nodes[0] = new ModelNode
+        {
+            Name = parent.Name,
+            Transform = parent.Transform,
+            Sky = true,
+            ChildNodeIndices = { 1, 2 }
+        };
         var sprite = source.Nodes[2];
-        source.Nodes[2] = new ModelNode { Name = sprite.Name, MeshIndex = 0, Transform = sprite.Transform,
-            Billboard = ModelBillboard.Spherical, Flipbook = new ModelFlipbook(7, 0, 1, 1000) };
-        source.Nodes.Add(new ModelNode { Name = "ordinary world", MeshIndex = 0,
-            Transform = Matrix4x4.CreateTranslation(20, 0, 0) });
-        source.Nodes.Add(new ModelNode { Name = "unused malformed attachment", MeshIndex = 99,
-            Transform = parent.Transform, ChildNodeIndices = { -1, 123 } });
+        source.Nodes[2] = new ModelNode
+        {
+            Name = sprite.Name,
+            MeshIndex = 0,
+            Transform = sprite.Transform,
+            Billboard = ModelBillboard.Spherical,
+            Flipbook = new ModelFlipbook(7, 0, 1, 1000)
+        };
+        source.Nodes.Add(new ModelNode
+        {
+            Name = "ordinary world",
+            MeshIndex = 0,
+            Transform = Matrix4x4.CreateTranslation(20, 0, 0)
+        });
+        source.Nodes.Add(new ModelNode
+        {
+            Name = "unused malformed attachment",
+            MeshIndex = 99,
+            Transform = parent.Transform,
+            ChildNodeIndices = { -1, 123 }
+        });
         source.Scenes.Clear();
         AddScene(source, "first", 3, 0);
         AddScene(source, "repeated child", 1);
@@ -107,10 +127,18 @@ public sealed class SharedGltfRigidProjectionTests
     {
         var source = Rigid(ModelSourceKind.Granny1);
         var child = source.Nodes[1];
-        source.Nodes[0] = new ModelNode { Name = "parent", Transform = source.Nodes[0].Transform,
-            ChildNodeIndices = { 2 } };
-        source.Nodes[1] = new ModelNode { Name = "later root", MeshIndex = 0,
-            Transform = Matrix4x4.CreateTranslation(40, 0, 0) };
+        source.Nodes[0] = new ModelNode
+        {
+            Name = "parent",
+            Transform = source.Nodes[0].Transform,
+            ChildNodeIndices = { 2 }
+        };
+        source.Nodes[1] = new ModelNode
+        {
+            Name = "later root",
+            MeshIndex = 0,
+            Transform = Matrix4x4.CreateTranslation(40, 0, 0)
+        };
         source.Nodes[2] = child;
         source.Scenes.Clear();
         var unchanged = Snapshot(source);
@@ -128,9 +156,14 @@ public sealed class SharedGltfRigidProjectionTests
     {
         var source = Rigid(ModelSourceKind.Omt);
         var primitive = source.Meshes[0].Primitives[0];
-        source.Meshes[0].Primitives[0] = new ModelPrimitive { Name = primitive.Name, MaterialIndex = 0,
-            Vertices = primitive.Vertices, Indices = [2, 0, 1, 0, 99, 2],
-            MorphTargets = [new[] { new Vector3(0, 0, 4) }] };
+        source.Meshes[0].Primitives[0] = new ModelPrimitive
+        {
+            Name = primitive.Name,
+            MaterialIndex = 0,
+            Vertices = primitive.Vertices,
+            Indices = [2, 0, 1, 0, 99, 2],
+            MorphTargets = [new[] { new Vector3(0, 0, 4) }]
+        };
         var unchanged = Snapshot(source);
         var encoded = GltfModelExporter.BuildGlbBytes(source);
         Assert.Equal(2, encoded.Triangles);
@@ -186,23 +219,41 @@ public sealed class SharedGltfRigidProjectionTests
     /// <summary>Creates two instances under a sheared parent, with inverse local shears and complete per-vertex morph deltas.</summary>
     private static LegacyModelDocument Rigid(ModelSourceKind kind)
     {
-        var source = new LegacyModelDocument { Name = "rigid projection", SourceKind = kind,
-            SourceIdentity = "fixture:rigid-projection", ExtrasJson = "{\"fixture\":\"rigid\"}",
-            Animation = new ModelMorphAnimation("idle", [0, 1]) };
+        var source = new LegacyModelDocument
+        {
+            Name = "rigid projection",
+            SourceKind = kind,
+            SourceIdentity = "fixture:rigid-projection",
+            ExtrasJson = "{\"fixture\":\"rigid\"}",
+            Animation = new ModelMorphAnimation("idle", [0, 1])
+        };
         source.Materials.Add(new RenderMaterial { Name = "plain", BaseColor = new Vector4(.2f, .4f, .6f, 1) });
         var mesh = new ModelMesh { Name = "morph triangle" };
-        mesh.Primitives.Add(new ModelPrimitive { Name = "triangle", MaterialIndex = 0,
-            Vertices = [Vertex(Vector3.Zero), Vertex(Vector3.UnitX), Vertex(Vector3.UnitY)], Indices = [0, 1, 2],
-            MorphTargets = [new[] { Vector3.UnitZ, new Vector3(0, 0, 2), new Vector3(0, 0, 3) }] });
+        mesh.Primitives.Add(new ModelPrimitive
+        {
+            Name = "triangle",
+            MaterialIndex = 0,
+            Vertices = [Vertex(Vector3.Zero), Vertex(Vector3.UnitX), Vertex(Vector3.UnitY)],
+            Indices = [0, 1, 2],
+            MorphTargets = [new[] { Vector3.UnitZ, new Vector3(0, 0, 2), new Vector3(0, 0, 3) }]
+        });
         source.Meshes.Add(mesh);
         var shear = Matrix4x4.Identity;
         shear.M12 = .5f;
         Assert.True(Matrix4x4.Invert(shear, out var inverse));
         source.Nodes.Add(new ModelNode { Name = "sheared parent", Transform = shear, ChildNodeIndices = { 1, 2 } });
-        source.Nodes.Add(new ModelNode { Name = "same", MeshIndex = 0,
-            Transform = Matrix4x4.CreateTranslation(10, 0, 0) * inverse });
-        source.Nodes.Add(new ModelNode { Name = "same", MeshIndex = 0,
-            Transform = Matrix4x4.CreateTranslation(-4, 3, 0) * inverse });
+        source.Nodes.Add(new ModelNode
+        {
+            Name = "same",
+            MeshIndex = 0,
+            Transform = Matrix4x4.CreateTranslation(10, 0, 0) * inverse
+        });
+        source.Nodes.Add(new ModelNode
+        {
+            Name = "same",
+            MeshIndex = 0,
+            Transform = Matrix4x4.CreateTranslation(-4, 3, 0) * inverse
+        });
         AddScene(source, "authored scene", 0);
         source.RecomputeTriangleCount();
         return source;

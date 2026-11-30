@@ -22,13 +22,13 @@ public sealed class NativeLegacyGlbPresentationTests
         var billboard = new SceneBillboard(null, null, null, Vector3.Zero, Vector3.Zero, rawMode: 17);
         var node = matrix
             ? new SceneNode("original", Matrix4x4.Identity, cameraIndex: 0)
-                { Visible = false, Role = SceneNodeRole.Transform, Billboard = billboard, RestPoseProvenance = rest }
+            { Visible = false, Role = SceneNodeRole.Transform, Billboard = billboard, RestPoseProvenance = rest }
             : new SceneNode("original", new SceneTrs(Vector3.Zero, Quaternion.Identity, Vector3.One), cameraIndex: 0)
-                { Visible = false, Role = SceneNodeRole.Transform, Billboard = billboard, RestPoseProvenance = rest };
+            { Visible = false, Role = SceneNodeRole.Transform, Billboard = billboard, RestPoseProvenance = rest };
         var provenance = new SceneSourceProvenance("source/model.glb", new string('a', 64));
         var camera = new SceneCamera("authored", perspective: new ScenePerspectiveCamera(.7, .1));
         var imported = new ModelDocument("glTF2", "retained state", [new SceneDefinition("scene", [0])], [node], [], cameras: [camera])
-            { SourceProvenance = provenance };
+        { SourceProvenance = provenance };
         var fixture = LegacyDecorationFixture();
         fixture.Root["nodes"] = JsonNode.Parse("""[{"extras":{"sky":false}}]""");
 
@@ -100,9 +100,13 @@ public sealed class NativeLegacyGlbPresentationTests
     {
         if (!sourceLayers) return new SceneMaterial("ordinary", Vector4.One, binding, unlit: false)
         {
-            LightingModel = SceneLightingModel.MetallicRoughness, IndexOfRefraction = 1.33f,
-            TransmissionFactor = .4f, TransmissionTexture = binding, EmissiveFactor = new Vector3(.25f),
-            EmissiveStrength = 2, SpecularColorFactor = new Vector3(.5f)
+            LightingModel = SceneLightingModel.MetallicRoughness,
+            IndexOfRefraction = 1.33f,
+            TransmissionFactor = .4f,
+            TransmissionTexture = binding,
+            EmissiveFactor = new Vector3(.25f),
+            EmissiveStrength = 2,
+            SpecularColorFactor = new Vector3(.5f)
         };
         var equation = new SceneBlendEquation(new SceneBlendTerm(Vector4.Zero, Vector4.One, SceneBlendInput.DestinationColor),
             SceneBlendTerm.Zero, clamp: false);

@@ -20,20 +20,35 @@ public sealed class SceneDetailsPresentationTests
     {
         var records = Enumerable.Range(0, 3).Select(index => new SceneRecord
         {
-            Code = "2DOB", Version = 17, Offset = index * 50, Length = 50, ExtraBlocks = 0, Data = new byte[50]
+            Code = "2DOB",
+            Version = 17,
+            Offset = index * 50,
+            Length = 50,
+            ExtraBlocks = 0,
+            Data = new byte[50]
         }).ToArray();
         var source = new SceneDocument
         {
-            Name = "room", Generation = SceneGeneration.Generation2, SelfPath = "", Records = records,
-            HasTerminator = false, BytesConsumed = 150, Length = 150
+            Name = "room",
+            Generation = SceneGeneration.Generation2,
+            SelfPath = "",
+            Records = records,
+            HasTerminator = false,
+            BytesConsumed = 150,
+            Length = 150
         };
         var composite = new SceneComposite
         {
-            Image = new CanvasImage(3, 2, 32, new byte[24]), HasBackground = true,
+            Image = new CanvasImage(3, 2, 32, new byte[24]),
+            HasBackground = true,
             Placements = records.Select((record, index) => new ScenePlacement
             {
-                Body = Assert.IsType<SceneBody>(SceneBody.TryParse(record)), X = 0, Y = 0,
-                Width = 1, Height = 1, Resolved = index == 0
+                Body = Assert.IsType<SceneBody>(SceneBody.TryParse(record)),
+                X = 0,
+                Y = 0,
+                Width = 1,
+                Height = 1,
+                Resolved = index == 0
             }).ToArray()
         };
         var render = Render(source, composite, []);
@@ -120,7 +135,9 @@ public sealed class SceneDetailsPresentationTests
         if (complete) "ENOD"u8.CopyTo(data.AsSpan(preamble + camera));
         return Render(SceneFile.Parse(data, "empty.sb4"), new SceneComposite
         {
-            Image = new CanvasImage(3, 2, 32, new byte[24]), HasBackground = false, Placements = []
+            Image = new CanvasImage(3, 2, 32, new byte[24]),
+            HasBackground = false,
+            Placements = []
         }, missing);
     }
 
@@ -128,7 +145,10 @@ public sealed class SceneDetailsPresentationTests
     private static SceneRender Render(SceneDocument source, SceneComposite composite, IReadOnlyList<string> missing)
         => new(new SceneEntry
         {
-            Path = "room.sb4", Stem = "Room {authored}", RelativePath = "Scenes\\Room {authored}.sb4", Generation = source.Generation
+            Path = "room.sb4",
+            Stem = "Room {authored}",
+            RelativePath = "Scenes\\Room {authored}.sb4",
+            Generation = source.Generation
         }, "source", source, composite, missing, 1234, new SceneCompositorOptions());
 
     /// <summary>Uses the actual map adapter to retain its body occurrence mapping, including a zero-target room.</summary>

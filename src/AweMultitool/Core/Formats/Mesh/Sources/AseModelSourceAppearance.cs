@@ -49,9 +49,12 @@ internal static class AseModelSourceAppearance
         native.Add(new SceneNativeState(new(SceneElementKind.Document), "awt.ase.preview-donor", 1,
             new JsonObject
             {
-                ["status"] = donor.Status.ToString(), ["reason"] = donor.Reason,
-                ["sourceId"] = donor.DonorReference?.SourceId, ["path"] = donor.DonorReference?.Path,
-                ["occurrence"] = donor.DonorReference?.OccurrenceId, ["sha256"] = donor.DonorProvenance?.Sha256,
+                ["status"] = donor.Status.ToString(),
+                ["reason"] = donor.Reason,
+                ["sourceId"] = donor.DonorReference?.SourceId,
+                ["path"] = donor.DonorReference?.Path,
+                ["occurrence"] = donor.DonorReference?.OccurrenceId,
+                ["sha256"] = donor.DonorProvenance?.Sha256,
                 ["policy"] = "Prepared Models appearance; original source conversion remains separate."
             }.ToJsonString()));
         return new ModelDocument(appearance.SourceFormat, appearance.Name, appearance.Scenes, appearance.Nodes,

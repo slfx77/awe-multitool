@@ -502,8 +502,10 @@ public sealed class TextureExportOperationTests
     /// <returns>A captured reference for the real loose image decoder.</returns>
     private static CanvasRef Loose(string path, string relativeDirectory = "") => new()
     {
-        Origin = CanvasOrigin.LooseFile, SourcePath = path,
-        Name = Path.GetFileNameWithoutExtension(path), RelativeDirectory = relativeDirectory
+        Origin = CanvasOrigin.LooseFile,
+        SourcePath = path,
+        Name = Path.GetFileNameWithoutExtension(path),
+        RelativeDirectory = relativeDirectory
     };
 
     /// <summary>Authors exact RGBA source pixels; the production decoder sniffs PNG independently of the fixture's filename.</summary>

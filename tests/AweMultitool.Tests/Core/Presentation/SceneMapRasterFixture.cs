@@ -54,7 +54,9 @@ internal sealed class SceneMapRasterFixture : IDisposable
     /// <returns>A caller-owned art library whose decoded pixels drive composition and picking.</returns>
     internal SceneArtLibrary OpenArt() => SceneArtLibrary.ForScene(new SceneEntry
     {
-        Path = Path.Combine(Root, "room.sb4"), Stem = "room", RelativePath = "room.sb4",
+        Path = Path.Combine(Root, "room.sb4"),
+        Stem = "room",
+        RelativePath = "room.sb4",
         Generation = SceneGeneration.Generation3
     }, Root, TestContext.Current.CancellationToken);
 
@@ -75,7 +77,12 @@ internal sealed class SceneMapRasterFixture : IDisposable
         BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(534), depth);
         return new SceneRecord
         {
-            Code = "2DOB", Version = 31, Offset = offset, Length = bytes.Length, ExtraBlocks = 0, Data = bytes
+            Code = "2DOB",
+            Version = 31,
+            Offset = offset,
+            Length = bytes.Length,
+            ExtraBlocks = 0,
+            Data = bytes
         };
     }
 
@@ -84,8 +91,13 @@ internal sealed class SceneMapRasterFixture : IDisposable
     /// <returns>A memory-owned parsed room independent of the art library lifetime.</returns>
     internal static SceneDocument Scene(params SceneRecord[] records) => new()
     {
-        Name = "raster room", Generation = SceneGeneration.Generation3, SelfPath = "room.sb4", Records = records,
-        HasTerminator = true, BytesConsumed = 0, Length = 0
+        Name = "raster room",
+        Generation = SceneGeneration.Generation3,
+        SelfPath = "room.sb4",
+        Records = records,
+        HasTerminator = true,
+        BytesConsumed = 0,
+        Length = 0
     };
 
     /// <summary>Deletes only this fixture's verified temporary directory after caller-owned art libraries retire.</summary>

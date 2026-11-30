@@ -244,13 +244,22 @@ public sealed class SharedGltfImplicitSceneExportTests
     /// <returns>An owned rigid OMT fixture.</returns>
     private static LegacyModelDocument Rigid(params ModelNode[] nodes)
     {
-        var source = new LegacyModelDocument { Name = "implicit scene", SourceKind = ModelSourceKind.Omt,
-            SourceIdentity = "fixture:implicit-scene" };
+        var source = new LegacyModelDocument
+        {
+            Name = "implicit scene",
+            SourceKind = ModelSourceKind.Omt,
+            SourceIdentity = "fixture:implicit-scene"
+        };
         source.Materials.Add(new RenderMaterial { Name = "plain", Unlit = true });
         var mesh = new ModelMesh { Name = "triangle" };
-        mesh.Primitives.Add(new ModelPrimitive { Name = "triangle", MaterialIndex = 0,
-            Indices = TriangleIndices.ToArray(), Vertices = TrianglePositions.Select(static position =>
-                new ModelVertex(position, Vector3.UnitZ, Vector4.One, new Vector2(position.X, position.Y))).ToArray() });
+        mesh.Primitives.Add(new ModelPrimitive
+        {
+            Name = "triangle",
+            MaterialIndex = 0,
+            Indices = TriangleIndices.ToArray(),
+            Vertices = TrianglePositions.Select(static position =>
+                new ModelVertex(position, Vector3.UnitZ, Vector4.One, new Vector2(position.X, position.Y))).ToArray()
+        });
         source.Meshes.Add(mesh);
         source.Nodes.AddRange(nodes);
         return source;

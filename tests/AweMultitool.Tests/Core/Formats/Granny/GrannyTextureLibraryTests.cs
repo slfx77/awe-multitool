@@ -173,7 +173,9 @@ public sealed class GrannyTextureLibraryTests(TestPaths paths)
 
         var resolved = Gr2ModelBuilder.Build(tree, "resolved", resolveTexture: _ => new ModelTexture
         {
-            Name = "explicit-material-companion", Width = 1, Height = 1,
+            Name = "explicit-material-companion",
+            Width = 1,
+            Height = 1,
             PngBytes = ImageWriter.WritePngToMemory(1, 1, [255, 0, 0, 255])
         });
         Assert.NotNull(resolved);

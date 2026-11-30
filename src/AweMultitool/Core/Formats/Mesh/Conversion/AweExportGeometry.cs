@@ -42,8 +42,13 @@ internal static class AweExportGeometry
                 mapping[index] = meshes.Count;
                 meshes.Add(mesh);
             }
-            metadata.Add(new JsonObject { ["sourceMesh"] = index, ["exportMesh"] = mapping[index],
-                ["reachable"] = visible[index], ["primitives"] = primitives });
+            metadata.Add(new JsonObject
+            {
+                ["sourceMesh"] = index,
+                ["exportMesh"] = mapping[index],
+                ["reachable"] = visible[index],
+                ["primitives"] = primitives
+            });
         }
         var extras = source.ExtrasJson is { } json
             ? JsonNode.Parse(json) as JsonObject ?? throw new InvalidDataException("Model metadata must be an object.")
@@ -51,19 +56,34 @@ internal static class AweExportGeometry
         if (extras.ContainsKey("aweGeometryRecovery"))
             throw new InvalidDataException("Source metadata already declares AWE geometry recovery.");
         extras.Add("aweGeometryRecovery", new JsonObject { ["version"] = 1, ["meshes"] = metadata });
-        var result = new LegacyModelDocument { Name = source.Name, SourceKind = source.SourceKind,
-            SourceIdentity = source.SourceIdentity, AnimationSourceIdentity = source.AnimationSourceIdentity,
-            ExtrasJson = SceneJson.Serialize(extras), Animation = source.Animation, TriangleCount = source.TriangleCount,
-            RequiresLegacyBindExport = source.RequiresLegacyBindExport };
+        var result = new LegacyModelDocument
+        {
+            Name = source.Name,
+            SourceKind = source.SourceKind,
+            SourceIdentity = source.SourceIdentity,
+            AnimationSourceIdentity = source.AnimationSourceIdentity,
+            ExtrasJson = SceneJson.Serialize(extras),
+            Animation = source.Animation,
+            TriangleCount = source.TriangleCount,
+            RequiresLegacyBindExport = source.RequiresLegacyBindExport
+        };
         foreach (var node in source.Nodes)
         {
             token.ThrowIfCancellationRequested();
             if (node.MeshIndex is not { } mesh) { result.Nodes.Add(node); continue; }
             var replacement = (uint)mesh < (uint)mapping.Length ? mapping[mesh] : null;
-            var copy = new ModelNode { Name = node.Name, Transform = node.Transform,
-                LegacyExportTransform = node.LegacyExportTransform, LocalTrs = node.LocalTrs,
-                MeshIndex = replacement, SkinIndex = replacement is null ? null : node.SkinIndex,
-                Sky = node.Sky, Billboard = node.Billboard, Flipbook = node.Flipbook };
+            var copy = new ModelNode
+            {
+                Name = node.Name,
+                Transform = node.Transform,
+                LegacyExportTransform = node.LegacyExportTransform,
+                LocalTrs = node.LocalTrs,
+                MeshIndex = replacement,
+                SkinIndex = replacement is null ? null : node.SkinIndex,
+                Sky = node.Sky,
+                Billboard = node.Billboard,
+                Flipbook = node.Flipbook
+            };
             copy.ChildNodeIndices.AddRange(node.ChildNodeIndices);
             result.Nodes.Add(copy);
         }
@@ -180,18 +200,28 @@ internal static class AweExportGeometry
                 indices.Add(mapped);
             }
         }
-        metadata.Add(new JsonObject { ["sourcePrimitive"] = sourceIndex,
+        metadata.Add(new JsonObject
+        {
+            ["sourcePrimitive"] = sourceIndex,
             ["exportPrimitive"] = indices.Count == 0 ? null : exportIndex,
             ["sourceTriangleCount"] = source.Indices.Length / 3,
-            ["sourceTriangles"] = sourceTriangles, ["sourceVertices"] = sourceVertices });
+            ["sourceTriangles"] = sourceTriangles,
+            ["sourceVertices"] = sourceVertices
+        });
         if (indices.Count == 0) return null;
         var morphs = new Vector3[source.MorphTargets.Count][];
         for (var target = 0; target < morphs.Length; target++)
             morphs[target] = CopyVertices(source.MorphTargets[target], vertices, token);
-        return new ModelPrimitive { Name = source.Name, MaterialIndex = source.MaterialIndex,
-            Vertices = CopyVertices(source.Vertices, vertices, token), Indices = indices.ToArray(),
-            MorphTargets = morphs, ExtrasJson = source.ExtrasJson,
-            VertexSkin = source.VertexSkin is { } skin ? CopyVertices(skin, vertices, token) : null };
+        return new ModelPrimitive
+        {
+            Name = source.Name,
+            MaterialIndex = source.MaterialIndex,
+            Vertices = CopyVertices(source.Vertices, vertices, token),
+            Indices = indices.ToArray(),
+            MorphTargets = morphs,
+            ExtrasJson = source.ExtrasJson,
+            VertexSkin = source.VertexSkin is { } skin ? CopyVertices(skin, vertices, token) : null
+        };
     }
 
     /// <summary>Copies retained attributes by original vertex identity without truncating complete skin rows.</summary>

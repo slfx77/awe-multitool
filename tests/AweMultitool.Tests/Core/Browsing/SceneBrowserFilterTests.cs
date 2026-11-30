@@ -92,10 +92,21 @@ public sealed class SceneBrowserFilterTests
     [Fact]
     public void SearchFieldsExposeOriginalMetadataWithoutSourceReads()
     {
-        var target = new SceneEntry { Stem = "stem-token", Path = "source-token.sb5", RelativePath = "relative-token.sb5",
-            Generation = SceneGeneration.Generation3, ArtContainer = "art-token.omt" };
-        var other = new SceneEntry { Stem = "other", Path = "other.scn", RelativePath = "other.scn",
-            Generation = SceneGeneration.Generation2 };
+        var target = new SceneEntry
+        {
+            Stem = "stem-token",
+            Path = "source-token.sb5",
+            RelativePath = "relative-token.sb5",
+            Generation = SceneGeneration.Generation3,
+            ArtContainer = "art-token.omt"
+        };
+        var other = new SceneEntry
+        {
+            Stem = "other",
+            Path = "other.scn",
+            RelativePath = "other.scn",
+            Generation = SceneGeneration.Generation2
+        };
         using var browser = new BrowserFilterController<SceneEntry>(SceneBrowserFilter.SearchFields);
         browser.ReplaceItems([other, target]);
         var previousCulture = CultureInfo.CurrentCulture;

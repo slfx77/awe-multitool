@@ -19,7 +19,8 @@ public sealed partial class ArchiveTab
     private readonly ComboBox _modelAnimationMode = new() { MinWidth = 0, MaxWidth = 210, HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly AutoSuggestBox _modelAnimationSearch = new()
     {
-        MinWidth = 0, Visibility = Visibility.Collapsed,
+        MinWidth = 0,
+        Visibility = Visibility.Collapsed,
         TextMemberPath = nameof(ArchiveAnimationCandidate.DisplayName),
         DisplayMemberPath = nameof(ArchiveAnimationCandidate.DisplayName)
     };

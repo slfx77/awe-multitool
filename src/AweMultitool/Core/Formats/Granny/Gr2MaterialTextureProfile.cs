@@ -122,10 +122,18 @@ internal sealed class Gr2MaterialTextureProfile
         return new Gr2MaterialTextureProfile(new JsonObject
         {
             ["policy"] = Profile,
-            ["executable"] = new JsonObject { ["sourceIdentity"] = executableIdentity,
-                ["length"] = executableLength, ["sha256"] = ExecutableRevision },
-            ["library"] = new JsonObject { ["sourceIdentity"] = libraryIdentity,
-                ["length"] = libraryLength, ["sha256"] = LibraryRevision }
+            ["executable"] = new JsonObject
+            {
+                ["sourceIdentity"] = executableIdentity,
+                ["length"] = executableLength,
+                ["sha256"] = ExecutableRevision
+            },
+            ["library"] = new JsonObject
+            {
+                ["sourceIdentity"] = libraryIdentity,
+                ["length"] = libraryLength,
+                ["sha256"] = LibraryRevision
+            }
         }.ToJsonString());
     }
 

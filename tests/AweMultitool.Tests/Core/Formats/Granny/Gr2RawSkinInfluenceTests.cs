@@ -186,9 +186,17 @@ public sealed class Gr2RawSkinInfluenceTests
         }
         var tree = Gr2TypeTree.Parse(new Gr2Container
         {
-            Name = "raw-skin.gr2", HeaderSize = 0, HeaderFormat = 0, Version = 6, TotalSize = data.Length,
-            Crc = 0, SectionArrayOffset = 0, RootTypeDefinition = new Gr2Address(0, 0), RootObject = new Gr2Address(0, 2048),
-            TypeTag = 0x8000000b, ExtraTags = [0u, 0u, 0u, 0u],
+            Name = "raw-skin.gr2",
+            HeaderSize = 0,
+            HeaderFormat = 0,
+            Version = 6,
+            TotalSize = data.Length,
+            Crc = 0,
+            SectionArrayOffset = 0,
+            RootTypeDefinition = new Gr2Address(0, 0),
+            RootObject = new Gr2Address(0, 2048),
+            TypeTag = 0x8000000b,
+            ExtraTags = [0u, 0u, 0u, 0u],
             Sections = [new Gr2Section
             {
                 Index = 0, Compression = Gr2Compression.None, DataOffset = 0, DataSize = data.Length,

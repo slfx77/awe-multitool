@@ -34,8 +34,12 @@ public sealed class MediaExportRecoveryTests
         await File.WriteAllBytesAsync(sourcePath, source, token);
         var first = new AudioRef
         {
-            SourcePath = sourcePath, Name = "voice", Origin = AudioOrigin.LiveChunk,
-            Offset = 17, Length = firstBytes.Length, ChunkId = 9
+            SourcePath = sourcePath,
+            Name = "voice",
+            Origin = AudioOrigin.LiveChunk,
+            Offset = 17,
+            Length = firstBytes.Length,
+            ChunkId = 9
         };
         var failed = truncated
             ? first with { Length = first.Length + 1, ChunkId = 10 }

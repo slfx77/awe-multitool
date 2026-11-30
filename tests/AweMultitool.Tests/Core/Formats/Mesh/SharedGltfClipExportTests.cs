@@ -144,8 +144,13 @@ public sealed class SharedGltfClipExportTests
     private static LegacyModelDocument Fixture(ModelSourceKind kind, bool morph = false)
     {
         var original = NativeLegacyGlbFixture.MatrixAnimation();
-        var source = new LegacyModelDocument { Name = "Duplicate clips", SourceKind = kind, SourceIdentity = "fixture:duplicate-clips",
-            Animation = morph ? new ModelMorphAnimation("move", [0, 1]) : null };
+        var source = new LegacyModelDocument
+        {
+            Name = "Duplicate clips",
+            SourceKind = kind,
+            SourceIdentity = "fixture:duplicate-clips",
+            Animation = morph ? new ModelMorphAnimation("move", [0, 1]) : null
+        };
         source.Materials.AddRange(original.Materials);
         source.Meshes.AddRange(original.Meshes);
         source.Nodes.AddRange(original.Nodes);
@@ -166,9 +171,14 @@ public sealed class SharedGltfClipExportTests
         {
             var primitive = source.Meshes[0].Primitives[0];
             var morphMesh = new ModelMesh { Name = "morph triangle" };
-            morphMesh.Primitives.Add(new ModelPrimitive { Name = primitive.Name, MaterialIndex = primitive.MaterialIndex,
-                Vertices = primitive.Vertices, Indices = primitive.Indices,
-                MorphTargets = [Enumerable.Repeat(Vector3.UnitY, primitive.Vertices.Length).ToArray()] });
+            morphMesh.Primitives.Add(new ModelPrimitive
+            {
+                Name = primitive.Name,
+                MaterialIndex = primitive.MaterialIndex,
+                Vertices = primitive.Vertices,
+                Indices = primitive.Indices,
+                MorphTargets = [Enumerable.Repeat(Vector3.UnitY, primitive.Vertices.Length).ToArray()]
+            });
             source.Meshes.Add(morphMesh);
             source.Nodes.Add(new ModelNode { Name = "morph node", MeshIndex = 1 });
             source.Scenes[0].RootNodeIndices.Add(3);

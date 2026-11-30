@@ -171,9 +171,14 @@ public sealed class SharedGltfClipIdentityExportTests
     private static void UseFourInfluences(LegacyModelDocument source)
     {
         var original = source.Meshes[0].Primitives[0];
-        source.Meshes[0].Primitives[0] = new ModelPrimitive { Name = original.Name,
-            MaterialIndex = original.MaterialIndex, Vertices = original.Vertices, Indices = original.Indices,
-            VertexSkin = original.VertexSkin!.Select(static binding => binding with { AllInfluences = null }).ToArray() };
+        source.Meshes[0].Primitives[0] = new ModelPrimitive
+        {
+            Name = original.Name,
+            MaterialIndex = original.MaterialIndex,
+            Vertices = original.Vertices,
+            Indices = original.Indices,
+            VertexSkin = original.VertexSkin!.Select(static binding => binding with { AllInfluences = null }).ToArray()
+        };
     }
 
     /// <summary>Checks indexed clip selection at exact and between-key times using independently computed skin movement.</summary>

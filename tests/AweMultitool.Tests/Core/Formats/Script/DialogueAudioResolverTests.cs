@@ -53,10 +53,14 @@ public sealed class DialogueAudioResolverTests : IDisposable
         Write("VO/scene/sceneaaa.sbv", WaveTestData.Create(0x11));
         var original = DialogueAudioResolver.Load(path, TestContext.Current.CancellationToken);
         var candidate = original.Rows.Single().Candidates.Single();
-        var second = candidate with { Audio = candidate.Audio with
+        var second = candidate with
         {
-            SourcePath = Path.Combine(_root, "VO", "SCENE", "SCENEAAA.SBV"), RelativePath = "VO/SCENE/SCENEAAA.SBV"
-        }};
+            Audio = candidate.Audio with
+            {
+                SourcePath = Path.Combine(_root, "VO", "SCENE", "SCENEAAA.SBV"),
+                RelativePath = "VO/SCENE/SCENEAAA.SBV"
+            }
+        };
         var parsed = ScriptTableFile.Parse(File.ReadAllBytes(path));
         var collided = DialogueAudioResolver.Resolve(_root, path, original.TableSha256, parsed, [candidate, second], TestContext.Current.CancellationToken);
         Assert.Equal(DialogueAudioStatus.Ambiguous, collided.Rows.Single().Status);

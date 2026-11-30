@@ -49,8 +49,12 @@ public sealed class SharedGltfEffectExportTests
         var sourceBytes = (byte[])original.Clone();
         document.Textures.Add(new ModelTexture
         {
-            Name = "shared effect art", PngBytes = original, Width = 2, Height = 2,
-            HasTransparency = true, HasSoftAlpha = true,
+            Name = "shared effect art",
+            PngBytes = original,
+            Width = 2,
+            Height = 2,
+            HasTransparency = true,
+            HasSoftAlpha = true,
             MipLevels = [new SceneImageMipLevel(1, 1, originalMip)]
         });
         foreach (var material in document.Materials) material.TextureIndex = 0;
@@ -104,8 +108,12 @@ public sealed class SharedGltfEffectExportTests
         var mesh = new ModelMesh { Name = "skin mesh" };
         mesh.Primitives.Add(new ModelPrimitive
         {
-            Name = original.Name, Vertices = original.Vertices, Indices = original.Indices, MaterialIndex = 0,
-            VertexSkin = [binding, binding, binding], ExtrasJson = "{\"fixtureSource\":37}"
+            Name = original.Name,
+            Vertices = original.Vertices,
+            Indices = original.Indices,
+            MaterialIndex = 0,
+            VertexSkin = [binding, binding, binding],
+            ExtrasJson = "{\"fixtureSource\":37}"
         });
         document.Meshes.Add(mesh);
         document.Nodes.Add(new ModelNode { Name = "joint", LocalTrs = new ModelTrs(Vector3.Zero, Quaternion.Identity, Vector3.One) });
@@ -113,7 +121,10 @@ public sealed class SharedGltfEffectExportTests
         document.Scenes[0].RootNodeIndices.AddRange([7, 8]);
         document.Skins.Add(new ModelSkin
         {
-            Name = "skin", JointNodeIndices = [7], InverseBindMatrices = [Matrix4x4.Identity], SkeletonRootNodeIndex = 7
+            Name = "skin",
+            JointNodeIndices = [7],
+            InverseBindMatrices = [Matrix4x4.Identity],
+            SkeletonRootNodeIndex = 7
         });
         var clip = new ModelSkeletalAnimation { Name = "move", Duration = 2 };
         clip.Tracks.Add(new ModelBoneTrack(7, [0, 2], [Vector3.Zero, new Vector3(0, 2, 0)], null, null));
@@ -345,7 +356,9 @@ public sealed class SharedGltfEffectExportTests
         var fixture = NativeLegacyGlbFixture.Effects();
         var document = new LegacyModelDocument
         {
-            Name = fixture.Name, SourceKind = kind, SourceIdentity = fixture.SourceIdentity,
+            Name = fixture.Name,
+            SourceKind = kind,
+            SourceIdentity = fixture.SourceIdentity,
             AnimationSourceIdentity = "fixture:effect-animation"
         };
         document.Materials.AddRange(fixture.Materials);
@@ -357,7 +370,10 @@ public sealed class SharedGltfEffectExportTests
             var node = document.Nodes[index];
             document.Nodes[index] = new ModelNode
             {
-                Name = node.Name, MeshIndex = node.MeshIndex, Transform = node.Transform, Billboard = node.Billboard,
+                Name = node.Name,
+                MeshIndex = node.MeshIndex,
+                Transform = node.Transform,
+                Billboard = node.Billboard,
                 Flipbook = node.Flipbook! with { PeriodMs = periodMs }
             };
         }

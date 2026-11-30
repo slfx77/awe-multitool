@@ -30,7 +30,9 @@ public sealed class SceneExportOperationTests : IDisposable
         ImageWriter.WritePng(Path.Combine(_root, "Elements", "high.png"), 2, 1, [0, 0, 255, 255, 0, 0, 255, 255]);
         _entry = new SceneEntry
         {
-            Path = path, Stem = "room", RelativePath = Path.Combine("Scenes", "room.sb4"),
+            Path = path,
+            Stem = "room",
+            RelativePath = Path.Combine("Scenes", "room.sb4"),
             Generation = SceneGeneration.Generation3
         };
     }
@@ -103,7 +105,10 @@ public sealed class SceneExportOperationTests : IDisposable
         var prepared = SceneComposition.Compose(_entry, _root, options, token);
         var entry = mismatch == "occurrence" ? new SceneEntry
         {
-            Path = _entry.Path, Stem = _entry.Stem, RelativePath = _entry.RelativePath, Generation = _entry.Generation
+            Path = _entry.Path,
+            Stem = _entry.Stem,
+            RelativePath = _entry.RelativePath,
+            Generation = _entry.Generation
         } : _entry;
         var root = mismatch == "root" ? Path.Combine(_root, "other") : _root;
         if (mismatch == "options") options = options with { IncludeBackground = false };

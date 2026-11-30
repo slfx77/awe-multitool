@@ -139,7 +139,8 @@ public sealed class TextureDetailsPresentationTests
         const string paletteKind = "OPa2 {authored}";
         var reference = Reference() with
         {
-            Origin = CanvasOrigin.Recovered, Length = 12_345,
+            Origin = CanvasOrigin.Recovered,
+            Length = 12_345,
             Info = new CanvasInfo(64, 16, 8, TransparencyKind.ColorKey, new OmtCanvasInfo(1024, 2, 4, paletteKind, 256))
         };
         var pixels = new byte[4096];
@@ -239,8 +240,10 @@ public sealed class TextureDetailsPresentationTests
     /// <summary>Creates a source-independent occurrence with raw braces that must never be interpreted as resource placeholders.</summary>
     private static CanvasRef Reference() => new()
     {
-        Origin = CanvasOrigin.LooseFile, SourcePath = Path.Combine("absent", "image {1}.png"),
-        Name = "image {0}", Length = 80
+        Origin = CanvasOrigin.LooseFile,
+        SourcePath = Path.Combine("absent", "image {1}.png"),
+        Name = "image {0}",
+        Length = 80
     };
 
     /// <summary>Uses actual embedded labels and formatting resources when checking preserved fact values.</summary>

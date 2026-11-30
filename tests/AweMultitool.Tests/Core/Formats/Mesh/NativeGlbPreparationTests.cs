@@ -282,7 +282,9 @@ public sealed class NativeGlbPreparationTests
         var mesh = new ModelMesh { Name = "triangle" };
         mesh.Primitives.Add(new ModelPrimitive
         {
-            Name = "triangle", MaterialIndex = 0, Indices = [0, 1, 2],
+            Name = "triangle",
+            MaterialIndex = 0,
+            Indices = [0, 1, 2],
             VertexSkin = Enumerable.Repeat(new ModelVertexSkin(Vector4.Zero, new Vector4(1, 0, 0, 0)), 3).ToArray(),
             Vertices =
             [
@@ -292,11 +294,19 @@ public sealed class NativeGlbPreparationTests
             ]
         });
         document.Meshes.Add(mesh);
-        document.Nodes.Add(new ModelNode { Name = "joint",
-            LocalTrs = new ModelTrs(Vector3.Zero, Quaternion.Identity, Vector3.One) });
+        document.Nodes.Add(new ModelNode
+        {
+            Name = "joint",
+            LocalTrs = new ModelTrs(Vector3.Zero, Quaternion.Identity, Vector3.One)
+        });
         document.Nodes.Add(new ModelNode { Name = "mesh", MeshIndex = 0, SkinIndex = 0 });
-        document.Skins.Add(new ModelSkin { Name = "skin", JointNodeIndices = [0],
-            InverseBindMatrices = [Matrix4x4.Identity], SkeletonRootNodeIndex = 0 });
+        document.Skins.Add(new ModelSkin
+        {
+            Name = "skin",
+            JointNodeIndices = [0],
+            InverseBindMatrices = [Matrix4x4.Identity],
+            SkeletonRootNodeIndex = 0
+        });
         document.Scenes.Add(new ModelScene { Name = "model", RootNodeIndices = { 0, 1 } });
         var clip = new ModelSkeletalAnimation { Name = "move", Duration = 2 };
         clip.Tracks.Add(new ModelBoneTrack(0, [0, 2], [Vector3.Zero, new Vector3(10, 0, 0)], null, null));

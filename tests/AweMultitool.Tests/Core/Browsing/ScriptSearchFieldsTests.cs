@@ -76,8 +76,11 @@ public sealed class ScriptSearchFieldsTests
     {
         var line = new ScriptLine
         {
-            Index = 4729, Text = "speaker Navigation silence", Fields = ["not-displayed-field"],
-            ByteCount = 8137, EndsWithNewLine = true
+            Index = 4729,
+            Text = "speaker Navigation silence",
+            Fields = ["not-displayed-field"],
+            ByteCount = 8137,
+            EndsWithNewLine = true
         };
         using var browser = new BrowserFilterController<ScriptLine>(item => ScriptSearchFields.ForLine(item.Text));
         browser.ReplaceItems([line]);

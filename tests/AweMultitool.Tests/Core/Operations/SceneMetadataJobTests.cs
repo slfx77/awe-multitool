@@ -94,7 +94,9 @@ public sealed class SceneMetadataJobTests
         var entry = CreateEntry(directory.Root);
         var missing = new SceneEntry
         {
-            Path = Path.Combine(directory.Root, "missing.scn"), Stem = "missing", RelativePath = "missing.scn",
+            Path = Path.Combine(directory.Root, "missing.scn"),
+            Stem = "missing",
+            RelativePath = "missing.scn",
             Generation = SceneGeneration.Generation2
         };
         SceneExportRequest[] requests =
@@ -248,7 +250,10 @@ public sealed class SceneMetadataJobTests
         File.WriteAllBytes(path, SceneFileSourceFixture.Create("generation2"));
         return new SceneEntry
         {
-            Path = path, Stem = "room", RelativePath = relative, Generation = SceneGeneration.Generation2,
+            Path = path,
+            Stem = "room",
+            RelativePath = relative,
+            Generation = SceneGeneration.Generation2,
             ArtContainer = Path.Combine(root, "missing-art.omt")
         };
     }

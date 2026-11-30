@@ -332,8 +332,12 @@ public static class LevelAssembler
                 omtPath, cancellationToken), Matrix4x4.Identity);
             // BuildCore retains its existing result/counter carrier. Direct terrain, mesh templates and
             // sprites never enter this empty legacy document or use it as composition input.
-            document = new LegacyModelDocument { Name = name, SourceKind = ModelSourceKind.Omt,
-                SourceIdentity = omtPath };
+            document = new LegacyModelDocument
+            {
+                Name = name,
+                SourceKind = ModelSourceKind.Omt,
+                SourceIdentity = omtPath
+            };
             document.Scenes.Add(new ModelScene { Name = document.Name });
         }
         var warnings = new List<string>();

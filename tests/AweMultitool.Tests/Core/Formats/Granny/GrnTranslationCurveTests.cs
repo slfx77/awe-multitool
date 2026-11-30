@@ -229,8 +229,14 @@ public sealed class GrnTranslationCurveTests
     /// <summary>Creates one decoded position channel without incidental orientation or scale curves.</summary>
     private static GrnBoneCurves Source(uint degree, float[] times, Vector3[] positions, uint curveType = 1) => new()
     {
-        CurveType = curveType, PositionDegree = degree, PositionTimes = times, Positions = positions,
-        OrientationTimes = [], Orientations = [], ScaleTimes = [], Scales = []
+        CurveType = curveType,
+        PositionDegree = degree,
+        PositionTimes = times,
+        Positions = positions,
+        OrientationTimes = [],
+        Orientations = [],
+        ScaleTimes = [],
+        Scales = []
     };
 
     /// <summary>Uses production external preparation with a deliberately different model bind translation.</summary>

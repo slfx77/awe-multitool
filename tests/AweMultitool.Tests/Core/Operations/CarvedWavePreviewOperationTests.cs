@@ -188,7 +188,10 @@ public sealed class CarvedWavePreviewOperationTests
     /// <returns>The scan-compatible identity without acquiring another source owner.</returns>
     private static CarvedAsset Asset(int length) => new()
     {
-        Kind = CarvedKind.Wave, Origin = CarvedOrigin.UnreferencedGap,
-        Offset = 128, Length = length, Description = "independent recovered WAVE"
+        Kind = CarvedKind.Wave,
+        Origin = CarvedOrigin.UnreferencedGap,
+        Offset = 128,
+        Length = length,
+        Description = "independent recovered WAVE"
     };
 }

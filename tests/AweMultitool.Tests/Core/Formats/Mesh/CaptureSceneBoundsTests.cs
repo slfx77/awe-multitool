@@ -38,7 +38,9 @@ public sealed class CaptureSceneBoundsTests
     {
         var primitive = new ModelPrimitive
         {
-            Name = "morph", MaterialIndex = 0, Indices = [0, 1, 2],
+            Name = "morph",
+            MaterialIndex = 0,
+            Indices = [0, 1, 2],
             Vertices = Vertices([Vector3.Zero, Vector3.UnitX, Vector3.UnitY]),
             MorphTargets =
             [
@@ -84,14 +86,18 @@ public sealed class CaptureSceneBoundsTests
     {
         var primitive = new ModelPrimitive
         {
-            Name = "skin", MaterialIndex = 0, Indices = [0, 1, 2],
+            Name = "skin",
+            MaterialIndex = 0,
+            Indices = [0, 1, 2],
             Vertices = Vertices([Vector3.Zero, Vector3.UnitX, Vector3.UnitY, new Vector3(100, 0, 0)]),
             VertexSkin = Enumerable.Repeat(new ModelVertexSkin(Vector4.Zero, new Vector4(1, 0, 0, 0)), 4).ToArray()
         };
         var document = Fixture(ModelSourceKind.Granny2, primitive);
         document.Nodes[0] = new ModelNode
         {
-            Name = "mesh", MeshIndex = 0, SkinIndex = 0,
+            Name = "mesh",
+            MeshIndex = 0,
+            SkinIndex = 0,
             Transform = Shear() * Matrix4x4.CreateTranslation(1000, 0, 0)
         };
         document.Nodes.Add(new ModelNode { Name = "joint", Transform = Matrix4x4.CreateTranslation(5, 0, 0) });
@@ -141,7 +147,10 @@ public sealed class CaptureSceneBoundsTests
     /// <returns>A normal-complete triangle primitive.</returns>
     private static ModelPrimitive Primitive(Vector3[] positions, int material = 0) => new()
     {
-        Name = "triangle", MaterialIndex = material, Indices = [0, 1, 2], Vertices = Vertices(positions)
+        Name = "triangle",
+        MaterialIndex = material,
+        Indices = [0, 1, 2],
+        Vertices = Vertices(positions)
     };
 
     /// <summary>Adds finite viewer attributes without changing position order.</summary>

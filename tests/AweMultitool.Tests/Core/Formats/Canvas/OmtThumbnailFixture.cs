@@ -27,8 +27,12 @@ internal sealed class OmtThumbnailFixture : IDisposable
         }
         Reference = new CanvasRef
         {
-            SourcePath = Source.Path, Name = "sprite|face", Origin = CanvasOrigin.LiveChunk,
-            ChunkId = 42, Offset = 17, Length = Payload.Length
+            SourcePath = Source.Path,
+            Name = "sprite|face",
+            Origin = CanvasOrigin.LiveChunk,
+            ChunkId = 42,
+            Offset = 17,
+            Length = Payload.Length
         };
     }
 

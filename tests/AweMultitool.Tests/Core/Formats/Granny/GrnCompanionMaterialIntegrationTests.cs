@@ -83,8 +83,12 @@ public sealed class GrnCompanionMaterialIntegrationTests
         var records = section.Records.Select(record => record.Code == 0x0d02
             ? new GrannyRecord { Tag = 0xca5e0d03, Payload = TextureLink(), DescendantCount = 0 }
             : record).ToArray();
-        return new GrannyFile { Name = "model.grn", Sections = [new GrannySection
-            { Tag = GrannyFile.BodySectionTag, Records = records }] };
+        return new GrannyFile
+        {
+            Name = "model.grn",
+            Sections = [new GrannySection
+            { Tag = GrannyFile.BodySectionTag, Records = records }]
+        };
     }
 
     /// <summary>Encodes the existing material-to-texture form with the original one-based slot identity.</summary>

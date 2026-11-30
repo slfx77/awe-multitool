@@ -152,10 +152,16 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
         cancellationToken.ThrowIfCancellationRequested();
         _trace?.Record("admission", new
         {
-            profile = SharedProfile(scene), Accepted = shown, Reason = ImportedUnsupportedReason,
-            scene.SourceIdentity, sourceGeneration = snapshot?.Generation,
-            documentFlow = "Retained ModelDocument -> NativeSceneInput", producer = scene.SourceFormat,
-            scene.DefaultSceneIndex, sceneIndex = scene.DefaultSceneIndex, clips = scene.Animations.Count,
+            profile = SharedProfile(scene),
+            Accepted = shown,
+            Reason = ImportedUnsupportedReason,
+            scene.SourceIdentity,
+            sourceGeneration = snapshot?.Generation,
+            documentFlow = "Retained ModelDocument -> NativeSceneInput",
+            producer = scene.SourceFormat,
+            scene.DefaultSceneIndex,
+            sceneIndex = scene.DefaultSceneIndex,
+            clips = scene.Animations.Count,
             visualParity = "not-assessed"
         });
         return shown;
@@ -243,13 +249,17 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
         cancellationToken.ThrowIfCancellationRequested();
         _trace?.Record("admission", new
         {
-            profile = NativeModelPreviewAdmission.Profile, Accepted = shown, Reason = ImportedUnsupportedReason,
-            document.SourceIdentity, sourceGeneration = snapshot?.Generation,
+            profile = NativeModelPreviewAdmission.Profile,
+            Accepted = shown,
+            Reason = ImportedUnsupportedReason,
+            document.SourceIdentity,
+            sourceGeneration = snapshot?.Generation,
             additiveMaterials = document.Materials.Count(static material => material.AlphaMode == ModelAlphaMode.Add),
             nativeAdditiveMaterials = adaptedScene?.Materials.Count(static material =>
                 material.AlphaMode == Slfx77.Multitool.Core.Models.SceneAlphaMode.Additive),
             documentFlow = "LegacyModelDocument -> ModelNeutralSceneAdapter -> NativeSceneInput",
-            producer = document.SourceKind.ToString(), visualParity = "not-assessed"
+            producer = document.SourceKind.ToString(),
+            visualParity = "not-assessed"
         });
         return shown;
     }
@@ -276,9 +286,13 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
                 token.ThrowIfCancellationRequested();
                 _trace?.Record("scene-admission", new
                 {
-                    phase = "descriptor-created", admissionPending = true,
-                    profile = NativeModelPreviewAdmission.Profile, sceneIndex = index, document.SourceIdentity,
-                    sourceGeneration = snapshot?.Generation, documentFlow = "Retained ModelDocument -> NativeSceneInput",
+                    phase = "descriptor-created",
+                    admissionPending = true,
+                    profile = NativeModelPreviewAdmission.Profile,
+                    sceneIndex = index,
+                    document.SourceIdentity,
+                    sourceGeneration = snapshot?.Generation,
+                    documentFlow = "Retained ModelDocument -> NativeSceneInput",
                     visualParity = "not-assessed"
                 });
                 return Task.FromResult(CreateModelPresentation(document, scene, index, snapshot, captureCommand, mapCoordinates));

@@ -51,8 +51,11 @@ internal sealed class GrnAppearanceMetadata
             var section = source.Sections[sectionIndex];
             Append("awt.grn.appearance-section", new JsonObject
             {
-                ["role"] = role, ["sourceName"] = source.Name, ["sourceIdentity"] = identity,
-                ["sectionIndex"] = sectionIndex, ["sectionTag"] = section.Tag,
+                ["role"] = role,
+                ["sourceName"] = source.Name,
+                ["sourceIdentity"] = identity,
+                ["sectionIndex"] = sectionIndex,
+                ["sectionTag"] = section.Tag,
                 ["recordCount"] = section.Records.Count,
                 ["retention"] = "Parsed tags, descendant counts and exact record payloads; encoded file prefix and section-table layout are not retained."
             }, null, cancellationToken);
@@ -62,9 +65,12 @@ internal sealed class GrnAppearanceMetadata
                 var record = section.Records[recordIndex];
                 Append("awt.grn.appearance-record", new JsonObject
                 {
-                    ["role"] = role, ["sectionIndex"] = sectionIndex,
-                    ["recordIndex"] = recordIndex, ["tag"] = record.Tag,
-                    ["descendantCount"] = record.DescendantCount, ["payloadLength"] = record.Payload.Length
+                    ["role"] = role,
+                    ["sectionIndex"] = sectionIndex,
+                    ["recordIndex"] = recordIndex,
+                    ["tag"] = record.Tag,
+                    ["descendantCount"] = record.DescendantCount,
+                    ["payloadLength"] = record.Payload.Length
                 }, record.Payload, cancellationToken);
             }
         }

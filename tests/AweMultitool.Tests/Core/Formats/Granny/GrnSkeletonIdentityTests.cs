@@ -73,11 +73,17 @@ public sealed class GrnSkeletonIdentityTests
     /// <param name="ids">Track order and object references.</param><returns>A synthetic source clip.</returns>
     private static GrnClip Clip(params uint[] ids) => new()
     {
-        Name = "identity", Duration = 0,
+        Name = "identity",
+        Duration = 0,
         Tracks = ids.Select(id => new GrnBoneCurves
         {
-            ObjectId = id, PositionTimes = [], Positions = [], OrientationTimes = [],
-            Orientations = [], ScaleTimes = [], Scales = []
+            ObjectId = id,
+            PositionTimes = [],
+            Positions = [],
+            OrientationTimes = [],
+            Orientations = [],
+            ScaleTimes = [],
+            Scales = []
         }).ToArray()
     };
 

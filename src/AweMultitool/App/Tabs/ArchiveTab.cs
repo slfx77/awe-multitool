@@ -48,8 +48,11 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private readonly ThumbnailGallery _gallery = new() { ViewMode = BrowserViewMode.List };
     private readonly BrowserWorkspace _browserWorkspace = new()
     {
-        HasInspector = false, InitialBrowserWidth = new GridLength(1, GridUnitType.Star),
-        BrowserMinimumWidth = 220, PreviewMinimumWidth = 220, BrowserSplitterAutomationId = "Archive.Splitter"
+        HasInspector = false,
+        InitialBrowserWidth = new GridLength(1, GridUnitType.Star),
+        BrowserMinimumWidth = 220,
+        PreviewMinimumWidth = 220,
+        BrowserSplitterAutomationId = "Archive.Splitter"
     };
     private readonly Dictionary<ArchiveCatalogEntry, ArchiveGalleryItem> _tiles = new(ReferenceEqualityComparer.Instance);
     private readonly CheckBox _readableOnly = new();
@@ -79,7 +82,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private readonly StructuredDetailsView _details = new();
     private readonly Expander _detailsPanel = new()
     {
-        IsExpanded = true, HorizontalAlignment = HorizontalAlignment.Stretch,
+        IsExpanded = true,
+        HorizontalAlignment = HorizontalAlignment.Stretch,
         VerticalAlignment = VerticalAlignment.Stretch,
         HorizontalContentAlignment = HorizontalAlignment.Stretch,
         VerticalContentAlignment = VerticalAlignment.Stretch
@@ -96,7 +100,10 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private readonly ProgressBar _exportProgress = new() { Visibility = Visibility.Collapsed };
     private readonly NativeMediaPreview _playback = new()
     {
-        IsAudioOnly = true, ShowAudioWaveform = true, Volume = 0.8, Visibility = Visibility.Collapsed
+        IsAudioOnly = true,
+        ShowAudioWaveform = true,
+        Volume = 0.8,
+        Visibility = Visibility.Collapsed
     };
     private readonly ImagePreviewControl _image = new() { Visibility = Visibility.Collapsed };
     private readonly LatestOnlyJob _imageSubresourceJob = new();
@@ -1363,7 +1370,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         }
         var request = new SequentialOperationRequest<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>(
             entries.Select(reference => new ArchiveExportItemRequest(source, reference, output)
-                { CaptureInputFailure = captureFailure }));
+            { CaptureInputFailure = captureFailure }));
         var execution = export.RunAsync(request, ArchiveExportStatus.Create(source.DisplayName), inputOwner: null,
             cancellationToken: CancellationToken.None);
         var presentation = await execution;

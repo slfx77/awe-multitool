@@ -19,8 +19,10 @@ public sealed class CanvasBrowserFilterTests
     {
         var target = Make("face.png") with
         {
-            SourcePath = "level-a/textures.omt", RelativeDirectory = "portrait-folder",
-            ChunkId = 1729, Offset = 0xABCD
+            SourcePath = "level-a/textures.omt",
+            RelativeDirectory = "portrait-folder",
+            ChunkId = 1729,
+            Offset = 0xABCD
         };
         var other = Make("different.png");
         using var browser = CreateBrowser();
@@ -121,8 +123,10 @@ public sealed class CanvasBrowserFilterTests
     /// <returns>An immutable occurrence for adapter and projection checks.</returns>
     private static CanvasRef Make(string name, int width = 8, int height = 8, int depth = 8,
         TransparencyKind transparency = TransparencyKind.None) => new()
-    {
-        Origin = CanvasOrigin.LiveChunk, SourcePath = "never-opened.omt", Name = name,
-        Info = new CanvasInfo(width, height, depth, transparency)
-    };
+        {
+            Origin = CanvasOrigin.LiveChunk,
+            SourcePath = "never-opened.omt",
+            Name = name,
+            Info = new CanvasInfo(width, height, depth, transparency)
+        };
 }

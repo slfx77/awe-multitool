@@ -223,7 +223,10 @@ public sealed class ChapterPresentationTests
     /// <returns>A generation-3 scene occurrence without loading scene bytes.</returns>
     private static SceneEntry Scene(string path) => new()
     {
-        Path = path, Stem = "same", RelativePath = "untrusted-display-path", Generation = SceneGeneration.Generation3
+        Path = path,
+        Stem = "same",
+        RelativePath = "untrusted-display-path",
+        Generation = SceneGeneration.Generation3
     };
 
     /// <summary>Constructs a test mapping with the standard lexical root and runner cancellation.</summary>

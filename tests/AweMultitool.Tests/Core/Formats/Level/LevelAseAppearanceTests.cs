@@ -175,7 +175,8 @@ public sealed class LevelAseAppearanceTests
         var second = Scene();
         var scene = new AseScene
         {
-            Name = source.Name, SourceFile = source.SourceFile,
+            Name = source.Name,
+            SourceFile = source.SourceFile,
             Materials = [source.Materials[0], second.Materials[0]],
             Objects = [source.Objects[0], new AseGeometryObject
             {
@@ -222,7 +223,8 @@ public sealed class LevelAseAppearanceTests
     /// <summary>Authors two original poses with a deliberately repeating UV and no class-bound texture name.</summary>
     private static AseScene Scene(bool hasUv = true, string? bitmap = null) => new()
     {
-        Name = "synthetic Levels ASE", SourceFile = "__level_ase_recipe__.ase",
+        Name = "synthetic Levels ASE",
+        SourceFile = "__level_ase_recipe__.ase",
         Materials = [new AseMaterial { Name = "plain", Diffuse = new(.2f, .4f, .6f), DiffuseBitmap = bitmap }],
         Objects = [new AseGeometryObject
         {
@@ -236,7 +238,8 @@ public sealed class LevelAseAppearanceTests
     {
         TimeValue = time,
         Vertices = [new(0, 0, height), new(1, 0, height), new(0, 1, height)],
-        Faces = [new(0, 1, 2, 0)], CornerNormals = [Vector3.UnitZ, Vector3.UnitZ, Vector3.UnitZ],
+        Faces = [new(0, 1, 2, 0)],
+        CornerNormals = [Vector3.UnitZ, Vector3.UnitZ, Vector3.UnitZ],
         TexCoords = hasUv ? [Vector2.Zero, new(2, 0), Vector2.UnitY] : [],
         TexFaces = hasUv ? [new(0, 1, 2)] : []
     };

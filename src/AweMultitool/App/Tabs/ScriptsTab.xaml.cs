@@ -539,7 +539,10 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
                 var property = definition.Entries[index];
                 rows.Add(new Gen4TextItemRow
                 {
-                    Source = row.Source, Index = index, DisplayName = property.Key, Summary = property.Value,
+                    Source = row.Source,
+                    Index = index,
+                    DisplayName = property.Key,
+                    Summary = property.Value,
                     Columns = ScriptItemTableProjection.ForDefinition(index, property.Key, property.Value, definition.Resolved[property.Key])
                 });
             }
@@ -549,7 +552,10 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
             for (var index = 0; index < script.Lines.Count; index++)
                 rows.Add(new Gen4TextItemRow
                 {
-                    Source = row.Source, Index = index, DisplayName = script.Lines[index].Raw, Summary = string.Empty,
+                    Source = row.Source,
+                    Index = index,
+                    DisplayName = script.Lines[index].Raw,
+                    Summary = string.Empty,
                     Columns = ScriptItemTableProjection.ForScript(index, script.Lines[index])
                 });
         }

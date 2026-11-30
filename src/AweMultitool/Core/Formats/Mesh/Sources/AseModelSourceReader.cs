@@ -128,9 +128,12 @@ public sealed class AseModelSourceReader : IModelSourceReader, IModelSourceForma
     private static SceneNativeState DonorMetadata(AseModelDonorResolution donor) =>
         new(new(SceneElementKind.Document), "awt.ase.donor-surface", 1, new JsonObject
         {
-            ["status"] = donor.Status.ToString(), ["reason"] = donor.Reason,
-            ["sourceId"] = donor.DonorReference?.SourceId, ["path"] = donor.DonorReference?.Path,
-            ["occurrence"] = donor.DonorReference?.OccurrenceId, ["sha256"] = donor.DonorProvenance?.Sha256,
+            ["status"] = donor.Status.ToString(),
+            ["reason"] = donor.Reason,
+            ["sourceId"] = donor.DonorReference?.SourceId,
+            ["path"] = donor.DonorReference?.Path,
+            ["occurrence"] = donor.DonorReference?.OccurrenceId,
+            ["sha256"] = donor.DonorProvenance?.Sha256,
             ["geometryReconstructed"] = false,
             ["policy"] = "Original typed geometry is retained; the donor is a separately identified derived-surface suggestion."
         }.ToJsonString());

@@ -94,6 +94,6 @@ internal static class BfbbOutfitModelSource
             original.Materials, original.Images, original.Samplers, original.Animations, original.DefaultSceneIndex,
             original.SourceIdentity, original.ExtrasJson, original.Skins, original.Diagnostics, original.Units,
             original.SourceBasis, original.NativeStates.Append(state), original.LayerSets, original.Palettes, original.Cameras)
-            { ReflectedFaces = original.ReflectedFaces, SourceProvenance = original.SourceProvenance };
+        { ReflectedFaces = original.ReflectedFaces, SourceProvenance = original.SourceProvenance };
     }
 }

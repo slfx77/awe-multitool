@@ -26,8 +26,11 @@ public sealed partial class ArchiveTab
     private readonly NumberBox _modelExportUnits = new() { MinWidth = 0 };
     private readonly TextBox _modelExportReport = new()
     {
-        IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
-        MaxHeight = 200, Visibility = Visibility.Collapsed
+        IsReadOnly = true,
+        AcceptsReturn = true,
+        TextWrapping = TextWrapping.Wrap,
+        MaxHeight = 200,
+        Visibility = Visibility.Collapsed
     };
     private ExportJobPresenter<ModelExportJobRequest, bool>? _modelExportJobs;
     private IAsyncDisposable? _failedArchiveModelInputOwner;
@@ -61,7 +64,8 @@ public sealed partial class ArchiveTab
         options.Children.Add(_modelExportReport);
         _modelExportFlyout.Content = new ScrollViewer
         {
-            Content = options, MaxHeight = 560,
+            Content = options,
+            MaxHeight = 560,
             HorizontalScrollMode = ScrollMode.Disabled,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto

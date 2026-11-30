@@ -23,10 +23,14 @@ internal static class OmtModelNativeData
             cancellationToken.ThrowIfCancellationRequested();
             var json = new JsonObject
             {
-                ["ordinal"] = record.Ordinal, ["kind"] = record.Kind.ToString(),
-                ["parentOrdinal"] = record.ParentOrdinal, ["entryOrdinal"] = record.EntryOrdinal,
-                ["freeBlockOrdinal"] = record.FreeBlockOrdinal, ["declaredCount"] = record.DeclaredCount,
-                ["type"] = record.Type, ["containerVersion"] = directory.Version,
+                ["ordinal"] = record.Ordinal,
+                ["kind"] = record.Kind.ToString(),
+                ["parentOrdinal"] = record.ParentOrdinal,
+                ["entryOrdinal"] = record.EntryOrdinal,
+                ["freeBlockOrdinal"] = record.FreeBlockOrdinal,
+                ["declaredCount"] = record.DeclaredCount,
+                ["type"] = record.Type,
+                ["containerVersion"] = directory.Version,
                 ["selectedShapeOrdinal"] = selected.Ordinal
             };
             if (record.EntryOrdinal is { } entryOrdinal)
@@ -44,8 +48,12 @@ internal static class OmtModelNativeData
                     {
                         cancellationToken.ThrowIfCancellationRequested();
                         native.Add(new SceneNativeState(new(SceneElementKind.Document), "awt.omt.directory-name", 1,
-                            new JsonObject { ["entryOrdinal"] = entryOrdinal, ["characterOffset"] = offset,
-                                ["text"] = entry.Name.Substring(offset, Math.Min(4096, entry.Name.Length - offset)) }.ToJsonString()));
+                            new JsonObject
+                            {
+                                ["entryOrdinal"] = entryOrdinal,
+                                ["characterOffset"] = offset,
+                                ["text"] = entry.Name.Substring(offset, Math.Min(4096, entry.Name.Length - offset))
+                            }.ToJsonString()));
                     }
                 }
             }

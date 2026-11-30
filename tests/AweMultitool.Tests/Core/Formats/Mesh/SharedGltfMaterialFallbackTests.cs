@@ -123,13 +123,20 @@ public sealed class SharedGltfMaterialFallbackTests
     /// <returns>A privately owned one-triangle scene.</returns>
     private static LegacyModelDocument Triangle(ModelSourceKind kind, int materialIndex)
     {
-        var source = new LegacyModelDocument { Name = "fallback", SourceKind = kind,
-            SourceIdentity = "fixture:fallback", ExtrasJson = "{\"origin\":7}" };
+        var source = new LegacyModelDocument
+        {
+            Name = "fallback",
+            SourceKind = kind,
+            SourceIdentity = "fixture:fallback",
+            ExtrasJson = "{\"origin\":7}"
+        };
         source.Materials.Add(new RenderMaterial { Name = "authored", Unlit = true, BaseColor = new Vector4(1, 0, 0, 1) });
         var mesh = new ModelMesh { Name = "mesh" };
         mesh.Primitives.Add(new ModelPrimitive
         {
-            Name = "triangle", MaterialIndex = materialIndex, Indices = [0, 1, 2],
+            Name = "triangle",
+            MaterialIndex = materialIndex,
+            Indices = [0, 1, 2],
             Vertices = [new(Vector3.Zero, Vector3.UnitZ, Vector4.One, Vector2.Zero),
                 new(Vector3.UnitX, Vector3.UnitZ, Vector4.One, Vector2.UnitX),
                 new(Vector3.UnitY, Vector3.UnitZ, Vector4.One, Vector2.UnitY)]

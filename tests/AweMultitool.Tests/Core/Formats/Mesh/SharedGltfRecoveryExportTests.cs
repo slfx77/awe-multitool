@@ -87,8 +87,14 @@ public sealed class SharedGltfRecoveryExportTests
             AllInfluences = Enumerable.Range(0, influenceCount).Select(joint => new ModelVertexInfluence(joint,
                 joint == influenceCount - 1 ? (vertex + 1) * .25f : (1 - (vertex + 1) * .25f) / (influenceCount - 1))).ToArray()
         }).ToArray();
-        var damaged = new ModelPrimitive { Name = "damaged skin", MaterialIndex = 0, Vertices = vertices,
-            Indices = [2, 0, 1, 0, 99, 2, 1, 2, 0, 1, -1, 0], VertexSkin = bindings };
+        var damaged = new ModelPrimitive
+        {
+            Name = "damaged skin",
+            MaterialIndex = 0,
+            Vertices = vertices,
+            Indices = [2, 0, 1, 0, 99, 2, 1, 2, 0, 1, -1, 0],
+            VertexSkin = bindings
+        };
         source.Meshes[0].Primitives[0] = damaged;
         var sourceIndices = damaged.Indices.ToArray();
         var sourceInfluences = bindings.Select(static binding => binding.AllInfluences!.ToArray()).ToArray();
@@ -136,8 +142,14 @@ public sealed class SharedGltfRecoveryExportTests
         var source = Rigid(ModelSourceKind.Omt);
         var original = source.Meshes[0].Primitives[0];
         Vector3[] deltas = [new(0, 0, 1), new(0, 0, 2), new(0, 0, 3), new(0, 0, 99)];
-        var damaged = new ModelPrimitive { Name = original.Name, MaterialIndex = 0, Vertices = original.Vertices,
-            Indices = original.Indices, MorphTargets = [deltas] };
+        var damaged = new ModelPrimitive
+        {
+            Name = original.Name,
+            MaterialIndex = 0,
+            Vertices = original.Vertices,
+            Indices = original.Indices,
+            MorphTargets = [deltas]
+        };
         source.Meshes[0].Primitives.Clear();
         source.Meshes[0].Primitives.Add(new ModelPrimitive { Name = "empty sibling", Vertices = [], Indices = [] });
         source.Meshes[0].Primitives.Add(damaged);
@@ -180,8 +192,14 @@ public sealed class SharedGltfRecoveryExportTests
         var originalRoot = source.Nodes[0];
         var originalMeshNode = source.Nodes[2];
         source.Meshes.Insert(0, new ModelMesh { Name = "empty parent mesh" });
-        var parent = new ModelNode { Name = originalRoot.Name, MeshIndex = 0, SkinIndex = 0,
-            LocalTrs = originalRoot.LocalTrs, Transform = originalRoot.Transform };
+        var parent = new ModelNode
+        {
+            Name = originalRoot.Name,
+            MeshIndex = 0,
+            SkinIndex = 0,
+            LocalTrs = originalRoot.LocalTrs,
+            Transform = originalRoot.Transform
+        };
         parent.ChildNodeIndices.AddRange(originalRoot.ChildNodeIndices);
         source.Nodes[0] = parent;
         source.Nodes[2] = new ModelNode { Name = originalMeshNode.Name, MeshIndex = 1, SkinIndex = 0 };
@@ -218,8 +236,14 @@ public sealed class SharedGltfRecoveryExportTests
         var token = TestContext.Current.CancellationToken;
         var source = skinned ? SharedGltfExportTests.FullInfluenceSkin(ModelSourceKind.Granny2, 5, false) : Rigid(ModelSourceKind.Omt);
         var original = source.Meshes[0].Primitives[0];
-        source.Meshes[0].Primitives[0] = new ModelPrimitive { Name = original.Name, MaterialIndex = 0,
-            Vertices = original.Vertices, VertexSkin = original.VertexSkin, Indices = [0, -1, 2, 0, 1, 99] };
+        source.Meshes[0].Primitives[0] = new ModelPrimitive
+        {
+            Name = original.Name,
+            MaterialIndex = 0,
+            Vertices = original.Vertices,
+            VertexSkin = original.VertexSkin,
+            Indices = [0, -1, 2, 0, 1, 99]
+        };
         var browser = GltfModelExporter.BuildGlbBytes(source);
         var generated = GltfModelExporter.BuildExportGlbBytes(source, token);
         var saved = GltfModelExporter.Save(source, output.Root, "empty", token);
@@ -244,8 +268,13 @@ public sealed class SharedGltfRecoveryExportTests
         byte[] previous = [1, 2, 3, 4];
         File.WriteAllBytes(path, previous);
         var original = source.Meshes[0].Primitives[0];
-        source.Meshes[0].Primitives[0] = new ModelPrimitive { Name = original.Name, MaterialIndex = 0,
-            Vertices = original.Vertices, Indices = [0, 1, 2, 0, 99, 2, 1] };
+        source.Meshes[0].Primitives[0] = new ModelPrimitive
+        {
+            Name = original.Name,
+            MaterialIndex = 0,
+            Vertices = original.Vertices,
+            Indices = [0, 1, 2, 0, 99, 2, 1]
+        };
         Assert.Throws<InvalidDataException>(() => GltfModelExporter.BuildGlbBytes(source));
         Assert.Throws<InvalidDataException>(() => GltfModelExporter.BuildExportGlbBytes(source, token));
         Assert.Throws<InvalidDataException>(() => GltfModelExporter.Save(source, output.Root, "preserved", token));
@@ -275,13 +304,22 @@ public sealed class SharedGltfRecoveryExportTests
     /// <returns>A source document deliberately invalid for direct native presentation.</returns>
     private static LegacyModelDocument Rigid(ModelSourceKind kind)
     {
-        var source = new LegacyModelDocument { Name = "recovery", SourceKind = kind, SourceIdentity = "fixture:recovery",
-            ExtrasJson = "{\"author\":\"fixture\"}" };
+        var source = new LegacyModelDocument
+        {
+            Name = "recovery",
+            SourceKind = kind,
+            SourceIdentity = "fixture:recovery",
+            ExtrasJson = "{\"author\":\"fixture\"}"
+        };
         source.Materials.Add(new RenderMaterial { Name = "plain", Unlit = true });
         var mesh = new ModelMesh { Name = "retained" };
-        mesh.Primitives.Add(new ModelPrimitive { Name = "mixed triangles", MaterialIndex = 0,
+        mesh.Primitives.Add(new ModelPrimitive
+        {
+            Name = "mixed triangles",
+            MaterialIndex = 0,
             Vertices = [Vertex(Vector3.Zero), Vertex(Vector3.UnitX), Vertex(Vector3.UnitY), Vertex(new Vector3(99, 99, 99))],
-            Indices = [2, 0, 1, 0, 99, 2, 1, 2, 0, 1, -1, 0] });
+            Indices = [2, 0, 1, 0, 99, 2, 1, 2, 0, 1, -1, 0]
+        });
         source.Meshes.Add(mesh);
         source.Nodes.Add(new ModelNode { Name = "root", Transform = Matrix4x4.CreateTranslation(10, 0, 0) });
         source.Nodes.Add(new ModelNode { Name = "same", MeshIndex = 0 });

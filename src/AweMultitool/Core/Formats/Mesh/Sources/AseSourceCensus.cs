@@ -108,8 +108,11 @@ internal static class AseSourceCensus
             yield return new SceneNativeState(new(SceneElementKind.Document), "awt.ase.field", 1,
                 new JsonObject
                 {
-                    ["identity"] = field.Identity, ["characterOffset"] = field.Offset,
-                    ["parent"] = field.Path, ["tag"] = field.Tag, ["values"] = field.Values,
+                    ["identity"] = field.Identity,
+                    ["characterOffset"] = field.Offset,
+                    ["parent"] = field.Path,
+                    ["tag"] = field.Tag,
+                    ["values"] = field.Values,
                     ["interpretation"] = "Original declaration retained; this metadata does not imply rendered support."
                 }.ToJsonString());
         }

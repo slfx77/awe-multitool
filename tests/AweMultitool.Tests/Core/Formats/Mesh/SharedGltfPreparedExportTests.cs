@@ -142,9 +142,14 @@ public sealed class SharedGltfPreparedExportTests
         var token = TestContext.Current.CancellationToken;
         var source = SharedGltfExportTests.FullInfluenceSkin(ModelSourceKind.Granny1, 5, false);
         var original = source.Meshes[0].Primitives[0];
-        source.Meshes[0].Primitives[0] = new ModelPrimitive { Name = original.Name,
-            MaterialIndex = original.MaterialIndex, Vertices = original.Vertices, Indices = original.Indices,
-            VertexSkin = original.VertexSkin!.Select(static binding => binding with { AllInfluences = null }).ToArray() };
+        source.Meshes[0].Primitives[0] = new ModelPrimitive
+        {
+            Name = original.Name,
+            MaterialIndex = original.MaterialIndex,
+            Vertices = original.Vertices,
+            Indices = original.Indices,
+            VertexSkin = original.VertexSkin!.Select(static binding => binding with { AllInfluences = null }).ToArray()
+        };
         var encoded = GltfModelExporter.BuildGlbBytes(source);
         var calls = 0;
         var prepared = new ModelPreviewPreparation(source, 1, export: _ => { calls++; return encoded; },
@@ -167,9 +172,14 @@ public sealed class SharedGltfPreparedExportTests
         var path = Path.Combine(output.Root, "preserved.glb");
         await File.WriteAllBytesAsync(path, original, token);
         var primitive = source.Meshes[0].Primitives[0];
-        source.Meshes[0].Primitives[0] = new ModelPrimitive { Name = primitive.Name,
-            MaterialIndex = primitive.MaterialIndex, Indices = [.. primitive.Indices, 1, 3, 2],
-            Vertices = [.. primitive.Vertices, primitive.Vertices[0]], VertexSkin = primitive.VertexSkin };
+        source.Meshes[0].Primitives[0] = new ModelPrimitive
+        {
+            Name = primitive.Name,
+            MaterialIndex = primitive.MaterialIndex,
+            Indices = [.. primitive.Indices, 1, 3, 2],
+            Vertices = [.. primitive.Vertices, primitive.Vertices[0]],
+            VertexSkin = primitive.VertexSkin
+        };
         var prepared = new ModelPreviewPreparation(source, 1);
         Assert.NotNull(prepared.GetGlb(token).Glb);
         var encoded = prepared.GetExportGlb(token);
@@ -204,8 +214,15 @@ public sealed class SharedGltfPreparedExportTests
         using var stream = new MemoryStream();
         image.SaveAsPng(stream);
         var bytes = stream.ToArray();
-        source.Textures.Add(new ModelTexture { Name = "gui additive art", PngBytes = bytes,
-            Width = 2, Height = 1, HasTransparency = true, HasSoftAlpha = true });
+        source.Textures.Add(new ModelTexture
+        {
+            Name = "gui additive art",
+            PngBytes = bytes,
+            Width = 2,
+            Height = 1,
+            HasTransparency = true,
+            HasSoftAlpha = true
+        });
         source.Materials[0].TextureIndex = 0;
         source.Materials[0].AlphaMode = ModelAlphaMode.Add;
         source.Materials[0].BaseColor = new Vector4(.8f, .6f, .4f, .3f);

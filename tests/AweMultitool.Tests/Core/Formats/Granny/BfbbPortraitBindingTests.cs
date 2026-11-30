@@ -135,7 +135,8 @@ public sealed class BfbbPortraitBindingTests
         {
             var old = skins[1];
             skins[1] = new SceneSkin(old.Name, Enumerable.Range(60, 59), old.InverseBindMatrices,
-                old.SkeletonRootNodeIndex, old.ExtrasJson) { BindMode = old.BindMode };
+                old.SkeletonRootNodeIndex, old.ExtrasJson)
+            { BindMode = old.BindMode };
         }
         else
         {
@@ -254,7 +255,7 @@ public sealed class BfbbPortraitBindingTests
             [new SceneMesh("complete", [primitive])], animations: animations, sourceIdentity: digest, skins: [skin],
             sourceBasis: new SceneSourceBasis(Vector3.UnitY, Vector3.UnitZ, SceneHandedness.RightHanded,
                 normalizedByReader: true), units: SceneUnits.Unknown)
-            { SourceProvenance = new SceneSourceProvenance("same-label", digest) };
+        { SourceProvenance = new SceneSourceProvenance("same-label", digest) };
     }
 
     /// <summary>Changes only the deliberately malformed metadata/skin while retaining composition identity and arrays.</summary>

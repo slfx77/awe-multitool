@@ -45,7 +45,7 @@ internal static class CheckedModelConversion
                 occurrence = string.Create(CultureInfo.InvariantCulture, $"omt-shape:{ordinal}");
                 output = Path.ChangeExtension(relative, string.Create(CultureInfo.InvariantCulture, $"shape-{ordinal}.omt"));
                 options = new Dictionary<string, string>(StringComparer.Ordinal)
-                    { [OmtModelSelection.OptionName] = ordinal.ToString(CultureInfo.InvariantCulture) };
+                { [OmtModelSelection.OptionName] = ordinal.ToString(CultureInfo.InvariantCulture) };
             }
             else if (request.OmtDirectoryOrdinal is not null || request.ChunkId != -1)
                 throw new ArgumentException("A loose model cannot carry OMT directory provenance.", nameof(selection));

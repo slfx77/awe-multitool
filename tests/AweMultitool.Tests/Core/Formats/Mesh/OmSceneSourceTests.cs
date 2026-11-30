@@ -98,7 +98,11 @@ public sealed class OmSceneSourceTests
         var entry = source.Entries[0];
         var invented = new ArchiveEntry
         {
-            Name = entry.Name, Directory = entry.Directory, Offset = entry.Offset, Size = entry.Size, Id = entry.Id
+            Name = entry.Name,
+            Directory = entry.Directory,
+            Offset = entry.Offset,
+            Size = entry.Size,
+            Id = entry.Id
         };
 
         Assert.Throws<ArgumentException>(() => source.OpenRead(other.Entries[0], TestContext.Current.CancellationToken));

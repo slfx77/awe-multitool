@@ -67,9 +67,13 @@ internal sealed class CarvedShapePreviewOperation : IExecutableOperation<CarvedS
         {
             ["aweRecoveredShape"] = new JsonObject
             {
-                ["sourceIdentity"] = request.SourceIdentity, ["offset"] = asset.Offset, ["length"] = asset.Length,
-                ["origin"] = asset.Origin.ToString(), ["version"] = shape.Version,
-                ["materialPolicy"] = "unresolved-companions", ["materialChunkIds"] = materialIds
+                ["sourceIdentity"] = request.SourceIdentity,
+                ["offset"] = asset.Offset,
+                ["length"] = asset.Length,
+                ["origin"] = asset.Origin.ToString(),
+                ["version"] = shape.Version,
+                ["materialPolicy"] = "unresolved-companions",
+                ["materialChunkIds"] = materialIds
             }
         }.ToJsonString();
         var document = new ModelDocument("OMT recovery", shape.Name, [new SceneDefinition(shape.Name, [0])],

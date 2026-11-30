@@ -13,9 +13,15 @@ internal static class GrannyPreparationCopy
     {
         var result = new ModelNode
         {
-            Name = source.Name, Transform = source.Transform, LocalTrs = source.LocalTrs,
-            LegacyExportTransform = source.LegacyExportTransform, MeshIndex = source.MeshIndex, SkinIndex = source.SkinIndex,
-            Billboard = source.Billboard, Sky = source.Sky, Flipbook = source.Flipbook
+            Name = source.Name,
+            Transform = source.Transform,
+            LocalTrs = source.LocalTrs,
+            LegacyExportTransform = source.LegacyExportTransform,
+            MeshIndex = source.MeshIndex,
+            SkinIndex = source.SkinIndex,
+            Billboard = source.Billboard,
+            Sky = source.Sky,
+            Flipbook = source.Flipbook
         };
         result.ChildNodeIndices.AddRange(source.ChildNodeIndices);
         return result;
@@ -26,7 +32,8 @@ internal static class GrannyPreparationCopy
     /// <returns>An independent mutable compatibility palette.</returns>
     internal static ModelSkin Skin(ModelSkin source) => new()
     {
-        Name = source.Name, JointNodeIndices = (int[])source.JointNodeIndices.Clone(),
+        Name = source.Name,
+        JointNodeIndices = (int[])source.JointNodeIndices.Clone(),
         InverseBindMatrices = (System.Numerics.Matrix4x4[])source.InverseBindMatrices.Clone(),
         LegacyExportInverseBindMatrices = source.LegacyExportInverseBindMatrices is { } legacy
             ? (System.Numerics.Matrix4x4[])legacy.Clone() : null,
@@ -39,9 +46,14 @@ internal static class GrannyPreparationCopy
     /// <returns>Independent level-zero bytes and a copied mip collection with identical metadata.</returns>
     internal static ModelTexture Texture(ModelTexture source) => new()
     {
-        Name = source.Name, PngBytes = (byte[])source.PngBytes.Clone(), SourceChunkId = source.SourceChunkId,
-        Width = source.Width, Height = source.Height, HasTransparency = source.HasTransparency,
-        HasSoftAlpha = source.HasSoftAlpha, MipLevels = source.MipLevels.ToArray()
+        Name = source.Name,
+        PngBytes = (byte[])source.PngBytes.Clone(),
+        SourceChunkId = source.SourceChunkId,
+        Width = source.Width,
+        Height = source.Height,
+        HasTransparency = source.HasTransparency,
+        HasSoftAlpha = source.HasSoftAlpha,
+        MipLevels = source.MipLevels.ToArray()
     };
 
     /// <summary>Copies every existing portable material factor and wrap decision.</summary>
@@ -49,9 +61,14 @@ internal static class GrannyPreparationCopy
     /// <returns>An independent material with unchanged companion indices and alpha behavior.</returns>
     internal static RenderMaterial Material(RenderMaterial source) => new()
     {
-        Name = source.Name, BaseColor = source.BaseColor, TextureIndex = source.TextureIndex,
-        AlphaMode = source.AlphaMode, AlphaCutoff = source.AlphaCutoff, DoubleSided = source.DoubleSided,
-        RepeatTexture = source.RepeatTexture, Unlit = source.Unlit
+        Name = source.Name,
+        BaseColor = source.BaseColor,
+        TextureIndex = source.TextureIndex,
+        AlphaMode = source.AlphaMode,
+        AlphaCutoff = source.AlphaCutoff,
+        DoubleSided = source.DoubleSided,
+        RepeatTexture = source.RepeatTexture,
+        Unlit = source.Unlit
     };
 
     /// <summary>Copies a scene's original ordered roots without retaining a mutable source list.</summary>
@@ -107,9 +124,13 @@ internal static class GrannyPreparationCopy
             }
             result.Primitives.Add(new ModelPrimitive
             {
-                Name = primitive.Name, MaterialIndex = primitive.MaterialIndex, Vertices = copiedVertices,
-                Indices = (int[])primitive.Indices.Clone(), VertexSkin = copiedSkin,
-                MorphTargets = morphs.AsReadOnly(), ExtrasJson = primitive.ExtrasJson
+                Name = primitive.Name,
+                MaterialIndex = primitive.MaterialIndex,
+                Vertices = copiedVertices,
+                Indices = (int[])primitive.Indices.Clone(),
+                VertexSkin = copiedSkin,
+                MorphTargets = morphs.AsReadOnly(),
+                ExtrasJson = primitive.ExtrasJson
             });
         }
         cancellationToken.ThrowIfCancellationRequested();
@@ -122,8 +143,12 @@ internal static class GrannyPreparationCopy
     /// <returns>An independent legacy clip with identical interpolation and compatibility metadata.</returns>
     internal static ModelSkeletalAnimation Animation(ModelSkeletalAnimation source, CancellationToken cancellationToken)
     {
-        var result = new ModelSkeletalAnimation { Name = source.Name, Duration = source.Duration,
-            LegacyExportError = source.LegacyExportError };
+        var result = new ModelSkeletalAnimation
+        {
+            Name = source.Name,
+            Duration = source.Duration,
+            LegacyExportError = source.LegacyExportError
+        };
         foreach (var track in source.Tracks)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -153,5 +178,5 @@ internal static class GrannyPreparationCopy
     /// <returns>An independent channel preserving absent components.</returns>
     private static ModelBoneTrack CopyTrack(ModelBoneTrack track) => new(track.NodeIndex, track.Times.ToArray(),
         track.Translations?.ToArray(), track.Rotations?.ToArray(), track.Scales?.ToArray())
-        { TranslationCurve = track.TranslationCurve };
+    { TranslationCurve = track.TranslationCurve };
 }

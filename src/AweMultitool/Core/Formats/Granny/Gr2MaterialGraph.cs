@@ -39,7 +39,9 @@ internal sealed class Gr2MaterialGraph
         token.ThrowIfCancellationRequested();
         return new JsonObject
         {
-            ["schemaVersion"] = 1, ["rootObject"] = 0, ["objects"] = objects,
+            ["schemaVersion"] = 1,
+            ["rootObject"] = 0,
+            ["objects"] = objects,
             ["interpretation"] = "Original reflected material fields; no game render-state interpretation. Texture payloads are outside this graph."
         };
     }
@@ -61,20 +63,29 @@ internal sealed class Gr2MaterialGraph
                 values.Add(Value(member, element));
             members.Add(new JsonObject
             {
-                ["ordinal"] = index, ["name"] = definition.Name,
-                ["type"] = (int)definition.Type, ["typeName"] = definition.Type.ToString(),
-                ["definitionAddress"] = Address(definition.DefinitionAddress), ["address"] = Address(member.Address),
+                ["ordinal"] = index,
+                ["name"] = definition.Name,
+                ["type"] = (int)definition.Type,
+                ["typeName"] = definition.Type.ToString(),
+                ["definitionAddress"] = Address(definition.DefinitionAddress),
+                ["address"] = Address(member.Address),
                 ["referenceTypeAddress"] = definition.ReferenceType is { } type ? Address(type) : null,
-                ["arrayWidth"] = definition.ArrayWidth, ["elementCount"] = definition.ElementCount,
-                ["unitSize"] = definition.UnitSize, ["extra0"] = definition.Extra0,
-                ["extra1"] = definition.Extra1, ["extra2"] = definition.Extra2,
-                ["scratch"] = definition.Scratch, ["values"] = values
+                ["arrayWidth"] = definition.ArrayWidth,
+                ["elementCount"] = definition.ElementCount,
+                ["unitSize"] = definition.UnitSize,
+                ["extra0"] = definition.Extra0,
+                ["extra1"] = definition.Extra1,
+                ["extra2"] = definition.Extra2,
+                ["scratch"] = definition.Scratch,
+                ["values"] = values
             });
         }
         return new JsonObject
         {
-            ["objectOrdinal"] = ordinal, ["address"] = Address(source.Address),
-            ["typeAddress"] = Address(source.Type.Address), ["members"] = members
+            ["objectOrdinal"] = ordinal,
+            ["address"] = Address(source.Address),
+            ["typeAddress"] = Address(source.Type.Address),
+            ["members"] = members
         };
     }
 
@@ -117,8 +128,10 @@ internal sealed class Gr2MaterialGraph
         if (texture && IsTexture(source))
             return new JsonObject
             {
-                ["address"] = Address(source.Address), ["typeAddress"] = Address(source.Type.Address),
-                ["retention"] = "texture-reference", ["payloadRetention"] = "outside-material-graph"
+                ["address"] = Address(source.Address),
+                ["typeAddress"] = Address(source.Type.Address),
+                ["retention"] = "texture-reference",
+                ["payloadRetention"] = "outside-material-graph"
             };
         var key = (source.Address, source.Type.Address);
         if (!_identities.TryGetValue(key, out var ordinal))

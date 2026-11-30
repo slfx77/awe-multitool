@@ -153,7 +153,11 @@ public sealed class OmtModelMaterialTests
         var fields = type switch { 0 => 16, 1 => 36, _ => 50 };
         return new OmMaterial
         {
-            Name = "source material", Version = 1, MaterialType = type, Diffuse = Vector3.One, Alpha = 1,
+            Name = "source material",
+            Version = 1,
+            MaterialType = type,
+            Diffuse = Vector3.One,
+            Alpha = 1,
             Source = new OmMaterialSource(alphaBits, noFog, new OmMaterialRgb16(32767, 32768, 0),
                 lit ? new OmMaterialRgb16(1, 257, 65535) : null,
                 lit ? new OmMaterialRgb16(7, 8, 9) : null,
@@ -173,9 +177,10 @@ public sealed class OmtModelMaterialTests
     /// <returns>A literal polygon; no geometry is required to project its material state.</returns>
     private static OmPolygon Polygon(ushort twoSided = 0, short priority = 0, float correction = 0,
         float backCorrection = 0, short reference = 0) => new()
-    {
-        Vertices = [], TwoSided = twoSided != 0,
-        Source = new OmPolygonSourceMetadata(twoSided, 0, priority, 42, correction, backCorrection, reference,
+        {
+            Vertices = [],
+            TwoSided = twoSided != 0,
+            Source = new OmPolygonSourceMetadata(twoSided, 0, priority, 42, correction, backCorrection, reference,
             1, new OmStreamLinkSource(1, 0x33444D61u, 19))
-    };
+        };
 }

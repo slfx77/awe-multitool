@@ -93,9 +93,9 @@ public sealed class Gr2UnresolvedMaterialPreparationTests
         Assert.Throws<ArgumentException>(() => Copy(parts, new Dictionary<int, SceneMaterial> { [parts.Materials.Count] = material }));
         Assert.Throws<ArgumentException>(() => Copy(parts, new Dictionary<int, SceneMaterial> { [0] = material, [1] = material }));
         Assert.Throws<ArgumentException>(() => Copy(parts, new Dictionary<int, SceneMaterial>
-            { [0] = new SceneMaterial(material.Name, Vector4.One) }));
+        { [0] = new SceneMaterial(material.Name, Vector4.One) }));
         Assert.Throws<ArgumentException>(() => Copy(parts, new Dictionary<int, SceneMaterial>
-            { [0] = Gr2MaterialInspection.UnresolvedMaterial("another material", "Unresolved texture.") }));
+        { [0] = Gr2MaterialInspection.UnresolvedMaterial("another material", "Unresolved texture.") }));
     }
 
     /// <summary>Source-scene preparation keeps lazy browser compatibility while rejecting file output and unchanged ordinary admission.</summary>

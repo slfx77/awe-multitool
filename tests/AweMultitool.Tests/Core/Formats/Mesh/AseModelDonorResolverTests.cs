@@ -202,7 +202,9 @@ public sealed class AseModelDonorResolverTests
         await using var source = new MemorySource();
         var original = new AseScene
         {
-            Name = "faceless", Materials = [], Objects = [new AseGeometryObject
+            Name = "faceless",
+            Materials = [],
+            Objects = [new AseGeometryObject
             {
                 Name = "mesh", Frames = [new AseMeshFrame
                 {

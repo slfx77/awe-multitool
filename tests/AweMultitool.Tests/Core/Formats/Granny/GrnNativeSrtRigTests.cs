@@ -170,7 +170,8 @@ public sealed class GrnNativeSrtRigTests
         var animation = original.Animation with
         {
             SrtSources = new SceneGranny1SrtCurve?[] { allAbsent ? null : curve, null, null },
-            SrtClipName = "external-idle", SrtClipDurationSeconds = 7.5f
+            SrtClipName = "external-idle",
+            SrtClipDurationSeconds = 7.5f
         };
         return new GrnPreparedModel(original.Name, "fixture:model", "fixture:idle", original.Skeleton,
             original.Geometry.ToArray(), original.Materials, animation);

@@ -237,12 +237,15 @@ public sealed class NativeGlbTextureTransformTests
     {
         var transform = new JsonObject
         {
-            ["offset"] = JsonNode.Parse(offset), ["scale"] = JsonNode.Parse(scale), ["rotation"] = rotation
+            ["offset"] = JsonNode.Parse(offset),
+            ["scale"] = JsonNode.Parse(scale),
+            ["rotation"] = rotation
         };
         if (coordinateOverride.HasValue) transform["texCoord"] = coordinateOverride.Value;
         return new JsonObject
         {
-            ["index"] = 0, ["texCoord"] = coordinateSet,
+            ["index"] = 0,
+            ["texCoord"] = coordinateSet,
             ["extensions"] = new JsonObject { [Extension] = transform }
         };
     }

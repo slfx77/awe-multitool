@@ -82,19 +82,31 @@ public sealed class SceneMapPresentationTests
     /// <summary>Preserves supplied file order independently of compositor drawing order.</summary>
     private static SceneDocument Source(params SceneRecord[] records) => new()
     {
-        Name = "synthetic room", Generation = SceneGeneration.Generation2, SelfPath = "", Records = records,
-        HasTerminator = false, BytesConsumed = 0, Length = 0
+        Name = "synthetic room",
+        Generation = SceneGeneration.Generation2,
+        SelfPath = "",
+        Records = records,
+        HasTerminator = false,
+        BytesConsumed = 0,
+        Length = 0
     };
 
     /// <summary>Creates a resolved art footprint using the same top-left convention as the compositor.</summary>
     private static ScenePlacement Placement(SceneBody body) => new()
     {
-        Body = body, X = (int)body.X, Y = (int)body.Y, Width = 4, Height = 4, Resolved = true
+        Body = body,
+        X = (int)body.X,
+        Y = (int)body.Y,
+        Width = 4,
+        Height = 4,
+        Resolved = true
     };
 
     /// <summary>Creates managed room pixels and a specified included drawing order without a corpus dependency.</summary>
     private static SceneComposite Composite(params ScenePlacement[] placements) => new()
     {
-        Image = new CanvasImage(10, 10, 32, new byte[400]), Placements = placements, HasBackground = false
+        Image = new CanvasImage(10, 10, 32, new byte[400]),
+        Placements = placements,
+        HasBackground = false
     };
 }

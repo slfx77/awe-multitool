@@ -180,9 +180,11 @@ public sealed class SharedGltfAttributeExportTests
         source.Meshes[0].FrameTimes = MorphTimes;
         source.Meshes[0].Primitives[0] = new ModelPrimitive
         {
-            Name = original.Name, MaterialIndex = original.MaterialIndex,
+            Name = original.Name,
+            MaterialIndex = original.MaterialIndex,
             Vertices = [.. original.Vertices, Vertex(new Vector3(2, 0, 0)), Vertex(new Vector3(2, 1, 0))],
-            Indices = [4, 2, 1, 0, 3, 99], VertexSkin = original.VertexSkin,
+            Indices = [4, 2, 1, 0, 3, 99],
+            VertexSkin = original.VertexSkin,
             MorphTargets = [CompleteMorphDeltas.ToArray()]
         };
         var assertUnchanged = Snapshot(source);
@@ -248,8 +250,14 @@ public sealed class SharedGltfAttributeExportTests
     /// <summary>Reads independent frozen browser output for the otherwise identical Generic prepared model.</summary>
     private static byte[] ExportLegacy(LegacyModelDocument source)
     {
-        var legacy = new LegacyModelDocument { Name = source.Name, SourceKind = ModelSourceKind.Generic,
-            SourceIdentity = source.SourceIdentity, Animation = source.Animation, ExtrasJson = source.ExtrasJson };
+        var legacy = new LegacyModelDocument
+        {
+            Name = source.Name,
+            SourceKind = ModelSourceKind.Generic,
+            SourceIdentity = source.SourceIdentity,
+            Animation = source.Animation,
+            ExtrasJson = source.ExtrasJson
+        };
         legacy.Meshes.AddRange(source.Meshes);
         legacy.Nodes.AddRange(source.Nodes);
         legacy.Scenes.AddRange(source.Scenes);
@@ -343,13 +351,23 @@ public sealed class SharedGltfAttributeExportTests
     /// <summary>Creates one translated triangle with explicit pose timing and an intentionally irregular delta domain.</summary>
     private static LegacyModelDocument Morph(Vector3[] deltas)
     {
-        var source = new LegacyModelDocument { Name = "attributes", SourceKind = ModelSourceKind.Omt,
-            SourceIdentity = "fixture:attributes", ExtrasJson = "{\"fixtureMarker\":\"attributes\"}" };
+        var source = new LegacyModelDocument
+        {
+            Name = "attributes",
+            SourceKind = ModelSourceKind.Omt,
+            SourceIdentity = "fixture:attributes",
+            ExtrasJson = "{\"fixtureMarker\":\"attributes\"}"
+        };
         source.Materials.Add(new RenderMaterial { Name = "plain", Unlit = true });
         var mesh = new ModelMesh { Name = "triangle", FrameTimes = MorphTimes };
-        mesh.Primitives.Add(new ModelPrimitive { Name = "triangle", MaterialIndex = 0,
+        mesh.Primitives.Add(new ModelPrimitive
+        {
+            Name = "triangle",
+            MaterialIndex = 0,
             Vertices = [Vertex(Vector3.Zero), Vertex(Vector3.UnitX), Vertex(Vector3.UnitY)],
-            Indices = TriangleIndices.ToArray(), MorphTargets = [deltas] });
+            Indices = TriangleIndices.ToArray(),
+            MorphTargets = [deltas]
+        });
         source.Meshes.Add(mesh);
         source.Nodes.Add(new ModelNode { Name = "mesh", MeshIndex = 0, Transform = Matrix4x4.CreateTranslation(10, 0, 0) });
         var scene = new ModelScene { Name = "scene" };
@@ -364,18 +382,36 @@ public sealed class SharedGltfAttributeExportTests
         var source = Morph([]);
         var primitive = source.Meshes[0].Primitives[0];
         source.Meshes[0].FrameTimes = null;
-        source.Meshes[0].Primitives[0] = new ModelPrimitive { Name = primitive.Name, MaterialIndex = 0,
-            Vertices = primitive.Vertices, Indices = primitive.Indices,
-            VertexSkin = nullBindings ? null : [new ModelVertexSkin(new Vector4(0, 1, 0, 0), new Vector4(.25f, .75f, 0, 0))] };
+        source.Meshes[0].Primitives[0] = new ModelPrimitive
+        {
+            Name = primitive.Name,
+            MaterialIndex = 0,
+            Vertices = primitive.Vertices,
+            Indices = primitive.Indices,
+            VertexSkin = nullBindings ? null : [new ModelVertexSkin(new Vector4(0, 1, 0, 0), new Vector4(.25f, .75f, 0, 0))]
+        };
         source.Nodes.Clear();
-        source.Nodes.Add(new ModelNode { Name = "root", Transform = Matrix4x4.CreateTranslation(10, 0, 0),
-            LocalTrs = new ModelTrs(new Vector3(10, 0, 0), Quaternion.Identity, Vector3.One) });
-        source.Nodes.Add(new ModelNode { Name = "joint", Transform = Matrix4x4.CreateTranslation(0, 4, 0),
-            LocalTrs = new ModelTrs(new Vector3(0, 4, 0), Quaternion.Identity, Vector3.One) });
+        source.Nodes.Add(new ModelNode
+        {
+            Name = "root",
+            Transform = Matrix4x4.CreateTranslation(10, 0, 0),
+            LocalTrs = new ModelTrs(new Vector3(10, 0, 0), Quaternion.Identity, Vector3.One)
+        });
+        source.Nodes.Add(new ModelNode
+        {
+            Name = "joint",
+            Transform = Matrix4x4.CreateTranslation(0, 4, 0),
+            LocalTrs = new ModelTrs(new Vector3(0, 4, 0), Quaternion.Identity, Vector3.One)
+        });
         source.Nodes.Add(new ModelNode { Name = "mesh", MeshIndex = 0, SkinIndex = 0 });
         source.Nodes[0].ChildNodeIndices.AddRange([1, 2]);
-        source.Skins.Add(new ModelSkin { Name = "skin", JointNodeIndices = [0, 1],
-            InverseBindMatrices = [Matrix4x4.Identity, Matrix4x4.CreateTranslation(0, -1, 0)], SkeletonRootNodeIndex = 0 });
+        source.Skins.Add(new ModelSkin
+        {
+            Name = "skin",
+            JointNodeIndices = [0, 1],
+            InverseBindMatrices = [Matrix4x4.Identity, Matrix4x4.CreateTranslation(0, -1, 0)],
+            SkeletonRootNodeIndex = 0
+        });
         var clip = new ModelSkeletalAnimation { Name = "move", Duration = 1 };
         clip.Tracks.Add(new ModelBoneTrack(1, MorphTimes, [new Vector3(0, 4, 0), new Vector3(0, 8, 0)], null, null));
         source.SkeletalAnimations.Add(clip);
@@ -389,8 +425,15 @@ public sealed class SharedGltfAttributeExportTests
     private static void Replace(LegacyModelDocument source, IReadOnlyList<ModelVertexSkin> skin)
     {
         var primitive = source.Meshes[0].Primitives[0];
-        source.Meshes[0].Primitives[0] = new ModelPrimitive { Name = primitive.Name, MaterialIndex = primitive.MaterialIndex,
-            Vertices = primitive.Vertices, Indices = primitive.Indices, MorphTargets = primitive.MorphTargets, VertexSkin = skin };
+        source.Meshes[0].Primitives[0] = new ModelPrimitive
+        {
+            Name = primitive.Name,
+            MaterialIndex = primitive.MaterialIndex,
+            Vertices = primitive.Vertices,
+            Indices = primitive.Indices,
+            MorphTargets = primitive.MorphTargets,
+            VertexSkin = skin
+        };
     }
 
     /// <summary>Captures source references and values so export cannot silently normalize the retained native document.</summary>

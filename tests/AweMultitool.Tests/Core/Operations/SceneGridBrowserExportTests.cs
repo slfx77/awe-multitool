@@ -107,8 +107,11 @@ public sealed class SceneGridBrowserExportTests
         await File.WriteAllBytesAsync(path, bytes, cancellationToken);
         return new SceneEntry
         {
-            Path = path, Stem = Path.GetFileNameWithoutExtension(path), RelativePath = relative,
-            Generation = SceneGeneration.Generation2, ArtContainer = Path.Combine(root, "missing.omt")
+            Path = path,
+            Stem = Path.GetFileNameWithoutExtension(path),
+            RelativePath = relative,
+            Generation = SceneGeneration.Generation2,
+            ArtContainer = Path.Combine(root, "missing.omt")
         };
     }
 }

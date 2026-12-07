@@ -14,18 +14,6 @@
     xmlns:playback="using:Slfx77.Multitool.WinUI.Playback"
     xmlns:records="using:AweMultitool.Records">
 
-    <UserControl.Resources>
-        <!-- A sort button that reads as a column heading: heading weight, no button chrome at rest, label at the column's left edge. -->
-        <Style x:Key="SortableColumnHeaderButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="HorizontalContentAlignment" Value="Left" />
-            <Setter Property="Padding" Value="4,6" />
-        </Style>
-    </UserControl.Resources>
-
     <Grid Padding="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -122,8 +110,9 @@
                         </Grid.RowDefinitions>
                         <!-- Header and rows share one inset (8) and one column total, so every column edge lines up:
                              the shared header style pads 8, each row container pads 8, and the table behavior copies
-                             the header's first three widths to every row. Minimums hold each column's longest heading
-                             (semibold 14 px) plus its 8 px label inset and the 18 px sort arrow. -->
+                             the header's first three widths to every row. Each heading button carries the cells' own
+                             4 px side margin, so a label starts where its column's text starts. Minimums hold each
+                             column's longest heading (semibold 14 px) plus those margins and the 18 px sort arrow. -->
                         <Grid x:Name="ItemTableHeader" Style="{StaticResource MultitoolColumnHeaderGridStyle}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="116" MinWidth="112" />
@@ -132,19 +121,19 @@
                                 <ColumnDefinition Width="*" MinWidth="128" />
                             </Grid.ColumnDefinitions>
                             <Button x:Name="ItemIndexHeader" Grid.Column="0"
-                                    Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                                    Style="{StaticResource MultitoolSortableColumnHeaderButtonStyle}" Margin="4,0"
                                     tables:FileTableBehavior.SortProperty="Columns.SourceIndex"
                                     AutomationProperties.AutomationId="Scripts.Items.Sort.Index" />
                             <Button x:Name="ItemNameHeader" Grid.Column="1"
-                                    Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                                    Style="{StaticResource MultitoolSortableColumnHeaderButtonStyle}" Margin="4,0"
                                     tables:FileTableBehavior.SortProperty="Columns.Name"
                                     AutomationProperties.AutomationId="Scripts.Items.Sort.Name" />
                             <Button x:Name="ItemValueHeader" Grid.Column="2"
-                                    Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                                    Style="{StaticResource MultitoolSortableColumnHeaderButtonStyle}" Margin="4,0"
                                     tables:FileTableBehavior.SortProperty="ValueSortKey"
                                     AutomationProperties.AutomationId="Scripts.Items.Sort.Value" />
                             <Button x:Name="ItemDetailHeader" Grid.Column="3"
-                                    Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                                    Style="{StaticResource MultitoolSortableColumnHeaderButtonStyle}" Margin="4,0"
                                     tables:FileTableBehavior.SortProperty="DetailSortKey"
                                     AutomationProperties.AutomationId="Scripts.Items.Sort.Detail" />
                         </Grid>

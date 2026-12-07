@@ -71,7 +71,7 @@ internal sealed class ArchiveModelThumbnailOperation : IExecutableOperation<Arch
         ModelPreviewPreparation model;
         if (entry.OmtEntry is null && Path.GetExtension(entry.OriginalPath).Equals(".glb", StringComparison.OrdinalIgnoreCase))
             model = await PrepareGlbAsync(request, entry, fingerprint, token).ConfigureAwait(false);
-        else if (idle is { OwnerIdentity: Gr2ModelIdleBinding.BfbbProfile } bfbb)
+        else if (idle is { } bfbb && Gr2ModelIdleBinding.OwnsInitialAppearance(bfbb))
         {
             var options = new Dictionary<string, string>(request.ReaderOptions, StringComparer.Ordinal);
             var automaticIdle = !options.ContainsKey(GrannyModelSourceOptions.OwnAnimationOption) &&

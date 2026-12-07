@@ -1057,8 +1057,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
                 var embeddedOmt = entry.OmtEntry is null &&
                     Path.GetExtension(entry.OriginalPath).Equals(".omt", StringComparison.OrdinalIgnoreCase);
                 if (embeddedOmt && !await PrepareModelShapeSelectionAsync(source, entry, snapshot, version, token)) return;
-                var initialActorCandidate = Gr2ModelIdleBinding.TryGetSourceEvidence(entry.OriginalPath, out _, out _, out var initialProfile) &&
-                    initialProfile.Identity == Gr2ModelIdleBinding.BfbbProfile;
+                var initialActorCandidate = Gr2ModelIdleBinding.IsInitialAppearanceCandidate(entry.OriginalPath);
                 if (initialActorCandidate) modelReadLifetime = new ModelReadLifetime();
                 var modelRequest = new ArchiveModelPreviewRequest(source, entry.Reference, readerOptions: modelOptions,
                         omtDirectoryOrdinal: embeddedOmt ? _modelShapeOrdinal : null,

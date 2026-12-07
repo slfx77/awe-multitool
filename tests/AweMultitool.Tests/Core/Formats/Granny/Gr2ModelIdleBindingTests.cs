@@ -19,6 +19,85 @@ public sealed class Gr2ModelIdleBindingTests
     private const string BfbbDigest = "78090f8c9a5408e40a12c5d9256c12688e2c6fd25b42bf4cc9e1e5d116628a07";
     private const string BfbbModelDigest = "27fccfd74e8c26097cf6c3b9a87bc06108760a1de6f9c3ddfe47823b99b3bf65";
     private const string BfbbModelPath = "Models/People/sb/SB_Model.GR2";
+    private const string MovieDigest = "06f87c472db173f988f634958db053f5651b8e0b79c6380810f21dd5c13faf3c";
+    private const string MovieSpongeBobModelDigest = "df7790c722a5564094f6f227b92deb9efc77eed729ee46b8c5ed0ae71d032d07";
+    private const string MoviePatrickModelDigest = "823dcd40c36b1eddabc366e21b4a5a25c3a3376f46705c4891b0455a73320c58";
+
+    /// <summary>The Movie executable alone selects each character's idle and the item its set-up code attaches.</summary>
+    /// <param name="model">The catalog occurrence.</param><param name="prefix">Its installation prefix.</param>
+    /// <param name="identity">The expected profile.</param><param name="idle">The expected idle beside the model.</param>
+    /// <param name="item">The expected worn item under the installation's Items folder.</param>
+    [Theory]
+    [InlineData("Models/sb/sb_model.GR2", "", Gr2ModelIdleBinding.MovieSpongeBobProfile,
+        "Models/sb/sb_idle1.GR2", "Items/Chapter3/clothesb_model.GR2")]
+    [InlineData("disc/DATA1/models/SB/SB_MODEL.gr2", "disc/DATA1/", Gr2ModelIdleBinding.MovieSpongeBobProfile,
+        "disc/DATA1/models/SB/sb_idle1.GR2", "disc/DATA1/Items/Chapter3/clothesb_model.GR2")]
+    [InlineData("game/Models/patrick/patrick_model.gr2", "game/", Gr2ModelIdleBinding.MoviePatrickProfile,
+        "game/Models/patrick/patrick_idle1.GR2", "game/Items/Chapter1/patpantsb_model.gr2")]
+    public void MovieActorsBindIdleAndWornItemFromTheExecutableAlone(string model, string prefix, string identity,
+        string idle, string item)
+    {
+        var token = TestContext.Current.CancellationToken;
+        Assert.True(Gr2ModelIdleBinding.TryGetSourceEvidence(model, out var executable, out var scenePath, out var profile));
+        Assert.Equal(prefix + "sb4.exe", executable);
+        Assert.Equal(string.Empty, scenePath);
+        Assert.Null(profile.ScenePath);
+        Assert.True(profile.HasInitialAppearance);
+        Assert.True(Gr2ModelIdleBinding.IsInitialAppearanceCandidate(model));
+
+        var binding = Assert.IsType<ModelIdleBinding>(Gr2ModelIdleBinding.MatchSource(model,
+            Convert.FromHexString(MovieDigest), null, token));
+        Assert.Equal(identity, binding.OwnerIdentity);
+        Assert.Equal(idle, binding.AnimationPath);
+        Assert.Equal(item, binding.InitialOutfitPath);
+        Assert.Equal(MovieDigest, binding.ExecutableSha256, ignoreCase: true);
+        Assert.True(Gr2ModelIdleBinding.OwnsInitialAppearance(binding));
+    }
+
+    /// <summary>Another executable, a declaration from another profile, or another body never dresses a Movie character.</summary>
+    [Fact]
+    public void MovieActorsRequireTheirOwnExecutableBodyAndNoBorrowedDeclaration()
+    {
+        var token = TestContext.Current.CancellationToken;
+        const string model = "Models/sb/sb_model.GR2";
+        using var declaration = BfbbDocument([Record("BBPL", 18, 114, "sb")]);
+        Assert.Null(Gr2ModelIdleBinding.MatchSource(model, Convert.FromHexString(BfbbDigest), null, token));
+        Assert.Null(Gr2ModelIdleBinding.MatchSource(model, Convert.FromHexString(VerifiedDigest), null, token));
+        Assert.Null(Gr2ModelIdleBinding.MatchSource(model, [], null, token));
+        Assert.Null(Gr2ModelIdleBinding.MatchSource(model, Convert.FromHexString(MovieDigest), declaration, token));
+        Assert.Null(Gr2ModelIdleBinding.MatchSource("Models/sponge/sb_model.GR2", Convert.FromHexString(MovieDigest), null, token));
+        // A profile that needs a declaration is not satisfied by its executable alone.
+        Assert.Null(Gr2ModelIdleBinding.MatchSource(BfbbModelPath, Convert.FromHexString(BfbbDigest), null, token));
+        Assert.False(Gr2ModelIdleBinding.IsInitialAppearanceCandidate("Models/biologist/biologist_model.GR2"));
+        Assert.False(Gr2ModelIdleBinding.IsInitialAppearanceCandidate("Models/Sponge/Sponge_model.GR2"));
+
+        var binding = Assert.IsType<ModelIdleBinding>(Gr2ModelIdleBinding.MatchSource(model,
+            Convert.FromHexString(MovieDigest), null, token));
+        Assert.True(Gr2ModelIdleBinding.AdmitsSourceModel(binding, MovieBody(MovieSpongeBobModelDigest), token));
+        Assert.False(Gr2ModelIdleBinding.AdmitsSourceModel(binding, MovieBody(MoviePatrickModelDigest), token));
+        Assert.False(Gr2ModelIdleBinding.AdmitsSourceModel(binding, MovieBody(BfbbModelDigest), token));
+        Assert.False(Gr2ModelIdleBinding.AdmitsSourceModel(binding, MovieBody(null), token));
+        Assert.False(Gr2ModelIdleBinding.OwnsInitialAppearance(binding with { OwnerIdentity = "unknown-profile" }));
+        Assert.False(Gr2ModelIdleBinding.OwnsInitialAppearance(binding with { OwnerIdentity = Gr2ModelIdleBinding.Profile }));
+    }
+
+    /// <summary>A physical selection keeps the idle beside the model and the item under the executable's folder.</summary>
+    [Fact]
+    public void MoviePhysicalBindingPlacesTheItemUnderTheInstallation()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "awt-movie-item-evidence");
+        var model = Path.Combine(root, "Models", "patrick", "patrick_model.gr2");
+        var binding = Assert.IsType<ModelIdleBinding>(Gr2ModelIdleBinding.Match(model,
+            Convert.FromHexString(MovieDigest), null, TestContext.Current.CancellationToken));
+        Assert.Equal(Path.Combine(root, "Models", "patrick", "patrick_idle1.GR2"), binding.AnimationPath);
+        Assert.Equal(Path.Combine(root, "Items", "Chapter1", "patpantsb_model.gr2"), binding.InitialOutfitPath);
+        Assert.Equal(Gr2ModelIdleBinding.MoviePatrickProfile, binding.OwnerIdentity);
+    }
+
+    /// <summary>Creates a minimal identified body whose only qualifying evidence is its consumed digest.</summary>
+    private static ModelDocument MovieBody(string? digest) =>
+        new("awt.gr2", "body", [new SceneDefinition("scene", [0])], [new SceneNode("root", Matrix4x4.Identity)], [])
+        { SourceProvenance = digest is null ? null : new SceneSourceProvenance("Models/sb/sb_model.GR2", digest) };
 
     /// <summary>The measured BFBB player keeps its engine, scene and initial idle in the same retained installation.</summary>
     /// <param name="model">The original catalog occurrence.</param><param name="prefix">Its installation prefix.</param>

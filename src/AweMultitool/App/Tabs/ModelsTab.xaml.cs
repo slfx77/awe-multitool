@@ -1530,8 +1530,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     /// <returns>Whether the existing qualified initial-appearance operation applies.</returns>
     private static bool IsInitialActorCandidate(ModelEntry entry, string? root) =>
         entry.Source == ModelSource.Granny2 && root is not null &&
-        Gr2ModelIdleBinding.TryGetSourceEvidence(Path.GetRelativePath(root, entry.Path), out _, out _, out var profile) &&
-        profile.Identity == Gr2ModelIdleBinding.BfbbProfile;
+        Gr2ModelIdleBinding.IsInitialAppearanceCandidate(Path.GetRelativePath(root, entry.Path));
 
     /// <summary>Offers source-default appearance and explicit retained Granny 2 outfit overrides.</summary>
     /// <remarks>Selections are scoped to the current source and base row. Language updates use retained native bindings.</remarks>

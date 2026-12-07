@@ -22,6 +22,8 @@ public sealed class ModelSourceFacingTests(TestPaths paths)
     private const string OriginalDigest = "27fccfd74e8c26097cf6c3b9a87bc06108760a1de6f9c3ddfe47823b99b3bf65";
     private const string EmployeeDigest = "a1be9efc1424332c27e4631019fed61006f6bfc058e755f5afa21d20b3cb0877";
     private const string OtherDigest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    private const string MovieSpongeBobDigest = "df7790c722a5564094f6f227b92deb9efc77eed729ee46b8c5ed0ae71d032d07";
+    private const string MoviePatrickDigest = "823dcd40c36b1eddabc366e21b4a5a25c3a3376f46705c4891b0455a73320c58";
 
     /// <summary>The EOM studio key supplies direct light to the independently measured front without moving the source.</summary>
     /// <param name="format">Either original-reader identity that retains the same consumed model digest.</param>
@@ -88,6 +90,10 @@ public sealed class ModelSourceFacingTests(TestPaths paths)
     [InlineData("awt.gr2", OriginalDigest)]
     [InlineData("Granny1", EmployeeDigest)]
     [InlineData("awt.grn", EmployeeDigest)]
+    [InlineData("Granny2", MovieSpongeBobDigest)]
+    [InlineData("awt.gr2", MovieSpongeBobDigest)]
+    [InlineData("Granny2", MoviePatrickDigest)]
+    [InlineData("awt.gr2", MoviePatrickDigest)]
     public void ExactConsumedSourceUsesMeasuredFrontDespiteFilename(string format, string digest)
     {
         var scene = Source(format, "completely-renamed.bin", digest);
@@ -136,8 +142,45 @@ public sealed class ModelSourceFacingTests(TestPaths paths)
     [InlineData("awt.grn", OriginalDigest)]
     [InlineData("Granny2", EmployeeDigest)]
     [InlineData("awt.gr2", EmployeeDigest)]
+    [InlineData("Granny1", MovieSpongeBobDigest)]
+    [InlineData("awt.grn", MoviePatrickDigest)]
     public void KnownDigestRequiresItsActualSourceFormat(string format, string digest) =>
         Assert.Null(ModelSourceFacing.Resolve(Source(format, "SB_Model.grn", digest)));
+
+    /// <summary>A Movie body faces front alone and dressed, without borrowing the BFBB rig's measured portrait region.</summary>
+    /// <param name="digest">The exact Movie body bytes.</param>
+    [Theory]
+    [InlineData(MovieSpongeBobDigest)]
+    [InlineData(MoviePatrickDigest)]
+    public void MovieBodiesFaceFrontButAreNotTheBfbbRig(string digest)
+    {
+        var body = Source("awt.gr2", "body.bin", digest);
+        var dressed = Composed(body, Source("awt.gr2", "item.bin", OtherDigest));
+        var itemAsBase = Composed(Source("awt.gr2", "item.bin", OtherDigest), Source("awt.gr2", "body.bin", digest));
+
+        Assert.Equal((Vector3.UnitZ, Vector3.UnitY), Assert.IsType<(Vector3, Vector3)>(ModelSourceFacing.Resolve(body)));
+        Assert.Equal((Vector3.UnitZ, Vector3.UnitY), Assert.IsType<(Vector3, Vector3)>(ModelSourceFacing.Resolve(dressed)));
+        Assert.Null(ModelSourceFacing.Resolve(itemAsBase));
+        Assert.False(ModelSourceFacing.IsBfbbSpongeBob(body));
+        Assert.False(ModelSourceFacing.IsBfbbSpongeBob(dressed));
+        Assert.False(BfbbPortraitBinding.IsCandidate(body));
+        Assert.False(BfbbPortraitBinding.IsCandidate(dressed));
+        Assert.Null(BfbbPortraitBinding.ResolveNodes(dressed, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>The BFBB body stays the only candidate for its measured rig, alone and under an outfit.</summary>
+    [Fact]
+    public void BfbbBodyRemainsTheOnlyMeasuredRigCandidate()
+    {
+        var body = Source("awt.gr2", "body.bin", OriginalDigest);
+        var dressed = Composed(body, Source("awt.gr2", "outfit.bin", OtherDigest));
+
+        Assert.True(ModelSourceFacing.IsBfbbSpongeBob(body));
+        Assert.True(ModelSourceFacing.IsBfbbSpongeBob(dressed));
+        Assert.True(BfbbPortraitBinding.IsCandidate(dressed));
+        Assert.False(ModelSourceFacing.IsBfbbSpongeBob(Source("awt.gr2", "other.bin", OtherDigest)));
+        Assert.False(ModelSourceFacing.IsBfbbSpongeBob(Source("awt.grn", "employee.bin", EmployeeDigest)));
+    }
 
     /// <summary>Existing composition metadata follows the unique base source; an outfit's digest cannot substitute for it.</summary>
     [Fact]

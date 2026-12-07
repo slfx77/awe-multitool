@@ -31,7 +31,7 @@ internal static class BfbbModelCapture
             var volume = Path.GetPathRoot(fullPath)!;
             var relative = Path.GetRelativePath(volume, fullPath).Replace('\\', '/');
             if (!Gr2ModelIdleBinding.TryGetSourceEvidence(relative, out var executable, out _, out var profile) ||
-                profile.Identity != Gr2ModelIdleBinding.BfbbProfile) return false;
+                !profile.HasInitialAppearance) return false;
             sourceRoot = Path.GetDirectoryName(Path.Combine(volume, executable.Replace('/', Path.DirectorySeparatorChar)))!;
             return true;
         }
@@ -44,9 +44,7 @@ internal static class BfbbModelCapture
     /// <summary>Checks the catalog path against the existing profile before scheduling any source evidence reads.</summary>
     /// <param name="path">The original canonical source-relative model path.</param>
     /// <returns>Whether source-qualified BFBB appearance discovery applies to this candidate.</returns>
-    private static bool IsDefaultCandidate(string path) =>
-        Gr2ModelIdleBinding.TryGetSourceEvidence(path, out _, out _, out var profile) &&
-        profile.Identity == Gr2ModelIdleBinding.BfbbProfile;
+    private static bool IsDefaultCandidate(string path) => Gr2ModelIdleBinding.IsInitialAppearanceCandidate(path);
 
     /// <summary>Rejects options a loose-folder capture cannot represent before opening or decoding inputs.</summary>
     /// <param name="input">The explicitly selected model path; its extension is only preliminary admission.</param>

@@ -8,6 +8,7 @@ namespace AweMultitool.Core.Formats.Mesh.Conversion;
 /// <summary>Resolves display axes for independently captured SpongeBob actors without changing model coordinates.</summary>
 /// <remarks>The exact consumed source digest qualifies a character role, not anatomy, gaze or an idle clip.
 /// The BFBB atlas/world geometry and EOM native capture establish positive Z as these exact samples' facial front.
+/// The Movie game's SpongeBob and Patrick bodies were rendered from both sides: their faces are on positive Z too.
 /// Other sources retain their existing framing. Composition admission follows the unique original base placement.</remarks>
 internal static class ModelSourceFacing
 {
@@ -18,6 +19,8 @@ internal static class ModelSourceFacing
     internal const string ThumbnailLightProfile = "awe-eom-portrait-front-studio-key-v1";
     private const string EmployeeSpongeBobSource = "a1be9efc1424332c27e4631019fed61006f6bfc058e755f5afa21d20b3cb0877";
     private const string SpongeBobSource = "27fccfd74e8c26097cf6c3b9a87bc06108760a1de6f9c3ddfe47823b99b3bf65";
+    private const string MovieSpongeBobSource = "df7790c722a5564094f6f227b92deb9efc77eed729ee46b8c5ed0ae71d032d07";
+    private const string MoviePatrickSource = "823dcd40c36b1eddabc366e21b4a5a25c3a3376f46705c4891b0455a73320c58";
 
     /// <summary>Places the initial studio key on the measured EOM actor's facial side without changing its materials.</summary>
     /// <param name="scene">The normalized source whose original digest and axes qualify the measured front.</param>
@@ -48,19 +51,40 @@ internal static class ModelSourceFacing
         }
         var standalone = scene.SourceFormat switch
         {
-            "Granny2" or "awt.gr2" => scene.SourceProvenance?.Sha256 == SpongeBobSource,
+            "Granny2" or "awt.gr2" => IsGranny2Character(scene.SourceProvenance?.Sha256),
             "Granny1" or "awt.grn" => scene.SourceProvenance?.Sha256 == EmployeeSpongeBobSource,
             _ => false
         };
-        return standalone || HasQualifiedBase(scene) ? (basisForward, up) : null;
+        return standalone || QualifiedBaseSource(scene) is not null ? (basisForward, up) : null;
     }
 
+    /// <summary>Tells whether the scene is the original BFBB SpongeBob, alone or as the base of a dressed appearance.</summary>
+    /// <param name="scene">The already prepared immutable scene with same-read source provenance.</param>
+    /// <returns>Whether the BFBB-only measured rig and portrait region may be considered for this scene.</returns>
+    /// <remarks>Other source-qualified characters share the facing rule but not that rig's measured anatomy.</remarks>
+    internal static bool IsBfbbSpongeBob(ModelDocument scene)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        if (Resolve(scene) is null)
+        {
+            return false;
+        }
+        return scene.SourceFormat is "Granny2" or "awt.gr2"
+            ? scene.SourceProvenance?.Sha256 == SpongeBobSource
+            : QualifiedBaseSource(scene) == SpongeBobSource;
+    }
+
+    /// <summary>Matches the exact Granny 2 character bodies whose facial side was measured.</summary>
+    private static bool IsGranny2Character(string? sha256) =>
+        sha256 is SpongeBobSource or MovieSpongeBobSource or MoviePatrickSource;
+
     /// <summary>Requires existing two-source outfit metadata and an untransformed, uniquely identified base placement.</summary>
-    private static bool HasQualifiedBase(ModelDocument scene)
+    /// <returns>The qualified base body's digest, or null when the scene is not such a composition.</returns>
+    private static string? QualifiedBaseSource(ModelDocument scene)
     {
         if (scene.SourceFormat != "awt.bfbb.appearance" || scene.ExtrasJson is not { } json)
         {
-            return false;
+            return null;
         }
         // ModelDocument already admits only valid object-shaped JSON. Unknown composition shapes below are a fallback.
         using var metadata = JsonDocument.Parse(json);
@@ -76,7 +100,7 @@ internal static class ModelSourceFacing
             !Property(composition, "sources", out var sources) || sources.ValueKind != JsonValueKind.Array || sources.GetArrayLength() != 2 ||
             !Property(composition, "placements", out var placements) || placements.ValueKind != JsonValueKind.Array || placements.GetArrayLength() != 2)
         {
-            return false;
+            return null;
         }
         JsonElement? basePlacement = null;
         JsonElement? outfitPlacement = null;
@@ -92,27 +116,36 @@ internal static class ModelSourceFacing
             }
             else
             {
-                return false;
+                return null;
             }
         }
         if (basePlacement is not { } actor || outfitPlacement is not { } outfit ||
             !Number(actor, "source", out var sourceIndex) || (uint)sourceIndex >= 2 ||
             !Number(outfit, "source", out var outfitIndex) || (uint)outfitIndex >= 2 || sourceIndex == outfitIndex)
         {
-            return false;
+            return null;
         }
         var source = sources[sourceIndex];
-        return MatchesBaseSource(binding, source, sources[outfitIndex]) && HasIdentityPlacement(scene, actor);
+        return MatchesBaseSource(binding, source, sources[outfitIndex]) is { } digest && HasIdentityPlacement(scene, actor)
+            ? digest : null;
     }
 
-    /// <summary>Matches the original base digest and both separately retained source identities.</summary>
-    private static bool MatchesBaseSource(JsonElement binding, JsonElement source, JsonElement outfit) =>
-        Property(source, "sourceProvenance", out var provenance) && Text(provenance, "sha256", SpongeBobSource) &&
-        Property(source, "sourceIdentity", out var identity) && identity.ValueKind == JsonValueKind.String &&
-        Text(binding, "baseSource", identity.GetString()) &&
-        Property(outfit, "sourceIdentity", out var outfitIdentity) && outfitIdentity.ValueKind == JsonValueKind.String &&
-        Text(binding, "outfitSource", outfitIdentity.GetString()) &&
-        (Text(source, "sourceFormat", "Granny2") || Text(source, "sourceFormat", "awt.gr2"));
+    /// <summary>Matches a measured base digest and both separately retained source identities.</summary>
+    /// <returns>The base body's digest when every identity agrees, otherwise null.</returns>
+    private static string? MatchesBaseSource(JsonElement binding, JsonElement source, JsonElement outfit)
+    {
+        if (!Property(source, "sourceProvenance", out var provenance) || !Property(provenance, "sha256", out var sha) ||
+            sha.ValueKind != JsonValueKind.String || sha.GetString() is not { } digest || !IsGranny2Character(digest))
+        {
+            return null;
+        }
+        return Property(source, "sourceIdentity", out var identity) && identity.ValueKind == JsonValueKind.String &&
+            Text(binding, "baseSource", identity.GetString()) &&
+            Property(outfit, "sourceIdentity", out var outfitIdentity) && outfitIdentity.ValueKind == JsonValueKind.String &&
+            Text(binding, "outfitSource", outfitIdentity.GetString()) &&
+            (Text(source, "sourceFormat", "Granny2") || Text(source, "sourceFormat", "awt.gr2"))
+            ? digest : null;
+    }
 
     /// <summary>Requires the selected base scene's actual identity wrappers to point inside its retained node range.</summary>
     private static bool HasIdentityPlacement(ModelDocument scene, JsonElement actor)

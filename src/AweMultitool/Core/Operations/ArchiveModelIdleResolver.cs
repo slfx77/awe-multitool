@@ -31,8 +31,7 @@ internal static class ArchiveModelIdleResolver
         // BFBB's independently selected default clip and outfit can fill whichever explicit axis is absent.
         // Other engines retain their existing explicit-choice suppression.
         if (request.ReaderOptions.Count != 0 &&
-            !(Gr2ModelIdleBinding.TryGetSourceEvidence(selected.OriginalPath, out _, out _, out var candidateProfile) &&
-              candidateProfile?.InitialOutfitFile is not null && request.ReaderOptions.Keys.All(key =>
+            !(Gr2ModelIdleBinding.IsInitialAppearanceCandidate(selected.OriginalPath) && request.ReaderOptions.Keys.All(key =>
                   key is GrannyModelSourceOptions.OwnAnimationOption or GrannyModelSourceOptions.AnimationSourceOption or
                       GrannyModelSourceOptions.AnimationOccurrenceOption or GrannyModelSourceOptions.BfbbOutfitSourceOption or
                       GrannyModelSourceOptions.BfbbOutfitOccurrenceOption))) return null;
@@ -69,6 +68,8 @@ internal static class ArchiveModelIdleResolver
             var engineDigest = await HashAsync(source, engine, engineLength, token).ConfigureAwait(false);
             if (!Convert.ToHexString(engineDigest).Equals(engineRevision, StringComparison.OrdinalIgnoreCase))
                 return null;
+            // A profile whose executable alone establishes the role has no declaration to read.
+            if (!eom && profile!.ScenePath is null) return Gr2ModelIdleBinding.MatchSource(model, engineDigest, null, token);
             var sceneEntry = await FindUniqueAsync(source, scenePath, token).ConfigureAwait(false);
             if (sceneEntry?.Length is not > 0 || sceneEntry.Length > maximumSceneBytes) return null;
             var bytes = new byte[checked((int)sceneEntry.Length.Value)];

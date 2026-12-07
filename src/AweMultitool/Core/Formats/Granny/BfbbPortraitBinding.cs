@@ -44,7 +44,7 @@ internal static class BfbbPortraitBinding
     /// <summary>Versions only the exact actor already qualified for source-facing display, without decoding its rig.</summary>
     internal static bool IsCandidate(ModelDocument scene) =>
         (scene.SourceFormat is "Granny2" or "awt.gr2" or "awt.bfbb.appearance") &&
-        ModelSourceFacing.Resolve(scene) is not null;
+        ModelSourceFacing.IsBfbbSpongeBob(scene);
 
     /// <summary>Resolves the complete measured base rig in standalone or retained two-source outfit composition.</summary>
     /// <param name="scene">The complete immutable appearance, never a head-only replacement document.</param>

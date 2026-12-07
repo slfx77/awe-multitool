@@ -112,8 +112,7 @@ internal sealed class ModelThumbnailSource : IAsyncDisposable
             ArchiveModelPreviewRequest? sourceRequest = null;
             ModelThumbnailPreparation prepared;
             var initialActorCandidate = request.Source == ModelSource.Granny2 &&
-                Gr2ModelIdleBinding.TryGetSourceEvidence(Path.GetRelativePath(_root, request.Path), out _, out _, out var profile) &&
-                profile.Identity == Gr2ModelIdleBinding.BfbbProfile;
+                Gr2ModelIdleBinding.IsInitialAppearanceCandidate(Path.GetRelativePath(_root, request.Path));
             if (request.BfbbOutfitSource is not null || request.BfbbOutfitOccurrence is not null || initialActorCandidate)
             {
                 (sourceRequest, prepared) = await PrepareOutfitThumbnailAsync(request, token).ConfigureAwait(false);

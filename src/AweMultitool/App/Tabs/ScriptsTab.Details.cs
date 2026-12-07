@@ -11,11 +11,12 @@ public sealed partial class ScriptsTab
     private ScriptsPresentation? _scriptPresentation;
     private Gen4TextPresentation? _textPresentation;
 
-    /// <summary>Retires the previous dialogue and shared document before changing the selected source row.</summary>
+    /// <summary>Retires the previous dialogue, shared document and object record before changing the selected source row.</summary>
     private void ResetDetails()
     {
         ResetDialogueAudio();
         DetailsPane.Clear();
+        _objectRecord.Clear();
     }
 
     /// <summary>Restores the selected file's summary after deliberate item deselection or reference navigation.</summary>
@@ -52,13 +53,17 @@ public sealed partial class ScriptsTab
         if (_scriptPresentation is { } presentation) ShowDocument(presentation.Level(entry));
     }
 
-    /// <summary>Shows authored object properties and existing resolved or unresolved script links.</summary>
+    /// <summary>Shows authored object properties and existing resolved or unresolved script links as a record.</summary>
     /// <param name="row">The original object row, whose index survives filtering.</param>
+    /// <remarks>The shared details view takes the same document whenever the record cannot be shown.</remarks>
     private void ShowObjectDetails(ScriptObjectRow row)
     {
         ResetDetails();
-        if (_scriptPresentation is { } presentation && _currentLevel is { } level)
-            ShowDocument(presentation.Object(level, row.Index));
+        if (_scriptPresentation is not { } presentation || _currentLevel is not { } level) return;
+        var document = presentation.Object(level, row.Index);
+        if (_disposed || _dialogueRowsSnapshot is not { } snapshot ||
+            _folder?.IsCurrent(snapshot) != true || snapshot.CancellationToken.IsCancellationRequested) return;
+        if (!_objectRecord.TryShow(document, snapshot.CancellationToken)) ShowDocument(document);
     }
 
     /// <summary>Shows exact decoded table text and original metadata without reparsing or reformatting source data.</summary>

@@ -77,6 +77,8 @@
   "Scripts.Details.ScriptTable": "script table",
   "Scripts.Details.EmptyTable": "One of the five shipped tables that declare no lines at all.",
   "Scripts.Details.Field": "Field {0}",
+  "Scripts.Details.MoreRows": "… and {0:N0} more (showing first {1:N0})",
+  "Scripts.Details.ObjectRecord": "Object details",
   "Levels.Story.Whole": "Whole story",
   "Levels.Story.Progress": "Story {0}",
   "Models.Animation.SourceDefault": "Source default",

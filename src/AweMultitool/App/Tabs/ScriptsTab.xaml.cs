@@ -45,6 +45,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     private bool _updatingItemProjection;
     private readonly CancellationTokenSource _scriptsLifetime = new();
     private readonly PresentationActivity _detailsActivity;
+    private readonly ScriptObjectRecordAdapter _objectRecord;
     private bool _detailsPresentationActive;
 
     private GamScriptCatalog? _catalog;
@@ -65,6 +66,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         _voiceExportActions = new(RefreshDialogueExportAvailability, RefreshDialogueExportAvailability, ReportScriptCommandFailure);
         _destinationActions = new(static () => { }, static () => { }, ReportScriptCommandFailure);
         InitializeComponent();
+        _objectRecord = new ScriptObjectRecordAdapter(ObjectRecordPane, DetailsPane, NavigateDocumentReference);
         RefreshFileTypes();
         _fileTypes.Changed += FileTypes_Changed;
         _detailsActivity = new PresentationActivity(DetailsPane, UpdateDetailsPresentation, UpdateDetailsPresentation);
@@ -96,6 +98,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
             throw new InvalidOperationException("The pane is already bound to another workflow owner.");
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         _workflowContext = context;
+        _objectRecord.Bind(context.Window.Localization);
         ExportDestination.Initialize(context.Window.Localization, "Scripts.Export.Destination");
         SetItemTableKind(ScriptItemTableKind.TableLine);
         ContentsView.Initialize(context.Window.Localization, "Scripts.Contents");
@@ -728,7 +731,8 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         }
 
         var showingDetails = ReferenceEquals(sender.SelectedItem, DetailsPanelItem);
-        DetailsPane.Visibility = showingDetails ? Visibility.Visible : Visibility.Collapsed;
+        // The adapter shows the object record or the shared details view, whichever holds the selection.
+        _objectRecord.SetDetailsPanelSelected(showingDetails);
         ContentsPane.Visibility = ReferenceEquals(sender.SelectedItem, ContentsPanelItem) ? Visibility.Visible : Visibility.Collapsed;
         ExportPane.Visibility = ReferenceEquals(sender.SelectedItem, ExportPanelItem) ? Visibility.Visible : Visibility.Collapsed;
         UpdateDetailsPresentation();

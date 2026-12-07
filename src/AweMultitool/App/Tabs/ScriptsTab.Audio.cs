@@ -37,6 +37,7 @@ public sealed partial class ScriptsTab
         _scriptPresentation = null;
         _textPresentation = null;
         DetailsPane.Clear();
+        _objectRecord.Clear();
         ResetDialogueAudio();
         _dialogueReports.Clear();
         _dialogueSourceCancellation = cancellationToken;
@@ -48,6 +49,7 @@ public sealed partial class ScriptsTab
             _textPresentation = null;
             ClearScriptCatalog();
             DetailsPane.Clear();
+            _objectRecord.Clear();
             ResetDialogueAudio();
         }));
     }
@@ -329,6 +331,8 @@ public sealed partial class ScriptsTab
         try { Workspace.Dispose(); }
         catch (Exception ex) { failures.Add(ex); }
         try { DetailsPane.Dispose(); }
+        catch (Exception ex) { failures.Add(ex); }
+        try { _objectRecord.Dispose(); }
         catch (Exception ex) { failures.Add(ex); }
         try { await _dialogueRetired.DisposeAsync(); }
         catch (Exception ex) { failures.Add(ex); }

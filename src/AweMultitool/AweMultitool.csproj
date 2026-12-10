@@ -171,4 +171,5 @@
           CopyToPublishDirectory="PreserveNewest"
           ExcludeFromSingleFile="true" />
   </ItemGroup>
+  <Import Project="../../shared/Multitool.Shared/build/Multitool.ShaderPack.targets" />
 </Project>

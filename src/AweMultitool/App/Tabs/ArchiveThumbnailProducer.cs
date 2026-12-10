@@ -61,20 +61,13 @@ internal sealed class ArchiveThumbnailProducer : IAsyncDisposable
         entry.CanRead && entry.Length is > 0 and <= MaximumMediaBytes && entry.StoredLength is > 0 and <= MaximumMediaBytes &&
         ArchiveAssetTypeHints.GetKindId(entry) is "Audio" or "Video";
 
-    /// <summary>Bridges the shared synchronous worker delegate to native asynchronous processing without UI-thread waits.</summary>
-    /// <param name="reference">The source-leased exact record identity.</param>
-    /// <param name="cellPixels">The shared gallery's positive device-pixel bound.</param>
-    /// <param name="cancellationToken">The thumbnail/source retirement token.</param>
-    /// <returns>Owned artwork and typed metadata; audio without artwork retains the normal music-note fallback.</returns>
-    internal ThumbnailContent? Produce(AssetReference reference, int cellPixels, CancellationToken cancellationToken) =>
-        ProduceAsync(reference, cellPixels, cancellationToken).GetAwaiter().GetResult();
-
     /// <summary>Keeps one exact prepared media file through inspection, hashing and poster decoding, then retires it.</summary>
     /// <param name="reference">The complete record identity; duplicate names remain independent.</param>
     /// <param name="cellPixels">The requested thumbnail extent, at most the existing shared limit.</param>
     /// <param name="token">Cancellation observed before each bounded stage and publication.</param>
     /// <returns>Image pixels, audio metadata, or video pixels plus metadata after all file users have completed.</returns>
-    private async Task<ThumbnailContent?> ProduceAsync(AssetReference reference, int cellPixels, CancellationToken token)
+    internal async ValueTask<ThumbnailContent?> ProduceAsync(AssetReference reference, int cellPixels,
+        CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(cellPixels);

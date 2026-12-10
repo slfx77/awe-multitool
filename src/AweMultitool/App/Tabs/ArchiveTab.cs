@@ -58,6 +58,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         PreviewMinimumWidth = 220,
         BrowserSplitterAutomationId = "Archive.Splitter"
     };
+    private readonly ArchiveFolderNavigation _folders;
     private readonly Dictionary<ArchiveCatalogEntry, ArchiveGalleryItem> _tiles = new(ReferenceEqualityComparer.Instance);
     private readonly CheckBox _readableOnly = new();
     private readonly CheckBox _renamedOnly = new();
@@ -215,7 +216,10 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         filters.Children.Add(_readableOnly);
         filters.Children.Add(_renamedOnly);
         _toolbar.Filters = filters;
-        InitializeFolderNavigation(root);
+        _folders = new ArchiveFolderNavigation(_toolbar, _browserWorkspace, ApplyFilter);
+        root.Children.Add(_folders.Toolbar);
+        Grid.SetRow(_folders.View, 2);
+        root.Children.Add(_folders.View);
         AutomationProperties.SetAutomationId(_summary, "Archive.Summary");
         AutomationProperties.SetAutomationId(_details, "Archive.Details");
         AutomationProperties.SetAutomationId(_detailsPanel, "Archive.DetailsPanel");
@@ -378,7 +382,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         if (_disposed || _localization is null) return;
         var catalog = ThumbnailStrings;
         foreach (var tile in _tiles.Values) tile.SetDisplayCatalog(catalog);
-        _folderRoot.Content = _localization.Language.Catalog.GetString("Archive.AllFolders");
+        _folders.SetRootLabel(_localization.Language.Catalog.GetString("Archive.AllFolders"));
         RefreshModelShapeCaptions();
     }
 
@@ -407,7 +411,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         if (_showingAssets is true) _assetsDetailsExpanded = _detailsPanel.IsExpanded;
         else if (_showingAssets is false) _dataDetailsExpanded = _detailsPanel.IsExpanded;
         _showingAssets = showAssets;
-        UpdateFolderPane();
+        _folders.SetAssetsActive(showAssets);
         ApplyFilter();
         var visibility = showAssets ? Visibility.Visible : Visibility.Collapsed;
         _preview.Visibility = visibility;
@@ -501,7 +505,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
                 }
             _filter.ReplaceItems(_tiles.Values);
             _assetTypes.ReplaceOptions(ArchiveAssetTypeHints.CreateOptions(_tiles.Keys), resetSelection: true);
-            RebuildFolders();
+            _folders.SetRootLabel(_localization?.Language.Catalog.GetString("Archive.AllFolders") ?? string.Empty);
+            _folders.SetEntries(_tiles.Keys, catalog is not null);
         }
         finally { _updatingSelection = false; }
         ApplyFilter();
@@ -605,7 +610,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _updatingSelection = true;
         try
         {
-            _filter.SetFilter(_toolbar.Query, tile => IsInSelectedFolder(tile.Entry) &&
+            _filter.SetFilter(_toolbar.Query, tile => _folders.Contains(tile.Entry) &&
                 _assetTypes.IsSelected(tile.KindId) && (!readableOnly || tile.Entry.CanRead) &&
                 (!renamedOnly || tile.Entry.HasConflictingPath));
             _gallery.ItemsView.SelectedItem = _focused is { } entry && _tiles.TryGetValue(entry, out var focused) &&
@@ -1564,7 +1569,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _assetTypes.Changed -= OnAssetTypesChanged;
         TryRelease(_typeFilters.Dispose, failures);
         _readableOnly.Checked -= OnFilterChanged;
-        DisconnectFolderNavigation();
+        TryRelease(_folders.Dispose, failures);
         _readableOnly.Unchecked -= OnFilterChanged;
         _renamedOnly.Checked -= OnFilterChanged;
         _renamedOnly.Unchecked -= OnFilterChanged;

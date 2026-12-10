@@ -1,13 +1,17 @@
+// SPDX-License-Identifier: 0BSD
 using AweMultitool.Core.Browsing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Slfx77.Multitool.WinUI.Browsing;
+using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Localization;
 
 namespace AweMultitool;
 
-public sealed partial class ArchiveTab
+/// <summary>Scopes the Assets listing to authored folders without owning its exact file or preview selection.</summary>
+internal sealed class ArchiveFolderNavigation : IDisposable
 {
     private const double FolderWidth = 224;
     private const double DockFoldersAtWidth = 952;
@@ -19,11 +23,17 @@ public sealed partial class ArchiveTab
     private readonly Dictionary<ArchiveCatalogEntry, string> _entryFolders = new(ReferenceEqualityComparer.Instance);
     private string _folderScope = string.Empty;
     private bool? _wideFolderPreference;
+    private readonly Action _scopeChanged;
+    private bool _showingAssets;
+    private bool _hasSource;
+    private bool _rebuilding;
     private bool _folderPaneUpdating;
-    private long _folderOpenCallback;
+    private readonly long _folderOpenCallback;
 
-    private void InitializeFolderNavigation(Grid root)
+    internal ArchiveFolderNavigation(BrowserFilterToolbar browserToolbar, BrowserWorkspace workspace,
+        Action scopeChanged)
     {
+        _scopeChanged = scopeChanged;
         _folderToggle.Content = new FontIcon { Glyph = "\uE8B7", FontSize = 16 };
         UiText.Bind(_folderToggle, AutomationProperties.NameProperty, "Archive.ToggleFolders");
         UiText.Bind(_folderToggle, ToolTipService.ToolTipProperty, "Archive.ToggleFolders");
@@ -34,33 +44,48 @@ public sealed partial class ArchiveTab
         _folderTree.SelectionChanged += OnFolderSelected;
         _folderTree.RootNodes.Add(_folderRoot);
         _folderPane.Pane = _folderTree;
-        _folderPane.Content = _browserWorkspace;
+        _folderPane.Content = workspace;
         _folderPane.SizeChanged += OnFolderPaneSizeChanged;
         _folderOpenCallback = _folderPane.RegisterPropertyChangedCallback(SplitView.IsPaneOpenProperty,
             (_, _) => _folderToggle.IsChecked = _folderPane.IsPaneOpen);
 
-        var toolbar = new Grid { ColumnSpacing = 8 };
-        toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        toolbar.ColumnDefinitions.Add(new ColumnDefinition());
+        Toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Toolbar.ColumnDefinitions.Add(new ColumnDefinition());
         _folderToggle.VerticalAlignment = VerticalAlignment.Bottom;
-        toolbar.Children.Add(_folderToggle);
-        Grid.SetColumn(_toolbar, 1);
-        toolbar.Children.Add(_toolbar);
-        root.Children.Add(toolbar);
-        Grid.SetRow(_folderPane, 2);
-        root.Children.Add(_folderPane);
+        Toolbar.Children.Add(_folderToggle);
+        Grid.SetColumn(browserToolbar, 1);
+        Toolbar.Children.Add(browserToolbar);
     }
 
-    private void RebuildFolders()
+    internal Grid Toolbar { get; } = new() { ColumnSpacing = 8 };
+    internal FrameworkElement View => _folderPane;
+
+    internal void SetAssetsActive(bool active)
+    {
+        _showingAssets = active;
+        UpdateFolderPane();
+    }
+
+    internal void SetRootLabel(string label) => _folderRoot.Content = label;
+
+    internal void SetEntries(IEnumerable<ArchiveCatalogEntry> entries, bool hasSource)
+    {
+        _rebuilding = true;
+        try { RebuildFolders(entries); }
+        finally { _rebuilding = false; }
+        _hasSource = hasSource;
+        UpdateFolderPane();
+    }
+
+    private void RebuildFolders(IEnumerable<ArchiveCatalogEntry> entries)
     {
         _folderScope = string.Empty;
         _folderRoot.Children.Clear();
         _folderPaths.Clear();
         _entryFolders.Clear();
-        _folderRoot.Content = _localization?.Language.Catalog.GetString("Archive.AllFolders") ?? string.Empty;
         _folderPaths.Add(_folderRoot, string.Empty);
         var folders = new Dictionary<string, TreeViewNode>(StringComparer.Ordinal) { [string.Empty] = _folderRoot };
-        foreach (var entry in _tiles.Keys)
+        foreach (var entry in entries)
         {
             var components = entry.OriginalPath.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
             var path = string.Empty;
@@ -80,19 +105,18 @@ public sealed partial class ArchiveTab
             _entryFolders.Add(entry, path);
         }
         _folderTree.SelectedNode = _folderRoot;
-        UpdateFolderPane();
     }
 
-    private bool IsInSelectedFolder(ArchiveCatalogEntry entry) =>
-        _showingAssets != true || _folderScope.Length == 0 ||
+    internal bool Contains(ArchiveCatalogEntry entry) =>
+        !_showingAssets || _folderScope.Length == 0 ||
         (_entryFolders.TryGetValue(entry, out var path) && path.StartsWith(_folderScope, StringComparison.Ordinal));
 
     private void OnFolderSelected(TreeView sender, TreeViewSelectionChangedEventArgs args)
     {
-        if (_disposed || _updatingSelection || sender.SelectedNode is not { } node ||
+        if (_rebuilding || sender.SelectedNode is not { } node ||
             !_folderPaths.TryGetValue(node, out var scope)) return;
         _folderScope = scope;
-        ApplyFilter();
+        _scopeChanged();
         if (_folderPane.DisplayMode == SplitViewDisplayMode.Overlay) _folderPane.IsPaneOpen = false;
     }
 
@@ -112,8 +136,8 @@ public sealed partial class ArchiveTab
         _folderPaneUpdating = true;
         try
         {
-            var available = _showingAssets == true && _source is not null;
-            _folderToggle.Visibility = _showingAssets == true ? Visibility.Visible : Visibility.Collapsed;
+            var available = _showingAssets && _hasSource;
+            _folderToggle.Visibility = _showingAssets ? Visibility.Visible : Visibility.Collapsed;
             _folderToggle.IsEnabled = available;
             var mode = _folderPane.ActualWidth >= DockFoldersAtWidth
                 ? SplitViewDisplayMode.Inline : SplitViewDisplayMode.Overlay;
@@ -128,12 +152,14 @@ public sealed partial class ArchiveTab
         finally { _folderPaneUpdating = false; }
     }
 
-    private void DisconnectFolderNavigation()
+    public void Dispose()
     {
         _folderToggle.Click -= OnFolderToggle;
         _folderTree.SelectionChanged -= OnFolderSelected;
         _folderPane.SizeChanged -= OnFolderPaneSizeChanged;
         _folderPane.UnregisterPropertyChangedCallback(SplitView.IsPaneOpenProperty, _folderOpenCallback);
+        _folderRoot.Children.Clear();
+        _folderPaths.Clear();
         _entryFolders.Clear();
     }
 }

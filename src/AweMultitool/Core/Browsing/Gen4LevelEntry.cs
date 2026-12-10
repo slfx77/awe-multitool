@@ -20,4 +20,7 @@ public sealed record Gen4LevelEntry
 
     /// <summary>Whether an exactly aligned walk grid contains at least one marked cell.</summary>
     public required bool HasWalkGrid { get; init; }
+
+    /// <summary>Whether the file supplies every cell, including complete grids with no marked cells.</summary>
+    internal bool HasCompleteWalkGrid { get; init; }
 }

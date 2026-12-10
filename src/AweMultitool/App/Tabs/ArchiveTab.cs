@@ -45,7 +45,11 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private readonly ThumbnailCacheControl _cacheActions = new();
     private readonly BrowserTypeFilterSelection _assetTypes = new();
     private readonly BrowserTypeFilterControl _typeFilters = new();
-    private readonly ThumbnailGallery _gallery = new() { ViewMode = BrowserViewMode.List };
+    private readonly ThumbnailGallery _gallery = new()
+    {
+        ViewMode = BrowserViewMode.List,
+        RevealUncheckedCheckForSelection = false
+    };
     private readonly BrowserWorkspace _browserWorkspace = new()
     {
         HasInspector = false,

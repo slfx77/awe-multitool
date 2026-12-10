@@ -403,9 +403,9 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             SelectVariant: view => ArchiveTabContent.ShowView(view ?? "data")));
 
         shell.RegisterRoute(new("Scripts", "data", new("Scripts"), IsDefault: true));
-        shell.RegisterRoute(new("Levels", "maps", new("Levels"), "View.Levels", "Explore.maps.Levels", true), Localization);
-        shell.RegisterRoute(new("Scenes", "maps", new("Scenes"), "View.Scenes", "Explore.maps.Scenes"), Localization);
-        shell.RegisterRoute(new("Gen4", "maps", new("Gen4"), "View.Grids", "Explore.maps.Gen4"), Localization);
+        shell.RegisterRoute(new("Levels", "maps", new("Levels"), "View.Levels", "Explore.maps.Levels", true) { InView = true }, Localization);
+        shell.RegisterRoute(new("Scenes", "maps", new("Scenes"), "View.Scenes", "Explore.maps.Scenes") { InView = true }, Localization);
+        shell.RegisterRoute(new("Gen4", "maps", new("Gen4"), "View.Grids", "Explore.maps.Gen4") { InView = true }, Localization);
         shell.RegisterRoute(new("Models", "assets", new("Models"), "View.Models", "Explore.assets.Models"), Localization);
         shell.RegisterRoute(new("Textures", "assets", new("Textures"), "View.Textures", "Explore.assets.Textures", true), Localization);
         shell.RegisterRoute(new("Audio", "assets", new("Audio"), "View.Audio", "Explore.assets.Audio"), Localization);

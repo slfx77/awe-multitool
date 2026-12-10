@@ -55,7 +55,7 @@ public sealed class AweDialogueCatalogTests
             Assert.Equal("Scene\tConver.\t" + columns, string.Join('\t', fields.Select(field => field.Name)));
             Assert.All(fields.Skip(2), field => Assert.Empty(field.Value));
         });
-        _ = new ConversationIndex(document);
+        _ = ConversationIndex.Create(document);
     }
 
     private static ScriptLine Line(int index, string text) => new()

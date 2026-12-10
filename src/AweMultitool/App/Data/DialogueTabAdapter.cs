@@ -70,7 +70,7 @@ internal sealed class DialogueTabAdapter : IAsyncDisposable
 
         _snapshot = snapshot;
         _catalog = projected;
-        _index = new ConversationIndex(projected.Document);
+        _index = ConversationIndex.Create(projected.Document);
         RebuildBrowse();
     }
 

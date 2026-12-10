@@ -168,7 +168,7 @@ public static class DialogueAudioResolver
     }
 
     /// <summary>Accepts only the original directory/extension layout covered by the LCP corpus.</summary>
-    private static bool SupportsPath(string path) =>
+    internal static bool SupportsPath(string path) =>
         string.Equals(Path.GetExtension(path), ".sbt", StringComparison.OrdinalIgnoreCase) &&
         string.Equals(Path.GetFileName(Path.GetDirectoryName(path)), "Dialogue", StringComparison.OrdinalIgnoreCase);
 

@@ -20,6 +20,7 @@ internal sealed class AweWorldSource(BrowserSnapshot snapshot, string root) : IW
     internal string? GameTitle => Volatile.Read(ref _catalog)?.GameTitle;
     internal string Root => root;
     internal BrowserSnapshot Snapshot => snapshot;
+    internal AweWorldCatalog? Catalog => Volatile.Read(ref _catalog);
     internal T[] EntriesOfType<T>() => Volatile.Read(ref _catalog)?.EntriesOfType<T>() ?? [];
 
     internal void SetSettings(AweWorldSettings settings) => Volatile.Write(ref _settings, settings);
@@ -45,7 +46,7 @@ internal sealed class AweWorldSource(BrowserSnapshot snapshot, string root) : IW
             request = ++_catalogLoad;
         }
         await using var lease = snapshot.AcquireLease();
-        var catalog = await Task.Run(() => AweWorldCatalog.Scan(root, CurrentGeneration, token), token)
+        var catalog = await Task.Run(() => AweWorldCatalog.Scan(root, snapshot, CurrentGeneration, token), token)
             .ConfigureAwait(false);
         lock (_catalogGate)
         {

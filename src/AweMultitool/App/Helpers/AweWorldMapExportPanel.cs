@@ -58,6 +58,7 @@ internal sealed class AweWorldMapExportPanel : IAsyncDisposable
     {
         _source = source;
         _entry = entry;
+        _format.Visibility = entry is ChapterSource ? Visibility.Collapsed : Visibility.Visible;
         if (entry is SceneEntry)
         {
             if (!_format.Items.Contains(_grids)) _format.Items.Add(_grids);
@@ -104,7 +105,8 @@ internal sealed class AweWorldMapExportPanel : IAsyncDisposable
         var format = Format;
         var items = _entry switch
         {
-            SceneEntry scene => all ? source.EntriesOfType<SceneEntry>().Cast<object>().ToArray() : [scene],
+            SceneEntry scene => all ? CatalogScenesAndChapters(source) : [scene],
+            ChapterSource chapter => all ? CatalogScenesAndChapters(source) : [chapter],
             Gen4LevelEntry grid => all ? source.EntriesOfType<Gen4LevelEntry>().Where(item => CanExportGrid(item, format))
                 .Cast<object>().ToArray() : [grid],
             _ => Array.Empty<object>()
@@ -125,6 +127,9 @@ internal sealed class AweWorldMapExportPanel : IAsyncDisposable
             RefreshCommands();
         }
     }
+
+    private static object[] CatalogScenesAndChapters(AweWorldSource source) =>
+        source.EntriesOfType<SceneEntry>().Cast<object>().Concat(source.Catalog?.Chapters ?? []).ToArray();
 
     private async Task ExportAsync(AweWorldSource source, object[] entries, SceneCompositorOptions options,
         SceneExportFormat format, bool batching, CancellationToken token)
@@ -151,6 +156,8 @@ internal sealed class AweWorldMapExportPanel : IAsyncDisposable
                         SceneEntry scene => await new SceneExportOperation().ExecuteAsync(
                             new SceneExportRequest(scene, source.Root, folder, options, requireDrawableArt: batching,
                                 skipExpectedFailures: batching, useRelativeLayout: true, format: format), token),
+                        ChapterSource chapter => await new SceneBrowserExportOperation().ExecuteAsync(
+                            new SceneBrowserExportRequest(chapter, source.Root, folder), token),
                         Gen4LevelEntry grid => await new Gen4LevelExportOperation().ExecuteAsync(
                             new Gen4LevelExportRequest(grid.Path, folder, grid.RelativePath, format), token),
                         _ => false
@@ -174,7 +181,8 @@ internal sealed class AweWorldMapExportPanel : IAsyncDisposable
 
     private void RefreshCommands()
     {
-        var ready = !_disposed && _current is null && _source is not null && _entry is SceneEntry or Gen4LevelEntry;
+        var ready = !_disposed && _current is null && _source is not null &&
+            _entry is SceneEntry or Gen4LevelEntry or ChapterSource;
         _selected.IsEnabled = ready && (_entry is not Gen4LevelEntry grid || CanExportGrid(grid, Format));
         _all.IsEnabled = ready;
         _cancel.Visibility = _current is null ? Visibility.Collapsed : Visibility.Visible;

@@ -17,7 +17,7 @@ using Slfx77.Multitool.WinUI.Worlds;
 namespace AweMultitool;
 
 /// <summary>Mounts the Shared Maps host on the window's retained folder and native graphics owners.</summary>
-internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelProvider
+internal sealed partial class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelProvider
 {
     private readonly WorldViewerHost _host = new();
     private readonly Grid _view = new() { Visibility = Visibility.Collapsed };
@@ -49,22 +49,25 @@ internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelP
     {
         _context = context;
         _mapExport = new AweWorldMapExportPanel(context) { SceneOptions = SceneOptions };
+        _chapterExport = new AweWorldMapExportPanel(context);
         var localization = context.Window.Localization;
         var platform = new TextBlock();
         AutomationProperties.SetAutomationId(platform, "Maps.GamePlatform");
         AutomationProperties.SetAutomationId(_title, "Maps.GameTitle");
         localization.Bind(platform, TextBlock.TextProperty, "Maps.GamePlatform.PC");
-        var badge = new Border
+        _platformBadge = new Border
         {
             Child = platform, CornerRadius = new CornerRadius(8), VerticalAlignment = VerticalAlignment.Center,
             Background = Application.Current.Resources["ControlFillColorSecondaryBrush"] as Brush,
             Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(8, 0, 0, 0)
         };
+        _heading.ColumnDefinitions.Add(new ColumnDefinition());
         _heading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _heading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _heading.Children.Add(_title);
-        Grid.SetColumn(badge, 1);
-        _heading.Children.Add(badge);
+        Grid.SetColumn(_platformBadge, 1);
+        _heading.Children.Add(_platformBadge);
+        InitializeChapters();
         _view.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _view.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         _view.Children.Add(_heading);
@@ -102,14 +105,16 @@ internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelP
         _host.SetPresentationActive(false);
         // Retire even a hidden preview before the binding admits the next folder.
         context.Workspace.Changed += OnSourceChanged;
-        _folder = new SharedFolderBinding(context, _view, nameof(WorldViewerHost), static _ => { }, (folder, _, token) =>
+        _folder = new SharedFolderBinding(context, _view, nameof(WorldViewerHost), static _ => { }, async (folder, _, token) =>
         {
             token.ThrowIfCancellationRequested();
             var snapshot = context.Workspace.Session.Current ?? throw new InvalidOperationException("The Maps source was replaced.");
             var source = new AweWorldSource(snapshot, folder);
             _source = source;
             UpdateSettingsSnapshot();
-            return _host.SetSourceAsync(source, token);
+            await _host.SetSourceAsync(source, token);
+            if (!token.IsCancellationRequested && ReferenceEquals(_source, source))
+                ShowChapterCatalog(source);
         });
     }
 
@@ -150,8 +155,8 @@ internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelP
     {
         _storyRead?.Cancel();
         var source = _source;
-        _title.Text = args.Entry is null ? "" : source?.GameTitle ?? "";
-        _heading.Visibility = _title.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        _title.Text = source?.GameTitle ?? "";
+        UpdateHeading();
         _mapExport.Follow(source, args.Entry is { } open ? source?.Resolve(open) : null);
         var level = args.Entry is { } entry ? source?.Resolve(entry) as LevelEntry : null;
         _levelLayers.SetContext(level?.Kind);
@@ -303,6 +308,7 @@ internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelP
     private void OnSourceChanged(object? sender, EventArgs args)
     {
         _source = null;
+        ShowChapterCatalog(null);
         _mapExport.Follow(null, null);
         _title.Text = "";
         _heading.Visibility = Visibility.Collapsed;
@@ -314,6 +320,10 @@ internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelP
     public ValueTask DisposeAsync()
     {
         _context.Workspace.Changed -= OnSourceChanged;
+        _chapterButton.Click -= OnOpenChapters;
+        _chapterPicker.SelectionChanged -= OnChapterChanged;
+        _chapterFlyout.Closed -= OnChaptersClosed;
+        _chapterFlyout.Hide();
         _host.EntryChanged -= OnEntryChanged;
         _host.Map.DocumentChanged -= OnMapChanged;
         _levelLayerControl.UserSelectionChanged -= OnLevelLayersChanged;
@@ -335,9 +345,10 @@ internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelP
     private async Task RetireAsync()
     {
         await Task.WhenAll(_folder.DisposeAsync().AsTask(), _host.DisposeAsync().AsTask(),
-            _mapExport.DisposeAsync().AsTask(), _storyTask ?? Task.CompletedTask);
+            _mapExport.DisposeAsync().AsTask(), _chapterExport.DisposeAsync().AsTask(), _storyTask ?? Task.CompletedTask);
         _levelLayerControl.Dispose();
         _sceneBodyControl.Dispose();
         _sourceDetails.Dispose();
+        _chapterDetails.Dispose();
     }
 }

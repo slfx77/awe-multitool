@@ -704,6 +704,8 @@
   "Scenes.FilterChapters": "Chapter indexes",
   "Scenes.ChapterSummary": "Chapter · {0:N0} scene references · {1}",
   "Scenes.ChapterFailures": "Unreadable chapter indexes",
+  "Maps.ChapterIndexes": "Chapter indexes",
+  "Maps.ChapterExport": "Export chapter or scene files",
   "Scenes.ChapterExportHelp": "This chapter exports its ordered scene paths and start markers as .loc.txt. Relative folders are preserved.",
   "Scenes.CatalogFound": "Found {0} scene(s): {1} generation 2, {2} generation 3; {3} chapter index(es), {4} unreadable.",
   "Scenes.Chapter.Caption": "Chapter index",

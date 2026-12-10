@@ -43,8 +43,8 @@ internal sealed class AweWorldMapExportPanel : IAsyncDisposable
         _grids = CreateFormat(SceneExportFormat.Grids);
         _format.SelectedIndex = 0;
         _format.SelectionChanged += OnFormatChanged;
-        BindButton(_selected, "Maps.Export.Selected", "Gui.Gen4Tab.ExportSelectedButton.Content", OnExport);
-        BindButton(_all, "Maps.Export.All", "Gui.Gen4Tab.ExportAllButton.Content", OnExport);
+        BindButton(_selected, "Maps.Export.Selected", "Gui.ScenesTab.ExportSelectedButton.Content", OnExport);
+        BindButton(_all, "Maps.Export.All", "Gui.ScenesTab.ExportAllButton.Content", OnExport);
         BindButton(_cancel, "Maps.Export.Cancel", "Gui.Gen4Tab.CancelExportButton.Content", OnCancel);
         AutomationProperties.SetAutomationId(_progress, "Maps.Export.Progress");
         View = new StackPanel { Spacing = 8, Children = { _format, _folder, _selected, _all, _cancel, _progress } };

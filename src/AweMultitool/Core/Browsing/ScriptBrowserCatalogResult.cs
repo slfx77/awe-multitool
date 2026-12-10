@@ -27,4 +27,13 @@ public sealed record ScriptBrowserCatalogResult(GamScriptCatalog Catalog, IReadO
 
     /// <summary>Expected text discovery failures; prose and empty scripts are exclusions rather than failures.</summary>
     public IReadOnlyList<Gen4TextFailure> TextFailures { get; } = [];
+
+    /// <summary>Number of source files examined by the existing readers.</summary>
+    public int FilesExamined { get; init; }
+
+    /// <summary>Table candidates that could not be opened or read. Unrecognized formats remain excluded.</summary>
+    public int UnreadableTableFiles { get; init; }
+
+    /// <summary>Unreadable level and table files, plus the text reader's discovery and read failures.</summary>
+    public int UnreadableFiles => Catalog.Failures.Count + UnreadableTableFiles + TextFailures.Count;
 }

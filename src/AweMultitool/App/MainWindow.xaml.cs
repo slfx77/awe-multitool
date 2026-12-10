@@ -39,7 +39,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private const int LogicalWidth = 1500;
     private const int LogicalHeight = 940;
     private static readonly string[] ArchiveHiddenViews = ["maps"];
-    private static readonly string[] StatusPaneIds = ["Scripts", "Levels", "Scenes", "Gen4", "Models", "Textures", "Audio", "Archive", "Recovery", "GameSetup"];
+    private static readonly string[] StatusPaneIds = ["Data", "Levels", "Scenes", "Gen4", "Models", "Textures", "Audio", "Archive", "Recovery", "GameSetup"];
     private SettingsView? _sharedSettings;
     private DisplayLanguage _strings => DisplayLanguage;
     private ExploreShell? _shell;
@@ -52,6 +52,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private bool _closed;
     private readonly Slfx77.Multitool.WinUI.Shell.WindowLifetime _lifetime;
     private readonly WindowWorkflowContext _workflows;
+    private readonly DataCatalogSession _dataCatalog = new();
+    private readonly DataWorkspace _dataWorkspace;
     private readonly DecodedMediaProviderChain _mediaDecoders;
     private readonly WorkflowStatusController _workflowStatus;
     private Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics? _nativeGraphics;
@@ -94,6 +96,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         _workflows = new WindowWorkflowContext(Workspace,
             new Slfx77.Multitool.WinUI.Workflows.WindowWorkflowServices(this, Localization,
                 SetStatus, SetStatusResource, ReportWorkflowFailure), () => _closed, _mediaDecoders);
+        PersistentWorkspace.Children.Remove(ScriptsTabContent);
+        _dataWorkspace = new DataWorkspace(CreateWorkflowContext("Data"), ScriptsTabContent, _dataCatalog);
         BindFolderWorkflows();
         RecoveryTabContent.ConfigureThumbnailCache(ThumbnailCache);
         RecoveryTabContent.Bind(CreateWorkflowContext("Recovery"));
@@ -130,7 +134,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     /// <summary>Supplies borrowed window context without starting scans before each retained pane's Loaded setup.</summary>
     private void BindFolderWorkflows()
     {
-        ScriptsTabContent.BindWorkflow(CreateWorkflowContext("Scripts"));
+        ScriptsTabContent.BindWorkflow(CreateWorkflowContext("Data"), _dataCatalog);
         LevelsTabContent.BindWorkflow(CreateWorkflowContext("Levels"));
         ScenesTabContent.BindWorkflow(CreateWorkflowContext("Scenes"));
         Gen4TabContent.BindWorkflow(CreateWorkflowContext("Gen4"));
@@ -398,11 +402,11 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         shell.RegisterPane(new("Gen4", () => Gen4TabContent));
         shell.RegisterPane(new("Textures", () => TexturesTabContent));
         shell.RegisterPane(new("Audio", () => AudioTabContent));
-        shell.RegisterPane(new("Scripts", () => ScriptsTabContent));
+        shell.RegisterPane(new("Data", () => _dataWorkspace.View, _dataWorkspace.SetPresentationActive));
         shell.RegisterPane(new("Archive", () => ArchiveTabContent,
             SelectVariant: view => ArchiveTabContent.ShowView(view ?? "data")));
 
-        shell.RegisterRoute(new("Scripts", "data", new("Scripts"), IsDefault: true));
+        shell.RegisterRoute(new("Data", "data", new("Data"), IsDefault: true));
         shell.RegisterRoute(new("Levels", "maps", new("Levels"), "View.Levels", "Explore.maps.Levels", true) { InView = true }, Localization);
         shell.RegisterRoute(new("Scenes", "maps", new("Scenes"), "View.Scenes", "Explore.maps.Scenes") { InView = true }, Localization);
         shell.RegisterRoute(new("Gen4", "maps", new("Gen4"), "View.Grids", "Explore.maps.Gen4") { InView = true }, Localization);
@@ -726,6 +730,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         ReleaseNativeGraphics(failures);
         await ReleaseAsync(TexturesTabContent, failures);
         await ReleaseAsync(ScriptsTabContent, failures);
+        await ReleaseAsync(_dataWorkspace, failures);
         await ReleaseAsync(Workspace, failures);
         await ReleaseAsync(_sharedSettings, failures);
         Release(_windowChrome, failures);
@@ -739,7 +744,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private bool SourceOwnersRetired => Workspace.IsRetired && AudioTabContent.FolderSourceRetired &&
         Gen4TabContent.FolderSourceRetired && LevelsTabContent.FolderSourceRetired && ModelsTabContent.FolderSourceRetired &&
         ScenesTabContent.FolderSourceRetired && TexturesTabContent.FolderSourceRetired && ScriptsTabContent.FolderSourceRetired &&
-        RecoveryTabContent.SourceOwnersRetired && ArchiveTabContent.SourceOwnersRetired;
+        RecoveryTabContent.SourceOwnersRetired && ArchiveTabContent.SourceOwnersRetired && _dataWorkspace.IsRetired;
 
     /// <summary>Retries retained source cleanup and deferred native release without replaying permanent pane teardown.</summary>
     /// <returns>Completion after every source owner is visited, preserving all failures from this retry.</returns>
@@ -750,6 +755,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         {
             RecoveryTabContent.DisposeAsync,
             ArchiveTabContent.DisposeAsync,
+            _dataWorkspace.DisposeAsync,
             Workspace.DisposeAsync,
             AudioTabContent.RetireFolderSourceAsync,
             Gen4TabContent.RetireFolderSourceAsync,

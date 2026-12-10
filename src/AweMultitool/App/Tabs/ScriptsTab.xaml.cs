@@ -25,6 +25,7 @@ namespace AweMultitool;
 public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
 {
     private WindowWorkflowContext? _workflowContext;
+    private DataCatalogSession? _dataCatalog;
     private readonly DialoguePlaybackTrace? _dialogueTrace;
     private ExportJobPresenter<ScriptExportRequest, OperationAttempt<bool>>? _export;
 
@@ -89,7 +90,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     /// <exception cref="ArgumentNullException">The context is null.</exception>
     /// <exception cref="ObjectDisposedException">The pane is already disposed.</exception>
     /// <exception cref="InvalidOperationException">A different window context was already assigned.</exception>
-    internal void BindWorkflow(WindowWorkflowContext context)
+    internal void BindWorkflow(WindowWorkflowContext context, DataCatalogSession catalog)
     {
         ArgumentNullException.ThrowIfNull(context);
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -98,6 +99,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
             throw new InvalidOperationException("The pane is already bound to another workflow owner.");
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
         _workflowContext = context;
+        _dataCatalog = catalog;
         _objectRecord.Bind(context.Window.Localization);
         ExportDestination.Initialize(context.Window.Localization, "Scripts.Export.Destination");
         SetItemTableKind(ScriptItemTableKind.TableLine);
@@ -230,7 +232,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         status.SetStatusResource("Status.ScriptsTabxaml.1");
 
         ClearScriptCatalog();
-        var discovered = await Task.Run(() => ScriptBrowserCatalog.Scan(root, token), token);
+        var discovered = await _dataCatalog!.GetAsync(lease.Snapshot, root, token);
         var catalog = discovered.Catalog;
         token.ThrowIfCancellationRequested();
         if (_disposed || _folder?.IsCurrent(lease.Snapshot) != true) return;
@@ -297,7 +299,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         RefreshScriptExportAvailability();
 
         status.SetStatusResource("Scripts.CatalogFound", catalog.Levels.Count, tables.Count,
-            discovered.TextFiles.Count, catalog.Links.Count, catalog.Failures.Count + discovered.TextFailures.Count);
+            discovered.TextFiles.Count, catalog.Links.Count, discovered.UnreadableFiles);
     }
 
     /// <summary>Retires visible source identities and export admission while obsolete jobs drain their retained leases.</summary>

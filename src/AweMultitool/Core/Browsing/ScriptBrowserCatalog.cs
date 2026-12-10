@@ -51,10 +51,13 @@ public static class ScriptBrowserCatalog
         var catalog = GamScriptCatalog.Load(root, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         var tables = new List<ScriptTableSource>();
+        var tableCandidates = 0;
+        var unreadableTables = 0;
         foreach (var file in TableFiles(root, cancellationToken)
                      .OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase))
         {
             cancellationToken.ThrowIfCancellationRequested();
+            tableCandidates++;
             try
             {
                 using var source = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read,
@@ -62,17 +65,25 @@ public static class ScriptBrowserCatalog
                 var result = ScriptTableFile.ReadWithHash(source, Path.GetFileName(file), cancellationToken);
                 tables.Add(new ScriptTableSource(file, result.Table, result.Sha256));
             }
-            catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+            catch (InvalidDataException)
             {
-                // Preserve the existing browser's skip policy for save files and unreadable tables.
+                // Preserve the browser's skip policy for unrecognized candidates, including save files.
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                unreadableTables++;
             }
         }
         cancellationToken.ThrowIfCancellationRequested();
         var textFiles = new List<Gen4TextSource>();
         var textFailures = new List<Gen4TextFailure>();
-        ReadGen4Text(root, textFiles, textFailures, cancellationToken);
+        var textCandidates = ReadGen4Text(root, textFiles, textFailures, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        return new ScriptBrowserCatalogResult(catalog, tables, textFiles, textFailures);
+        return new ScriptBrowserCatalogResult(catalog, tables, textFiles, textFailures)
+        {
+            FilesExamined = catalog.Levels.Count + catalog.Failures.Count + tableCandidates + textCandidates,
+            UnreadableTableFiles = unreadableTables
+        };
     }
 
     /// <summary>Reads each Gen4 candidate once, preserving parser classification and retiring its stream before publication.</summary>
@@ -80,7 +91,8 @@ public static class ScriptBrowserCatalog
     /// <param name="files">Receives every definition and only recognized, nonempty scripts in stable path order.</param>
     /// <param name="failures">Receives expected enumeration and per-file read failures with source paths.</param>
     /// <param name="cancellationToken">Cancellation during enumeration and streamed parsing; never converted into a failure row.</param>
-    private static void ReadGen4Text(string root, List<Gen4TextSource> files, List<Gen4TextFailure> failures,
+    /// <returns>The number of files examined, including non-script text and empty files.</returns>
+    private static int ReadGen4Text(string root, List<Gen4TextSource> files, List<Gen4TextFailure> failures,
         CancellationToken cancellationToken)
     {
         var definitions = DiscoverGen4Text(root, definitions: true, failures, cancellationToken);
@@ -106,6 +118,7 @@ public static class ScriptBrowserCatalog
             }
         }
         cancellationToken.ThrowIfCancellationRequested();
+        return definitions.Count + scripts.Count;
     }
 
     /// <summary>Keeps an inaccessible Gen4 tree from discarding successfully discovered entity and table results.</summary>

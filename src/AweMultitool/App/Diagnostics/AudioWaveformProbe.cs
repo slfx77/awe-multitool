@@ -87,11 +87,9 @@ internal static class AudioWaveformProbe
             var emptySource = Path.Combine(Path.GetDirectoryName(ReportPath!)!, "empty-source-" + RunId);
             Directory.CreateDirectory(emptySource);
             await window.Workspace.OpenFolderAsync(emptySource, cancellationToken: token);
-            await WaitAsync(() => audio.WaveformProbeSession.Player is null && !File.Exists(firstPath),
-                "first source retirement", audio, token);
-            Require(audio.WaveformProbePreview.AudioWaveform.Envelope is null,
-                "source-replacement-clears-first-envelope", checks);
-            checks.Add("source-replacement-drains-and-removes-first-input");
+            await WaitAsync(() => audio.WaveformProbeSession.Player is null && !File.Exists(firstPath) &&
+                audio.WaveformProbePreview.AudioWaveform.Envelope is null, "first source retirement", audio, token);
+            checks.Add("source-replacement-drains-first-input-and-clears-envelope");
 
             await window.Workspace.OpenFolderAsync(source, cancellationToken: token);
             navigate("Audio");
@@ -104,9 +102,9 @@ internal static class AudioWaveformProbe
             observations["reopenedPreparedPath"] = reopenedPath;
             Require(!string.Equals(firstPath, reopenedPath, StringComparison.OrdinalIgnoreCase) && File.Exists(reopenedPath),
                 "reopened-source-uses-independent-prepared-filename", checks);
-            checks.Add("reopened-waveform-generated");
-            Require(EqualEnvelope(first, audio.WaveformProbePreview.AudioWaveform.Envelope!),
-                "reopened-envelope-exactly-matches-first-envelope", checks);
+            var reopened = audio.WaveformProbePreview.AudioWaveform.Envelope!;
+            Require(!ReferenceEquals(first, reopened), "reopened-waveform-generated", checks);
+            Require(EqualEnvelope(first, reopened), "reopened-envelope-exactly-matches-first-envelope", checks);
             await WaitAsync(() => audio.WaveformProbeSession.Player?.PlaybackSession is
             { PlaybackState: MediaPlaybackState.Playing, Position: var position } && position > TimeSpan.Zero,
                 "reopened native playback", audio, token);

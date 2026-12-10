@@ -1,4 +1,10 @@
 {
+  "Data.Reports.Format": "Report export format",
+  "Data.Reports.Text": "Text",
+  "Data.Reports.Json": "JSON where available",
+  "Data.Reports.Overwrite": "Overwrite existing files",
+  "Data.Reports.Cancel": "Cancel export",
+  "Data.Reports.Written": "Exported {0} reports to {1}",
   "Archive.ModelThumbnailTimeline": "Source timeline: {0} animation layers, at 0 seconds.",
   "Data.Overview.Source": "Source",
   "Data.Overview.SourceKind": "Source type",

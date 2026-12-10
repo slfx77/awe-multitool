@@ -9,7 +9,8 @@ public sealed class AweDataOverviewTests
     [Fact]
     public void FolderDataOffersOverviewThenRecordsAndArchivesKeepTheirRoute()
     {
-        Assert.Equal([DataTabKeys.Overview, DataTabKeys.Records], AweDataTabPolicy.VisibleFor(archive: false));
+        Assert.Equal([DataTabKeys.Overview, DataTabKeys.Records, DataTabKeys.Reports],
+            AweDataTabPolicy.VisibleFor(archive: false));
         Assert.Empty(AweDataTabPolicy.VisibleFor(archive: true));
     }
 

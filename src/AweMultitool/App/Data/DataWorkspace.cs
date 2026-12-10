@@ -13,6 +13,7 @@ internal sealed class DataWorkspace : IAsyncDisposable
     private readonly ScriptsTab _records;
     private readonly DataCatalogSession _catalog;
     private readonly OverviewTabAdapter _overview;
+    private readonly ReportsTabAdapter _reports;
     private bool _active;
     private bool _closed;
 
@@ -22,6 +23,7 @@ internal sealed class DataWorkspace : IAsyncDisposable
         _records = records;
         _catalog = catalog;
         _overview = new OverviewTabAdapter(context.Window.Localization);
+        _reports = new ReportsTabAdapter(context);
         _records.Visibility = Visibility.Collapsed;
         _tabs.Initialize(context.Window.Localization);
         _tabs.SelectionChanged += OnSelectionChanged;
@@ -35,18 +37,24 @@ internal sealed class DataWorkspace : IAsyncDisposable
     internal void SetPresentationActive(bool active)
     {
         _active = active;
-        UpdateRecordsActivity();
+        UpdatePresentation();
     }
 
     private void SetTabs() => _tabs.SetTabs(AweDataTabPolicy.VisibleFor(_context.Workspace.Archive is not null)
-        .Select(key => key == DataTabKeys.Overview
-            ? new DataTabSpec(key, DataTabKeys.CaptionKey(key), () => _overview.View, FillOverviewAsync)
-            : new DataTabSpec(key, DataTabKeys.CaptionKey(key), () => _records)));
+        .Select(key => key switch
+        {
+            DataTabKeys.Overview => new DataTabSpec(key, DataTabKeys.CaptionKey(key), () => _overview.View, FillOverviewAsync),
+            DataTabKeys.Reports => new DataTabSpec(key, DataTabKeys.CaptionKey(key), () => _reports.View, FillReportsAsync),
+            _ => new DataTabSpec(key, DataTabKeys.CaptionKey(key), () => _records)
+        }));
 
-    private void OnSelectionChanged(object? sender, string? key) => UpdateRecordsActivity();
+    private void OnSelectionChanged(object? sender, string? key) => UpdatePresentation();
 
-    private void UpdateRecordsActivity() => _records.Visibility = _active && _tabs.SelectedKey == DataTabKeys.Records
-        ? Visibility.Visible : Visibility.Collapsed;
+    private void UpdatePresentation()
+    {
+        _records.Visibility = _active && _tabs.SelectedKey == DataTabKeys.Records ? Visibility.Visible : Visibility.Collapsed;
+        _reports.SetPresentationActive(_active && _tabs.SelectedKey == DataTabKeys.Reports);
+    }
 
     private async void OnSourceChanged(object? sender, EventArgs args)
     {
@@ -55,10 +63,10 @@ internal sealed class DataWorkspace : IAsyncDisposable
         _overview.Clear();
         try
         {
-            await _tabs.ResetSourceAsync();
+            await Task.WhenAll(_tabs.ResetSourceAsync(), _reports.ClearAsync());
             if (_closed || !ReferenceEquals(snapshot, _context.Workspace.Session.Current)) return;
             SetTabs();
-            UpdateRecordsActivity();
+            UpdatePresentation();
             if (_context.Workspace.Folder is not null) _tabs.MarkSourceReady();
         }
         catch (Exception failure)
@@ -66,6 +74,13 @@ internal sealed class DataWorkspace : IAsyncDisposable
             if (!_closed && ReferenceEquals(snapshot, _context.Workspace.Session.Current))
                 _context.Window.ReportFailure(nameof(DataWorkspace), failure);
         }
+    }
+
+    private async Task FillReportsAsync(DataTabFillContext context)
+    {
+        if (_context.Workspace is not { Folder: { } folder } source || source.Session.Current is not { } snapshot) return;
+        var catalog = await _catalog.GetAsync(snapshot, folder, context.Token);
+        await _reports.ShowAsync(snapshot, folder, catalog, context.Token);
     }
 
     private async Task FillOverviewAsync(DataTabFillContext context)
@@ -91,6 +106,6 @@ internal sealed class DataWorkspace : IAsyncDisposable
             _overview.Dispose();
         }
 
-        await Task.WhenAll(_tabs.ResetSourceAsync(), _catalog.DisposeAsync().AsTask());
+        await Task.WhenAll(_tabs.ResetSourceAsync(), _catalog.DisposeAsync().AsTask(), _reports.DisposeAsync().AsTask());
     }
 }

@@ -117,7 +117,8 @@ internal sealed class ReportsTabAdapter : IAsyncDisposable
                 var file = captured[index];
                 var path = paths[index];
                 await Task.Run(() => StagedStreamExport.WriteGeneratedAsync(path,
-                    (stream, cancellation) => WriteAsync(file, json, stream, cancellation), overwrite, jobToken), jobToken);
+                    (stream, cancellation) => WriteAsync(file, json, stream, cancellation), overwrite,
+                    cancellationToken: jobToken), jobToken);
                 _progress.Value = index + 1;
             }
 

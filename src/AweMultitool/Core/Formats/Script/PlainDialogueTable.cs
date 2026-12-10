@@ -13,8 +13,9 @@ internal static class PlainDialogueTable
     internal static ScriptTableReadResult? TryRead(Stream source, string name, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (source.Length is <= 0 or > MaximumBytes) return null;
-        var bytes = new byte[(int)source.Length];
+        var length = source.Length;
+        if (length is <= 0 or > MaximumBytes) return null;
+        var bytes = new byte[(int)length];
         source.ReadExactly(bytes);
         token.ThrowIfCancellationRequested();
         if (source.ReadByte() >= 0) throw new IOException("The dialogue table changed while it was read.");

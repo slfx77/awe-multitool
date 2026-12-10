@@ -63,6 +63,7 @@ internal sealed class AweWorldCatalog
         AddGroup(Scenes, "2D Scenes", "View.Scenes");
         AddGroup(WalkGrids, "Walk Grids", "View.Grids");
         Catalog = new WorldCatalog(generation, groups, _sources.Keys.ToArray());
+        GameTitle = _sources.Count == 0 ? null : AweInstallTitle.Detect(root, cancellationToken);
 
         void AddGroup(string id, string label, string key, string? parent = null)
         {
@@ -74,6 +75,7 @@ internal sealed class AweWorldCatalog
     }
 
     internal WorldCatalog Catalog { get; }
+    internal string? GameTitle { get; }
 
     /// <summary>Scans the existing source catalogs before publishing any entry from this generation.</summary>
     internal static AweWorldCatalog Scan(string root, long generation, CancellationToken cancellationToken)

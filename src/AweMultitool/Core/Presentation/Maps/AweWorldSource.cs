@@ -17,6 +17,7 @@ internal sealed class AweWorldSource(BrowserSnapshot snapshot, string root) : IW
     private AweWorldSettings _settings = new();
 
     public long CurrentGeneration => snapshot.Generation;
+    internal string? GameTitle => Volatile.Read(ref _catalog)?.GameTitle;
 
     internal void SetSettings(AweWorldSettings settings) => Volatile.Write(ref _settings, settings);
 

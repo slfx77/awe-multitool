@@ -1,4 +1,5 @@
 {
+  "Maps.GamePlatform.PC": "PC",
   "Archive.ModelThumbnailTimeline": "Source timeline: {0} animation layers, at 0 seconds.",
   "KeyboardShortcuts.Title": "Keyboard shortcuts",
   "KeyboardShortcuts.Hint": "Keyboard shortcuts (F1)",

@@ -8,6 +8,8 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Input;
+using UiLocalization = Slfx77.Multitool.WinUI.Localization.Localization;
 using Windows.Graphics;
 using System.Globalization;
 using AweMultitool.Core.Browsing;
@@ -46,6 +48,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private NavigationViewItem? _recoveryNavigationItem;
     private NavigationViewItem? _gameSetupNavigationItem;
     private bool _synchronizingNavigation;
+    private ContentDialog? _keyboardShortcutsDialog;
     private bool _closed;
     private readonly Slfx77.Multitool.WinUI.Shell.WindowLifetime _lifetime;
     private readonly WindowWorkflowContext _workflows;
@@ -100,7 +103,9 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         AudioTabContent.ConfigureThumbnailCache(ThumbnailCache);
         ApplicationFrame.BindLocalization(Localization);
         AppNavigation.SelectionChanged += OnNavigationSelectionChanged;
-        Slfx77.Multitool.WinUI.Localization.Localization.SetContext((FrameworkElement)Content, Localization);
+        UiLocalization.SetContext(WindowRoot, Localization);
+        UiLocalization.Bind(KeyboardShortcutsButton, AutomationProperties.NameProperty, "KeyboardShortcuts.Title");
+        UiLocalization.Bind(KeyboardShortcutsButton, ToolTipService.ToolTipProperty, "KeyboardShortcuts.Hint");
         Title = _strings.GetString("Application.Title");
         ApplicationFrame.Title = Title;
 
@@ -563,6 +568,34 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             .AddThumbnailCache(ThumbnailCache);
 
     /// <summary>Refreshes labels only; existing navigation, sources and previews remain mounted.</summary>
+    private async void KeyboardHelp_Click(object sender, RoutedEventArgs args) =>
+        await ShowKeyboardShortcutsAsync();
+
+    private async void KeyboardHelp_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        await ShowKeyboardShortcutsAsync();
+    }
+
+    private async Task ShowKeyboardShortcutsAsync()
+    {
+        if (_closed || _keyboardShortcutsDialog is not null || WindowRoot.XamlRoot is not { } root)
+        {
+            return;
+        }
+
+        var dialog = KeyboardShortcutsDialog.Create(root, DisplayLanguage);
+        _keyboardShortcutsDialog = dialog;
+        try
+        {
+            await dialog.ShowAsync();
+        }
+        finally
+        {
+            _keyboardShortcutsDialog = null;
+        }
+    }
+
     private void OnDisplayLanguageChanged(object? sender, EventArgs args) => RefreshDisplayLanguage();
 
     /// <summary>Updates application and shared navigation labels from the same captured display selection.</summary>
@@ -679,6 +712,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         try { _shell?.SetHostActive(false); }
         catch (Exception exception) { failures.Add(exception); }
         _closed = true;
+        _keyboardShortcutsDialog?.Hide();
         DisplayLanguage.Changed -= OnDisplayLanguageChanged;
         if (_shell is not null)
         {

@@ -1,3 +1,4 @@
+using AweMultitool.Core.Formats.Script;
 using AweMultitool.Core.Presentation.Data;
 using Microsoft.UI.Xaml;
 using Slfx77.Multitool.Core.Presentation.DataTabs;
@@ -5,7 +6,7 @@ using Slfx77.Multitool.WinUI.Data;
 
 namespace AweMultitool;
 
-/// <summary>Mounts the source overview and the existing record browser in the shared Data workspace.</summary>
+/// <summary>Mounts Overview, Records and detected Dialogue in the Shared Data workspace.</summary>
 internal sealed class DataWorkspace : IAsyncDisposable
 {
     private readonly DataTabHost _tabs = new();
@@ -13,7 +14,9 @@ internal sealed class DataWorkspace : IAsyncDisposable
     private readonly ScriptsTab _records;
     private readonly DataCatalogSession _catalog;
     private readonly OverviewTabAdapter _overview;
+    private readonly DialogueTabAdapter _dialogue;
     private bool _active;
+    private bool _hasDialogue;
     private bool _closed;
 
     internal DataWorkspace(WindowWorkflowContext context, ScriptsTab records, DataCatalogSession catalog)
@@ -22,6 +25,7 @@ internal sealed class DataWorkspace : IAsyncDisposable
         _records = records;
         _catalog = catalog;
         _overview = new OverviewTabAdapter(context.Window.Localization);
+        _dialogue = new DialogueTabAdapter(context);
         _records.Visibility = Visibility.Collapsed;
         _tabs.Initialize(context.Window.Localization);
         _tabs.SelectionChanged += OnSelectionChanged;
@@ -35,37 +39,62 @@ internal sealed class DataWorkspace : IAsyncDisposable
     internal void SetPresentationActive(bool active)
     {
         _active = active;
-        UpdateRecordsActivity();
+        UpdatePresentation();
     }
 
-    private void SetTabs() => _tabs.SetTabs(AweDataTabPolicy.VisibleFor(_context.Workspace.Archive is not null)
-        .Select(key => key == DataTabKeys.Overview
-            ? new DataTabSpec(key, DataTabKeys.CaptionKey(key), () => _overview.View, FillOverviewAsync)
-            : new DataTabSpec(key, DataTabKeys.CaptionKey(key), () => _records)));
+    private void SetTabs() => _tabs.SetTabs(AweDataTabPolicy.VisibleFor(_context.Workspace.Archive is not null, _hasDialogue)
+        .Select(key => key switch
+        {
+            DataTabKeys.Overview => new DataTabSpec(key, DataTabKeys.CaptionKey(key), () => _overview.View, FillOverviewAsync),
+            DataTabKeys.Dialogue => new DataTabSpec(key, DataTabKeys.CaptionKey(key), () => _dialogue.View, FillDialogueAsync),
+            _ => new DataTabSpec(key, DataTabKeys.CaptionKey(key), () => _records)
+        }));
 
-    private void OnSelectionChanged(object? sender, string? key) => UpdateRecordsActivity();
+    private void OnSelectionChanged(object? sender, string? key) => UpdatePresentation();
 
-    private void UpdateRecordsActivity() => _records.Visibility = _active && _tabs.SelectedKey == DataTabKeys.Records
-        ? Visibility.Visible : Visibility.Collapsed;
+    private void UpdatePresentation()
+    {
+        _records.Visibility = _active && _tabs.SelectedKey == DataTabKeys.Records ? Visibility.Visible : Visibility.Collapsed;
+        _dialogue.SetPresentationActive(_active && _tabs.SelectedKey == DataTabKeys.Dialogue);
+    }
 
     private async void OnSourceChanged(object? sender, EventArgs args)
     {
         var snapshot = _context.Workspace.Session.Current;
         _catalog.FollowSource(snapshot);
         _overview.Clear();
+        _hasDialogue = false;
         try
         {
-            await _tabs.ResetSourceAsync();
+            await Task.WhenAll(_tabs.ResetSourceAsync(), _dialogue.ClearAsync());
             if (_closed || !ReferenceEquals(snapshot, _context.Workspace.Session.Current)) return;
             SetTabs();
-            UpdateRecordsActivity();
-            if (_context.Workspace.Folder is not null) _tabs.MarkSourceReady();
+            UpdatePresentation();
+            if (snapshot is not null && _context.Workspace.Folder is { } folder)
+            {
+                _tabs.MarkSourceReady();
+                var catalog = await _catalog.GetAsync(snapshot, folder, snapshot.CancellationToken);
+                if (!_closed && _context.Workspace.Session.IsCurrent(snapshot) &&
+                    catalog.Tables.Any(static source => source.Table.Kind == ScriptTableKind.Dialogue && source.Table.Lines.Count > 1))
+                {
+                    _hasDialogue = true;
+                    SetTabs();
+                }
+            }
         }
+        catch (OperationCanceledException) when (snapshot?.CancellationToken.IsCancellationRequested == true) { }
         catch (Exception failure)
         {
             if (!_closed && ReferenceEquals(snapshot, _context.Workspace.Session.Current))
                 _context.Window.ReportFailure(nameof(DataWorkspace), failure);
         }
+    }
+
+    private async Task FillDialogueAsync(DataTabFillContext context)
+    {
+        if (_context.Workspace is not { Folder: { } folder } source || source.Session.Current is not { } snapshot) return;
+        var catalog = await _catalog.GetAsync(snapshot, folder, context.Token);
+        await _dialogue.ShowAsync(snapshot, folder, catalog, context.Token);
     }
 
     private async Task FillOverviewAsync(DataTabFillContext context)
@@ -91,6 +120,6 @@ internal sealed class DataWorkspace : IAsyncDisposable
             _overview.Dispose();
         }
 
-        await Task.WhenAll(_tabs.ResetSourceAsync(), _catalog.DisposeAsync().AsTask());
+        await Task.WhenAll(_tabs.ResetSourceAsync(), _catalog.DisposeAsync().AsTask(), _dialogue.DisposeAsync().AsTask());
     }
 }

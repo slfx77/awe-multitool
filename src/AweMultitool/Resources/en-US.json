@@ -1,4 +1,10 @@
 {
+  "Data.Dialogue.BrowseBy": "Browse dialogue by",
+  "Data.Dialogue.Table": "Table",
+  "Data.Dialogue.Scene": "Scene",
+  "Data.Dialogue.Speaker": "Speaker",
+  "Data.Dialogue.Fields": "Fields",
+  "Data.Dialogue.Unnamed": "Unnamed",
   "Archive.ModelThumbnailTimeline": "Source timeline: {0} animation layers, at 0 seconds.",
   "Data.Overview.Source": "Source",
   "Data.Overview.SourceKind": "Source type",

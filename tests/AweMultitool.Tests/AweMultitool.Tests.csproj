@@ -18,13 +18,6 @@
 		<ProjectReference Include="..\..\src\AweMultitool\AweMultitool.csproj" />
 	</ItemGroup>
 	<ItemGroup>
-		<!-- The record layout's control-free logic lives with the GUI sources, which the portable application build leaves out. These four files use no GUI type, so they are compiled here to be checked. -->
-		<Compile Include="..\..\src\AweMultitool\App\Records\RecordBandNode.cs" Link="App\Records\RecordBandNode.cs" />
-		<Compile Include="..\..\src\AweMultitool\App\Records\RecordChildCap.cs" Link="App\Records\RecordChildCap.cs" />
-		<Compile Include="..\..\src\AweMultitool\App\Records\RecordRowBanding.cs" Link="App\Records\RecordRowBanding.cs" />
-		<Compile Include="..\..\src\AweMultitool\App\Records\RecordRowExpansion.cs" Link="App\Records\RecordRowExpansion.cs" />
-	</ItemGroup>
-	<ItemGroup>
 		<None Update="Fixtures/native-unlit-placements.ase" CopyToOutputDirectory="PreserveNewest" />
 		<None Update="Fixtures/LegacyGltf/*.glb" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>

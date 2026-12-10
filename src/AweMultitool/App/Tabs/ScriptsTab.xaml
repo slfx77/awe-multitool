@@ -12,7 +12,7 @@
     xmlns:operations="using:Slfx77.Multitool.WinUI.Operations"
     xmlns:tables="using:Slfx77.Multitool.WinUI.Tables"
     xmlns:playback="using:Slfx77.Multitool.WinUI.Playback"
-    xmlns:records="using:AweMultitool.Records">
+    xmlns:records="using:Slfx77.Multitool.WinUI.Records">
 
     <Grid Padding="16">
         <Grid.RowDefinitions>

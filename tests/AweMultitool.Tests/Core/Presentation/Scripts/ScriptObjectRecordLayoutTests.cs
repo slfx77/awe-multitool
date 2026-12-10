@@ -112,9 +112,9 @@ public sealed class ScriptObjectRecordLayoutTests
         Assert.Equal(SyntheticSectionTitles, layout.Sections.Select(section => section.Title).ToArray());
     }
 
-    /// <summary>The application's own English catalog holds every text the object record adds.</summary>
+    /// <summary>The app and Shared catalogs supply the object-specific and common record captions.</summary>
     [Fact]
-    public void TheApplicationCatalogHoldsTheRecordTexts()
+    public void AppAndSharedCatalogsSupplyTheRecordText()
     {
         var strings = Strings();
 
@@ -122,8 +122,8 @@ public sealed class ScriptObjectRecordLayoutTests
         Assert.Equal("Links", strings.GetString(ScriptObjectRecordLayout.LinksTitleKey));
         Assert.Equal("Properties", strings.GetString(ScriptObjectRecordLayout.PropertiesTitleKey));
         Assert.Equal("Object details", strings.GetString("Scripts.Details.ObjectRecord"));
-        Assert.Equal("… and 1,500 more (showing first 1,000)", string.Format(CultureInfo.InvariantCulture,
-            strings.GetString("Scripts.Details.MoreRows"), 1500, 1000));
+        Assert.Equal("… and 1,500 more (showing first 1,000)", SharedStrings.Create(CultureInfo.InvariantCulture)
+            .Format("Records.MoreRows", 1500, 1000));
     }
 
     /// <summary>A missing document or catalog is a caller error.</summary>

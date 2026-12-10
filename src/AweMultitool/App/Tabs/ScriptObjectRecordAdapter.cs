@@ -1,11 +1,12 @@
 using AweMultitool.Core.Presentation.Scripts;
-using AweMultitool.Records;
 using Microsoft.UI.Xaml;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Inspection;
 using Slfx77.Multitool.Core.Localization;
+using Slfx77.Multitool.Core.Records;
 using Slfx77.Multitool.WinUI.Documents;
 using Slfx77.Multitool.WinUI.Localization;
+using Slfx77.Multitool.WinUI.Records;
 
 namespace AweMultitool;
 
@@ -18,9 +19,6 @@ namespace AweMultitool;
 /// </remarks>
 internal sealed class ScriptObjectRecordAdapter : IDisposable
 {
-    /// <summary>The catalog key of the final row under a list longer than the record view draws.</summary>
-    private const string MoreRowsKey = "Scripts.Details.MoreRows";
-
     private readonly StructuredDetailsView _details;
     private readonly Action<InspectionTarget> _navigate;
     private readonly RecordView _record;
@@ -63,6 +61,7 @@ internal sealed class ScriptObjectRecordAdapter : IDisposable
             previous.Language.Changed -= OnLanguageChanged;
         }
 
+        _record.Initialize(localization);
         _localization = localization;
         localization.Language.Changed += OnLanguageChanged;
         if (_document is { } document)
@@ -167,8 +166,6 @@ internal sealed class ScriptObjectRecordAdapter : IDisposable
     private void Render(StructuredDocument document, IStringCatalog catalog)
     {
         var record = CreateRecord(ScriptObjectRecordLayout.Create(document, catalog));
-        _record.MoreRowsFormat = catalog.GetString(MoreRowsKey);
-        _record.SetNumberCulture(catalog.Culture);
         _record.Show(record);
     }
 

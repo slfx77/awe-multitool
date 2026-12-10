@@ -77,12 +77,14 @@ public static class ScriptBrowserCatalog
         cancellationToken.ThrowIfCancellationRequested();
         var textFiles = new List<Gen4TextSource>();
         var textFailures = new List<Gen4TextFailure>();
-        var textCandidates = ReadGen4Text(root, textFiles, textFailures, cancellationToken);
+        var plainDialogue = new List<ScriptTableSource>();
+        var textCandidates = ReadGen4Text(root, textFiles, textFailures, plainDialogue, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         return new ScriptBrowserCatalogResult(catalog, tables, textFiles, textFailures)
         {
             FilesExamined = catalog.Levels.Count + catalog.Failures.Count + tableCandidates + textCandidates,
-            UnreadableTableFiles = unreadableTables
+            UnreadableTableFiles = unreadableTables,
+            PlainTextDialogue = plainDialogue.AsReadOnly()
         };
     }
 
@@ -90,10 +92,11 @@ public static class ScriptBrowserCatalog
     /// <param name="root">The existing source root used by the established Gen4 catalog.</param>
     /// <param name="files">Receives every definition and only recognized, nonempty scripts in stable path order.</param>
     /// <param name="failures">Receives expected enumeration and per-file read failures with source paths.</param>
+    /// <param name="plainDialogue">Receives original headed dialogue files separately from command scripts.</param>
     /// <param name="cancellationToken">Cancellation during enumeration and streamed parsing; never converted into a failure row.</param>
     /// <returns>The number of files examined, including non-script text and empty files.</returns>
     private static int ReadGen4Text(string root, List<Gen4TextSource> files, List<Gen4TextFailure> failures,
-        CancellationToken cancellationToken)
+        List<ScriptTableSource> plainDialogue, CancellationToken cancellationToken)
     {
         var definitions = DiscoverGen4Text(root, definitions: true, failures, cancellationToken);
         var scripts = DiscoverGen4Text(root, definitions: false, failures, cancellationToken);
@@ -108,6 +111,15 @@ public static class ScriptBrowserCatalog
                     files.Add(new Gen4TextSource(path, DefFile.Parse(source, Path.GetFileName(path), cancellationToken)));
                 else
                 {
+                    if (string.Equals(Path.GetFileName(path), "dialogue.txt", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (PlainDialogueTable.TryRead(source, Path.GetFileName(path), cancellationToken) is { } dialogue)
+                        {
+                            plainDialogue.Add(new ScriptTableSource(path, dialogue.Table, dialogue.Sha256));
+                            continue;
+                        }
+                        source.Position = 0;
+                    }
                     var script = Gen4ScriptFile.Parse(source, Path.GetFileName(path), cancellationToken);
                     if (!script.IsEmpty && script.IsRecognizedScript) files.Add(new Gen4TextSource(path, script));
                 }

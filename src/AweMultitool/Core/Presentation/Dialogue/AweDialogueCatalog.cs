@@ -13,10 +13,12 @@ internal sealed record AweDialogueLineSource(ScriptTableSource Table, int Index)
     internal bool SupportsVoice => DialogueAudioResolver.SupportsPath(Table.Path);
 }
 
-/// <summary>Projects headed original tables into conversations while retaining each line's source identity for playback.</summary>
+/// <summary>Projects original tables into conversations while retaining each line's source identity.</summary>
 internal sealed class AweDialogueCatalog
 {
     private static readonly string[] ConditionColumns = ["Condition", "Prevent", "Povent", "Repeat"];
+    private static readonly string[] EmployeeOfTheMonthColumns =
+        ["Scene", "Conver.", "Thread", "Nest", "Speaker", "Listener", "Line", "Repeat", "Condition", "Prevent", "Povent"];
     private readonly Dictionary<ConversationKey, AweDialogueLineSource> _sourceLines;
 
     private AweDialogueCatalog(ConversationDocument document, Dictionary<ConversationKey, AweDialogueLineSource> sourceLines)
@@ -29,7 +31,19 @@ internal sealed class AweDialogueCatalog
 
     internal AweDialogueLineSource? FindSource(ConversationKey key) => _sourceLines.GetValueOrDefault(key);
 
-    internal static AweDialogueCatalog Build(string root, string title, IReadOnlyList<ScriptTableSource> tables,
+    internal static bool HasDialogue(ScriptBrowserCatalogResult catalog) =>
+        catalog.PlainTextDialogue.Any(HasAuthoredLines) || catalog.Tables.Any(HasAuthoredLines);
+
+    private static bool HasAuthoredLines(ScriptTableSource source) =>
+        source.Table.Kind == ScriptTableKind.Dialogue ? source.Table.Lines.Count > 1 : IsEmployeeOfTheMonthTable(source);
+
+    private static bool IsEmployeeOfTheMonthTable(ScriptTableSource source) =>
+        string.Equals(Path.GetExtension(source.Path), ".sb2", StringComparison.OrdinalIgnoreCase) &&
+        source.Table.Lines is [var first, ..] && first.Fields.Count >= EmployeeOfTheMonthColumns.Length &&
+        first.Fields[0].Length == 3 && first.Fields[0].All(char.IsAsciiDigit) &&
+        first.Fields[1].Length != 0 && first.Fields[2].Length != 0 && first.Fields[3].Length != 0;
+
+    internal static AweDialogueCatalog Build(string root, string title, IEnumerable<ScriptTableSource> tables,
         AweDialogueLabels labels, CancellationToken token)
     {
         var sourceLines = new Dictionary<ConversationKey, AweDialogueLineSource>();
@@ -40,10 +54,12 @@ internal sealed class AweDialogueCatalog
         foreach (var source in tables)
         {
             token.ThrowIfCancellationRequested();
-            if (source.Table.Kind != ScriptTableKind.Dialogue) continue;
+            if (!HasAuthoredLines(source)) continue;
 
             var path = Path.GetRelativePath(root, source.Path);
-            var columns = DialogueTable.ReadColumns(source.Table, token);
+            var headed = source.Table.Kind == ScriptTableKind.Dialogue;
+            var columns = headed ? DialogueTable.ReadColumns(source.Table, token) : EmployeeOfTheMonthColumns;
+            var skip = headed ? 1 : 0;
             var sceneColumn = DialogueTable.IndexOf(columns, "Scene");
             var conversationColumn = DialogueTable.IndexOf(columns, "Conver.");
             var speakerColumn = DialogueTable.IndexOf(columns, "Speaker");
@@ -51,7 +67,7 @@ internal sealed class AweDialogueCatalog
             var checks = ConditionColumns.Select(name => DialogueTable.IndexOf(columns, name))
                 .Where(static column => column >= 0).Order().ToArray();
             var scenes = new List<ConversationAnchor>();
-            foreach (var scene in source.Table.Lines.Skip(1).GroupBy(line => ReadField(line, sceneColumn)))
+            foreach (var scene in source.Table.Lines.Skip(skip).GroupBy(line => ReadField(line, sceneColumn)))
             {
                 token.ThrowIfCancellationRequested();
                 var sceneKey = new ConversationKey($"scene:{origins.Count}:{scenes.Count}");
@@ -67,7 +83,9 @@ internal sealed class AweDialogueCatalog
                         sourceLines.Add(key, new AweDialogueLineSource(source, original.Index));
                         var speaker = ReadField(original, speakerColumn);
                         var speakerRef = string.IsNullOrWhiteSpace(speaker) ? null : GetSpeaker(speaker, speakers, labels);
-                        var fields = columns.Select((column, index) => new RecordField(column, ReadField(original, index)))
+                        var fields = Enumerable.Range(0, Math.Max(original.Fields.Count, columns.Count))
+                            .Select(index => new RecordField(index < columns.Count ? columns[index]
+                                : (index + 1).ToString(CultureInfo.InvariantCulture), ReadField(original, index)))
                             .ToArray();
                         var conditions = checks.Where(column => !string.IsNullOrWhiteSpace(ReadField(original, column)))
                             .Select(column => new ConversationCondition(ConversationConditionKind.Unread,

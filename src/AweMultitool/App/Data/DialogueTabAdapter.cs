@@ -64,7 +64,8 @@ internal sealed class DialogueTabAdapter : IAsyncDisposable
             text.GetString("Data.Dialogue.Unnamed"));
         var title = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder));
         if (string.IsNullOrEmpty(title)) title = folder;
-        var projected = await Task.Run(() => AweDialogueCatalog.Build(folder, title, catalog.Tables, labels, token), token);
+        var projected = await Task.Run(() => AweDialogueCatalog.Build(folder, title,
+            catalog.Tables.Concat(catalog.PlainTextDialogue), labels, token), token);
         token.ThrowIfCancellationRequested();
         if (!_context.Workspace.Session.IsCurrent(snapshot)) return;
 

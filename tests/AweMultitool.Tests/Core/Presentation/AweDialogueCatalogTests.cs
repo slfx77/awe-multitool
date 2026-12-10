@@ -58,6 +58,43 @@ public sealed class AweDialogueCatalogTests
         _ = ConversationIndex.Create(document);
     }
 
+    [Fact]
+    public void ProjectsTheFirstHeaderlessRowWithItsSpeakerAndListener()
+    {
+        var root = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "dialogue-fixture"));
+        var source = new ScriptTableSource(Path.Combine(root, "Text", "c1l2s1.sb2"), new ScriptTable
+        {
+            Kind = ScriptTableKind.Script,
+            Name = "c1l2s1.sb2",
+            BytesConsumed = 0,
+            Lines = [Line(0, "121\tA\tA\tA\tSB\tfish\tExample line\t0\t0\t0\t0")]
+        }, "digest");
+        var catalog = AweDialogueCatalog.Build(root, "Game", [source], new("Table", "Scene", "Speaker", "Fields", "Unnamed"),
+            TestContext.Current.CancellationToken);
+        var line = Assert.Single(Assert.Single(catalog.Document.Topics).Lines);
+        Assert.Equal("0", line.NumberText);
+        Assert.Equal("Example line", Assert.Single(line.Parts).Text);
+        Assert.Equal("SB", Assert.Single(catalog.Document.Speakers).Code);
+        Assert.Contains(Assert.Single(line.Sections).Fields, field => field is { Name: "Listener", Value: "fish" });
+        Assert.False(catalog.FindSource(line.Key)!.SupportsVoice);
+    }
+
+    [Fact]
+    public void ReadsNamedPlainTextColumnsAndPreservesTheOriginalRowAndBytes()
+    {
+        using var stream = new MemoryStream(
+            "Scene\tConver.\tSpeaker\tLine\r\nlevel1\t1\tdragster\tExample line\r\n"u8.ToArray());
+        var result = PlainDialogueTable.TryRead(stream, "dialogue.txt", TestContext.Current.CancellationToken);
+        Assert.NotNull(result);
+        Assert.Equal(stream.Length, result.Table.BytesConsumed);
+        Assert.Equal(64, result.Sha256.Length);
+        Assert.Equal(2, result.Table.Lines.Count);
+        var line = result.Table.Lines[1];
+        Assert.Equal(1, line.Index);
+        Assert.Equal("Example line", line.Fields[3]);
+        Assert.True(line.EndsWithNewLine);
+    }
+
     private static ScriptLine Line(int index, string text) => new()
     {
         Index = index,

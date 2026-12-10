@@ -1,5 +1,5 @@
-using AweMultitool.Core.Formats.Script;
 using AweMultitool.Core.Presentation.Data;
+using AweMultitool.Core.Presentation.Dialogue;
 using Microsoft.UI.Xaml;
 using Slfx77.Multitool.Core.Presentation.DataTabs;
 using Slfx77.Multitool.WinUI.Data;
@@ -75,7 +75,7 @@ internal sealed class DataWorkspace : IAsyncDisposable
                 _tabs.MarkSourceReady();
                 var catalog = await _catalog.GetAsync(snapshot, folder, snapshot.CancellationToken);
                 if (!_closed && _context.Workspace.Session.IsCurrent(snapshot) &&
-                    catalog.Tables.Any(static source => source.Table.Kind == ScriptTableKind.Dialogue && source.Table.Lines.Count > 1))
+                    AweDialogueCatalog.HasDialogue(catalog))
                 {
                     _hasDialogue = true;
                     SetTabs();

@@ -28,6 +28,9 @@ public sealed record ScriptBrowserCatalogResult(GamScriptCatalog Catalog, IReadO
     /// <summary>Expected text discovery failures; prose and empty scripts are exclusions rather than failures.</summary>
     public IReadOnlyList<Gen4TextFailure> TextFailures { get; } = [];
 
+    /// <summary>Headed plain-text dialogue found by the Gen4 discovery pass.</summary>
+    public IReadOnlyList<ScriptTableSource> PlainTextDialogue { get; init; } = [];
+
     /// <summary>Number of source files examined by the existing readers.</summary>
     public int FilesExamined { get; init; }
 

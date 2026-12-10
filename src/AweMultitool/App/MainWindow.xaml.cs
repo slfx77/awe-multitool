@@ -370,7 +370,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         ExploreNavigationItem.Content = sharedStrings.GetString("Explore.Title");
         foreach (var item in _shell.NavigationItems) ExploreNavigationItem.MenuItems.Add(item);
         AddRecoveryNavigation();
-        AddGameSetupNavigation();
         _sourceToolbar = new SourceToolbar { Margin = new Thickness(12, 0, 12, 0) };
         _sourceToolbar.SetLocalization(Localization, "Source.Empty");
         _sourceToolbar.AddCommand("Source.OpenFolder", "Explore.OpenFolder", new SymbolIcon(Symbol.OpenFile), OpenFolder_Click);
@@ -413,30 +412,22 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         shell.RegisterRoute(new("Files", "assets", new("Archive", "assets"), "View.Files", "Explore.assets.Files"), Localization);
     }
 
-    /// <summary>Adds the implemented independent OMT workflow without registering another Explore source owner.</summary>
+    /// <summary>Adds the independent workflows beneath the Recovery heading without changing Explore sources.</summary>
     private void AddRecoveryNavigation()
     {
-        var group = new NavigationViewItem
-        {
-            Icon = new FontIcon { Glyph = "\uE90F" },
-            IsExpanded = true,
-            SelectsOnInvoked = false
-        };
-        UiText.Bind(group, ContentControl.ContentProperty, "Recovery.NavigationGroup");
-        AutomationProperties.SetAutomationId(group, "Navigation.Recovery");
+        var header = new NavigationViewItemHeader();
+        UiText.Bind(header, ContentControl.ContentProperty, "Recovery.NavigationGroup");
+        AutomationProperties.SetAutomationId(header, "Navigation.Recovery");
+        AppNavigation.MenuItems.Add(header);
+
         var caption = UiText.Label("Recovery.NavigationTitle");
         caption.TextWrapping = TextWrapping.Wrap;
         _recoveryNavigationItem = new NavigationViewItem { Icon = new SymbolIcon(Symbol.Document), Content = caption };
         UiText.Bind(_recoveryNavigationItem, AutomationProperties.NameProperty, "Recovery.NavigationTitle");
         UiText.Bind(_recoveryNavigationItem, ToolTipService.ToolTipProperty, "Recovery.NavigationTitle");
         AutomationProperties.SetAutomationId(_recoveryNavigationItem, "Navigation.Recovery.Omt");
-        group.MenuItems.Add(_recoveryNavigationItem);
-        AppNavigation.MenuItems.Add(group);
-    }
+        AppNavigation.MenuItems.Add(_recoveryNavigationItem);
 
-    /// <summary>Adds the independent installed-game workflow without changing Explore sources or source policy.</summary>
-    private void AddGameSetupNavigation()
-    {
         _gameSetupNavigationItem = new NavigationViewItem { Icon = new SymbolIcon(Symbol.Repair) };
         UiText.Bind(_gameSetupNavigationItem, ContentControl.ContentProperty, "GameSetup.NavigationTitle");
         AutomationProperties.SetAutomationId(_gameSetupNavigationItem, "Navigation.GameSetup");

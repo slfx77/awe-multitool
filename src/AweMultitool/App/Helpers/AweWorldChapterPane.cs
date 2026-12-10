@@ -1,14 +1,17 @@
+// SPDX-License-Identifier: 0BSD
 using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Presentation.Maps;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Slfx77.Multitool.Core.Inspection;
+using Slfx77.Multitool.Core.Worlds;
 using Slfx77.Multitool.WinUI.Documents;
 
 namespace AweMultitool;
 
-internal sealed partial class AweWorldCatalogPane
+/// <summary>Presents original chapter indexes and routes their resolved scene links to Maps.</summary>
+internal sealed class AweWorldChapterPane : IAsyncDisposable
 {
     private readonly Button _chapterButton = new() { Visibility = Visibility.Collapsed };
     private readonly ComboBox _chapterPicker = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -16,11 +19,16 @@ internal sealed partial class AweWorldCatalogPane
     private readonly TextBlock _chapterFailures = new() { TextWrapping = TextWrapping.Wrap, MaxHeight = 90 };
     private readonly Flyout _chapterFlyout = new();
     private readonly AweWorldMapExportPanel _chapterExport;
-    private readonly Border _platformBadge;
+    private readonly WindowWorkflowContext _context;
+    private readonly Func<WorldEntry, CancellationToken, Task<bool>> _openScene;
+    private AweWorldSource? _source;
 
-    private void InitializeChapters()
+    internal AweWorldChapterPane(WindowWorkflowContext context, Func<WorldEntry, CancellationToken, Task<bool>> openScene)
     {
-        var localization = _context.Window.Localization;
+        _context = context;
+        _openScene = openScene;
+        _chapterExport = new AweWorldMapExportPanel(context);
+        var localization = context.Window.Localization;
         localization.Bind(_chapterButton, ContentControl.ContentProperty, "Maps.ChapterIndexes");
         localization.Bind(_chapterPicker, AutomationProperties.NameProperty, "Maps.ChapterIndexes");
         AutomationProperties.SetAutomationId(_chapterButton, "Maps.Chapters.Open");
@@ -43,12 +51,13 @@ internal sealed partial class AweWorldCatalogPane
         _chapterButton.Click += OnOpenChapters;
         _chapterPicker.SelectionChanged += OnChapterChanged;
         _chapterFlyout.Closed += OnChaptersClosed;
-        Grid.SetColumn(_chapterButton, 2);
-        _heading.Children.Add(_chapterButton);
     }
 
-    private void ShowChapterCatalog(AweWorldSource? source)
+    internal FrameworkElement View => _chapterButton;
+
+    internal void Follow(AweWorldSource? source)
     {
+        _source = source;
         _chapterFlyout.Hide();
         _chapterDetails.Clear();
         _chapterPicker.Items.Clear();
@@ -70,15 +79,6 @@ internal sealed partial class AweWorldCatalogPane
             ? Visibility.Visible : Visibility.Collapsed;
         _chapterPicker.Visibility = _chapterPicker.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _chapterDetails.Visibility = _chapterPicker.Visibility;
-        _title.Text = source?.GameTitle ?? "";
-        UpdateHeading();
-    }
-
-    private void UpdateHeading()
-    {
-        _platformBadge.Visibility = _title.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        _heading.Visibility = _platformBadge.Visibility == Visibility.Visible ||
-            _chapterButton.Visibility == Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnOpenChapters(object sender, RoutedEventArgs args)
@@ -108,8 +108,19 @@ internal sealed partial class AweWorldCatalogPane
             source.Catalog is not { ChapterLinks: { } links } catalog ||
             !links.TryResolveScene(target, out var scene) || catalog.EntryForScene(scene!) is not { } entry) return;
         _chapterFlyout.Hide();
-        try { await _host.SelectEntryAsync(entry.Id, cancellationToken: source.Snapshot.CancellationToken); }
+        try { await _openScene(entry, source.Snapshot.CancellationToken); }
         catch (OperationCanceledException) { }
-        catch (Exception failure) { _context.Window.ReportFailure(nameof(AweWorldCatalogPane), failure); }
+        catch (Exception failure) { _context.Window.ReportFailure(nameof(AweWorldChapterPane), failure); }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _chapterButton.Click -= OnOpenChapters;
+        _chapterPicker.SelectionChanged -= OnChapterChanged;
+        _chapterFlyout.Closed -= OnChaptersClosed;
+        _chapterFlyout.Hide();
+        _chapterDetails.Dispose();
+        await _chapterExport.DisposeAsync();
+        _source = null;
     }
 }

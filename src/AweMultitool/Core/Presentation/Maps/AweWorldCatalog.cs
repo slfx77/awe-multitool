@@ -86,4 +86,5 @@ internal sealed class AweWorldCatalog
 
     /// <summary>Resolves the exact catalog entry and refuses other generations even when an ID was reused.</summary>
     internal object? Resolve(WorldEntry entry) => _sources.GetValueOrDefault(entry);
+    internal T[] EntriesOfType<T>() => _sources.Values.OfType<T>().ToArray();
 }

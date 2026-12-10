@@ -28,19 +28,27 @@ internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelP
     private readonly LayerSelectionControl _levelLayerControl = new() { LayerAutomationIdPrefix = "Maps.Level.Layers." };
     private readonly ComboBox _story = new();
     private readonly CheckBox _sceneBackground = new() { IsChecked = true };
+    private readonly ComboBox _sceneDepth = new();
+    private readonly LayerSelection _sceneBodies = new();
+    private readonly LayerSelectionControl _sceneBodyControl = new();
+    private readonly StackPanel _sceneSettings = new() { Spacing = 8 };
     private readonly CheckBox _walkGridMarkers = new() { IsChecked = true };
     private readonly StackPanel _levelSettings = new() { Spacing = 8 };
     private readonly SharedFolderBinding _folder;
     private readonly WindowWorkflowContext _context;
+    private readonly AweWorldMapExportPanel _mapExport;
     private AweWorldSource? _source;
     private CancellationTokenSource? _storyRead;
     private Task? _storyTask;
     private Task? _retirement;
     private bool _settingStory;
+    private bool _settingScene;
+    private WorldEntry? _bodyEntry;
 
     internal AweWorldCatalogPane(WindowWorkflowContext context)
     {
         _context = context;
+        _mapExport = new AweWorldMapExportPanel(context) { SceneOptions = SceneOptions };
         var localization = context.Window.Localization;
         var platform = new TextBlock();
         AutomationProperties.SetAutomationId(platform, "Maps.GamePlatform");
@@ -71,8 +79,25 @@ internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelP
         localization.Bind(_story, AutomationProperties.HelpTextProperty, "Gui.LevelsTab.StoryCombo.ToolTip");
         _story.SelectionChanged += OnStoryChanged;
         BindMapToggle(_sceneBackground, "Maps.Scene.Background", "Gui.ScenesTab.BackgroundCheckBox.Content");
+        AutomationProperties.SetAutomationId(_sceneDepth, "Maps.Scene.DepthOrder");
+        localization.Bind(_sceneDepth, ComboBox.HeaderProperty, "Scenes.DepthOrder");
+        localization.Bind(_sceneDepth, AutomationProperties.NameProperty, "Scenes.DepthOrder");
+        foreach (var order in new[] { SceneDepthOrder.LargestInFront, SceneDepthOrder.SmallestInFront })
+        {
+            var choice = new ComboBoxItem { Tag = order };
+            localization.BindChoice(choice, $"Scenes.DepthOrder.{order}");
+            _sceneDepth.Items.Add(choice);
+        }
+        _sceneDepth.SelectedIndex = 0;
+        _sceneDepth.SelectionChanged += OnSceneDepthChanged;
+        _sceneBodyControl.Initialize(_sceneBodies, localization, "Maps.Scene.Bodies");
+        _sceneBodyControl.UserSelectionChanged += OnSceneBodiesChanged;
+        _sceneSettings.Children.Add(_sceneBackground);
+        _sceneSettings.Children.Add(_sceneDepth);
+        _sceneSettings.Children.Add(_sceneBodyControl);
         BindMapToggle(_walkGridMarkers, "Maps.WalkGrid.ObjectMarkers", "Gui.Gen4Tab.ObjectMarkersCheckBox.Content");
         _host.EntryChanged += OnEntryChanged;
+        _host.Map.DocumentChanged += OnMapChanged;
         _host.SetPanelProvider(this);
         _host.SetPresentationActive(false);
         // Retire even a hidden preview before the binding admits the next folder.
@@ -101,10 +126,13 @@ internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelP
 
     public FrameworkElement? GetPanel(WorldViewerPanelSlot slot, WorldViewerMode mode, WorldEntry? entry)
     {
-        return slot == WorldViewerPanelSlot.Settings && entry is not null ? _source?.Resolve(entry) switch
+        var content = entry is not null ? _source?.Resolve(entry) : null;
+        if (slot == WorldViewerPanelSlot.Export && content is SceneEntry or Gen4LevelEntry) return _mapExport.View;
+
+        return slot == WorldViewerPanelSlot.Settings ? content switch
         {
             LevelEntry => _levelSettings,
-            SceneEntry => _sceneBackground,
+            SceneEntry => _sceneSettings,
             Gen4LevelEntry => _walkGridMarkers,
             _ => null
         } : null;
@@ -124,14 +152,46 @@ internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelP
         var source = _source;
         _title.Text = args.Entry is null ? "" : source?.GameTitle ?? "";
         _heading.Visibility = _title.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        _mapExport.Follow(source, args.Entry is { } open ? source?.Resolve(open) : null);
         var level = args.Entry is { } entry ? source?.Resolve(entry) as LevelEntry : null;
         _levelLayers.SetContext(level?.Kind);
         SetStoryChoices([]);
+        ResetSceneOptions();
         UpdateSettingsSnapshot();
         if (source is not null && level is { Scenario: not null })
         {
             _storyTask = UpdateStoryChoicesAsync(source, args.Entry!, level);
         }
+    }
+
+    private void ResetSceneOptions()
+    {
+        _settingScene = true;
+        try
+        {
+            _bodyEntry = null;
+            _sceneBodies.ReplaceOptions([]);
+            _sceneBackground.IsChecked = true;
+            _sceneDepth.SelectedIndex = 0;
+        }
+        finally { _settingScene = false; }
+    }
+
+    private void OnMapChanged(object? sender, EventArgs args)
+    {
+        if (_host.CurrentEntry is not { } entry || ReferenceEquals(entry, _bodyEntry) ||
+            _host.MapPresentation is not { Inspection: SceneMapPresentation scene } map ||
+            !ReferenceEquals(map.Entry, entry)) return;
+
+        _bodyEntry = entry;
+        _sceneBodies.ReplaceOptions(scene.Bodies.Select(static body =>
+        {
+            var offset = body.Record.Offset;
+            return new LayerSelectionOption(offset.ToString(CultureInfo.InvariantCulture),
+                body.Art.Length == 0 ? DocumentText.Resource("Scene.UnnamedLayer") : DocumentText.Raw(body.Art),
+                isSelected: true, description: DocumentText.Resource("Scene.LayerMetadata", body.Depth,
+                    offset.ToString("X", CultureInfo.InvariantCulture)));
+        }));
     }
 
     private async Task UpdateStoryChoicesAsync(AweWorldSource source, WorldEntry entry, LevelEntry level)
@@ -182,12 +242,31 @@ internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelP
     private void UpdateSettingsSnapshot() => _source?.SetSettings(new AweWorldSettings
     {
         Level = _levelLayers.ApplyTo(new() { StoryProgress = (_story.SelectedItem as ComboBoxItem)?.Tag as int? }),
-        Scene = new SceneCompositorOptions { IncludeBackground = _sceneBackground.IsChecked == true },
+        Scene = SceneOptions(),
         ObjectMarkers = _walkGridMarkers.IsChecked == true
     });
 
+    private SceneCompositorOptions SceneOptions() => new()
+    {
+        IncludeBackground = _sceneBackground.IsChecked == true,
+        DepthOrder = (_sceneDepth.SelectedItem as ComboBoxItem)?.Tag is SceneDepthOrder order
+            ? order : SceneDepthOrder.LargestInFront,
+        IncludedBodyOffsets = _sceneBodies.SelectedCount == _sceneBodies.Options.Count ? null
+            : _sceneBodies.SelectedIds.Select(id => int.Parse(id, CultureInfo.InvariantCulture)).ToHashSet()
+    };
+
     private async void OnLevelLayersChanged(object? sender, EventArgs args) => await RefreshSettingsAsync();
-    private async void OnMapSettingsChanged(object sender, RoutedEventArgs args) => await RefreshSettingsAsync();
+    private async void OnSceneBodiesChanged(object? sender, EventArgs args) => await RefreshSettingsAsync();
+    private async void OnSceneDepthChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (!_settingScene) await RefreshSettingsAsync();
+    }
+
+    private async void OnMapSettingsChanged(object sender, RoutedEventArgs args)
+    {
+        if (!_settingScene) await RefreshSettingsAsync();
+    }
+
     private async void OnStoryChanged(object sender, SelectionChangedEventArgs args)
     {
         if (!_settingStory) await RefreshSettingsAsync();
@@ -224,6 +303,7 @@ internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelP
     private void OnSourceChanged(object? sender, EventArgs args)
     {
         _source = null;
+        _mapExport.Follow(null, null);
         _title.Text = "";
         _heading.Visibility = Visibility.Collapsed;
         _storyRead?.Cancel();
@@ -235,7 +315,10 @@ internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelP
     {
         _context.Workspace.Changed -= OnSourceChanged;
         _host.EntryChanged -= OnEntryChanged;
+        _host.Map.DocumentChanged -= OnMapChanged;
         _levelLayerControl.UserSelectionChanged -= OnLevelLayersChanged;
+        _sceneBodyControl.UserSelectionChanged -= OnSceneBodiesChanged;
+        _sceneDepth.SelectionChanged -= OnSceneDepthChanged;
         _story.SelectionChanged -= OnStoryChanged;
         _sceneBackground.Checked -= OnMapSettingsChanged;
         _sceneBackground.Unchecked -= OnMapSettingsChanged;
@@ -251,8 +334,10 @@ internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelP
 
     private async Task RetireAsync()
     {
-        await Task.WhenAll(_folder.DisposeAsync().AsTask(), _host.DisposeAsync().AsTask(), _storyTask ?? Task.CompletedTask);
+        await Task.WhenAll(_folder.DisposeAsync().AsTask(), _host.DisposeAsync().AsTask(),
+            _mapExport.DisposeAsync().AsTask(), _storyTask ?? Task.CompletedTask);
         _levelLayerControl.Dispose();
+        _sceneBodyControl.Dispose();
         _sourceDetails.Dispose();
     }
 }

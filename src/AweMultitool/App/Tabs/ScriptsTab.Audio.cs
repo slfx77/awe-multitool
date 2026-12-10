@@ -19,7 +19,6 @@ public sealed partial class ScriptsTab
     private readonly List<Task> _dialoguePending = [];
     private readonly RetainedAsyncDisposal _dialogueInputs = new();
     private Task _dialogueInputRetirement = Task.CompletedTask;
-    private readonly MediaWaveformCacheOptions? _waveformCacheOptions = MediaWaveformCacheOptions.ForApplication("AweMultitool");
     private BrowserSnapshot? _dialogueRowsSnapshot;
     private CancellationToken _dialogueSourceCancellation;
     private CancellationTokenRegistration _dialogueRetired;
@@ -189,7 +188,7 @@ public sealed partial class ScriptsTab
             // Ownership transfers before asynchronous native admission or optional decoder fallback can fail.
             prepared = null;
             lease = null;
-            input = await WindowsFirstMediaInput.CreateAsync(mediaInput, inputOwner, mediaDecoders, _waveformCacheOptions, cancellationToken);
+            input = await WindowsFirstMediaInput.CreateAsync(mediaInput, inputOwner, mediaDecoders, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (!IsDialogueCurrent(version, snapshot))
                 throw new OperationCanceledException("The dialogue source or row was replaced.", cancellationToken);

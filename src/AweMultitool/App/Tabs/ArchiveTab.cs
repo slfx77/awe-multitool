@@ -127,7 +127,6 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private AssetCheckSelection<ArchiveCatalogEntry>? _selection;
     private readonly List<Task> _pending = [];
     private readonly NativeMediaSession _media;
-    private readonly MediaWaveformCacheOptions? _waveformCacheOptions = MediaWaveformCacheOptions.ForApplication("AweMultitool");
     private ExploreWorkspace? _workspace;
     private AssetBrowserCatalog? _source;
     private BrowserSnapshot? _catalogSnapshot;
@@ -1203,7 +1202,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
                 lease ?? throw new InvalidOperationException("Archive source lease was already transferred."));
             materialized = null;
             lease = null;
-            preparedMedia = await WindowsFirstMediaInput.CreateAsync(input, inputOwner, mediaDecoders, _waveformCacheOptions, preparationToken);
+            preparedMedia = await WindowsFirstMediaInput.CreateAsync(input, inputOwner, mediaDecoders, preparationToken);
             return preparedMedia.MediaMetadata ?? throw new InvalidDataException("Prepared archive media has no admitted track metadata.");
         }
     }

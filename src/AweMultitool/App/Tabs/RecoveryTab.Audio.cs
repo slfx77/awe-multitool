@@ -9,8 +9,6 @@ namespace AweMultitool;
 /// <summary>Adapts recovered WAVE selections to the existing native player, waveform and decoder ownership.</summary>
 public sealed partial class RecoveryTab
 {
-    private readonly MediaWaveformCacheOptions? _waveformCacheOptions =
-        MediaWaveformCacheOptions.ForApplication("AweMultitool");
     private NativeMediaSession? _waveSession;
     private NativeMediaSession? _retiringWaveSession;
     private Task? _waveShutdown;
@@ -53,8 +51,7 @@ public sealed partial class RecoveryTab
                     var owner = selected;
                     selected = null;
                     // Windows-first owns the immutable input on entry, including cancellation and failed admission.
-                    var prepared = await WindowsFirstMediaInput.CreateAsync(input, owner, decoders,
-                        _waveformCacheOptions, token);
+                    var prepared = await WindowsFirstMediaInput.CreateAsync(input, owner, decoders, token);
                     if (prepared.MediaMetadata is not { AudioTrackCount: > 0 })
                     {
                         var failure = new InvalidDataException("The recovered WAVE has no supported audio track.");

@@ -40,7 +40,6 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     private readonly ExclusiveWorkflowOperation _exportActions;
     private readonly ExclusiveWorkflowOperation _destinationActions;
     private readonly NativeMediaSession _media;
-    private readonly MediaWaveformCacheOptions? _waveformCacheOptions = Diagnostics.AudioWaveformProbe.CreateCacheOptions();
     private readonly List<Task> _pending = [];
     private readonly LatestOnlyJob _scanJob = new();
     private readonly OwnedPreparation<AudioPreviewSelection> _selectionJob = new();
@@ -858,8 +857,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
                     rendered = null;
                     originalLease = null;
                     lease = null;
-                    var prepared = await WindowsFirstMediaInput.CreateAsync(mediaInput, inputOwner, mediaDecoders,
-                        _waveformCacheOptions, token);
+                    var prepared = await WindowsFirstMediaInput.CreateAsync(mediaInput, inputOwner, mediaDecoders, token);
                     if (prepared.MediaMetadata is not { AudioTrackCount: > 0 } metadata)
                     {
                         var failure = new InvalidDataException("The selected file has no supported audio track.");

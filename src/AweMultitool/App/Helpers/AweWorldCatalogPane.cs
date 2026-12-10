@@ -1,11 +1,16 @@
-using AweMultitool.Core.Formats.Level;
+using System.Globalization;
+using AweMultitool.Core.Browsing;
+using AweMultitool.Core.Formats.Scene;
+using AweMultitool.Core.Presentation.Levels;
 using AweMultitool.Core.Presentation.Maps;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Worlds;
 using Slfx77.Multitool.WinUI.Direct3D12;
 using Slfx77.Multitool.WinUI.Documents;
+using Slfx77.Multitool.WinUI.Presentation;
 using Slfx77.Multitool.WinUI.Worlds;
 
 namespace AweMultitool;
@@ -15,14 +20,35 @@ internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelP
 {
     private readonly WorldViewerHost _host = new() { Visibility = Visibility.Collapsed };
     private readonly StructuredDetailsView _sourceDetails = new();
+    private readonly LevelLayerSelection _levelLayers = new();
+    private readonly LayerSelectionControl _levelLayerControl = new() { LayerAutomationIdPrefix = "Maps.Level.Layers." };
+    private readonly ComboBox _story = new();
+    private readonly CheckBox _sceneBackground = new() { IsChecked = true };
+    private readonly CheckBox _walkGridMarkers = new() { IsChecked = true };
+    private readonly StackPanel _levelSettings = new() { Spacing = 8 };
     private readonly SharedFolderBinding _folder;
     private readonly WindowWorkflowContext _context;
+    private AweWorldSource? _source;
+    private CancellationTokenSource? _storyRead;
+    private Task? _storyTask;
     private Task? _retirement;
+    private bool _settingStory;
 
     internal AweWorldCatalogPane(WindowWorkflowContext context)
     {
         _context = context;
+        var localization = context.Window.Localization;
         AutomationProperties.SetAutomationId(_sourceDetails, "Maps.Level.SourceDetails");
+        _levelLayerControl.Initialize(_levelLayers.Selection, localization, "Levels.Layers");
+        _levelLayerControl.UserSelectionChanged += OnLevelLayersChanged;
+        _levelSettings.Children.Add(_levelLayerControl);
+        _levelSettings.Children.Add(_story);
+        AutomationProperties.SetAutomationId(_story, "Maps.Level.Story");
+        localization.Bind(_story, AutomationProperties.HelpTextProperty, "Gui.LevelsTab.StoryCombo.ToolTip");
+        _story.SelectionChanged += OnStoryChanged;
+        BindMapToggle(_sceneBackground, "Maps.Scene.Background", "Gui.ScenesTab.BackgroundCheckBox.Content");
+        BindMapToggle(_walkGridMarkers, "Maps.WalkGrid.ObjectMarkers", "Gui.Gen4Tab.ObjectMarkersCheckBox.Content");
+        _host.EntryChanged += OnEntryChanged;
         _host.SetPanelProvider(this);
         _host.SetPresentationActive(false);
         // Retire even a hidden preview before the binding admits the next folder.
@@ -31,7 +57,10 @@ internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelP
         {
             token.ThrowIfCancellationRequested();
             var snapshot = context.Workspace.Session.Current ?? throw new InvalidOperationException("The Maps source was replaced.");
-            return _host.SetSourceAsync(new AweWorldSource(snapshot, folder, new LevelAssemblyOptions()), token);
+            var source = new AweWorldSource(snapshot, folder);
+            _source = source;
+            UpdateSettingsSnapshot();
+            return _host.SetSourceAsync(source, token);
         });
     }
 
@@ -46,7 +75,109 @@ internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelP
     internal void SetGraphics(Direct3D12Graphics graphics) => _host.SetScenePresenterFactory(_ =>
         _host.Scene ?? new AweWorldScenePresenter(graphics, _context.Window, ShowSourceRecord));
 
-    public FrameworkElement? GetPanel(WorldViewerPanelSlot slot, WorldViewerMode mode, WorldEntry? entry) => null;
+    public FrameworkElement? GetPanel(WorldViewerPanelSlot slot, WorldViewerMode mode, WorldEntry? entry)
+    {
+        return slot == WorldViewerPanelSlot.Settings && entry is not null ? _source?.Resolve(entry) switch
+        {
+            LevelEntry => _levelSettings,
+            SceneEntry => _sceneBackground,
+            Gen4LevelEntry => _walkGridMarkers,
+            _ => null
+        } : null;
+    }
+
+    private void BindMapToggle(CheckBox control, string id, string key)
+    {
+        AutomationProperties.SetAutomationId(control, id);
+        _context.Window.Localization.Bind(control, ContentControl.ContentProperty, key);
+        control.Checked += OnMapSettingsChanged;
+        control.Unchecked += OnMapSettingsChanged;
+    }
+
+    private void OnEntryChanged(object? sender, WorldEntryChangedEventArgs args)
+    {
+        _storyRead?.Cancel();
+        var source = _source;
+        var level = args.Entry is { } entry ? source?.Resolve(entry) as LevelEntry : null;
+        _levelLayers.SetContext(level?.Kind);
+        SetStoryChoices([]);
+        UpdateSettingsSnapshot();
+        if (source is not null && level is { Scenario: not null })
+        {
+            _storyTask = UpdateStoryChoicesAsync(source, args.Entry!, level);
+        }
+    }
+
+    private async Task UpdateStoryChoicesAsync(AweWorldSource source, WorldEntry entry, LevelEntry level)
+    {
+        using var read = new CancellationTokenSource();
+        _storyRead = read;
+        try
+        {
+            var gates = await source.ReadStoryGatesAsync(level, read.Token);
+            if (!read.IsCancellationRequested && ReferenceEquals(source, _source) && ReferenceEquals(entry, _host.CurrentEntry))
+            {
+                SetStoryChoices(gates);
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception failure)
+        {
+            System.Diagnostics.Trace.TraceError("Could not read the level's story gates: {0}", failure);
+        }
+        finally
+        {
+            if (ReferenceEquals(_storyRead, read)) _storyRead = null;
+        }
+    }
+
+    private void SetStoryChoices(IReadOnlyList<int> gates)
+    {
+        _settingStory = true;
+        try
+        {
+            _story.Items.Clear();
+            var whole = new ComboBoxItem();
+            _context.Window.Localization.BindChoice(whole, "Levels.Story.Whole");
+            _story.Items.Add(whole);
+            foreach (var gate in gates)
+            {
+                var item = new ComboBoxItem { Tag = gate };
+                _context.Window.Localization.BindChoice(item, "Levels.Story.Progress", gate);
+                AutomationProperties.SetAutomationId(item, "Maps.Level.Story." + gate.ToString(CultureInfo.InvariantCulture));
+                _story.Items.Add(item);
+            }
+            _story.SelectedIndex = 0;
+            _story.Visibility = gates.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        finally { _settingStory = false; }
+    }
+
+    private void UpdateSettingsSnapshot() => _source?.SetSettings(new AweWorldSettings
+    {
+        Level = _levelLayers.ApplyTo(new() { StoryProgress = (_story.SelectedItem as ComboBoxItem)?.Tag as int? }),
+        Scene = new SceneCompositorOptions { IncludeBackground = _sceneBackground.IsChecked == true },
+        ObjectMarkers = _walkGridMarkers.IsChecked == true
+    });
+
+    private async void OnLevelLayersChanged(object? sender, EventArgs args) => await RefreshSettingsAsync();
+    private async void OnMapSettingsChanged(object sender, RoutedEventArgs args) => await RefreshSettingsAsync();
+    private async void OnStoryChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (!_settingStory) await RefreshSettingsAsync();
+    }
+
+    private async Task RefreshSettingsAsync()
+    {
+        if (_source is null || _host.CurrentEntry is null) return;
+        UpdateSettingsSnapshot();
+        try { await _host.RefreshCurrentEntryAsync(); }
+        catch (OperationCanceledException) { }
+        catch (Exception failure)
+        {
+            System.Diagnostics.Trace.TraceError("Could not apply the Maps settings: {0}", failure);
+        }
+    }
 
     public FrameworkElement? GetInspectionContent(WorldViewerSelectionEventArgs selection)
     {
@@ -66,6 +197,8 @@ internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelP
 
     private void OnSourceChanged(object? sender, EventArgs args)
     {
+        _source = null;
+        _storyRead?.Cancel();
         _sourceDetails.Clear();
         _host.ClearSource();
     }
@@ -73,6 +206,14 @@ internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelP
     public ValueTask DisposeAsync()
     {
         _context.Workspace.Changed -= OnSourceChanged;
+        _host.EntryChanged -= OnEntryChanged;
+        _levelLayerControl.UserSelectionChanged -= OnLevelLayersChanged;
+        _story.SelectionChanged -= OnStoryChanged;
+        _sceneBackground.Checked -= OnMapSettingsChanged;
+        _sceneBackground.Unchecked -= OnMapSettingsChanged;
+        _walkGridMarkers.Checked -= OnMapSettingsChanged;
+        _walkGridMarkers.Unchecked -= OnMapSettingsChanged;
+        _storyRead?.Cancel();
         if (_retirement is not { IsCompletedSuccessfully: true })
         {
             _retirement = RetireAsync();
@@ -82,7 +223,8 @@ internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelP
 
     private async Task RetireAsync()
     {
-        await Task.WhenAll(_folder.DisposeAsync().AsTask(), _host.DisposeAsync().AsTask());
+        await Task.WhenAll(_folder.DisposeAsync().AsTask(), _host.DisposeAsync().AsTask(), _storyTask ?? Task.CompletedTask);
+        _levelLayerControl.Dispose();
         _sourceDetails.Dispose();
     }
 }

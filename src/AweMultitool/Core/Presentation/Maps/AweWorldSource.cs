@@ -9,16 +9,26 @@ using Slfx77.Multitool.Core.Worlds;
 namespace AweMultitool.Core.Presentation.Maps;
 
 /// <summary>Adapts a retained installed-game folder to the Shared world viewer.</summary>
-internal sealed class AweWorldSource(
-    BrowserSnapshot snapshot,
-    string root,
-    LevelAssemblyOptions levelOptions) : IWorldDocumentSource
+internal sealed class AweWorldSource(BrowserSnapshot snapshot, string root) : IWorldDocumentSource
 {
     private readonly object _catalogGate = new();
     private AweWorldCatalog? _catalog;
     private long _catalogLoad;
+    private AweWorldSettings _settings = new();
 
     public long CurrentGeneration => snapshot.Generation;
+
+    internal void SetSettings(AweWorldSettings settings) => Volatile.Write(ref _settings, settings);
+
+    internal object? Resolve(WorldEntry entry) => Volatile.Read(ref _catalog)?.Resolve(entry);
+
+    internal async Task<IReadOnlyList<int>> ReadStoryGatesAsync(LevelEntry level, CancellationToken cancellationToken)
+    {
+        if (level is not { Kind: ContainerKind.Level, Scenario: { } scenario }) return [];
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, snapshot.CancellationToken);
+        await using var lease = snapshot.AcquireLease();
+        return await Task.Run(() => LevelAssembler.StoryGates(scenario, linked.Token), linked.Token).ConfigureAwait(false);
+    }
 
     public async ValueTask<WorldCatalog> LoadCatalogAsync(CancellationToken cancellationToken = default)
     {
@@ -48,15 +58,16 @@ internal sealed class AweWorldSource(
     public async ValueTask<WorldMapPresentation?> LoadMapAsync(WorldEntry entry,
         CancellationToken cancellationToken = default)
     {
-        var source = Volatile.Read(ref _catalog)?.Resolve(entry);
+        var source = Resolve(entry);
+        var settings = Volatile.Read(ref _settings);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, snapshot.CancellationToken);
         var token = linked.Token;
         token.ThrowIfCancellationRequested();
         await using var lease = snapshot.AcquireLease();
         return source switch
         {
-            SceneEntry scene => await Task.Run(() => RenderSceneMap(entry, scene, token), token).ConfigureAwait(false),
-            Gen4LevelEntry grid => await Task.Run(() => RenderWalkGrid(entry, grid, token), token).ConfigureAwait(false),
+            SceneEntry scene => await Task.Run(() => RenderSceneMap(entry, scene, settings.Scene, token), token).ConfigureAwait(false),
+            Gen4LevelEntry grid => await Task.Run(() => RenderWalkGrid(entry, grid, settings.ObjectMarkers, token), token).ConfigureAwait(false),
             _ => null
         };
     }
@@ -64,7 +75,7 @@ internal sealed class AweWorldSource(
     public async ValueTask<WorldScenePresentation?> LoadSceneAsync(WorldEntry entry,
         CancellationToken cancellationToken = default)
     {
-        if (Volatile.Read(ref _catalog)?.Resolve(entry) is not LevelEntry level)
+        if (Resolve(entry) is not LevelEntry level)
         {
             return null;
         }
@@ -72,13 +83,15 @@ internal sealed class AweWorldSource(
         var token = linked.Token;
         token.ThrowIfCancellationRequested();
         await using var lease = snapshot.AcquireLease();
-        return await Task.Run(() => AweWorldLevel.Prepare(entry, level, snapshot, levelOptions, token), token)
+        var settings = Volatile.Read(ref _settings);
+        return await Task.Run(() => AweWorldLevel.Prepare(entry, level, snapshot, settings.Level, token), token)
             .ConfigureAwait(false);
     }
 
-    private WorldMapPresentation RenderSceneMap(WorldEntry entry, SceneEntry scene, CancellationToken token)
+    private WorldMapPresentation RenderSceneMap(WorldEntry entry, SceneEntry scene, SceneCompositorOptions options,
+        CancellationToken token)
     {
-        var rendered = SceneComposition.Compose(scene, root, new SceneCompositorOptions(), token);
+        var rendered = SceneComposition.Compose(scene, root, options, token);
         using var source = rendered.Document;
         var preview = new SceneMapPresentation(source, rendered.Composite, snapshot, CurrentGeneration, entry,
             scene.RelativePath);
@@ -90,7 +103,8 @@ internal sealed class AweWorldSource(
         };
     }
 
-    private WorldMapPresentation? RenderWalkGrid(WorldEntry entry, Gen4LevelEntry grid, CancellationToken token)
+    private WorldMapPresentation? RenderWalkGrid(WorldEntry entry, Gen4LevelEntry grid, bool objectMarkers,
+        CancellationToken token)
     {
         using var source = File.OpenRead(grid.Path);
         var document = LevelFile.Parse(source, Path.GetFileName(grid.Path), token);
@@ -99,7 +113,7 @@ internal sealed class AweWorldSource(
             return null;
         }
 
-        var render = Gen4WalkGridRenderer.Render(document, includeObjectMarkers: true, token);
+        var render = Gen4WalkGridRenderer.Render(document, objectMarkers, token);
         var preview = new Gen4MapPresentation(document, render, snapshot, CurrentGeneration, entry, grid.RelativePath);
         token.ThrowIfCancellationRequested();
         return new WorldMapPresentation(entry, preview.Document)
@@ -108,4 +122,11 @@ internal sealed class AweWorldSource(
             Describe = preview.Describe
         };
     }
+}
+
+internal sealed record AweWorldSettings
+{
+    internal LevelAssemblyOptions Level { get; init; } = new();
+    internal SceneCompositorOptions Scene { get; init; } = new();
+    internal bool ObjectMarkers { get; init; } = true;
 }

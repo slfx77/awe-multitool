@@ -171,4 +171,8 @@
           CopyToPublishDirectory="PreserveNewest"
           ExcludeFromSingleFile="true" />
   </ItemGroup>
+
+  <!-- The Windows scene and thumbnail renderers load Shared shader bytecode beside the app. -->
+  <Import Project="../../shared/Multitool.Shared/build/Multitool.ShaderPack.targets"
+          Condition="$(TargetFramework.Contains('windows'))" />
 </Project>

@@ -843,10 +843,11 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
                 decoderOwner: producer, inputOwner: lease);
             var decode = producer.ProduceAsync;
             var selectWorkClass = producer.SelectWorkClass;
+            var pictureMediaFallback = producer.ProducePictureMediaFallbackAsync;
             producer = null;
             lease = null;
             // A new loader opens immediately. The asynchronous producer covers the worker's entire source access.
-            await loader.BeginContentSessionAsync(decode, selectWorkClass, snapshot.CancellationToken);
+            await loader.BeginContentSessionAsync(decode, selectWorkClass, pictureMediaFallback, snapshot.CancellationToken);
             _thumbnails = loader;
             _thumbnailScale = scale;
             return loader;

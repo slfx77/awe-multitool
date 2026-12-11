@@ -75,7 +75,7 @@ internal sealed class ArchiveThumbnailProducer : IAsyncDisposable
             : ThumbnailWorkClass.Media;
     }
 
-    /// <summary>Keeps one exact prepared media file through inspection, hashing and poster decoding, then retires it.</summary>
+    /// <summary>Produces a thumbnail on the selected worker. A picture miss is passed to the media worker.</summary>
     /// <param name="reference">The complete record identity; duplicate names remain independent.</param>
     /// <param name="cellPixels">The requested thumbnail extent, at most the existing shared limit.</param>
     /// <param name="token">Cancellation observed before each bounded stage and publication.</param>
@@ -100,8 +100,26 @@ internal sealed class ArchiveThumbnailProducer : IAsyncDisposable
         if (ArchiveImageThumbnailProducer.CanRequestThumbnail(entry))
         {
             var image = _images.Produce(reference, cellPixels, token);
-            if (image is not null) return new ThumbnailContent(image);
+            return image is null ? null : new ThumbnailContent(image);
         }
+
+        return await ProduceMediaAsync(reference, entry, cellPixels, token).ConfigureAwait(false);
+    }
+
+    /// <summary>Probes the same occurrence as media after its picture decoder returns no thumbnail.</summary>
+    internal ValueTask<ThumbnailContent?> ProducePictureMediaFallbackAsync(AssetReference reference, int cellPixels,
+        CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var entry = _source.GetEntry(reference);
+        return cellPixels > VideoPoster.MaximumDimension || !CanRequestThumbnail(entry)
+            ? ValueTask.FromResult<ThumbnailContent?>(null)
+            : ProduceMediaAsync(reference, entry, cellPixels, token);
+    }
+
+    private async ValueTask<ThumbnailContent?> ProduceMediaAsync(AssetReference reference, ArchiveCatalogEntry entry,
+        int cellPixels, CancellationToken token)
+    {
         ArchiveEntryMaterialization? prepared = await ArchiveEntryMaterialization.CreateAsync(_source, reference, token).ConfigureAwait(false);
         try
         {

@@ -46,6 +46,10 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private readonly BrowserTypeFilterSelection _assetTypes = new();
     private readonly BrowserTypeFilterControl _typeFilters = new();
     private readonly ThumbnailGallery _gallery = new() { ViewMode = BrowserViewMode.List };
+    private readonly Grid _archiveRoot = new();
+    private readonly Grid _archiveBrowser = new() { Margin = new Thickness(16), RowSpacing = 8 };
+    private readonly Grid _archiveRecords = new();
+    private ArchiveDataWorkspace? _archiveData;
     private readonly BrowserWorkspace _browserWorkspace = new()
     {
         HasInspector = false,
@@ -152,6 +156,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
 
     /// <summary>Distinguishes current source ownership from the original shutdown diagnostic.</summary>
     internal bool SourceOwnersRetired => _disposed && _sourceWorkDrained &&
+        (_archiveData?.IsRetired ?? true) &&
         _sourceRetirement is { IsCompletedSuccessfully: true } && NativeResourcesRetired &&
         _pending.All(static task => task.IsCompleted) && _thumbnails is null && !_thumbnailInputs.HasPending &&
         _thumbnailRetirement.IsCompletedSuccessfully && !_previewInputs.HasPending && _imageInput is null &&
@@ -187,7 +192,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _destinationActions = new(static () => { }, static () => { }, ReportExportFailure);
         _media = new NativeMediaSession(_playback);
         _media.Failed += OnPlaybackFailed;
-        var root = new Grid { Margin = new Thickness(16), RowSpacing = 8 };
+        var root = _archiveBrowser;
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition());
@@ -299,8 +304,9 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         UiText.Bind(_scope, TextBlock.TextProperty, "Archive.Scope");
         footer.Children.Add(_scope);
         Grid.SetRow(footer, 3); root.Children.Add(footer);
-        Content = root;
-        _catalogActivity = new PresentationActivity(this, SuspendCatalogDiscovery, EnsureFolderCatalog);
+        _archiveRoot.Children.Add(root);
+        Content = _archiveRoot;
+        _catalogActivity = new PresentationActivity(this, OnArchivePresentationInactive, OnArchivePresentationActive);
         _modelActivity = new PresentationActivity(_nativeModelHost, OnModelPresentationInactive, OnModelPresentationActive);
     }
 
@@ -339,6 +345,9 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _cacheActions.Initialize(thumbnailCache, localization, "Archive.ThumbnailCache.Clear");
         _typeFilters.Initialize(_assetTypes, localization, "Archive.Filter.Types");
         _contents.Initialize(localization, "Archive.Contents");
+        _archiveData = new ArchiveDataWorkspace(context, _archiveRecords);
+        _archiveRoot.Children.Add(_archiveData.View);
+        MountArchiveVariant(_showingAssets != false);
         workspace.Changed += OnSourceChanged;
         localization.Language.Changed += OnDisplayLanguageChanged;
         Track(InitializeToolbarAsync(viewSettings));
@@ -403,6 +412,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         if (_showingAssets is true) _assetsDetailsExpanded = _detailsPanel.IsExpanded;
         else if (_showingAssets is false) _dataDetailsExpanded = _detailsPanel.IsExpanded;
         _showingAssets = showAssets;
+        MountArchiveVariant(showAssets);
         var visibility = showAssets ? Visibility.Visible : Visibility.Collapsed;
         _preview.Visibility = visibility;
         _detailsPanel.IsExpanded = showAssets ? _assetsDetailsExpanded : _dataDetailsExpanded;
@@ -421,6 +431,35 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
             }
             else Track(PreviewAsync(entry));
         }
+    }
+
+    private void MountArchiveVariant(bool showAssets)
+    {
+        if (_archiveData is not { } data) return;
+        var current = showAssets ? _archiveRecords : _archiveRoot;
+        var destination = showAssets ? _archiveRoot : _archiveRecords;
+        var index = current.Children.IndexOf(_archiveBrowser);
+        if (index >= 0)
+        {
+            current.Children.RemoveAt(index);
+            destination.Children.Add(_archiveBrowser);
+        }
+        data.View.Visibility = showAssets ? Visibility.Collapsed : Visibility.Visible;
+        Track(data.SetPresentationActiveAsync(!showAssets && _catalogActivity.IsActive));
+    }
+
+    private void OnArchivePresentationActive()
+    {
+        EnsureFolderCatalog();
+        if (_archiveData is { } data && _showingAssets == false)
+            Track(data.SetPresentationActiveAsync(true));
+    }
+
+    private void OnArchivePresentationInactive()
+    {
+        SuspendCatalogDiscovery();
+        if (!_disposed && _archiveData is { } data)
+            Track(data.SetPresentationActiveAsync(false));
     }
 
     /// <summary>Applies centralized text and stable UI automation identity to an action.</summary>
@@ -449,6 +488,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _catalogFailed = false;
         _catalogSnapshot = _workspace?.Session.Current;
         var archive = _catalogSnapshot?.Source as IArchiveAssetSource;
+        if (_archiveData is { } data) Track(data.SetSourceAsync(_catalogSnapshot));
         SetCatalog(archive is null ? null : AssetBrowserCatalog.FromArchive(archive));
         var folder = _catalogSnapshot?.Source is FolderAssetSource;
         _readableOnly.Visibility = folder ? Visibility.Collapsed : Visibility.Visible;
@@ -1508,6 +1548,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
             StartRetirement(() => new ValueTask(RetryFailedArchiveModelInputOwnerAsync())),
             StartRetirement(() => new ValueTask(_media.RetryInputCleanupAsync())),
             StartRetirement(_contents.DisposeAsync),
+            _archiveData is { } data ? StartRetirement(data.DisposeAsync) : Task.CompletedTask,
             StartRetirement(DisposeModelPreviewAsync));
         await retirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         if (retirement.Exception is { } failures)
@@ -1589,6 +1630,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         var mediaDisposal = StartRetirement(_media.DisposeAsync);
         var contentDisposal = StartRetirement(_contents.DisposeAsync);
         var modelDisposal = StartRetirement(DisposeModelPreviewAsync);
+        var archiveDataDisposal = _archiveData is { } data ? StartRetirement(data.DisposeAsync) : Task.CompletedTask;
         await actions.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         if (actions.Exception is { } actionFailures) failures.AddRange(actionFailures.InnerExceptions);
         else if (actions.IsCanceled) failures.Add(new TaskCanceledException(actions));
@@ -1601,7 +1643,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         var modelExportDisposal = _modelExportJobs is null ? Task.CompletedTask : StartRetirement(_modelExportJobs.DisposeAsync);
         var retirement = Task.WhenAll(_pending.Append(_thumbnailRetirement).Append(imageSubresourceDisposal)
             .Append(exportDisposal).Append(imageExportDisposal).Append(modelExportDisposal).Append(mediaDisposal)
-            .Append(contentDisposal).Append(modelDisposal).Append(toolbarDisposal));
+            .Append(contentDisposal).Append(modelDisposal).Append(toolbarDisposal).Append(archiveDataDisposal));
         _sourceRetirement = Task.WhenAll(actions, retirement);
         await retirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         _sourceWorkDrained = true;

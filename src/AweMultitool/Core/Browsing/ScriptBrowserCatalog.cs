@@ -8,7 +8,7 @@ namespace AweMultitool.Core.Browsing;
 /// <summary>Discovers entity scripts, line tables and Gen4 text independently of application rows or viewers.</summary>
 public static class ScriptBrowserCatalog
 {
-    private static readonly string[] TablePatterns = ["*.sb2", "*.sb3", "*.sd2", "*.sbt"];
+    private static readonly string[] TableExtensions = [".sb2", ".sb3", ".sd2", ".sbt"];
 
     /// <summary>Describes the existing entity, script-table and dialogue-table categories for shared browser controls.</summary>
     /// <param name="levelCount">Number of retained entity-script levels, without reparsing their sources.</param>
@@ -84,6 +84,68 @@ public static class ScriptBrowserCatalog
         {
             FilesExamined = catalog.Levels.Count + catalog.Failures.Count + tableCandidates + textCandidates,
             UnreadableTableFiles = unreadableTables,
+            PlainTextDialogue = plainDialogue.AsReadOnly()
+        };
+    }
+
+    /// <summary>Reads script and dialogue tables from the exact archive entries without creating loose files.</summary>
+    /// <param name="archive">The open archive source. The caller retains the source until all entry streams are closed.</param>
+    /// <param name="cancellationToken">Cancels before opening the next occurrence and throughout table decoding.</param>
+    /// <returns>Decoded tables and their original hashes and archive member identities.</returns>
+    public static async Task<ScriptBrowserCatalogResult> ScanArchiveAsync(IArchiveAssetSource archive,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(archive);
+        cancellationToken.ThrowIfCancellationRequested();
+        var tables = new List<ScriptTableSource>();
+        var plainDialogue = new List<ScriptTableSource>();
+        var candidates = 0;
+        var unreadable = 0;
+        foreach (var entry in archive.Catalog)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var path = entry.OriginalPath;
+            var name = Path.GetFileName(path.Replace('\\', '/'));
+            var plainText = name.Equals("dialogue.txt", StringComparison.OrdinalIgnoreCase);
+            if (!plainText && !TableExtensions.Contains(Path.GetExtension(name), StringComparer.OrdinalIgnoreCase))
+                continue;
+
+            candidates++;
+            if (!entry.CanRead)
+            {
+                unreadable++;
+                continue;
+            }
+
+            try
+            {
+                await using var stream = await archive.OpenReadAsync(entry.Reference, cancellationToken).ConfigureAwait(false);
+                if (plainText)
+                {
+                    if (PlainDialogueTable.TryRead(stream, name, cancellationToken) is { } dialogue)
+                        plainDialogue.Add(new ScriptTableSource(path, dialogue.Table, dialogue.Sha256) { ArchiveEntry = entry.Reference });
+                }
+                else
+                {
+                    var result = ScriptTableFile.ReadWithHash(stream, name, cancellationToken);
+                    tables.Add(new ScriptTableSource(path, result.Table, result.Sha256) { ArchiveEntry = entry.Reference });
+                }
+            }
+            catch (InvalidDataException)
+            {
+                // Cabinets can contain save or prose files with the same extensions.
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                unreadable++;
+            }
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return new ScriptBrowserCatalogResult(GamScriptCatalog.Empty, tables.AsReadOnly())
+        {
+            FilesExamined = candidates,
+            UnreadableTableFiles = unreadable,
             PlainTextDialogue = plainDialogue.AsReadOnly()
         };
     }
@@ -165,10 +227,10 @@ public static class ScriptBrowserCatalog
             IgnoreInaccessible = true,
             MatchCasing = MatchCasing.CaseInsensitive
         };
-        foreach (var pattern in TablePatterns)
+        foreach (var extension in TableExtensions)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            foreach (var file in Directory.EnumerateFiles(root, pattern, enumeration))
+            foreach (var file in Directory.EnumerateFiles(root, "*" + extension, enumeration))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 yield return file;

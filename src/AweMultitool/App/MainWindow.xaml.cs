@@ -98,6 +98,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                 SetStatus, SetStatusResource, ReportWorkflowFailure), () => _closed, _mediaDecoders);
         PersistentWorkspace.Children.Remove(ScriptsTabContent);
         _dataWorkspace = new DataWorkspace(CreateWorkflowContext("Data"), ScriptsTabContent, _dataCatalog);
+        PersistentWorkspace.Children.Add(_dataWorkspace.View);
         BindFolderWorkflows();
         RecoveryTabContent.ConfigureThumbnailCache(ThumbnailCache);
         RecoveryTabContent.Bind(CreateWorkflowContext("Recovery"));

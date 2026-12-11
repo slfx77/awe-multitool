@@ -3,10 +3,11 @@ using AweMultitool.Core.Presentation.Dialogue;
 using Microsoft.UI.Xaml;
 using Slfx77.Multitool.Core.Presentation.DataTabs;
 using Slfx77.Multitool.WinUI.Data;
+using Slfx77.Multitool.WinUI.Direct3D12;
 
 namespace AweMultitool;
 
-/// <summary>Mounts Overview, Records and detected Dialogue in the Shared Data workspace.</summary>
+/// <summary>Mounts the applicable tabs in the Shared Data workspace.</summary>
 internal sealed class DataWorkspace : IAsyncDisposable
 {
     private readonly DataTabHost _tabs = new();
@@ -15,8 +16,10 @@ internal sealed class DataWorkspace : IAsyncDisposable
     private readonly DataCatalogSession _catalog;
     private readonly OverviewTabAdapter _overview;
     private readonly DialogueTabAdapter _dialogue;
+    private readonly ActorsTabAdapter _actors;
     private bool _active;
     private bool _hasDialogue;
+    private bool _hasActors;
     private bool _closed;
 
     internal DataWorkspace(WindowWorkflowContext context, ScriptsTab records, DataCatalogSession catalog)
@@ -26,6 +29,7 @@ internal sealed class DataWorkspace : IAsyncDisposable
         _catalog = catalog;
         _overview = new OverviewTabAdapter(context.Window.Localization);
         _dialogue = new DialogueTabAdapter(context);
+        _actors = new ActorsTabAdapter(context);
         _records.Visibility = Visibility.Collapsed;
         _tabs.Initialize(context.Window.Localization);
         _tabs.SelectionChanged += OnSelectionChanged;
@@ -35,6 +39,9 @@ internal sealed class DataWorkspace : IAsyncDisposable
 
     internal FrameworkElement View => _tabs;
     internal bool IsRetired => _catalog.IsRetired;
+    internal bool NativeResourcesRetired => _actors.NativeResourcesRetired;
+
+    internal void EnableNativePreview(Direct3D12Graphics graphics) => _actors.EnableNativePreview(graphics);
 
     internal void SetPresentationActive(bool active)
     {
@@ -42,11 +49,12 @@ internal sealed class DataWorkspace : IAsyncDisposable
         UpdatePresentation();
     }
 
-    private void SetTabs() => _tabs.SetTabs(AweDataTabPolicy.VisibleFor(_context.Workspace.Archive is not null, _hasDialogue)
+    private void SetTabs() => _tabs.SetTabs(AweDataTabPolicy.VisibleFor(_context.Workspace.Archive is not null, _hasDialogue, _hasActors)
         .Select(key => key switch
         {
             DataTabKeys.Overview => new DataTabSpec(key, DataTabKeys.CaptionKey(key), () => _overview.View, FillOverviewAsync),
             DataTabKeys.Dialogue => new DataTabSpec(key, DataTabKeys.CaptionKey(key), () => _dialogue.View, FillDialogueAsync),
+            DataTabKeys.Actors => new DataTabSpec(key, DataTabKeys.CaptionKey(key), () => _actors.View, FillActorsAsync),
             _ => new DataTabSpec(key, DataTabKeys.CaptionKey(key), () => _records)
         }));
 
@@ -56,6 +64,7 @@ internal sealed class DataWorkspace : IAsyncDisposable
     {
         _records.Visibility = _active && _tabs.SelectedKey == DataTabKeys.Records ? Visibility.Visible : Visibility.Collapsed;
         _dialogue.SetPresentationActive(_active && _tabs.SelectedKey == DataTabKeys.Dialogue);
+        _actors.SetPresentationActive(_active && _tabs.SelectedKey == DataTabKeys.Actors);
     }
 
     private async void OnSourceChanged(object? sender, EventArgs args)
@@ -64,9 +73,10 @@ internal sealed class DataWorkspace : IAsyncDisposable
         _catalog.FollowSource(snapshot);
         _overview.Clear();
         _hasDialogue = false;
+        _hasActors = _context.Workspace.Folder is { } root && AweGenOneActors.MayHaveActors(root);
         try
         {
-            await Task.WhenAll(_tabs.ResetSourceAsync(), _dialogue.ClearAsync());
+            await Task.WhenAll(_tabs.ResetSourceAsync(), _dialogue.ClearAsync(), _actors.ClearAsync());
             if (_closed || !ReferenceEquals(snapshot, _context.Workspace.Session.Current)) return;
             SetTabs();
             UpdatePresentation();
@@ -97,6 +107,10 @@ internal sealed class DataWorkspace : IAsyncDisposable
         await _dialogue.ShowAsync(snapshot, folder, catalog, context.Token);
     }
 
+    private Task FillActorsAsync(DataTabFillContext context) => _context.Workspace.Session.Current is { } snapshot
+        ? _actors.FillAsync(snapshot, context)
+        : Task.CompletedTask;
+
     private async Task FillOverviewAsync(DataTabFillContext context)
     {
         if (_context.Workspace is not { Folder: { } folder } source || source.Session.Current is not { } snapshot) return;
@@ -120,6 +134,7 @@ internal sealed class DataWorkspace : IAsyncDisposable
             _overview.Dispose();
         }
 
-        await Task.WhenAll(_tabs.ResetSourceAsync(), _catalog.DisposeAsync().AsTask(), _dialogue.DisposeAsync().AsTask());
+        await Task.WhenAll(_tabs.ResetSourceAsync(), _catalog.DisposeAsync().AsTask(), _dialogue.DisposeAsync().AsTask(),
+            _actors.DisposeAsync().AsTask());
     }
 }

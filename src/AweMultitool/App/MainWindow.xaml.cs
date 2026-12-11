@@ -361,6 +361,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         LevelsTabContent.EnableNativePreview(_nativeGraphics, parity?.LevelOptions is not null ? _parityTrace : null);
         ArchiveTabContent.EnableNativePreview(_nativeGraphics);
         RecoveryTabContent.EnableNativePreview(_nativeGraphics);
+        _dataWorkspace.EnableNativePreview(_nativeGraphics);
     }
 
     /// <summary>Mounts shared Explore destinations once in native left navigation and retains every preview control.</summary>
@@ -794,7 +795,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private void ReleaseNativeGraphics(List<Exception> failures)
     {
         if (_nativeGraphics is null || !ModelsTabContent.NativeResourcesRetired || !LevelsTabContent.NativeResourcesRetired ||
-            !ArchiveTabContent.NativeResourcesRetired || !RecoveryTabContent.NativeResourcesRetired)
+            !ArchiveTabContent.NativeResourcesRetired || !RecoveryTabContent.NativeResourcesRetired ||
+            !_dataWorkspace.NativeResourcesRetired)
         {
             return;
         }

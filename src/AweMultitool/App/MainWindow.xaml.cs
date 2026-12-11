@@ -98,7 +98,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             new Slfx77.Multitool.WinUI.Workflows.WindowWorkflowServices(this, Localization,
                 SetStatus, SetStatusResource, ReportWorkflowFailure), () => _closed, _mediaDecoders);
         PersistentWorkspace.Children.Remove(ScriptsTabContent);
-        _dataWorkspace = new DataWorkspace(CreateWorkflowContext("Data"), ScriptsTabContent, _dataCatalog);
+        _dataWorkspace = new DataWorkspace(CreateWorkflowContext("Data"), ScriptsTabContent, _dataCatalog, ThumbnailCache);
         PersistentWorkspace.Children.Add(_dataWorkspace.View);
         BindFolderWorkflows();
         RecoveryTabContent.ConfigureThumbnailCache(ThumbnailCache);
@@ -368,6 +368,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         _worldCatalog?.SetGraphics(_nativeGraphics);
         ArchiveTabContent.EnableNativePreview(_nativeGraphics);
         RecoveryTabContent.EnableNativePreview(_nativeGraphics);
+        _dataWorkspace.EnableNativePreview(_nativeGraphics);
     }
 
     /// <summary>Mounts shared Explore destinations once in native left navigation and retains every preview control.</summary>
@@ -812,7 +813,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private void ReleaseNativeGraphics(List<Exception> failures)
     {
         if (_nativeGraphics is null || !ModelsTabContent.NativeResourcesRetired || !LevelsTabContent.NativeResourcesRetired ||
-            !ArchiveTabContent.NativeResourcesRetired || !RecoveryTabContent.NativeResourcesRetired || _worldCatalog?.IsRetired == false)
+            !ArchiveTabContent.NativeResourcesRetired || !RecoveryTabContent.NativeResourcesRetired ||
+            !_dataWorkspace.NativeResourcesRetired || _worldCatalog?.IsRetired == false)
         {
             return;
         }

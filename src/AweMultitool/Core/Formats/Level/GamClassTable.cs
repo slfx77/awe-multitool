@@ -62,6 +62,9 @@ public sealed class GamClassTable
     /// <summary>The first game's table. Prefer <see cref="ForFile" />, which picks per install.</summary>
     public static GamClassTable Default => BoyGenius.Value;
 
+    internal static GamClassTable ForGame(GamGame game) =>
+        game == GamGame.JimmyNegatron ? Negatron.Value : BoyGenius.Value;
+
     /// <summary>Which game this table describes.</summary>
     public GamGame Game { get; }
 

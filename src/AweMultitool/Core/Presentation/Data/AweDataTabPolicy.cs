@@ -8,7 +8,18 @@ internal static class AweDataTabPolicy
     private static readonly IReadOnlyList<string> FolderTabs = Array.AsReadOnly<string>([DataTabKeys.Overview, DataTabKeys.Records]);
     private static readonly IReadOnlyList<string> DialogueTabs =
         Array.AsReadOnly<string>([DataTabKeys.Overview, DataTabKeys.Records, DataTabKeys.Dialogue]);
+    private static readonly IReadOnlyList<string> ActorTabs =
+        Array.AsReadOnly<string>([DataTabKeys.Overview, DataTabKeys.Records, DataTabKeys.Actors]);
+    private static readonly IReadOnlyList<string> DialogueAndActorTabs =
+        Array.AsReadOnly<string>([DataTabKeys.Overview, DataTabKeys.Records, DataTabKeys.Dialogue, DataTabKeys.Actors]);
 
-    internal static IReadOnlyList<string> VisibleFor(bool archive, bool hasDialogue = false) =>
-        archive ? [] : hasDialogue ? DialogueTabs : FolderTabs;
+    internal static IReadOnlyList<string> VisibleFor(bool archive, bool hasDialogue = false, bool hasActors = false) =>
+        (archive, hasDialogue, hasActors) switch
+        {
+            (true, _, _) => [],
+            (false, true, true) => DialogueAndActorTabs,
+            (false, true, false) => DialogueTabs,
+            (false, false, true) => ActorTabs,
+            _ => FolderTabs
+        };
 }

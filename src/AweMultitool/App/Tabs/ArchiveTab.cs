@@ -224,7 +224,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         filters.Children.Add(_readableOnly);
         filters.Children.Add(_renamedOnly);
         _toolbar.Filters = filters;
-        _folders = new ArchiveFolderNavigation(_toolbar, _browserWorkspace, ApplyFilter, CheckFolderContents,
+        _folders = new ArchiveFolderNavigation(_toolbar, _browserWorkspace, OnLocationChanged, CheckFolderContents,
             entry => Track(OpenCabinetContainerAsync(entry)));
         root.Children.Add(_folders.Toolbar);
         Grid.SetRow(_folders.View, 2);
@@ -435,7 +435,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _showingAssets = showAssets;
         MountArchiveVariant(showAssets);
         _folders.SetAssetsActive(showAssets);
-        ApplyFilter();
+        OnLocationChanged();
         var visibility = showAssets ? Visibility.Visible : Visibility.Collapsed;
         _preview.Visibility = visibility;
         _detailsPanel.IsExpanded = showAssets ? _assetsDetailsExpanded : _dataDetailsExpanded;
@@ -670,6 +670,12 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         if (!_updatingSelection) ApplyFilter();
     }
 
+    private void OnLocationChanged()
+    {
+        ++_cabinetLocationRequest;
+        ApplyFilter();
+    }
+
     /// <summary>Filters existing tile objects while retaining hidden checks, focused preview and the shared layout state.</summary>
     private void ApplyFilter()
     {
@@ -746,16 +752,14 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
 
     private async Task OpenCabinetContainerAsync(ArchiveCatalogEntry entry)
     {
-        if (_source?.CabinetOmt is not { } cabinet || CurrentSelectionSnapshot() is not { } snapshot) return;
-        var scope = _folders.CurrentScope;
+        if (_showingAssets is not true || _source?.CabinetOmt is not { } cabinet ||
+            CurrentSelectionSnapshot() is not { } snapshot || !cabinet.CanOpenContainer(entry)) return;
         var request = ++_cabinetLocationRequest;
         UiText.Bind(_summary, TextBlock.TextProperty, "Archive.DiscoveringOmt");
         try
         {
             var files = await cabinet.OpenContainerAsync(entry, snapshot.CancellationToken);
-            if (request != _cabinetLocationRequest || !ReferenceEquals(snapshot, CurrentSelectionSnapshot()) ||
-                !StringComparer.Ordinal.Equals(scope, _folders.CurrentScope))
-                return;
+            if (!IsCurrentRequest()) return;
             AddTiles(files);
             _filter.ReplaceItems(_tiles.Values);
             _assetTypes.ReplaceOptions(ArchiveAssetTypeHints.CreateOptions(_tiles.Keys), resetSelection: false);
@@ -764,13 +768,16 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         catch (OperationCanceledException) when (snapshot.CancellationToken.IsCancellationRequested) { }
         catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException)
         {
-            if (ReferenceEquals(snapshot, CurrentSelectionSnapshot()))
+            if (IsCurrentRequest())
                 UiText.Bind(_exportStatus, TextBlock.TextProperty, "Archive.OmtOpenFailed", error.Message);
         }
         finally
         {
-            if (ReferenceEquals(snapshot, CurrentSelectionSnapshot())) UpdateSelectionStatus();
+            if (IsCurrentRequest()) UpdateSelectionStatus();
         }
+
+        bool IsCurrentRequest() => request == _cabinetLocationRequest &&
+            ReferenceEquals(snapshot, CurrentSelectionSnapshot());
     }
 
     /// <summary>Uses native keyboard or pointer row selection only for preview focus; checks have a separate binding.</summary>

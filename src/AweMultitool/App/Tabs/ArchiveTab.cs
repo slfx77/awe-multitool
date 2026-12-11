@@ -656,7 +656,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         }
     }
 
-    /// <summary>Creates one bounded shared worker borrowing an explicitly retained archive source.</summary>
+    /// <summary>Creates bounded workers borrowing one explicitly retained archive source.</summary>
     /// <param name="snapshot">The exact current catalog snapshot captured before loader construction.</param>
     /// <returns>A newly configured loader that never waits for an older source's worker on the UI thread.</returns>
     /// <exception cref="InvalidOperationException">The supplied source no longer owns this archive catalog.</exception>
@@ -676,10 +676,11 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
                 Math.Max(1, (int)Math.Round(ThumbnailGallery.ThumbnailCellDips * scale)), scale,
                 decoderOwner: producer, inputOwner: lease);
             var decode = producer.ProduceAsync;
+            var selectWorkClass = producer.SelectWorkClass;
             producer = null;
             lease = null;
             // A new loader opens immediately. The asynchronous producer covers the worker's entire source access.
-            await loader.BeginContentSessionAsync(decode, snapshot.CancellationToken);
+            await loader.BeginContentSessionAsync(decode, selectWorkClass, snapshot.CancellationToken);
             _thumbnails = loader;
             _thumbnailScale = scale;
             return loader;
@@ -693,7 +694,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         }
     }
 
-    /// <summary>Detaches a source immediately while its shared worker drains asynchronously under the captured lease.</summary>
+    /// <summary>Detaches a source immediately while its workers drain asynchronously under the captured lease.</summary>
     private void RetireThumbnails()
     {
         var cleanup = _thumbnailInputs.Own(_thumbnails);

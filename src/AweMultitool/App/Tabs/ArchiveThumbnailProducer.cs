@@ -14,9 +14,9 @@ using Slfx77.Multitool.WinUI.Playback;
 namespace AweMultitool;
 
 /// <summary>Adapts exact Files records to shared image, Windows-first media and native model thumbnail processing.</summary>
-/// <remarks>Runs only on a bounded thumbnail worker. The caller retains the archive lease until the worker drains;
+/// <remarks>Runs on bounded thumbnail workers. The caller retains the archive lease until all workers drain;
 /// offscreen native inspection retires its own player without interactive tile playback. Dispose this
-/// producer after draining that worker and before releasing its lease. This adapter never dispatches UI
+/// producer after draining those workers and before releasing its lease. This adapter never dispatches UI
 /// updates or changes source selection.</remarks>
 internal sealed class ArchiveThumbnailProducer : IAsyncDisposable
 {
@@ -60,6 +60,20 @@ internal sealed class ArchiveThumbnailProducer : IAsyncDisposable
         ArchiveImageThumbnailProducer.CanRequestThumbnail(entry) ||
         entry.CanRead && entry.Length is > 0 and <= MaximumMediaBytes && entry.StoredLength is > 0 and <= MaximumMediaBytes &&
         ArchiveAssetTypeHints.GetKindId(entry) is "Audio" or "Video";
+
+    /// <summary>Schedules the same producer routes using the captured occurrence's metadata.</summary>
+    internal ThumbnailWorkClass SelectWorkClass(AssetReference reference)
+    {
+        var entry = _source.GetEntry(reference);
+        if (ArchiveModelThumbnailOperation.CanRequestThumbnail(entry))
+        {
+            return ThumbnailWorkClass.Scene;
+        }
+
+        return ArchiveImageThumbnailProducer.CanRequestThumbnail(entry)
+            ? ThumbnailWorkClass.Picture
+            : ThumbnailWorkClass.Media;
+    }
 
     /// <summary>Keeps one exact prepared media file through inspection, hashing and poster decoding, then retires it.</summary>
     /// <param name="reference">The complete record identity; duplicate names remain independent.</param>

@@ -387,6 +387,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         AddRecoveryNavigation();
         _sourceToolbar = new SourceToolbar();
         _sourceToolbar.SetLocalization(Localization, "Source.Empty");
+        _sourceToolbar.SetDetectionAutomationIds("Maps.GameTitle", "Maps.GamePlatform");
         _sourceToolbar.AddCommand("Source.OpenFolder", "Explore.OpenFolder", new SymbolIcon(Symbol.OpenFile), OpenFolder_Click);
         _sourceToolbar.AddCommand("Source.OpenArchive", "Explore.OpenArchive", new SymbolIcon(Symbol.Library), OpenArchive_Click);
         _refreshButton = _sourceToolbar.AddCommand("Source.Refresh", "Explore.Refresh", new SymbolIcon(Symbol.Refresh), Refresh_Click);

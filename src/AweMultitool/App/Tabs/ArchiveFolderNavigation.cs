@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Localization;
@@ -27,6 +28,9 @@ internal sealed class ArchiveFolderNavigation : IDisposable
     private bool? _wideFolderPreference;
     private readonly Action _scopeChanged;
     private readonly Action _selectFolderContents;
+    private readonly Action<ArchiveCatalogEntry> _openArchive;
+    private IReadOnlyList<ArchiveCatalogEntry> _archives = [];
+    private ArchiveCatalogEntry? _archive;
     private bool _showingAssets;
     private bool _hasSource;
     private bool _rebuilding;
@@ -34,10 +38,11 @@ internal sealed class ArchiveFolderNavigation : IDisposable
     private readonly long _folderOpenCallback;
 
     internal ArchiveFolderNavigation(BrowserFilterToolbar browserToolbar, BrowserWorkspace workspace,
-        Action scopeChanged, Action selectFolderContents)
+        Action scopeChanged, Action selectFolderContents, Action<ArchiveCatalogEntry> openArchive)
     {
         _scopeChanged = scopeChanged;
         _selectFolderContents = selectFolderContents;
+        _openArchive = openArchive;
         _folderToggle.Content = new FontIcon { Glyph = "\uE8B7", FontSize = 16 };
         UiText.Bind(_folderToggle, AutomationProperties.NameProperty, "Archive.ToggleFolders");
         UiText.Bind(_folderToggle, ToolTipService.ToolTipProperty, "Archive.ToggleFolders");
@@ -72,6 +77,7 @@ internal sealed class ArchiveFolderNavigation : IDisposable
 
     internal Grid Toolbar { get; } = new() { ColumnSpacing = 8 };
     internal FrameworkElement View => _folderPane;
+    internal string CurrentScope => _archive?.ExportPath ?? _folderScope.TrimEnd('/');
 
     internal void Initialize(LocalizationController localization) => _location.Initialize(localization);
 
@@ -88,17 +94,22 @@ internal sealed class ArchiveFolderNavigation : IDisposable
         UpdateLocation();
     }
 
-    internal void SetEntries(IEnumerable<ArchiveCatalogEntry> entries, bool hasSource)
+    internal void SetEntries(IEnumerable<ArchiveCatalogEntry> entries, bool hasSource, CabinetOmtCatalog? cabinet)
     {
+        _archive = null;
         _rebuilding = true;
-        try { RebuildFolders(entries); }
+        try
+        {
+            _archives = cabinet is null ? [] : entries.Where(cabinet.CanOpenContainer).ToArray();
+            RebuildFolders(entries, cabinet is not null);
+        }
         finally { _rebuilding = false; }
         _hasSource = hasSource;
         UpdateFolderPane();
         UpdateLocation();
     }
 
-    private void RebuildFolders(IEnumerable<ArchiveCatalogEntry> entries)
+    private void RebuildFolders(IEnumerable<ArchiveCatalogEntry> entries, bool useCabinetPaths)
     {
         _folderScope = string.Empty;
         _folderRoot.Children.Clear();
@@ -109,7 +120,8 @@ internal sealed class ArchiveFolderNavigation : IDisposable
         var folders = new Dictionary<string, TreeViewNode>(StringComparer.Ordinal) { [string.Empty] = _folderRoot };
         foreach (var entry in entries)
         {
-            var components = entry.OriginalPath.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
+            var pathText = useCabinetPaths ? entry.ExportPath : entry.OriginalPath;
+            var components = pathText.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
             var path = string.Empty;
             var parent = _folderRoot;
             for (var index = 0; index < components.Length - 1; index++)
@@ -130,17 +142,33 @@ internal sealed class ArchiveFolderNavigation : IDisposable
         _folderTree.SelectedNode = _folderRoot;
     }
 
-    internal bool Contains(ArchiveCatalogEntry entry) =>
-        !_showingAssets || (_location.IncludeSubfolders ? ContainsDescendant(entry) :
-            _entryFolders.TryGetValue(entry, out var path) && string.Equals(path, _folderScope, StringComparison.Ordinal));
+    internal bool Contains(ArchiveCatalogEntry entry)
+    {
+        if (!_showingAssets) return true;
+        if (_archive is { } archive) return IsArchiveChild(entry, archive);
+        return _location.IncludeSubfolders ? ContainsDescendant(entry) :
+            _entryFolders.TryGetValue(entry, out var path) && StringComparer.Ordinal.Equals(path, _folderScope);
+    }
 
     internal bool ContainsDescendant(ArchiveCatalogEntry entry) =>
         _entryFolders.TryGetValue(entry, out var path) && path.StartsWith(_folderScope, StringComparison.Ordinal);
+
+    private static bool IsArchiveChild(ArchiveCatalogEntry entry, ArchiveCatalogEntry archive) =>
+        entry.Reference.OccurrenceId is not null && entry.Reference.Path.Length > archive.ExportPath.Length &&
+        AssetPath.IsWithin(entry.Reference.Path, archive.ExportPath, StringComparer.Ordinal);
+
+    internal void ShowArchive(ArchiveCatalogEntry archive)
+    {
+        _archive = archive;
+        UpdateLocation();
+        _scopeChanged();
+    }
 
     private void OnFolderSelected(TreeView sender, TreeViewSelectionChangedEventArgs args)
     {
         if (_rebuilding || sender.SelectedNode is not { } node ||
             !_folderPaths.TryGetValue(node, out var scope)) return;
+        _archive = null;
         _folderScope = scope;
         UpdateLocation();
         _scopeChanged();
@@ -151,18 +179,29 @@ internal sealed class ArchiveFolderNavigation : IDisposable
     {
         var available = _showingAssets && _hasSource;
         var node = _folderTree.SelectedNode ?? _folderRoot;
-        _location.Location = available ? (_folderScope.Length == 0 ? FolderLabel(_folderRoot) : _folderScope.TrimEnd('/')) : "";
-        _location.CanGoUp = available && _folderParents.ContainsKey(node);
-        _location.UpDestination = _folderParents.TryGetValue(node, out var parent) ? FolderLabel(parent) : null;
-        _location.IncludeSubfoldersVisible = available && node.Children.Count != 0;
+        _location.Location = available ? (CurrentScope.Length == 0 ? FolderLabel(_folderRoot) : CurrentScope) : "";
+        _location.CanGoUp = available && (_archive is not null || _folderParents.ContainsKey(node));
+        _location.UpDestination = _archive is not null ? FolderLabel(node)
+            : _folderParents.TryGetValue(node, out var parent) ? FolderLabel(parent) : null;
+        _location.IncludeSubfoldersVisible = available && _archive is null && node.Children.Count != 0;
         _location.SelectFolderContentsVisible = available;
-        var children = available
-            ? node.Children.OrderBy(FolderLabel, StringComparer.OrdinalIgnoreCase).ToArray()
+        var children = available && _archive is null
+            ? node.Children.Cast<object>().Concat(_archives.Where(entry =>
+                _entryFolders.TryGetValue(entry, out var path) && StringComparer.Ordinal.Equals(path, _folderScope)))
+                .OrderBy(LocationLabel, StringComparer.OrdinalIgnoreCase).ToArray()
             : [];
-        _location.ShowChildLocations(children, FolderLabel, OpenFolder);
+        _location.ShowChildLocations(children, LocationLabel, OpenLocation);
     }
 
     private static string FolderLabel(TreeViewNode node) => node.Content as string ?? string.Empty;
+    private static string LocationLabel(object location) => location is TreeViewNode folder
+        ? FolderLabel(folder) : Path.GetFileName(((ArchiveCatalogEntry)location).ExportPath);
+
+    private void OpenLocation(object location)
+    {
+        if (location is TreeViewNode folder) OpenFolder(folder);
+        else if (location is ArchiveCatalogEntry archive) _openArchive(archive);
+    }
 
     private void OpenFolder(TreeViewNode node)
     {
@@ -173,6 +212,13 @@ internal sealed class ArchiveFolderNavigation : IDisposable
 
     private void OnUpRequested(object? sender, EventArgs args)
     {
+        if (_archive is not null)
+        {
+            _archive = null;
+            UpdateLocation();
+            _scopeChanged();
+            return;
+        }
         if (_folderTree.SelectedNode is { } node && _folderParents.TryGetValue(node, out var parent))
         {
             OpenFolder(parent);
@@ -233,5 +279,7 @@ internal sealed class ArchiveFolderNavigation : IDisposable
         _folderPaths.Clear();
         _folderParents.Clear();
         _entryFolders.Clear();
+        _archives = [];
+        _archive = null;
     }
 }

@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using AweMultitool.Core.Formats.Archives;
 using Slfx77.Multitool.Core.Assets;
+using Slfx77.Multitool.Core.Browsing;
 
 namespace AweMultitool.Core.Browsing;
 
@@ -20,14 +21,16 @@ public sealed class AssetBrowserCatalog
         "Length-delimited UTF-8 relative paths and byte lengths in ordinal path order; excludes payload contents.";
     private readonly IArchiveAssetSource? _archive;
     private readonly Dictionary<string, ArchiveCatalogEntry>? _folderEntries;
+    private readonly IReadOnlyList<ArchiveCatalogEntry> _catalog;
 
     /// <summary>Borrows an existing immutable archive catalog without copying descriptors or reading payloads.</summary>
     /// <param name="source">The caller-owned archive.</param>
-    private AssetBrowserCatalog(IArchiveAssetSource source)
+    private AssetBrowserCatalog(IArchiveAssetSource source, CabinetOmtCatalog? cabinetOmt = null)
     {
         _archive = source;
         Source = source;
-        Catalog = source.Catalog;
+        _catalog = source.Catalog;
+        CabinetOmt = cabinetOmt;
         SourcePath = source.SourcePath;
         CatalogFingerprint = source.CatalogFingerprint;
     }
@@ -39,7 +42,7 @@ public sealed class AssetBrowserCatalog
     private AssetBrowserCatalog(FolderAssetSource source, ArchiveCatalogEntry[] entries, string fingerprint)
     {
         Source = source;
-        Catalog = Array.AsReadOnly(entries);
+        _catalog = Array.AsReadOnly(entries);
         SourcePath = Path.TrimEndingDirectorySeparator(new Uri(source.Id).LocalPath);
         CatalogFingerprint = fingerprint;
         IsFolder = true;
@@ -49,7 +52,8 @@ public sealed class AssetBrowserCatalog
     /// <summary>The original source, whose ownership stays with the existing browser session and its leases.</summary>
     public IAssetSource Source { get; }
     /// <summary>The existing archive records or complete deterministic loose-file metadata projection.</summary>
-    public IReadOnlyList<ArchiveCatalogEntry> Catalog { get; }
+    public IReadOnlyList<ArchiveCatalogEntry> Catalog => CabinetOmt?.Entries ?? _catalog;
+    internal CabinetOmtCatalog? CabinetOmt { get; }
     /// <summary>The original source path used for display and refresh.</summary>
     public string SourcePath { get; }
     /// <summary>The unchanged archive fingerprint, or a folder metadata hash excluding payload contents.</summary>
@@ -68,6 +72,9 @@ public sealed class AssetBrowserCatalog
         ArgumentNullException.ThrowIfNull(source);
         return new AssetBrowserCatalog(source);
     }
+
+    internal static AssetBrowserCatalog FromCabinet(BrowserSnapshot snapshot, InstallShieldAssetSource source) =>
+        new(source, new CabinetOmtCatalog(snapshot));
 
     /// <summary>Enumerates current loose-file metadata without opening payloads, preserving the folder's link policy.</summary>
     /// <param name="source">The existing folder source, retained by a caller-owned lease throughout discovery.</param>
@@ -150,6 +157,7 @@ public sealed class AssetBrowserCatalog
     public ArchiveCatalogEntry GetEntry(AssetReference reference)
     {
         ArgumentNullException.ThrowIfNull(reference);
+        if (CabinetOmt is not null) return CabinetOmt.GetEntry(reference);
         if (_archive is not null) return _archive.GetEntry(reference);
         if (reference.OccurrenceId is not null)
             throw new NotSupportedException("A loose file cannot carry an archive occurrence token.");
@@ -167,6 +175,7 @@ public sealed class AssetBrowserCatalog
     {
         cancellationToken.ThrowIfCancellationRequested();
         var entry = GetEntry(reference);
+        if (CabinetOmt is not null) return CabinetOmt.OpenReadAsync(entry.Reference, cancellationToken);
         return Source.OpenReadAsync(entry.Reference, cancellationToken);
     }
 

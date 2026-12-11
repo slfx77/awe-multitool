@@ -1,5 +1,6 @@
 using System.Globalization;
 using AweMultitool.Core.Browsing;
+using AweMultitool.Core.Formats.Scene;
 using AweMultitool.Core.Formats.Script;
 using Slfx77.Multitool.Core.Dialogue;
 using Slfx77.Multitool.Core.Records;
@@ -50,13 +51,15 @@ internal sealed class AweDialogueCatalog
         var origins = new List<string>();
         var files = new List<ConversationAnchor>();
         var topics = new List<ConversationTopic>();
-        var speakers = new Dictionary<string, ConversationSpeaker>(StringComparer.Ordinal);
+        var speakers = new Dictionary<(string Code, string Name), ConversationSpeaker>();
+        var cast = new SceneCastCatalog(root);
         foreach (var source in tables)
         {
             token.ThrowIfCancellationRequested();
             if (!HasAuthoredLines(source)) continue;
 
             var path = Path.GetRelativePath(root, source.Path);
+            var castNames = cast.NamesForTable(source.Path, token);
             var headed = source.Table.Kind == ScriptTableKind.Dialogue;
             var columns = headed ? DialogueTable.ReadColumns(source.Table, token) : EmployeeOfTheMonthColumns;
             var skip = headed ? 1 : 0;
@@ -82,7 +85,8 @@ internal sealed class AweDialogueCatalog
                         var key = new ConversationKey($"line:{origins.Count}:{original.Index}");
                         sourceLines.Add(key, new AweDialogueLineSource(source, original.Index));
                         var speaker = ReadField(original, speakerColumn);
-                        var speakerRef = string.IsNullOrWhiteSpace(speaker) ? null : GetSpeaker(speaker, speakers, labels);
+                        var speakerRef = string.IsNullOrWhiteSpace(speaker) ? null : GetSpeaker(speaker,
+                            castNames?.GetValueOrDefault(speaker) ?? speaker, speakers, labels);
                         var fields = Enumerable.Range(0, Math.Max(original.Fields.Count, columns.Count))
                             .Select(index => new RecordField(index < columns.Count ? columns[index]
                                 : (index + 1).ToString(CultureInfo.InvariantCulture), ReadField(original, index)))
@@ -138,19 +142,20 @@ internal sealed class AweDialogueCatalog
         return new AweDialogueCatalog(document, sourceLines);
     }
 
-    private static ConversationSpeakerRef GetSpeaker(string code, Dictionary<string, ConversationSpeaker> speakers,
-        AweDialogueLabels labels)
+    private static ConversationSpeakerRef GetSpeaker(string code, string name,
+        Dictionary<(string Code, string Name), ConversationSpeaker> speakers, AweDialogueLabels labels)
     {
-        if (!speakers.TryGetValue(code, out var speaker))
+        if (!speakers.TryGetValue((code, name), out var speaker))
         {
-            speaker = new ConversationSpeaker(new ConversationKey($"speaker:{speakers.Count}"), code, labels.Speaker)
+            speaker = new ConversationSpeaker(new ConversationKey($"speaker:{speakers.Count}"), name, labels.Speaker)
             {
-                Code = code
+                Code = code,
+                Detail = name == code ? null : code
             };
-            speakers.Add(code, speaker);
+            speakers.Add((code, name), speaker);
         }
 
-        return new ConversationSpeakerRef(code, code, speaker.Key);
+        return new ConversationSpeakerRef(name, code, speaker.Key);
     }
 
     private static string Named(string value, string unnamed) => string.IsNullOrWhiteSpace(value) ? unnamed : value;

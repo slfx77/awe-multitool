@@ -637,14 +637,18 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     /// <summary>Queues bounded artwork and media metadata only for a realized record in the current source snapshot.</summary>
     /// <param name="sender">The retained shared gallery.</param>
     /// <param name="tile">The realized tile whose source identity must still belong to this catalog.</param>
-    private void OnThumbnailRequested(object? sender, ThumbnailTile tile)
+    private async void OnThumbnailRequested(object? sender, ThumbnailTile tile)
     {
         if (_disposed || tile is not ArchiveGalleryItem item || !item.CanRequestThumbnail ||
             CurrentSelectionSnapshot() is not { } snapshot ||
             (ReferenceEquals(snapshot, _thumbnailScaleSnapshot) &&
              (!_thumbnailScaleRefresh.IsCompleted || !_thumbnailRetirement.IsCompletedSuccessfully)) ||
             !_tiles.TryGetValue(item.Entry, out var current) || !ReferenceEquals(current, item)) return;
-        try { (_thumbnails ?? CreateThumbnailLoader(snapshot)).Request(item); }
+        try
+        {
+            var loader = _thumbnails ?? await CreateThumbnailLoaderAsync(snapshot);
+            loader.Request(item);
+        }
         catch (Exception error)
         {
             if (!_disposed && ReferenceEquals(snapshot, CurrentSelectionSnapshot()))
@@ -656,7 +660,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     /// <param name="snapshot">The exact current catalog snapshot captured before loader construction.</param>
     /// <returns>A newly configured loader that never waits for an older source's worker on the UI thread.</returns>
     /// <exception cref="InvalidOperationException">The supplied source no longer owns this archive catalog.</exception>
-    private ThumbnailLoader<AssetReference> CreateThumbnailLoader(BrowserSnapshot snapshot)
+    private async ValueTask<ThumbnailLoader<AssetReference>> CreateThumbnailLoaderAsync(BrowserSnapshot snapshot)
     {
         if (!ReferenceEquals(snapshot, CurrentSelectionSnapshot()) || _source is not { } source ||
             !ReferenceEquals(snapshot.Source, source.Source))
@@ -671,11 +675,11 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
             loader = new ThumbnailLoader<AssetReference>(DispatcherQueue,
                 Math.Max(1, (int)Math.Round(ThumbnailGallery.ThumbnailCellDips * scale)), scale,
                 decoderOwner: producer, inputOwner: lease);
-            var decode = producer.Produce;
+            var decode = producer.ProduceAsync;
             producer = null;
             lease = null;
-            // This new loader has no prior worker, so BeginSession has nothing to synchronously drain.
-            loader.BeginContentSession(decode, snapshot.CancellationToken);
+            // A new loader opens immediately. The asynchronous producer covers the worker's entire source access.
+            await loader.BeginContentSessionAsync(decode, snapshot.CancellationToken);
             _thumbnails = loader;
             _thumbnailScale = scale;
             return loader;
@@ -738,7 +742,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
                 if (row.IsRealized && row.CanRequestThumbnail &&
                     _tiles.TryGetValue(row.Entry, out var current) && ReferenceEquals(row, current))
                 {
-                    (_thumbnails ?? CreateThumbnailLoader(snapshot)).Request(row);
+                    var loader = _thumbnails ?? await CreateThumbnailLoaderAsync(snapshot);
+                    loader.Request(row);
                 }
             }
             completion.TrySetResult();

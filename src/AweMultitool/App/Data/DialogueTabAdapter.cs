@@ -56,16 +56,17 @@ internal sealed class DialogueTabAdapter : IAsyncDisposable
 
     internal DialogueWorkspace View { get; } = new();
 
-    internal async Task ShowAsync(BrowserSnapshot snapshot, string folder, ScriptBrowserCatalogResult catalog, CancellationToken token)
+    internal async Task ShowAsync(BrowserSnapshot snapshot, string path, ScriptBrowserCatalogResult catalog, CancellationToken token)
     {
         var text = _context.Window.Localization.Language.Catalog;
         var labels = new AweDialogueLabels(text.GetString("Data.Dialogue.Table"), text.GetString("Data.Dialogue.Scene"),
             text.GetString("Data.Dialogue.Speaker"), text.GetString("Data.Dialogue.Fields"),
             text.GetString("Data.Dialogue.Unnamed"));
-        var title = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder));
-        if (string.IsNullOrEmpty(title)) title = folder;
-        var projected = await Task.Run(() => AweDialogueCatalog.Build(folder, title,
-            catalog.Tables.Concat(catalog.PlainTextDialogue), labels, token), token);
+        var title = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
+        if (string.IsNullOrEmpty(title)) title = path;
+        var kind = snapshot.Source is IArchiveAssetSource ? ConversationSourceKind.Archive : ConversationSourceKind.Folder;
+        var projected = await Task.Run(() => AweDialogueCatalog.Build(path, title,
+            catalog.Tables.Concat(catalog.PlainTextDialogue), labels, token, kind), token);
         token.ThrowIfCancellationRequested();
         if (!_context.Workspace.Session.IsCurrent(snapshot)) return;
 

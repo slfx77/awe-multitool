@@ -39,7 +39,8 @@ internal sealed class ArchiveModelAssetSource : IAssetSource
         {
             cancellationToken.ThrowIfCancellationRequested();
             string path;
-            try { path = AssetPath.Normalize(original.OriginalPath); }
+            try { path = AssetPath.Normalize(original.Reference.OccurrenceId is not null && original.OmtEntry is not null
+                ? original.Reference.Path : original.OriginalPath); }
             catch (ArgumentException) { ExcludedPathCount++; continue; }
             if (path.Length == 0) { ExcludedPathCount++; continue; }
             characters += path.Length;

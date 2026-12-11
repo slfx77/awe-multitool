@@ -89,7 +89,7 @@ public sealed partial class ArchiveTab
     private void RefreshModelExportControls()
     {
         var busy = _exportActions.IsBusy || _modelExportJobs?.IsRunning == true;
-        var selected = CurrentSelectionSnapshot() is not null && _selection is { SelectedCount: > 0 };
+        var selected = CurrentSelectionSnapshot() is not null && CheckedCount > 0;
         _modelExportOptionsButton.IsEnabled = !_disposed && (selected || _modelExportReport.Text.Length > 0);
         _convertCheckedModels.IsEnabled = !_disposed && selected && !busy;
         _modelExportOptions.IsEnabled = !busy;
@@ -140,7 +140,7 @@ public sealed partial class ArchiveTab
         if (_disposed || _workflowContext is not { IsClosing: false } context ||
             _modelExportJobs is not { IsRunning: false } export ||
             CurrentSelectionSnapshot() is not { } snapshot || _source is not { } catalog ||
-            _selection is not { SelectedCount: > 0 } selection) return;
+            CheckedCount == 0) return;
         var options = _modelExportOptions.CaptureOptions();
         var units = _modelExportUnits.Value;
         if (!double.IsFinite(units) || units <= 0)
@@ -149,7 +149,7 @@ public sealed partial class ArchiveTab
             _modelExportUnits.Focus(FocusState.Programmatic);
             return;
         }
-        var entries = selection.CaptureSelected(snapshot);
+        var entries = CaptureChecked(snapshot);
         BrowserLease? lease = snapshot.AcquireLease();
         ModelExportInputOwner? inputOwner = null;
         var revision = ++_modelExportRevision;

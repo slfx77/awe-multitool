@@ -11,7 +11,9 @@ namespace AweMultitool;
 /// <remarks>Payload decoding belongs to the source-leased shared thumbnail worker, independently of checks and focus.</remarks>
 public sealed class ArchiveGalleryItem : ThumbnailItem<AssetReference>
 {
-    private readonly AssetCheckSelection<ArchiveCatalogEntry> _selection;
+    private readonly AssetCheckSelection<ArchiveCatalogEntry>? _selection;
+    private readonly CabinetOmtCatalog? _cabinet;
+    private readonly Action? _cabinetCheckChanged;
     private readonly Func<BrowserSnapshot?> _currentSnapshot;
     private readonly bool _audio;
     private readonly bool _timedMedia;
@@ -25,15 +27,28 @@ public sealed class ArchiveGalleryItem : ThumbnailItem<AssetReference>
     /// <param name="catalog">The window's display catalog; machine identities remain invariant.</param>
     /// <exception cref="ArgumentException">The record does not belong to the supplied selection.</exception>
     internal ArchiveGalleryItem(ArchiveCatalogEntry entry, AssetCheckSelection<ArchiveCatalogEntry> selection,
-        Func<BrowserSnapshot?> currentSnapshot, IStringCatalog catalog)
+        Func<BrowserSnapshot?> currentSnapshot, IStringCatalog catalog) : this(entry, currentSnapshot, catalog)
+    {
+        ArgumentNullException.ThrowIfNull(selection);
+        if (!selection.ContainsNode(entry)) throw new ArgumentException("The archive record is not attached to this selection.", nameof(entry));
+        _selection = selection;
+    }
+
+    internal ArchiveGalleryItem(ArchiveCatalogEntry entry, CabinetOmtCatalog cabinet,
+        Func<BrowserSnapshot?> currentSnapshot, IStringCatalog catalog, Action checkChanged)
+        : this(entry, currentSnapshot, catalog)
+    {
+        if (!cabinet.Contains(entry)) throw new ArgumentException("The cabinet record is not attached to this selection.", nameof(entry));
+        _cabinet = cabinet;
+        _cabinetCheckChanged = checkChanged;
+    }
+
+    private ArchiveGalleryItem(ArchiveCatalogEntry entry, Func<BrowserSnapshot?> currentSnapshot, IStringCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        ArgumentNullException.ThrowIfNull(selection);
         ArgumentNullException.ThrowIfNull(currentSnapshot);
         ArgumentNullException.ThrowIfNull(catalog);
-        if (!selection.ContainsNode(entry)) throw new ArgumentException("The archive record is not attached to this selection.", nameof(entry));
         Entry = entry;
-        _selection = selection;
         _currentSnapshot = currentSnapshot;
         _catalog = catalog;
         KindId = ArchiveAssetTypeHints.GetKindId(entry);
@@ -76,19 +91,27 @@ public sealed class ArchiveGalleryItem : ThumbnailItem<AssetReference>
     }
 
     /// <summary>Allows checks only while the original fixed catalog still owns the current window source.</summary>
-    public override bool CanCheck => ReferenceEquals(_currentSnapshot(), _selection.Snapshot);
+    public override bool CanCheck => _currentSnapshot() is { } snapshot &&
+        ReferenceEquals(snapshot, _cabinet?.Snapshot ?? _selection?.Snapshot);
 
     /// <summary>Forwards only export intent to the existing selection owner; preview focus is untouched.</summary>
     public override bool IsChecked
     {
-        get => _selection.GetState(Entry) == true;
+        get => _cabinet?.IsChecked(Entry) ?? _selection?.GetState(Entry) == true;
         set
         {
             // Native two-way bindings may echo a property refresh during the selection owner's notification.
             if (IsChecked == value) return;
             var snapshot = _currentSnapshot();
-            if (snapshot is not null && ReferenceEquals(snapshot, _selection.Snapshot))
-                _selection.SetChecked(snapshot, Entry, value);
+            if (snapshot is not null && ReferenceEquals(snapshot, _cabinet?.Snapshot ?? _selection?.Snapshot))
+            {
+                if (_cabinet is { } cabinet)
+                {
+                    cabinet.SetChecked(Entry, value);
+                    _cabinetCheckChanged?.Invoke();
+                }
+                else _selection?.SetChecked(snapshot, Entry, value);
+            }
             // Restore the authoritative value even after a delayed native callback was rejected.
             NotifyCheckStateChanged();
         }

@@ -39,6 +39,9 @@ public sealed class CabinetOmtCatalogTests
         Assert.False(catalog.IsChecked(children[0]));
         Assert.True(catalog.IsChecked(children[1]));
         Assert.Equal(8, catalog.CheckedCount);
+        await using var browserStream = await catalog.OpenReadAsync(children[1].Reference, token);
+        Assert.True(browserStream.CanSeek);
+        Assert.Equal(second, await ReadBytesAsync(browserStream, token));
 
         var whole = await catalog.ExportAsync(false, Path.Combine(fixture.Root, "whole"), token);
         Assert.Equal(3, whole.Count);
@@ -50,6 +53,17 @@ public sealed class CabinetOmtCatalogTests
         var surviving = Path.Combine(fixture.Root, "expanded", children[1].Reference.Path);
         Assert.Equal(second, await File.ReadAllBytesAsync(surviving, token));
         Assert.False(File.Exists(Path.Combine(fixture.Root, "expanded", children[0].Reference.Path)));
+
+        var recovery = Path.Combine(fixture.Root, "recovery");
+        var existing = Path.Combine(recovery, outer.Reference.Path);
+        Directory.CreateDirectory(Path.GetDirectoryName(existing)!);
+        await File.WriteAllBytesAsync(existing, [99], token);
+        var failures = new List<Exception>();
+        await using var lease = browser.Current!.AcquireLease();
+        var recoverable = catalog.CaptureExport(expandContainers: false, failures.Add);
+        Assert.Equal(2, (await recoverable(recovery, token)).Count);
+        Assert.Single(failures);
+        Assert.Equal(new byte[] { 99 }, await File.ReadAllBytesAsync(existing, token));
     }
 
     [Fact]
@@ -70,6 +84,8 @@ public sealed class CabinetOmtCatalogTests
         await Assert.ThrowsAsync<InvalidDataException>(() => catalog.SelectContentsAsync("folder", token));
         Assert.Equal(1, catalog.CheckedCount);
         Assert.True(catalog.IsChecked(unaffected));
+        await using var exportLease = browser.Current!.AcquireLease();
+        var captured = catalog.CaptureExport(expandContainers: false);
 
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var complete = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -91,6 +107,9 @@ public sealed class CabinetOmtCatalogTests
         }
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => preview);
+        var result = Assert.Single(await captured(Path.Combine(fixture.Root, "retained"), token));
+        Assert.Equal(unaffected.Reference, result.Reference);
+        Assert.Equal(new byte[] { 42 }, await File.ReadAllBytesAsync(result.OutputPath, token));
     }
 
     private static async Task<byte[]> ReadBytesAsync(Stream input, CancellationToken cancellationToken)

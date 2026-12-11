@@ -10,8 +10,10 @@ internal sealed class ArchiveExportItemOperation : IExecutableOperation<ArchiveE
     /// <returns>A shared adapter retaining successful results and the original four recoverable exception categories.</returns>
     /// <remarks>Cancellation, invalid identity arguments and disposed-source faults remain terminal; no source is owned here.</remarks>
     internal static RecoverableOperation<ArchiveExportItemRequest, ArchiveExportResult> CreateRecoverable() =>
-        new(new ArchiveExportItemOperation(), static error =>
-            error is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException);
+        new(new ArchiveExportItemOperation(), IsRecoverable);
+
+    internal static bool IsRecoverable(Exception error) =>
+        error is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException;
 
     /// <summary>Exports one captured record and captures original input failures before the existing recovery policy runs.</summary>
     /// <param name="request">The borrowed original source, exact catalog record and captured destination.</param>

@@ -745,10 +745,10 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         await ReleaseAsync(ScenesTabContent, failures);
         await ReleaseAsync(Gen4TabContent, failures);
         await ReleaseAsync(ModelsTabContent, failures);
-        ReleaseNativeGraphics(failures);
         await ReleaseAsync(TexturesTabContent, failures);
         await ReleaseAsync(ScriptsTabContent, failures);
         await ReleaseAsync(_dataWorkspace, failures);
+        ReleaseNativeGraphics(failures);
         await ReleaseAsync(Workspace, failures);
         await ReleaseAsync(_sharedSettings, failures);
         Release(_windowChrome, failures);

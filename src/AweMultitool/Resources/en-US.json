@@ -244,6 +244,7 @@
   "Data.Actors.Empty": "This source has no verified Generation 1 class artwork.",
   "Data.Actors.Choose": "Select a class artwork entry to preview it.",
   "Data.Actors.Art": "Original artwork: {0}",
+  "Data.Actors.ExportChecked": "Export checked artwork…",
   "Operation.PrepareGrannyModel": "Prepare Granny model",
   "Operation.PrepareGrannyAnimation": "Prepare Granny animation",
   "Archive.WaveReady": "Original WAVE ready. Press Play to preview.",

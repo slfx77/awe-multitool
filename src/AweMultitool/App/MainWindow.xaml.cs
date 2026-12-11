@@ -97,7 +97,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             new Slfx77.Multitool.WinUI.Workflows.WindowWorkflowServices(this, Localization,
                 SetStatus, SetStatusResource, ReportWorkflowFailure), () => _closed, _mediaDecoders);
         PersistentWorkspace.Children.Remove(ScriptsTabContent);
-        _dataWorkspace = new DataWorkspace(CreateWorkflowContext("Data"), ScriptsTabContent, _dataCatalog);
+        _dataWorkspace = new DataWorkspace(CreateWorkflowContext("Data"), ScriptsTabContent, _dataCatalog, ThumbnailCache);
         PersistentWorkspace.Children.Add(_dataWorkspace.View);
         BindFolderWorkflows();
         RecoveryTabContent.ConfigureThumbnailCache(ThumbnailCache);

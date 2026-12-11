@@ -1,6 +1,7 @@
 using AweMultitool.Core.Presentation.Data;
 using AweMultitool.Core.Presentation.Dialogue;
 using Microsoft.UI.Xaml;
+using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Presentation.DataTabs;
 using Slfx77.Multitool.WinUI.Data;
 using Slfx77.Multitool.WinUI.Direct3D12;
@@ -22,14 +23,15 @@ internal sealed class DataWorkspace : IAsyncDisposable
     private bool _hasActors;
     private bool _closed;
 
-    internal DataWorkspace(WindowWorkflowContext context, ScriptsTab records, DataCatalogSession catalog)
+    internal DataWorkspace(WindowWorkflowContext context, ScriptsTab records, DataCatalogSession catalog,
+        ApplicationThumbnailCache thumbnailCache)
     {
         _context = context;
         _records = records;
         _catalog = catalog;
         _overview = new OverviewTabAdapter(context.Window.Localization);
         _dialogue = new DialogueTabAdapter(context);
-        _actors = new ActorsTabAdapter(context);
+        _actors = new ActorsTabAdapter(context, thumbnailCache);
         _records.Visibility = Visibility.Collapsed;
         _tabs.Initialize(context.Window.Localization);
         _tabs.SelectionChanged += OnSelectionChanged;

@@ -216,7 +216,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         filters.Children.Add(_readableOnly);
         filters.Children.Add(_renamedOnly);
         _toolbar.Filters = filters;
-        _folders = new ArchiveFolderNavigation(_toolbar, _browserWorkspace, ApplyFilter);
+        _folders = new ArchiveFolderNavigation(_toolbar, _browserWorkspace, ApplyFilter, CheckFolderContents);
         root.Children.Add(_folders.Toolbar);
         Grid.SetRow(_folders.View, 2);
         root.Children.Add(_folders.View);
@@ -345,7 +345,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _thumbnailCache = thumbnailCache;
         _cacheActions.Initialize(thumbnailCache, localization, "Archive.ThumbnailCache.Clear");
         _typeFilters.Initialize(_assetTypes, localization, "Archive.Filter.Types");
-        _contents.Initialize(localization, "Archive.Contents");
+        _contents.Initialize(localization, "Archive.Contents", alignCommands: true);
         workspace.Changed += OnSourceChanged;
         localization.Language.Changed += OnDisplayLanguageChanged;
         Track(InitializeToolbarAsync(viewSettings));
@@ -356,6 +356,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     /// <param name="settings">The already constructed workflow preference; this method creates no parallel storage owner.</param>
     private async Task InitializeToolbarAsync(BrowserViewSettings settings)
     {
+        _folders.Initialize(_localization!);
         try { await _toolbar.InitializeAsync(_gallery, _localization!, settings); }
         catch (Exception error) { if (!_disposed) UiText.SetValue(_exportStatus, TextBlock.TextProperty, error.Message); }
     }
@@ -625,6 +626,13 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     {
         if (CurrentSelectionSnapshot() is not { } snapshot) return;
         _selection!.Apply(snapshot, _filter.VisibleItems.Select(tile => new AssetCheckChange<ArchiveCatalogEntry>(tile.Entry, true)));
+    }
+
+    private void CheckFolderContents()
+    {
+        if (CurrentSelectionSnapshot() is not { } snapshot) return;
+        _selection!.Apply(snapshot, _tiles.Keys.Where(_folders.Contains)
+            .Select(entry => new AssetCheckChange<ArchiveCatalogEntry>(entry, true)));
     }
 
     /// <summary>Uses native keyboard or pointer row selection only for preview focus; checks have a separate binding.</summary>

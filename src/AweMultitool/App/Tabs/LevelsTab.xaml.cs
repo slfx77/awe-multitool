@@ -1069,7 +1069,7 @@ public sealed partial class LevelsTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Source-selection switches that make a copied headless capture reproduce this view.</summary>
-    private static string? CaptureOptionsFor(LevelEntry entry, LevelAssemblyOptions options)
+    internal static string? CaptureOptionsFor(LevelEntry entry, LevelAssemblyOptions options)
     {
         var switches = new List<string>();
         if (entry.Kind == ContainerKind.Prop)

@@ -56,6 +56,7 @@ internal sealed class SceneMapPresentation : IInspectionProvider<MapInspectionCo
     public InspectionDomain Domain { get; }
     /// <summary>Gets the native map without modifying the composed image used by existing exports.</summary>
     internal MapDocument Document { get; }
+    internal IReadOnlyList<SceneBody> Bodies => _bodies;
 
     /// <summary>Returns visible source-pixel contributors through the shared painter-order inspector.</summary>
     /// <remarks>Transparent pixels do not hit; exact opaque pixels hide bodies behind them. Partial alpha and

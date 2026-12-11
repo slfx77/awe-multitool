@@ -36,7 +36,8 @@ public static class Gen4BrowserCatalog
                     DisplayName = string.IsNullOrEmpty(area) ? document.Name : $"{area} · {document.Name}",
                     ObjectCount = document.Objects.Count,
                     PropertyCount = document.Objects.Sum(static entity => entity.Properties.Count),
-                    HasWalkGrid = document.HasWalkGrid
+                    HasWalkGrid = document.HasWalkGrid,
+                    HasCompleteWalkGrid = document.WalkGrid.Length == LevelDocument.WalkGridBytes
                 });
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)

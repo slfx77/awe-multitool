@@ -39,7 +39,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private const int LogicalWidth = 1500;
     private const int LogicalHeight = 940;
     private static readonly string[] ArchiveHiddenViews = ["maps"];
-    private static readonly string[] StatusPaneIds = ["Data", "Levels", "Scenes", "Gen4", "Models", "Textures", "Audio", "Archive", "Recovery", "GameSetup"];
+    private static readonly string[] StatusPaneIds = ["Data", "Levels", "Scenes", "Gen4", "WorldCatalog", "Models", "Textures", "Audio", "Archive", "Recovery", "GameSetup"];
     private SettingsView? _sharedSettings;
     private DisplayLanguage _strings => DisplayLanguage;
     private ExploreShell? _shell;
@@ -56,6 +56,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private readonly DataWorkspace _dataWorkspace;
     private readonly DecodedMediaProviderChain _mediaDecoders;
     private readonly WorkflowStatusController _workflowStatus;
+    private readonly AweWorldCatalogPane? _worldCatalog;
     private Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics? _nativeGraphics;
     private Core.Diagnostics.ViewerParityTrace? _parityTrace;
     private readonly List<Exception> _parityStartupReportingFailures = [];
@@ -117,6 +118,11 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         _windowChrome = new Slfx77.Multitool.WinUI.Shell.WindowChrome(this, ApplicationFrame);
 
         SizeAndCenter();
+        if (App.ViewerParity is null)
+        {
+            _worldCatalog = new AweWorldCatalogPane(CreateWorkflowContext("WorldCatalog"));
+            PersistentWorkspace.Children.Add(_worldCatalog.View);
+        }
         BuildShell(CultureInfo.CurrentUICulture);
         var workflowPath = Path.Combine(Path.GetDirectoryName(SettingsLocation.ForApplication("AweMultitool"))!, "workflow.json");
         ArchiveTabContent.Bind(CreateWorkflowContext("Archive"),
@@ -359,6 +365,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         _nativeGraphics = new Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics();
         ModelsTabContent.EnableNativePreview(_nativeGraphics, parity?.LevelOptions is null ? _parityTrace : null);
         LevelsTabContent.EnableNativePreview(_nativeGraphics, parity?.LevelOptions is not null ? _parityTrace : null);
+        _worldCatalog?.SetGraphics(_nativeGraphics);
         ArchiveTabContent.EnableNativePreview(_nativeGraphics);
         RecoveryTabContent.EnableNativePreview(_nativeGraphics);
     }
@@ -408,9 +415,17 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             SelectVariant: view => ArchiveTabContent.ShowView(view ?? "data")));
 
         shell.RegisterRoute(new("Data", "data", new("Data"), IsDefault: true));
-        shell.RegisterRoute(new("Levels", "maps", new("Levels"), "View.Levels", "Explore.maps.Levels", true) { InView = true }, Localization);
-        shell.RegisterRoute(new("Scenes", "maps", new("Scenes"), "View.Scenes", "Explore.maps.Scenes") { InView = true }, Localization);
-        shell.RegisterRoute(new("Gen4", "maps", new("Gen4"), "View.Grids", "Explore.maps.Gen4") { InView = true }, Localization);
+        if (_worldCatalog is { } worldCatalog)
+        {
+            shell.RegisterPane(new("WorldCatalog", () => worldCatalog.View, worldCatalog.SetPresentationActive));
+            shell.RegisterRoute(new("WorldCatalog", "maps", new("WorldCatalog"), IsDefault: true));
+        }
+        else
+        {
+            shell.RegisterRoute(new("Levels", "maps", new("Levels"), "View.Levels", "Explore.maps.Levels", true) { InView = true }, Localization);
+            shell.RegisterRoute(new("Scenes", "maps", new("Scenes"), "View.Scenes", "Explore.maps.Scenes") { InView = true }, Localization);
+            shell.RegisterRoute(new("Gen4", "maps", new("Gen4"), "View.Grids", "Explore.maps.Gen4") { InView = true }, Localization);
+        }
         shell.RegisterRoute(new("Models", "assets", new("Models"), "View.Models", "Explore.assets.Models"), Localization);
         shell.RegisterRoute(new("Textures", "assets", new("Textures"), "View.Textures", "Explore.assets.Textures", true), Localization);
         shell.RegisterRoute(new("Audio", "assets", new("Audio"), "View.Audio", "Explore.assets.Audio"), Localization);
@@ -724,6 +739,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         await ReleaseAsync(GameSetupTabContent, failures);
         await ReleaseAsync(ArchiveTabContent, failures);
         await ReleaseAsync(AudioTabContent, failures);
+        await ReleaseAsync(_worldCatalog, failures);
         await ReleaseAsync(LevelsTabContent, failures);
         await ReleaseAsync(ScenesTabContent, failures);
         await ReleaseAsync(Gen4TabContent, failures);
@@ -745,7 +761,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private bool SourceOwnersRetired => Workspace.IsRetired && AudioTabContent.FolderSourceRetired &&
         Gen4TabContent.FolderSourceRetired && LevelsTabContent.FolderSourceRetired && ModelsTabContent.FolderSourceRetired &&
         ScenesTabContent.FolderSourceRetired && TexturesTabContent.FolderSourceRetired && ScriptsTabContent.FolderSourceRetired &&
-        RecoveryTabContent.SourceOwnersRetired && ArchiveTabContent.SourceOwnersRetired && _dataWorkspace.IsRetired;
+        RecoveryTabContent.SourceOwnersRetired && ArchiveTabContent.SourceOwnersRetired && _dataWorkspace.IsRetired &&
+        _worldCatalog?.IsRetired is not false;
 
     /// <summary>Retries retained source cleanup and deferred native release without replaying permanent pane teardown.</summary>
     /// <returns>Completion after every source owner is visited, preserving all failures from this retry.</returns>
@@ -781,6 +798,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         {
             failures.Add(new TaskCanceledException(drain));
         }
+        await ReleaseAsync(_worldCatalog, failures);
         // Historical pane failures do not block device release after every native owner actually retires.
         ReleaseNativeGraphics(failures);
         if (failures.Count > 0)
@@ -794,7 +812,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private void ReleaseNativeGraphics(List<Exception> failures)
     {
         if (_nativeGraphics is null || !ModelsTabContent.NativeResourcesRetired || !LevelsTabContent.NativeResourcesRetired ||
-            !ArchiveTabContent.NativeResourcesRetired || !RecoveryTabContent.NativeResourcesRetired)
+            !ArchiveTabContent.NativeResourcesRetired || !RecoveryTabContent.NativeResourcesRetired || _worldCatalog?.IsRetired == false)
         {
             return;
         }

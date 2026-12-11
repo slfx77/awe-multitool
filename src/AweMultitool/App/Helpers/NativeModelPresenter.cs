@@ -7,6 +7,7 @@ using Slfx77.Multitool.Core.Models.Composition;
 using Slfx77.Multitool.Core.Models.Inspection;
 using Slfx77.Multitool.Core.Maps;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.WinUI.Direct3D12;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 using Slfx77.Multitool.WinUI.Workflows;
@@ -350,6 +351,12 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     /// <returns>The exact immutable camera and mode, or null when no live binding remains.</returns>
     internal NativeSceneCameraState? CaptureCameraState() => _presenter.CaptureCameraState();
 
+    /// <summary>Transfers a ready camera through the scene's retained motion and collision owner.</summary>
+    internal bool TryApplyCamera(CameraNavigationState camera) => _presenter.TryApplyCamera(camera);
+
+    /// <summary>Frames the exact selected occurrence in the current animated scene.</summary>
+    internal bool TryFrameSelection() => _presenter.TryFrameSelection();
+
     /// <summary>Delegates exact model, snapshot and request authority to the sole shared presenter.</summary>
     /// <param name="document">The original model identity from the failure event.</param>
     /// <param name="snapshot">The original borrowed browser snapshot.</param>
@@ -387,17 +394,32 @@ internal sealed class NativeModelPresenter : IAsyncDisposable
     private void OpenSourceRecord(NativeSceneInspectionSnapshot inspection)
     {
         if (_openSourceRecord is null || _inspectionLifetime.IsCancellationRequested) return;
+        if (TryReadSourceRecord(inspection, out var details, out var token, requireSource: true))
+        {
+            _openSourceRecord(details!, token);
+        }
+    }
+
+    internal bool TryReadSourceRecord(NativeSceneInspectionSnapshot inspection, out StructuredDocument? details,
+        out CancellationToken token, bool requireSource = false)
+    {
+        details = null;
+        token = _inspectionLifetime;
+        if (token.IsCancellationRequested) return false;
         var state = _preview.View.Snapshot;
         var current = _preview.View.Inspection;
         if (!state.IsSourceCurrent || state.Document is not { } document || current.Domain is not { } domain ||
             !ReferenceEquals(inspection.Domain, domain) || inspection.SelectedTarget is null ||
-            !inspection.SelectedTarget.Equals(current.SelectedTarget)) return;
+            !inspection.SelectedTarget.Equals(current.SelectedTarget)) return false;
         if (!ModelInspectionSourceResolver.TryResolve(document, _inspectionComposition, domain,
                 current.SelectedTarget, current.SelectedNodeIndex, domain.SourceIdentity, state.RequestIdentity, out var source))
-            throw new InvalidOperationException("The selected node has no original source record in this composition.");
-        var details = ModelInspectionSourcePresentation.Create(source!, domain, current.SelectedTarget, _inspectionLifetime);
-        _inspectionLifetime.ThrowIfCancellationRequested();
-        _openSourceRecord(details, _inspectionLifetime);
+        {
+            if (requireSource) throw new InvalidOperationException("The selected node has no original source record in this composition.");
+            return false;
+        }
+        details = ModelInspectionSourcePresentation.Create(source!, domain, current.SelectedTarget, token);
+        token.ThrowIfCancellationRequested();
+        return true;
     }
 
     /// <summary>Forwards only this adapter's model identity without changing failure or source ownership.</summary>

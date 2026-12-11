@@ -25,7 +25,7 @@ public static class AseModelDonorResolver
     /// <param name="context">The existing retained source and companion policy; no new source is opened.</param>
     /// <param name="cancellationToken">Cancels enumeration, candidate reads and area comparisons.</param>
     /// <returns>A resolved, missing, ambiguous, unsupported or unnecessary suggestion with explicit provenance.</returns>
-    /// <exception cref="InvalidDataException">An admitted donor is malformed; no lower-ranked source is silently substituted.</exception>
+    /// <exception cref="InvalidDataException">An admitted donor is malformed during conversion or inspection.</exception>
     /// <exception cref="NotSupportedException">An admitted donor revision, encoding or read budget is unsupported.</exception>
     public static async ValueTask<AseModelDonorResolution> ResolveAsync(AseScene original, ModelReadContext context,
         CancellationToken cancellationToken = default)
@@ -63,6 +63,7 @@ public static class AseModelDonorResolver
                 candidates: collision.Select(static entry => entry.Reference));
 
         var candidates = new List<AssetReference>();
+        var malformedPreviewDonors = new List<AssetReference>();
         AseDonorCandidate? selected = null;
         var sourceClass = AseClassTable.Default.ClassFor(originalReference.Path);
         var sourceName = Path.GetFileNameWithoutExtension(originalReference.Path);
@@ -95,8 +96,17 @@ public static class AseModelDonorResolver
                     Math.Min(AseModelSourceReader.MaximumSourceBytes, MaximumScannedBytes - scannedBytes), cancellationToken);
             scannedBytes = checked(scannedBytes + sourceText.ByteCount);
             var text = sourceText.Text.StartsWith('\uFEFF') ? sourceText.Text[1..] : sourceText.Text;
-            var parsed = AseParser.ParseStrict(text, Path.GetFileNameWithoutExtension(item.Reference.Path),
-                item.Reference.Path, cancellationToken);
+            AseScene parsed;
+            try
+            {
+                parsed = AseParser.ParseStrict(text, Path.GetFileNameWithoutExtension(item.Reference.Path),
+                    item.Reference.Path, cancellationToken);
+            }
+            catch (InvalidDataException) when (context.Purpose == ModelReadPurpose.Preview)
+            {
+                malformedPreviewDonors.Add(item.Reference);
+                continue;
+            }
             if (!HasSurface(parsed) || !wanted.SequenceEqual(Signature(parsed))) continue;
             candidates.Add(item.Reference);
             var matchesClass = sourceClass is not null && string.Equals(
@@ -110,12 +120,13 @@ public static class AseModelDonorResolver
         }
         if (selected is null)
             return new(AseModelDonorStatus.Missing, original, originalReference,
-                "No textured ASE sibling has the same ordered mesh-object vertex and face counts.");
+                "No textured ASE sibling has the same ordered mesh-object vertex and face counts.",
+                malformedPreviewDonors: malformedPreviewDonors);
 
         return new(AseModelDonorStatus.Resolved, original, originalReference,
             "Selected by the existing ordered topology signature, exact engine-class preference, longest basename prefix and case-insensitive filename tie-break. This is a derived surface suggestion, not rewritten authored geometry.",
             selected.Scene, selected.Reference, selected.Provenance, PairObjects(original, selected.Scene, cancellationToken),
-            candidates);
+            candidates, malformedPreviewDonors);
     }
 
     /// <summary>Compares existing ranking keys without retaining another candidate's parsed geometry.</summary>

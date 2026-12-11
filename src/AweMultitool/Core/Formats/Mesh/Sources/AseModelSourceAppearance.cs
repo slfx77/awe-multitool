@@ -45,6 +45,11 @@ internal static class AseModelSourceAppearance
         var diagnostics = appearance.Diagnostics.Concat(textures.Diagnostics).ToList();
         if (donor.Status == AseModelDonorStatus.Missing)
             diagnostics.Add(new SceneDiagnostic("awt.ase.donor-surface", DocumentText.Raw(donor.Reason)));
+        foreach (var reference in donor.MalformedPreviewDonors)
+        {
+            diagnostics.Add(new SceneDiagnostic("awt.ase.invalid-preview-donor",
+                DocumentText.Raw($"Skipped malformed ASE surface donor ‘{reference.Path}’.")));
+        }
         var native = appearance.NativeStates.Concat(textures.NativeStates).ToList();
         native.Add(new SceneNativeState(new(SceneElementKind.Document), "awt.ase.preview-donor", 1,
             new JsonObject

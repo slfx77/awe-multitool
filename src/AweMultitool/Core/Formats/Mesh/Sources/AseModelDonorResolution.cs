@@ -15,7 +15,7 @@ public sealed class AseModelDonorResolution
     internal AseModelDonorResolution(AseModelDonorStatus status, AseScene originalScene, AssetReference originalReference,
         string reason, AseScene? donorScene = null, AssetReference? donorReference = null,
         SceneSourceProvenance? donorProvenance = null, IEnumerable<AseModelDonorObjectMapping>? objects = null,
-        IEnumerable<AssetReference>? candidates = null)
+        IEnumerable<AssetReference>? candidates = null, IEnumerable<AssetReference>? malformedPreviewDonors = null)
     {
         Status = status;
         OriginalScene = originalScene;
@@ -26,6 +26,7 @@ public sealed class AseModelDonorResolution
         DonorProvenance = donorProvenance;
         Objects = Array.AsReadOnly((objects ?? []).ToArray());
         Candidates = Array.AsReadOnly((candidates ?? []).ToArray());
+        MalformedPreviewDonors = Array.AsReadOnly((malformedPreviewDonors ?? []).ToArray());
     }
 
     /// <summary>The explicit search outcome, independent of the original model's validity.</summary>
@@ -46,4 +47,6 @@ public sealed class AseModelDonorResolution
     public IReadOnlyList<AseModelDonorObjectMapping> Objects { get; }
     /// <summary>Exact admitted candidate identities involved in selection or an ambiguous outcome.</summary>
     public IReadOnlyList<AssetReference> Candidates { get; }
+    /// <summary>Optional surface donors skipped during preview because strict parsing failed.</summary>
+    internal IReadOnlyList<AssetReference> MalformedPreviewDonors { get; }
 }

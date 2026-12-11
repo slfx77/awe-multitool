@@ -1,5 +1,8 @@
+using AweMultitool.Core.Browsing;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Mesh.Conversion;
+using AweMultitool.Core.Operations;
+using Slfx77.Multitool.Core.Assets;
 
 namespace AweMultitool.Tests.Core.Formats.Mesh;
 
@@ -82,6 +85,29 @@ public sealed class AseClassTableTests(TestPaths paths)
                 Assert.Contains(entry.Texture, textures);
             }
         }
+    }
+
+    [CorpusTheory]
+    [InlineData("carltalk.ASE")]
+    [InlineData("carlinhale.ASE")]
+    public async Task OriginalCarlActorPreviewKeepsTheSelectedModelWhenASiblingIsMalformed(string name)
+    {
+        Assert.SkipUnless(paths.HasCorpus, "Sample corpus not present.");
+        var model = Path.Combine(paths.AseDir!, name);
+        Assert.SkipUnless(File.Exists(model), $"{name} not present.");
+        var token = TestContext.Current.CancellationToken;
+        await using var source = new FolderAssetSource(Path.GetDirectoryName(paths.AseDir!)!);
+        var catalog = await AssetBrowserCatalog.CreateFolderAsync(source, token);
+        var selected = Assert.Single(catalog.Catalog, entry => string.Equals(entry.OriginalPath, "ase/" + name,
+            StringComparison.OrdinalIgnoreCase));
+        var request = new ArchiveModelPreviewRequest(catalog, selected.Reference);
+        var prepared = await AweOperations.PrepareArchiveModelPreviewAsync(request, token);
+
+        Assert.NotNull(prepared.SharedScene);
+        Assert.NotEmpty(prepared.SharedScene.Meshes);
+        Assert.Contains(prepared.SharedScene.Diagnostics, diagnostic => diagnostic.Code == "awt.ase.invalid-preview-donor" &&
+            diagnostic.Message.Resolve(Slfx77.Multitool.Core.Localization.SharedStrings.Create(System.Globalization.CultureInfo.InvariantCulture))
+                .Contains("carlstop.ASE", StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>

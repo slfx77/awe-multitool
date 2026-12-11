@@ -296,6 +296,8 @@ internal sealed class ActorsTabAdapter(WindowWorkflowContext context, Applicatio
     private async Task ShowAsync(Task previousWork, CancellationTokenSource? previous, BrowserSnapshot snapshot,
         AssetBrowserCatalog catalog, ActorRow? row, CancellationToken token)
     {
+        var status = context.CaptureStatus(() => !_closed && _active && !token.IsCancellationRequested &&
+            context.Workspace.Session.IsCurrent(snapshot));
         try
         {
             try { await previousWork; }
@@ -315,6 +317,7 @@ internal sealed class ActorsTabAdapter(WindowWorkflowContext context, Applicatio
             }
 
             ShowStatus("Archive.Loading");
+            status.SetStatusResource("Archive.Loading");
             await using var lease = snapshot.AcquireLease();
             var entry = row.Reference.Art;
             var request = new ArchiveModelPreviewRequest(catalog, entry.Reference);
@@ -334,7 +337,11 @@ internal sealed class ActorsTabAdapter(WindowWorkflowContext context, Applicatio
                 retainedCamera: null, captureCommand: null, mapCoordinates: null,
                 animationTimeline: prepared.AnimationTimeline, cancellationToken: token);
             token.ThrowIfCancellationRequested();
-            if (shown) ShowStatus("Data.Actors.Art", entry.OriginalPath);
+            if (shown)
+            {
+                ShowStatus("Data.Actors.Art", entry.OriginalPath);
+                status.SetStatusResource("Data.Actors.Art", entry.OriginalPath);
+            }
             else
             {
                 _preview.Visibility = Visibility.Collapsed;
@@ -345,8 +352,8 @@ internal sealed class ActorsTabAdapter(WindowWorkflowContext context, Applicatio
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception failure)
         {
-            context.Window.ReportFailure(nameof(ActorsTabAdapter), failure);
-            if (token.IsCancellationRequested) return;
+            status.ReportFailure(nameof(ActorsTabAdapter), failure);
+            if (token.IsCancellationRequested || !context.Workspace.Session.IsCurrent(snapshot)) return;
             _preview.Visibility = Visibility.Collapsed;
             ShowStatus("Archive.ModelFailed", failure.Message);
         }
@@ -358,7 +365,9 @@ internal sealed class ActorsTabAdapter(WindowWorkflowContext context, Applicatio
             _presenter?.IsCurrent(scene, snapshot, request) != true) return;
         _preview.Visibility = Visibility.Collapsed;
         ShowStatus("Archive.ModelFailed", failure.Message);
-        context.Window.ReportFailure(nameof(ActorsTabAdapter), failure);
+        context.CaptureStatus(() => !_closed && _active && ReferenceEquals(snapshot, _snapshot) &&
+            _selection?.IsCancellationRequested == false && _presenter?.IsCurrent(scene, snapshot, request) == true)
+            .ReportFailure(nameof(ActorsTabAdapter), failure);
     }
 
     private void ShowStatus(string resource, params object?[] args) =>

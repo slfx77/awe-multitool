@@ -248,6 +248,25 @@ public sealed class AseModelDonorResolverTests
         Assert.Empty(original.Objects[0].Frames[0].TexCoords);
     }
 
+    [Fact]
+    public async Task PreviewSkipsMalformedOptionalSiblingAndKeepsTheOriginalFrames()
+    {
+        await using var source = new MemorySource();
+        var owner = source.Add("ase/carltalk.ASE", Text(false));
+        var badDonor = source.Add("ase/carlstop.ASE",
+            Text(true).Replace("*MESH_VERTEX 0 0 0 0", "*MESH_VERTEX 0 bad 0 0", StringComparison.Ordinal));
+        var usableDonor = source.Add("ase/carlwalk.ASE", Text(true));
+        var original = Parse(Text(false));
+
+        var result = await ResolveAsync(source, owner, original, ModelReadPurpose.Preview);
+
+        Assert.Equal(AseModelDonorStatus.Resolved, result.Status);
+        Assert.Equal(usableDonor.Reference, result.DonorReference);
+        Assert.Equal(badDonor.Reference, Assert.Single(result.MalformedPreviewDonors));
+        Assert.Same(original, result.OriginalScene);
+        Assert.All(source.Opened, opened => Assert.True(opened.Stream.Disposed));
+    }
+
     /// <summary>Pre-cancellation prevents donor enumeration and leaves the borrowed owner input open.</summary>
     [Fact]
     public async Task CancellationDoesNotAcquireSourceOwnership()
@@ -269,12 +288,13 @@ public sealed class AseModelDonorResolverTests
     }
 
     /// <summary>Builds a borrowed context without opening or rereading the original input during donor discovery.</summary>
-    private static async Task<AseModelDonorResolution> ResolveAsync(MemorySource source, AssetEntry owner, AseScene original)
+    private static async Task<AseModelDonorResolution> ResolveAsync(MemorySource source, AssetEntry owner, AseScene original,
+        ModelReadPurpose purpose = ModelReadPurpose.Inspection)
     {
         using var input = new MemoryStream([0]);
         await using var cache = new AseModelReadCache();
         var result = await AseModelDonorResolver.ResolveAsync(original,
-            new ModelReadContext(new(source, owner), input, cache, purpose: ModelReadPurpose.Inspection), TestContext.Current.CancellationToken);
+            new ModelReadContext(new(source, owner), input, cache, purpose: purpose), TestContext.Current.CancellationToken);
         Assert.True(input.CanRead);
         Assert.Equal(0, input.Position);
         return result;

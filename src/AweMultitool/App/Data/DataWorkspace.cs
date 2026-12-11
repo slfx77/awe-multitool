@@ -6,7 +6,7 @@ using Slfx77.Multitool.WinUI.Data;
 
 namespace AweMultitool;
 
-/// <summary>Mounts Overview, Records and detected Dialogue in the Shared Data workspace.</summary>
+/// <summary>Mounts Overview, Records, detected Dialogue and Reports in the Shared Data workspace.</summary>
 internal sealed class DataWorkspace : IAsyncDisposable
 {
     private readonly DataTabHost _tabs = new();
@@ -15,6 +15,7 @@ internal sealed class DataWorkspace : IAsyncDisposable
     private readonly DataCatalogSession _catalog;
     private readonly OverviewTabAdapter _overview;
     private readonly DialogueTabAdapter _dialogue;
+    private readonly ReportsTabAdapter _reports;
     private bool _active;
     private bool _hasDialogue;
     private bool _closed;
@@ -26,6 +27,7 @@ internal sealed class DataWorkspace : IAsyncDisposable
         _catalog = catalog;
         _overview = new OverviewTabAdapter(context.Window.Localization);
         _dialogue = new DialogueTabAdapter(context);
+        _reports = new ReportsTabAdapter(context);
         _records.Visibility = Visibility.Collapsed;
         _tabs.Initialize(context.Window.Localization);
         _tabs.SelectionChanged += OnSelectionChanged;
@@ -47,6 +49,7 @@ internal sealed class DataWorkspace : IAsyncDisposable
         {
             DataTabKeys.Overview => new DataTabSpec(key, DataTabKeys.CaptionKey(key), () => _overview.View, FillOverviewAsync),
             DataTabKeys.Dialogue => new DataTabSpec(key, DataTabKeys.CaptionKey(key), () => _dialogue.View, FillDialogueAsync),
+            DataTabKeys.Reports => new DataTabSpec(key, DataTabKeys.CaptionKey(key), () => _reports.View, FillReportsAsync),
             _ => new DataTabSpec(key, DataTabKeys.CaptionKey(key), () => _records)
         }));
 
@@ -56,6 +59,7 @@ internal sealed class DataWorkspace : IAsyncDisposable
     {
         _records.Visibility = _active && _tabs.SelectedKey == DataTabKeys.Records ? Visibility.Visible : Visibility.Collapsed;
         _dialogue.SetPresentationActive(_active && _tabs.SelectedKey == DataTabKeys.Dialogue);
+        _reports.SetPresentationActive(_active && _tabs.SelectedKey == DataTabKeys.Reports);
     }
 
     private async void OnSourceChanged(object? sender, EventArgs args)
@@ -66,7 +70,7 @@ internal sealed class DataWorkspace : IAsyncDisposable
         _hasDialogue = false;
         try
         {
-            await Task.WhenAll(_tabs.ResetSourceAsync(), _dialogue.ClearAsync());
+            await Task.WhenAll(_tabs.ResetSourceAsync(), _dialogue.ClearAsync(), _reports.ClearAsync());
             if (_closed || !ReferenceEquals(snapshot, _context.Workspace.Session.Current)) return;
             SetTabs();
             UpdatePresentation();
@@ -97,6 +101,13 @@ internal sealed class DataWorkspace : IAsyncDisposable
         await _dialogue.ShowAsync(snapshot, folder, catalog, context.Token);
     }
 
+    private async Task FillReportsAsync(DataTabFillContext context)
+    {
+        if (_context.Workspace is not { Folder: { } folder } source || source.Session.Current is not { } snapshot) return;
+        var catalog = await _catalog.GetAsync(snapshot, folder, context.Token);
+        await _reports.ShowAsync(snapshot, folder, catalog, context.Token);
+    }
+
     private async Task FillOverviewAsync(DataTabFillContext context)
     {
         if (_context.Workspace is not { Folder: { } folder } source || source.Session.Current is not { } snapshot) return;
@@ -120,6 +131,7 @@ internal sealed class DataWorkspace : IAsyncDisposable
             _overview.Dispose();
         }
 
-        await Task.WhenAll(_tabs.ResetSourceAsync(), _catalog.DisposeAsync().AsTask(), _dialogue.DisposeAsync().AsTask());
+        await Task.WhenAll(_tabs.ResetSourceAsync(), _catalog.DisposeAsync().AsTask(),
+            _dialogue.DisposeAsync().AsTask(), _reports.DisposeAsync().AsTask());
     }
 }

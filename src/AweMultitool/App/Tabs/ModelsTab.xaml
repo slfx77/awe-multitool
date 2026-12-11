@@ -34,9 +34,9 @@
         </Grid>
 
         <layout:BrowserWorkspace x:Name="Workspace" Grid.Row="1"
-                                 InitialBrowserWidth="320" BrowserMinimumWidth="220"
-                                 PreviewMinimumWidth="320"
-                                 InitialInspectorWidth="320" InspectorMinimumWidth="240">
+                                 InitialBrowserWidth="0.55*" BrowserMinimumWidth="200"
+                                 PreviewMinimumWidth="240"
+                                 InitialInspectorWidth="0.6*" InspectorMinimumWidth="215">
             <layout:BrowserWorkspace.BrowserContent>
                 <Grid>
                     <Grid.RowDefinitions>
@@ -82,11 +82,13 @@
             </layout:BrowserWorkspace.BrowserContent>
 
             <layout:BrowserWorkspace.PreviewContent>
-                <Grid>
-                    <local:ModelViewerControl x:Name="ModelViewer" />
-                    <native:NativeScenePreview x:Name="NativeModelHost" Visibility="Collapsed" Margin="8"
-                                              AutomationPrefix="Models.Native" />
-                </Grid>
+                <Border Style="{StaticResource ExploreStageStyle}">
+                    <Grid>
+                        <local:ModelViewerControl x:Name="ModelViewer" />
+                        <native:NativeScenePreview x:Name="NativeModelHost" Visibility="Collapsed" Margin="8"
+                                                  AutomationPrefix="Models.Native" />
+                    </Grid>
+                </Border>
             </layout:BrowserWorkspace.PreviewContent>
 
             <layout:BrowserWorkspace.InspectorHeader>

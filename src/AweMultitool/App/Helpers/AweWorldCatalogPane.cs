@@ -6,7 +6,6 @@ using AweMultitool.Core.Presentation.Maps;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.Core.Worlds;
@@ -22,9 +21,6 @@ internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelP
 {
     private readonly WorldViewerHost _host = new();
     private readonly Grid _view = new() { Visibility = Visibility.Collapsed };
-    private readonly TextBlock _title = new() { FontSize = 22, TextWrapping = TextWrapping.Wrap };
-    private readonly Grid _heading = new() { Visibility = Visibility.Collapsed, Margin = new Thickness(4, 4, 4, 8) };
-    private readonly Border _platformBadge;
     private readonly StructuredDetailsView _sourceDetails = new();
     private readonly LevelLayerSelection _levelLayers = new();
     private readonly LayerSelectionControl _levelLayerControl = new() { LayerAutomationIdPrefix = "Maps.Level.Layers." };
@@ -54,27 +50,11 @@ internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelP
         _mapExport = new AweWorldMapExportPanel(context) { SceneOptions = SceneOptions };
         _chapters = new AweWorldChapterPane(context, (entry, token) => _host.SelectEntryAsync(entry.Id, cancellationToken: token));
         var localization = context.Window.Localization;
-        var platform = new TextBlock();
-        AutomationProperties.SetAutomationId(platform, "Maps.GamePlatform");
-        AutomationProperties.SetAutomationId(_title, "Maps.GameTitle");
-        localization.Bind(platform, TextBlock.TextProperty, "Maps.GamePlatform.PC");
-        _platformBadge = new Border
-        {
-            Child = platform, CornerRadius = new CornerRadius(8), VerticalAlignment = VerticalAlignment.Center,
-            Background = Application.Current.Resources["ControlFillColorSecondaryBrush"] as Brush,
-            Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(8, 0, 0, 0)
-        };
-        _heading.ColumnDefinitions.Add(new ColumnDefinition());
-        _heading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        _heading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        _heading.Children.Add(_title);
-        Grid.SetColumn(_platformBadge, 1);
-        _heading.Children.Add(_platformBadge);
-        Grid.SetColumn(_chapters.View, 2);
-        _heading.Children.Add(_chapters.View);
+        _chapters.View.HorizontalAlignment = HorizontalAlignment.Right;
+        _chapters.View.Margin = new Thickness(4, 4, 4, 8);
         _view.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _view.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        _view.Children.Add(_heading);
+        _view.Children.Add(_chapters.View);
         Grid.SetRow(_host, 1);
         _view.Children.Add(_host);
         AutomationProperties.SetAutomationId(_sourceDetails, "Maps.Level.SourceDetails");
@@ -120,8 +100,6 @@ internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelP
             if (!token.IsCancellationRequested && ReferenceEquals(_source, source))
             {
                 _chapters.Follow(source);
-                _title.Text = source.GameTitle ?? "";
-                UpdateHeading();
             }
         });
     }
@@ -163,8 +141,6 @@ internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelP
     {
         _storyRead?.Cancel();
         var source = _source;
-        _title.Text = source?.GameTitle ?? "";
-        UpdateHeading();
         _mapExport.Follow(source, args.Entry is { } open ? source?.Resolve(open) : null);
         var level = args.Entry is { } entry ? source?.Resolve(entry) as LevelEntry : null;
         _levelLayers.SetContext(level?.Kind);
@@ -313,20 +289,11 @@ internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelP
     private void ShowSourceRecord(StructuredDocument document, CancellationToken token) =>
         _sourceDetails.SetDocument(document, sourceCancellation: token);
 
-    private void UpdateHeading()
-    {
-        _platformBadge.Visibility = _title.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        _heading.Visibility = _platformBadge.Visibility == Visibility.Visible ||
-            _chapters.View.Visibility == Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
-    }
-
     private void OnSourceChanged(object? sender, EventArgs args)
     {
         _source = null;
         _chapters.Follow(null);
         _mapExport.Follow(null, null);
-        _title.Text = "";
-        _heading.Visibility = Visibility.Collapsed;
         _storyRead?.Cancel();
         _sourceDetails.Clear();
         _host.ClearSource();

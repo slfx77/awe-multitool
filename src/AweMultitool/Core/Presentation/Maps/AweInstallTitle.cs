@@ -20,13 +20,20 @@ internal static class AweInstallTitle
     internal static string? Detect(string root, CancellationToken token)
     {
         string? detected = null;
-        foreach (var path in Directory.EnumerateFiles(root, "*.exe",
-                     new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive, IgnoreInaccessible = true }))
+        try
         {
-            token.ThrowIfCancellationRequested();
-            if (!Titles.TryGetValue(Path.GetFileName(path), out var title) || !IsWindowsExecutable(path)) continue;
-            if (detected is not null && !StringComparer.Ordinal.Equals(detected, title)) return null;
-            detected = title;
+            foreach (var path in Directory.EnumerateFiles(root, "*.exe",
+                         new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive, IgnoreInaccessible = true }))
+            {
+                token.ThrowIfCancellationRequested();
+                if (!Titles.TryGetValue(Path.GetFileName(path), out var title) || !IsWindowsExecutable(path)) continue;
+                if (detected is not null && !StringComparer.Ordinal.Equals(detected, title)) return null;
+                detected = title;
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return null;
         }
 
         return detected;

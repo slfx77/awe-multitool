@@ -1,3 +1,4 @@
+using AweMultitool.Core.Presentation.Maps;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
 
@@ -29,6 +30,9 @@ public sealed class ExploreWorkspace : IAsyncDisposable
     /// <summary>The selected source path, also used for refresh.</summary>
     public string? SourcePath { get; private set; }
 
+    /// <summary>The installed game identified by a recognized original Windows executable.</summary>
+    public string? GameTitle { get; private set; }
+
     /// <summary>The current archive catalog, or null for folder sources.</summary>
     public IArchiveAssetSource? Archive => Session.Current?.Source as IArchiveAssetSource;
 
@@ -53,7 +57,11 @@ public sealed class ExploreWorkspace : IAsyncDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (!refresh && string.Equals(SourcePath, full, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) return;
-            IAssetSource source = folderOnly || Directory.Exists(full)
+            var isFolder = folderOnly || Directory.Exists(full);
+            var game = isFolder
+                ? await Task.Run(() => AweInstallTitle.Detect(full, cancellationToken), cancellationToken)
+                : null;
+            IAssetSource source = isFolder
                 ? new FolderAssetSource(full)
                 : await Task.Run(() => ArchiveAssetSources.Open(full, cancellationToken), cancellationToken);
             try { await Session.ReplaceAsync(source, cancellationToken); }
@@ -68,6 +76,7 @@ public sealed class ExploreWorkspace : IAsyncDisposable
                 {
                     Folder = source is FolderAssetSource ? full : null;
                     SourcePath = source is IArchiveAssetSource archive ? archive.SourcePath : full;
+                    GameTitle = game;
                     Changed?.Invoke(this, EventArgs.Empty);
                 }
             }

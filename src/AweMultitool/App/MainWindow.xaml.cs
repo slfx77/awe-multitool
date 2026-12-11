@@ -3,6 +3,7 @@ using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Playback;
 using Slfx77.Multitool.WinUI.Localization;
+using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Settings;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -44,6 +45,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private DisplayLanguage _strings => DisplayLanguage;
     private ExploreShell? _shell;
     private SourceToolbar? _sourceToolbar;
+    private ExplorePageHeader? _sourceHeader;
     private AppBarButton? _refreshButton;
     private NavigationViewItem? _recoveryNavigationItem;
     private NavigationViewItem? _gameSetupNavigationItem;
@@ -383,13 +385,14 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         ExploreNavigationItem.Content = sharedStrings.GetString("Explore.Title");
         foreach (var item in _shell.NavigationItems) ExploreNavigationItem.MenuItems.Add(item);
         AddRecoveryNavigation();
-        _sourceToolbar = new SourceToolbar { Margin = new Thickness(12, 0, 12, 0) };
+        _sourceToolbar = new SourceToolbar();
         _sourceToolbar.SetLocalization(Localization, "Source.Empty");
         _sourceToolbar.AddCommand("Source.OpenFolder", "Explore.OpenFolder", new SymbolIcon(Symbol.OpenFile), OpenFolder_Click);
         _sourceToolbar.AddCommand("Source.OpenArchive", "Explore.OpenArchive", new SymbolIcon(Symbol.Library), OpenArchive_Click);
         _refreshButton = _sourceToolbar.AddCommand("Source.Refresh", "Explore.Refresh", new SymbolIcon(Symbol.Refresh), Refresh_Click);
         _refreshButton.IsEnabled = false;
-        _shell.SourceHeader = _sourceToolbar;
+        _sourceHeader = new ExplorePageHeader { Toolbar = _sourceToolbar };
+        _shell.SourceHeader = _sourceHeader;
         _shell.NavigationSelectionChanged += OnExploreNavigationChanged;
         _shell.EffectivePresentationChanged += OnEffectivePresentationChanged;
         ShellHost.Children.Add(_shell);
@@ -618,7 +621,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         var shared = SharedStrings.Create(DisplayLanguage.Culture, DisplayLanguage.IsPseudoLocalized);
         _shell?.RefreshLocalization(shared);
         ExploreNavigationItem.Content = shared.GetString("Explore.Title");
-
+        RefreshSourceDetection();
     }
 
     /// <summary>Publishes the user's selected folder into the window-owned source session.</summary>
@@ -657,11 +660,20 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     {
         if (_closed) return;
         if (_sourceToolbar is not null) _sourceToolbar.SourcePath = Workspace.SourcePath ?? "";
+        RefreshSourceDetection();
         if (_refreshButton is not null) _refreshButton.IsEnabled = Workspace.SourcePath is not null;
         AudioTabContent.StopPlayback();
         ApplySourceAvailability();
         _workflowStatus.SetWindowMessage(null);
         _workflowStatus.RefreshValidity();
+    }
+
+    private void RefreshSourceDetection()
+    {
+        if (_sourceHeader is not { } header) return;
+        var title = Workspace.GameTitle;
+        header.PlatformLabel = title is null ? null : _strings.GetString("Maps.GamePlatform.PC");
+        header.SourceLabel = title ?? string.Empty;
     }
 
     /// <summary>Supplies one complete folder or archive policy to the existing shared navigation owner.</summary>

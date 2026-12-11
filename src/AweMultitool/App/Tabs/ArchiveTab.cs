@@ -17,6 +17,7 @@ using AweMultitool.Core.Formats.Granny;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Caching;
@@ -103,6 +104,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private readonly TextBlock _previewStatus = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _imageDiagnostic = new() { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
     private readonly TextBlock _exportStatus = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly StackPanel _exportControls = new() { Spacing = 8 };
+    private readonly ToggleButton _showExportControls = new() { Visibility = Visibility.Collapsed };
     private readonly OutputFolderControl _exportDestination = new();
     private readonly Button _export = new();
     private readonly Button _cancelExport = new();
@@ -269,6 +272,14 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         previewHeader.ColumnDefinitions.Add(new ColumnDefinition());
         _previewMode.VerticalAlignment = VerticalAlignment.Top;
         previewHeader.Children.Add(_previewMode);
+        UiText.Bind(_showExportControls, ContentControl.ContentProperty, "Archive.ExportControls");
+        AutomationProperties.SetAutomationId(_showExportControls, "Archive.ExportControls");
+        _showExportControls.HorizontalAlignment = HorizontalAlignment.Right;
+        _showExportControls.VerticalAlignment = VerticalAlignment.Top;
+        _showExportControls.Checked += OnExportControlsToggled;
+        _showExportControls.Unchecked += OnExportControlsToggled;
+        Grid.SetColumn(_showExportControls, 1);
+        previewHeader.Children.Add(_showExportControls);
         InitializeModelAnimationControls();
         Grid.SetColumn(_modelAnimationPanel, 1);
         previewHeader.Children.Add(_modelAnimationPanel);
@@ -316,10 +327,13 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         actions.Children.Add(select); actions.Children.Add(clear); actions.Children.Add(_export);
         actions.Children.Add(_expandCabinetExports);
         InitializeModelExportControls(actions);
-        actions.Children.Add(_cancelExport);
         _exportDestination.BrowseRequested += ExportDestination_BrowseRequested;
-        footer.Children.Add(_exportDestination);
-        footer.Children.Add(actions); footer.Children.Add(_exportProgress); footer.Children.Add(_exportStatus);
+        _exportControls.Children.Add(_exportDestination);
+        _exportControls.Children.Add(actions);
+        footer.Children.Add(_exportControls);
+        footer.Children.Add(_cancelExport);
+        footer.Children.Add(_exportProgress);
+        footer.Children.Add(_exportStatus);
         UiText.Bind(_scope, TextBlock.TextProperty, "Archive.Scope");
         footer.Children.Add(_scope);
         Grid.SetRow(footer, 3); root.Children.Add(footer);
@@ -412,8 +426,21 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     /// <param name="sender">The native preview-mode selector.</param><param name="args">The committed selection change.</param>
     private void OnPreviewModeChanged(object sender, SelectionChangedEventArgs args)
     {
-        if (!_disposed && _preview.Visibility == Visibility.Visible && _focused is { } entry)
+        if (_disposed) return;
+        RefreshExportPresentation();
+        if (_preview.Visibility == Visibility.Visible && _focused is { } entry)
             Track(PreviewAsync(entry));
+    }
+
+    private void OnExportControlsToggled(object sender, RoutedEventArgs args) => RefreshExportPresentation();
+
+    /// <summary>Gives the byte grid room while keeping the same export controls and active job feedback.</summary>
+    private void RefreshExportPresentation()
+    {
+        var inspectingContents = _showingAssets is true && ReferenceEquals(_previewMode.SelectedItem, _contentsMode);
+        _showExportControls.Visibility = inspectingContents ? Visibility.Visible : Visibility.Collapsed;
+        var showControls = !inspectingContents || _showExportControls.IsChecked == true;
+        _exportControls.Visibility = _scope.Visibility = showControls ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>Reports shared image or text/hex preview failures through the existing application diagnostics.</summary>
@@ -438,6 +465,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         OnLocationChanged();
         var visibility = showAssets ? Visibility.Visible : Visibility.Collapsed;
         _preview.Visibility = visibility;
+        RefreshExportPresentation();
         _detailsPanel.IsExpanded = showAssets ? _assetsDetailsExpanded : _dataDetailsExpanded;
         _detailsRow.Height = showAssets ? GridLength.Auto : new GridLength(2, GridUnitType.Star);
         _details.MaxHeight = showAssets ? 160 : double.PositiveInfinity;
@@ -1784,6 +1812,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _gallery.ThumbnailRequested -= OnThumbnailRequested;
         _gallery.ThumbnailScaleChanged -= OnThumbnailScaleChanged;
         _previewMode.SelectionChanged -= OnPreviewModeChanged;
+        _showExportControls.Checked -= OnExportControlsToggled;
+        _showExportControls.Unchecked -= OnExportControlsToggled;
         _contents.Failed -= OnContentFailed;
         _image.ChannelConversionFailed -= OnContentFailed;
         _image.MipLevelChanged -= OnImageSubresourceChanged;

@@ -204,6 +204,7 @@
   "Archive.SelectVisible": "Select visible",
   "Archive.ClearSelection": "Clear selection",
   "Archive.Export": "Export selected originals...",
+  "Archive.ExportControls": "Export controls",
   "Archive.ExpandOmtExports": "Expand OMT files when exporting",
   "Archive.DiscoveringOmt": "Reading OMT locations…",
   "Archive.OmtOpenFailed": "Could not read the OMT location. {0}",

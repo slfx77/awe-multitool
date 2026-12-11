@@ -279,11 +279,6 @@
       "basis": "Byte-identical packaged license, not inferred from a related version."
     }
   ],
-  "openReviews": [
-    {
-      "component": "Shared PS2 GS addressing/upload kernels",
-      "status": "Imported-source permission grant remains unresolved in the pinned Shared notices."
-    }
-  ],
+  "openReviews": [],
   "ownershipAuditComplete": false
 }

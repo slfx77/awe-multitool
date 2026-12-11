@@ -12,6 +12,13 @@ The Windows GUI uses the source-built Win2D package
 Shared feed. The GUI includes its license, notice, and upstream revision under
 `notices/Win2D/`.
 
+## Shared PS2 texture addressing
+
+The pinned Shared Media package uses address composition written from the GS
+User's Manual in the October 23, 2026 replacement. The published Media notices
+record the current implementation and retain the earlier imported kernels'
+provenance under `notices/Slfx77.Multitool.Media/Images/`.
+
 ## Shared model writers
 
 The pinned `Multitool.Shared` source supplies the GLB writer and optional Blender

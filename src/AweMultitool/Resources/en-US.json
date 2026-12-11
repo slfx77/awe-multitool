@@ -227,7 +227,7 @@
   "Archive.View.Contents": "Contents",
   "Archive.ContentsLimit": "This entry exceeds the archive reader's size limit. Its original metadata remains available.",
   "Archive.ContentsReady": "Original bytes. Search and paging leave export selection unchanged.",
-  "Archive.Scope": "InstallShield 5/7 and OMT 2 catalog and original export. Assets previews supported images, OMT canvases and shapes, audio/video, self-contained GLBs and ASE/Granny models with source-local companions. Granny previews start in bind pose; choose an animation source beside the preview. Maps and dialogue binding require a game folder. Nested archive browsing, obfuscated and volume-spanning payloads are unsupported.",
+  "Archive.Scope": "InstallShield 5/7 and OMT 2 catalog and original export. Assets previews supported images, OMT canvases and shapes, audio/video, self-contained GLBs and ASE/Granny models with source-local companions. Granny previews start in bind pose; choose an animation source beside the preview. Maps and dialogue binding require a game folder. Assets can open OMT files inside InstallShield cabinets. Obfuscated and volume-spanning payloads are unsupported.",
   "Archive.Counts": "{0} of {1} records visible · {2} selected for export",
   "Archive.Details": "{0}\nIdentity: {1}\nVolume {2} · offset {3}\nDecoded {4:N0} bytes · stored {5:N0} bytes\nExport path: {6}\n{7}",
   "Archive.OmtDetails": "{0}\nIdentity: {1}\nType: {2} · chunk ID: {3}\nType occurrence: {4} · record in type: {5}\nOffset: {6} · {7:N0} bytes\nExport path: {8}",

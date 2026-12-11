@@ -173,6 +173,10 @@ apply the placement correction below. See [native placement binding](../granny2-
 and [current conversion and reader validation](../shared-granny2-static-export.md)
 for the applicable revisions, checkpoints, and outstanding acceptance work.
 
+Direct calls to both Granny 2 DLL revisions recovered the spline weights and quaternion
+correction. A saved Reporter idle also shows how accurately stored keys can still
+produce a large between-key error. [Playback math and conversion measurements](../granny-playback-validation.md)
+
 Animation is opt-in and may come from the model file itself or a separately parsed Granny 2 file.
 The mapping uses the identities stored by Granny: `TrackGroup.Name` must equal the target skeleton
 name, and each `TransformTrack.Name` must equal one exact, unique bone name. Matching uses ordinal,

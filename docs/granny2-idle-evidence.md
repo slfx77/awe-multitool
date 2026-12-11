@@ -179,6 +179,9 @@ unknown metadata, signed zero, nonzero loops and referenced motion records
 must retain their existing refusals. Probe source and compact results are in
 `TestOutput/resume-camera-20261110/`; they are local diagnostic artifacts.
 
+A subsequent [BFBB 2.1 pose comparison](granny-playback-validation.md#battle-for-bikini-bottom-against-the-original-21-dll)
+measured all 59 bones of this model and idle against the original 2.1 DLL at six distinct clocks.
+
 The focused portable batch passes **212 cases, zero failures/skips**, including
 the original BFBB model/idle through physical Models and retained Files sources.
 Both preparations must carry actual native Granny2Srt tracks and yield finite,

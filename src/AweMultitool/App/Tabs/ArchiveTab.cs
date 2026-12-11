@@ -631,7 +631,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private void CheckFolderContents()
     {
         if (CurrentSelectionSnapshot() is not { } snapshot) return;
-        _selection!.Apply(snapshot, _tiles.Keys.Where(_folders.Contains)
+        _selection!.Apply(snapshot, _tiles.Keys.Where(_folders.ContainsDescendant)
             .Select(entry => new AssetCheckChange<ArchiveCatalogEntry>(entry, true)));
     }
 

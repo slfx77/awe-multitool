@@ -47,6 +47,7 @@ internal sealed class ArchiveFolderNavigation : IDisposable
         _folderToggle.Click += OnFolderToggle;
         _folderTree.SelectionChanged += OnFolderSelected;
         _location.UpRequested += OnUpRequested;
+        _location.IncludeSubfoldersChanged += OnIncludeSubfoldersChanged;
         _location.SelectFolderContentsRequested += OnSelectFolderContents;
         _folderTree.RootNodes.Add(_folderRoot);
         _folderPane.Pane = _folderTree;
@@ -130,8 +131,11 @@ internal sealed class ArchiveFolderNavigation : IDisposable
     }
 
     internal bool Contains(ArchiveCatalogEntry entry) =>
-        !_showingAssets || _folderScope.Length == 0 ||
-        (_entryFolders.TryGetValue(entry, out var path) && path.StartsWith(_folderScope, StringComparison.Ordinal));
+        !_showingAssets || (_location.IncludeSubfolders ? ContainsDescendant(entry) :
+            _entryFolders.TryGetValue(entry, out var path) && string.Equals(path, _folderScope, StringComparison.Ordinal));
+
+    internal bool ContainsDescendant(ArchiveCatalogEntry entry) =>
+        _entryFolders.TryGetValue(entry, out var path) && path.StartsWith(_folderScope, StringComparison.Ordinal);
 
     private void OnFolderSelected(TreeView sender, TreeViewSelectionChangedEventArgs args)
     {
@@ -150,6 +154,7 @@ internal sealed class ArchiveFolderNavigation : IDisposable
         _location.Location = available ? (_folderScope.Length == 0 ? FolderLabel(_folderRoot) : _folderScope.TrimEnd('/')) : "";
         _location.CanGoUp = available && _folderParents.ContainsKey(node);
         _location.UpDestination = _folderParents.TryGetValue(node, out var parent) ? FolderLabel(parent) : null;
+        _location.IncludeSubfoldersVisible = available && node.Children.Count != 0;
         _location.SelectFolderContentsVisible = available;
         var children = available
             ? node.Children.OrderBy(FolderLabel, StringComparer.OrdinalIgnoreCase).ToArray()
@@ -178,6 +183,8 @@ internal sealed class ArchiveFolderNavigation : IDisposable
     {
         if (_showingAssets && _hasSource) _selectFolderContents();
     }
+
+    private void OnIncludeSubfoldersChanged(object? sender, EventArgs args) => _scopeChanged();
 
     private void OnFolderToggle(object sender, RoutedEventArgs args)
     {
@@ -219,6 +226,7 @@ internal sealed class ArchiveFolderNavigation : IDisposable
         _folderPane.UnregisterPropertyChangedCallback(SplitView.IsPaneOpenProperty, _folderOpenCallback);
         _location.AcceleratorScope = null;
         _location.UpRequested -= OnUpRequested;
+        _location.IncludeSubfoldersChanged -= OnIncludeSubfoldersChanged;
         _location.SelectFolderContentsRequested -= OnSelectFolderContents;
         _location.ShowChildLocations<TreeViewNode>([], FolderLabel, OpenFolder);
         _folderRoot.Children.Clear();

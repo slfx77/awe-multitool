@@ -11,7 +11,7 @@ internal sealed record AweDialogueLabels(string Table, string Scene, string Spea
 
 internal sealed record AweDialogueLineSource(ScriptTableSource Table, int Index)
 {
-    internal bool SupportsVoice => DialogueAudioResolver.SupportsPath(Table.Path);
+    internal bool SupportsVoice => Table.ArchiveEntry is null && DialogueAudioResolver.SupportsPath(Table.Path);
 }
 
 /// <summary>Projects original tables into conversations while retaining each line's source identity.</summary>
@@ -35,7 +35,7 @@ internal sealed class AweDialogueCatalog
     internal static bool HasDialogue(ScriptBrowserCatalogResult catalog) =>
         catalog.PlainTextDialogue.Any(HasAuthoredLines) || catalog.Tables.Any(HasAuthoredLines);
 
-    private static bool HasAuthoredLines(ScriptTableSource source) =>
+    internal static bool HasAuthoredLines(ScriptTableSource source) =>
         source.Table.Kind == ScriptTableKind.Dialogue ? source.Table.Lines.Count > 1 : IsEmployeeOfTheMonthTable(source);
 
     private static bool IsEmployeeOfTheMonthTable(ScriptTableSource source) =>
@@ -45,7 +45,7 @@ internal sealed class AweDialogueCatalog
         first.Fields[1].Length != 0 && first.Fields[2].Length != 0 && first.Fields[3].Length != 0;
 
     internal static AweDialogueCatalog Build(string root, string title, IEnumerable<ScriptTableSource> tables,
-        AweDialogueLabels labels, CancellationToken token)
+        AweDialogueLabels labels, CancellationToken token, ConversationSourceKind sourceKind = ConversationSourceKind.Folder)
     {
         var sourceLines = new Dictionary<ConversationKey, AweDialogueLineSource>();
         var origins = new List<string>();
@@ -58,8 +58,12 @@ internal sealed class AweDialogueCatalog
             token.ThrowIfCancellationRequested();
             if (!HasAuthoredLines(source)) continue;
 
-            var path = Path.GetRelativePath(root, source.Path);
-            var castNames = cast.NamesForTable(source.Path, token);
+            var path = source.ArchiveEntry is null ? Path.GetRelativePath(root, source.Path) : source.Path;
+            var origin = new ConversationOrigin(path, stringId: source.ArchiveEntry?.Path)
+            {
+                Module = source.ArchiveEntry is null ? null : root
+            };
+            var castNames = source.ArchiveEntry is null ? cast.NamesForTable(source.Path, token) : null;
             var headed = source.Table.Kind == ScriptTableKind.Dialogue;
             var columns = headed ? DialogueTable.ReadColumns(source.Table, token) : EmployeeOfTheMonthColumns;
             var skip = headed ? 1 : 0;
@@ -105,7 +109,7 @@ internal sealed class AweDialogueCatalog
                             Parts = [new ConversationPart(1, ReadField(original, lineColumn))],
                             Conditions = conditions,
                             Sections = [new RecordSection(labels.Fields, fields)],
-                            Origin = new ConversationOrigin(path) { Row = original.Index }
+                            Origin = origin with { Row = original.Index }
                         });
                     }
 
@@ -126,13 +130,14 @@ internal sealed class AweDialogueCatalog
             files.Add(new ConversationAnchor(new ConversationKey($"table:{origins.Count}"), path, labels.Table)
             {
                 Children = scenes,
-                Origin = new ConversationOrigin(path)
+                EditorId = source.ArchiveEntry?.Path,
+                Origin = origin
             });
             origins.Add(path);
         }
 
         var document = new ConversationDocument(new ConversationKey(root), title,
-            new ConversationSource(ConversationSourceKind.Folder, root) { Origins = origins })
+            new ConversationSource(sourceKind, root) { Origins = origins })
         {
             Anchors = files,
             Topics = topics,

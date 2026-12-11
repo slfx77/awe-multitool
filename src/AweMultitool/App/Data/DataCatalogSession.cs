@@ -3,7 +3,7 @@ using Slfx77.Multitool.Core.Browsing;
 
 namespace AweMultitool;
 
-/// <summary>Shares one decoded script catalog per original folder opening across the Data tabs.</summary>
+/// <summary>Shares one decoded script catalog per opened source across the Data tabs.</summary>
 internal sealed class DataCatalogSession : IAsyncDisposable
 {
     private readonly BrowserSourceLoad _loader = new();
@@ -36,7 +36,9 @@ internal sealed class DataCatalogSession : IAsyncDisposable
         ScriptBrowserCatalogResult? result = null;
         await _loader.EnsureAsync(snapshot, async token =>
         {
-            result = await Task.Run(() => ScriptBrowserCatalog.Scan(folder, token), token);
+            result = snapshot.Source is IArchiveAssetSource archive
+                ? await Task.Run(() => ScriptBrowserCatalog.ScanArchiveAsync(archive, token), token)
+                : await Task.Run(() => ScriptBrowserCatalog.Scan(folder, token), token);
         });
         return result ?? throw new InvalidOperationException("The catalog scan completed without a result.");
     }

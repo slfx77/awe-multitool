@@ -100,6 +100,8 @@ public sealed class GamScriptCatalog
     /// <summary>Every reference in every level, resolved where possible.</summary>
     public IReadOnlyList<GamScriptLink> Links { get; }
 
+    internal static GamScriptCatalog Empty { get; } = new([], []);
+
     /// <summary>Loads entity scripts through bounded file reads in the existing deterministic resolution order.</summary>
     /// <param name="root">The root folder searched recursively for GAM files.</param>
     /// <param name="cancellationToken">Cancels before enumeration and during each entity-file parse.</param>

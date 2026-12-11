@@ -281,12 +281,6 @@
   ],
   "openReviews": [
     {
-      "packageId": "Microsoft.Graphics.Win2D",
-      "version": "1.4.0",
-      "declaredLicenseUrl": "http://www.microsoft.com/web/webpi/eula/eula_win2d_10012014.htm",
-      "status": "The package-declared Microsoft EULA URL currently redirects to an unrelated Windows web-development guide. Exact packaged terms remain unresolved; no GitHub MIT text has been substituted."
-    },
-    {
       "component": "Shared PS2 GS addressing/upload kernels",
       "status": "Imported-source permission grant remains unresolved in the pinned Shared notices."
     }

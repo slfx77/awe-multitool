@@ -5,6 +5,13 @@ Versioned NuGet license and notice texts are provided under `LICENSES/nuget/`.
 content hashes. Referenced Shared notices remain readable under `notices/`;
 their terms and provenance remain separate from the owned application license.
 
+## Win2D
+
+The Windows GUI uses the source-built Win2D package
+`Microsoft.Graphics.Win2D` `1.4.0-multitool.source.x64.20261024.2` from the pinned
+Shared feed. The GUI includes its license, notice, and upstream revision under
+`notices/Win2D/`.
+
 ## Shared model writers
 
 The pinned `Multitool.Shared` source supplies the GLB writer and optional Blender

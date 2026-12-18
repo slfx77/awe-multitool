@@ -1,6 +1,7 @@
 using AweMultitool.Core.Presentation.Data;
 using AweMultitool.Core.Presentation.Dialogue;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Presentation.DataTabs;
 using Slfx77.Multitool.WinUI.Data;
@@ -19,16 +20,19 @@ internal sealed class DataWorkspace : IAsyncDisposable
     private readonly DialogueTabAdapter _dialogue;
     private readonly ActorsTabAdapter _actors;
     private readonly ReportsTabAdapter _reports;
+    private readonly UnusedContentPage _unused;
+    private readonly Border _unusedPlace = UnusedContentPage.CreatePlace();
     private bool _active;
     private bool _hasDialogue;
     private bool _hasActors;
     private bool _closed;
 
-    internal DataWorkspace(WindowWorkflowContext context, ScriptsTab records, DataCatalogSession catalog,
-        ApplicationThumbnailCache thumbnailCache)
+    internal DataWorkspace(WindowWorkflowContext context, ScriptsTab records, UnusedContentPage unused,
+        DataCatalogSession catalog, ApplicationThumbnailCache thumbnailCache)
     {
         _context = context;
         _records = records;
+        _unused = unused;
         _catalog = catalog;
         _overview = new OverviewTabAdapter(context.Window.Localization);
         _dialogue = new DialogueTabAdapter(context);
@@ -42,6 +46,9 @@ internal sealed class DataWorkspace : IAsyncDisposable
     }
 
     internal FrameworkElement View => _tabs;
+
+    /// <summary>Opens the named tab when the open source has it.</summary>
+    internal bool Select(string key) => _tabs.TrySelect(key);
     internal bool IsRetired => _catalog.IsRetired;
     internal bool NativeResourcesRetired => _actors.NativeResourcesRetired;
 
@@ -53,9 +60,12 @@ internal sealed class DataWorkspace : IAsyncDisposable
         UpdatePresentation();
     }
 
-    private void SetTabs() => _tabs.SetTabs(AweDataTabPolicy.VisibleFor(_context.Workspace.Archive is not null, _hasDialogue, _hasActors)
+    private void SetTabs() => _tabs.SetTabs(DataTabPolicy.Order(
+            AweDataTabPolicy.VisibleFor(_context.Workspace.Archive is not null, _hasDialogue, _hasActors)
+                .Append(DataTabKeys.Unused).Distinct(), DataTabKeys.StandardOrder)
         .Select(key => key switch
         {
+            DataTabKeys.Unused => new DataTabSpec(key, DataTabKeys.CaptionKey(key), () => _unusedPlace),
             DataTabKeys.Overview => new DataTabSpec(key, DataTabKeys.CaptionKey(key), () => _overview.View, FillOverviewAsync),
             DataTabKeys.Dialogue => new DataTabSpec(key, DataTabKeys.CaptionKey(key), () => _dialogue.View, FillDialogueAsync),
             DataTabKeys.Actors => new DataTabSpec(key, DataTabKeys.CaptionKey(key), () => _actors.View, FillActorsAsync),
@@ -71,6 +81,7 @@ internal sealed class DataWorkspace : IAsyncDisposable
         _dialogue.SetPresentationActive(_active && _tabs.SelectedKey == DataTabKeys.Dialogue);
         _actors.SetPresentationActive(_active && _tabs.SelectedKey == DataTabKeys.Actors);
         _reports.SetPresentationActive(_active && _tabs.SelectedKey == DataTabKeys.Reports);
+        if (_active && _tabs.SelectedKey == DataTabKeys.Unused) _unused.ShowIn(_unusedPlace, _context.Workspace.Folder);
     }
 
     private async void OnSourceChanged(object? sender, EventArgs args)

@@ -98,9 +98,10 @@ public sealed partial class ModelsTab
         lifetime?.Cancel();
         lifetime?.Dispose();
         ExportCheckedButton.IsEnabled = false;
-        CheckVisibleButton.IsEnabled = false;
         ClearChecksButton.IsEnabled = false;
-        if (!_disposed) UiText.Bind(CheckedSummary, TextBlock.TextProperty, "Models.Checks.None");
+        SearchToolbar.Results.SelectVisible.IsEnabled = false;
+        SearchToolbar.Results.SelectVisible.IsChecked = false;
+        if (!_disposed) UiText.Bind(SearchToolbar.Results.CheckedStatus, TextBlock.TextProperty, "Models.Checks.Count", 0);
     }
 
     /// <summary>Delegates a retained row's check state to Shared while keeping thumbnail recipes independent.</summary>
@@ -135,10 +136,21 @@ public sealed partial class ModelsTab
         foreach (var tile in _tiles.Values) tile.RefreshExportCheck();
         var count = current ? _modelChecks!.SelectedCount : 0;
         ExportCheckedButton.IsEnabled = !_exportActions.IsBusy && count > 0;
-        CheckVisibleButton.IsEnabled = current && VisibleModelTiles.Any(tile => tile.Row is ModelEntry);
         ClearChecksButton.IsEnabled = current && _modelCheckRequests.Count > 0;
-        if (count == 0) UiText.Bind(CheckedSummary, TextBlock.TextProperty, "Models.Checks.None");
-        else UiText.Bind(CheckedSummary, TextBlock.TextProperty, "Models.Checks.Count", count);
+        UiText.Bind(SearchToolbar.Results.CheckedStatus, TextBlock.TextProperty, "Models.Checks.Count", count);
+        int shown = 0, on = 0;
+        if (current)
+        {
+            foreach (var tile in VisibleModelTiles)
+            {
+                if (tile.Row is not ModelEntry model) continue;
+                shown++;
+                if (_modelChecks!.IsChecked(_modelCheckSources[tile.Row], _modelCheckRequests[model])) on++;
+            }
+        }
+        var box = SearchToolbar.Results.SelectVisible;
+        box.IsEnabled = shown > 0;
+        box.IsChecked = on == 0 ? false : on == shown ? true : null;
         RefreshExportAvailability();
     }
 
@@ -166,11 +178,22 @@ public sealed partial class ModelsTab
         if (!_disposed && sender is CheckBox box) ModelGallery.ApplyExportCheck(box);
     }
 
-    /// <summary>Checks only concrete currently rendered leaves, without implicitly including a collapsed container.</summary>
-    /// <param name="sender">The check-visible command.</param><param name="args">Its user activation.</param>
-    private void CheckVisible_Click(object sender, RoutedEventArgs args) => ChangeModelChecks(checks =>
-        checks.SetChecked(VisibleModelTiles.Where(tile => tile.Row is ModelEntry).Select(tile =>
-            (_modelCheckSources[tile.Row], _modelCheckRequests[(ModelEntry)tile.Row])), true));
+    /// <summary>
+    ///     Checks the shown models, or clears them when all are checked; a collapsed container is not included.
+    /// </summary>
+    /// <param name="sender">The results' Select visible box.</param><param name="args">Its user activation.</param>
+    private void CheckVisible_Click(object sender, RoutedEventArgs args)
+    {
+        if (!HasCurrentModelChecks)
+        {
+            RefreshModelChecks();
+            return;
+        }
+        var shown = VisibleModelTiles.Where(tile => tile.Row is ModelEntry).Select(tile =>
+            (_modelCheckSources[tile.Row], _modelCheckRequests[(ModelEntry)tile.Row])).ToArray();
+        var check = !shown.All(item => _modelChecks!.IsChecked(item.Item1, item.Item2));
+        ChangeModelChecks(checks => checks.SetChecked(shown, check));
+    }
 
     /// <summary>Clears all explicit and recursive rules while retaining preview focus and browser visibility.</summary>
     /// <param name="sender">The clear-checks command.</param><param name="args">Its user activation.</param>

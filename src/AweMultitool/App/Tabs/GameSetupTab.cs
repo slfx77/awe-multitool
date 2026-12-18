@@ -1,24 +1,54 @@
 using AweMultitool.Core.Install;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Workflows;
+using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Operations;
+using Slfx77.Multitool.WinUI.Workspaces;
 
 namespace AweMultitool;
 
 /// <summary>Runs explicit independent game setup, preview and restoration through the existing portable operation.</summary>
 /// <remarks>Inputs and completed outcomes survive navigation and Explore changes. The pane never downloads
 /// optional components, selects an Explore source or starts work merely because it becomes visible.</remarks>
-public sealed partial class GameSetupTab : UserControl, IAsyncDisposable
+public sealed class GameSetupTab : UserControl, IAsyncDisposable
 {
     private readonly List<Exception> _retirementFailures = [];
     private readonly ExclusiveWorkflowOperation _actions;
+    private readonly TextBox _gameFolder = new() { MinWidth = 0 };
+    private readonly TextBox _wrapperPath = new() { MinWidth = 0 };
+    private readonly TextBox _hookPath = new() { MinWidth = 0 };
+    private readonly ComboBox _mode = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly ComboBoxItem _applyMode = new() { Tag = "Apply" };
+    private readonly ComboBoxItem _restoreMode = new() { Tag = "Restore" };
+    private readonly ComboBox _steps = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly ComboBoxItem _completeSetup = new() { Tag = "Complete" };
+    private readonly ComboBoxItem _discCheckOnly = new() { Tag = "CdCheck" };
+    private readonly ComboBoxItem _launcherOnly = new() { Tag = "Launcher" };
+    private readonly CheckBox _force = new();
+    private readonly Button _pickGameFolder = new();
+    private readonly Button _pickWrapper = new();
+    private readonly Button _pickHook = new();
+    private readonly Button _preview = new();
+    private readonly Button _apply = new();
+    private readonly Button _cancel = new() { Visibility = Visibility.Collapsed };
+    // The job owner drives this bar; the page's footer shows what it holds.
+    private readonly ProgressBar _jobProgress = new() { Visibility = Visibility.Collapsed };
+    private readonly TextBlock _title = WorkspacePane.Title(string.Empty);
+    private readonly ScrollViewer _results = new()
+    {
+        HorizontalScrollMode = ScrollMode.Disabled,
+        HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+    };
     private WindowWorkflowContext? _context;
+    private ToolWorkspace? _page;
     private ExportJobPresenter<GameSetupInvocation, GameSetupResult>? _jobs;
+    private GameSetupResult? _shown;
     private Task? _disposeTask;
-    private bool _constructed;
     private bool _running;
     private bool _disposed;
     private long _revision;
@@ -27,8 +57,33 @@ public sealed partial class GameSetupTab : UserControl, IAsyncDisposable
     public GameSetupTab()
     {
         _actions = new ExclusiveWorkflowOperation(RefreshControls, CompleteOperation, ReportFailure);
-        InitializeComponent();
-        _constructed = true;
+        HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        VerticalContentAlignment = VerticalAlignment.Stretch;
+        _mode.Items.Add(_applyMode);
+        _mode.Items.Add(_restoreMode);
+        _mode.SelectedIndex = 0;
+        _steps.Items.Add(_completeSetup);
+        _steps.Items.Add(_discCheckOnly);
+        _steps.Items.Add(_launcherOnly);
+        _steps.SelectedIndex = 0;
+        _title.Margin = new Thickness(0);
+        _apply.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
+        (string Id, FrameworkElement Control)[] named =
+        [
+            ("GameSetup.GameFolder", _gameFolder), ("GameSetup.PickGameFolder", _pickGameFolder), ("GameSetup.Mode", _mode),
+            ("GameSetup.Steps", _steps), ("GameSetup.Wrapper", _wrapperPath), ("GameSetup.PickWrapper", _pickWrapper),
+            ("GameSetup.Hook", _hookPath), ("GameSetup.PickHook", _pickHook), ("GameSetup.Force", _force),
+            ("GameSetup.Preview", _preview), ("GameSetup.Apply", _apply), ("GameSetup.Cancel", _cancel),
+            ("GameSetup.Results", _results)
+        ];
+        foreach (var (id, control) in named) AutomationProperties.SetAutomationId(control, id);
+        _pickGameFolder.Click += PickGameFolder_Click;
+        _pickWrapper.Click += PickWrapper_Click;
+        _pickHook.Click += PickHook_Click;
+        _preview.Click += Preview_Click;
+        _apply.Click += Apply_Click;
+        _cancel.Click += Cancel_Click;
+        _mode.SelectionChanged += ModeBox_SelectionChanged;
     }
 
     /// <summary>Borrows one owning window's native pickers and localization without observing its Explore source.</summary>
@@ -43,16 +98,59 @@ public sealed partial class GameSetupTab : UserControl, IAsyncDisposable
         if (ReferenceEquals(_context, context)) return;
         if (_context is not null) throw new InvalidOperationException("Game setup is already bound to a window.");
         _context = context;
-        Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, context.Window.Localization);
-        context.Window.Localization.BindChoice(ApplyModeItem, "GameSetup.Mode.Apply");
-        context.Window.Localization.BindChoice(RestoreModeItem, "GameSetup.Mode.Restore");
-        context.Window.Localization.BindChoice(CompleteSetupItem, "GameSetup.CompleteSetup");
-        context.Window.Localization.BindChoice(DiscCheckOnlyItem, "GameSetup.DiscCheckOnly");
-        context.Window.Localization.BindChoice(LauncherOnlyItem, "GameSetup.LauncherOnly");
-        Workspace.Initialize(context.Window.Localization, "GameSetup.Options", null, "GameSetup");
+        var localization = context.Window.Localization;
+        Slfx77.Multitool.WinUI.Localization.Localization.SetContext(this, localization);
+        localization.BindChoice(_applyMode, "GameSetup.Mode.Apply");
+        localization.BindChoice(_restoreMode, "GameSetup.Mode.Restore");
+        localization.BindChoice(_completeSetup, "GameSetup.CompleteSetup");
+        localization.BindChoice(_discCheckOnly, "GameSetup.DiscCheckOnly");
+        localization.BindChoice(_launcherOnly, "GameSetup.LauncherOnly");
+        localization.Bind(_gameFolder, TextBox.PlaceholderTextProperty, "GameSetup.GameFolderPlaceholder");
+        localization.Bind(_gameFolder, ToolTipService.ToolTipProperty, "GameSetup.Help");
+        localization.Bind(_wrapperPath, TextBox.PlaceholderTextProperty, "GameSetup.OptionalFile");
+        localization.Bind(_wrapperPath, ToolTipService.ToolTipProperty, "GameSetup.WrapperHint");
+        localization.Bind(_hookPath, TextBox.PlaceholderTextProperty, "GameSetup.OptionalFile");
+        localization.Bind(_hookPath, ToolTipService.ToolTipProperty, "GameSetup.HookHint");
+        localization.Bind(_steps, ToolTipService.ToolTipProperty, "GameSetup.DefaultSteps");
+        foreach (var (button, name) in new[]
+                 {
+                     (_pickGameFolder, "GameSetup.PickGameFolder"), (_pickWrapper, "GameSetup.PickWrapper"),
+                     (_pickHook, "GameSetup.PickHook")
+                 })
+        {
+            localization.Bind(button, ContentControl.ContentProperty, "GameSetup.Browse");
+            localization.Bind(button, AutomationProperties.NameProperty, name);
+        }
+        localization.Bind(_preview, ContentControl.ContentProperty, "GameSetup.Preview");
+        localization.Bind(_preview, ToolTipService.ToolTipProperty, "GameSetup.NoWrites");
+        localization.Bind(_cancel, ContentControl.ContentProperty, "GameSetup.Cancel");
+        var forceText = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        localization.Bind(forceText, TextBlock.TextProperty, "GameSetup.Force");
+        _force.Content = forceText;
+
+        var page = _page = new ToolWorkspace(localization, "GameSetup");
+        page.AddField("GameFolder", static catalog => catalog.GetString("GameSetup.GameFolder"), _gameFolder, _pickGameFolder);
+        page.AddField("Mode", static catalog => catalog.GetString("GameSetup.Mode"), _mode);
+        page.AddField("Wrapper", static catalog => catalog.GetString("GameSetup.Wrapper"), _wrapperPath, _pickWrapper);
+        page.AddField("Hook", static catalog => catalog.GetString("GameSetup.Hook"), _hookPath, _pickHook);
+        page.Bar.Add(_title);
+        page.Body = _results;
+        var steps = PanelRow.Above(localization.Language.GetString("GameSetup.StepSelection"), _steps);
+        localization.Bind((TextBlock)steps.Children[0], TextBlock.TextProperty, "GameSetup.StepSelection");
+        page.Options.Children.Add(PanelSection.Untitled(steps, _force));
+        page.Actions.Children.Add(_cancel);
+        page.Actions.Children.Add(_preview);
+        page.Actions.Children.Add(_apply);
+        localization.Bind(page.Status, TextBlock.TextProperty, "GameSetup.Ready");
+        _jobProgress.ValueChanged += (_, _) => ShowProgress();
+        _jobProgress.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => ShowProgress());
+        localization.Language.Changed += OnLanguageChanged;
+        Content = page;
+
         _jobs = new ExportJobPresenter<GameSetupInvocation, GameSetupResult>(new GameSetupInvocationOperation(),
-            JobProgress, JobStatus, CancelButton, context.Window.Localization,
+            _jobProgress, page.Bar.Count, _cancel, localization,
             static result => GameSetupPresentation.ChangedFiles(result) > 0);
+        ShowResult(null);
         RefreshControls();
     }
 
@@ -60,7 +158,48 @@ public sealed partial class GameSetupTab : UserControl, IAsyncDisposable
     private bool CanStart => !_disposed && !_actions.IsBusy && _context is { IsClosing: false };
 
     /// <summary>The invariant selected action, independent of localized ComboBox captions.</summary>
-    private bool IsRestore => (ModeBox.SelectedItem as ComboBoxItem)?.Tag as string == "Restore";
+    private bool IsRestore => (_mode.SelectedItem as ComboBoxItem)?.Tag as string == "Restore";
+
+    /// <summary>Copies the job owner's progress into the page's footer.</summary>
+    private void ShowProgress()
+    {
+        if (_page is not { } page) return;
+        page.Progress = _jobProgress.Visibility != Visibility.Visible ? null
+            : _jobProgress.Maximum > _jobProgress.Minimum
+                ? (_jobProgress.Value - _jobProgress.Minimum) / (_jobProgress.Maximum - _jobProgress.Minimum)
+                : 0;
+    }
+
+    /// <summary>Shows one run's file outcomes as a table under the heading for a preview or a run.</summary>
+    /// <param name="result">The complete or observed partial outcomes, or null before the first run.</param>
+    private void ShowResult(GameSetupResult? result)
+    {
+        if (_context is not { } context) return;
+        _shown = result;
+        var localization = context.Window.Localization;
+        localization.Bind(_title, TextBlock.TextProperty, GameSetupPresentation.Title(result?.Request));
+        var catalog = localization.Language.Catalog;
+        var table = new PageTable(new PageTableColumn(catalog.GetString("GameSetup.File")),
+            new PageTableColumn(catalog.GetString("GameSetup.Outcome")),
+            new PageTableColumn(catalog.GetString("GameSetup.Detail")));
+        table.Show(result is null ? [] : GameSetupPresentation.Rows(result, catalog));
+        _results.Content = table;
+    }
+
+    /// <summary>Writes the table's headings and outcomes again in the new language.</summary>
+    /// <param name="sender">The window's display language.</param><param name="args">Its change.</param>
+    private void OnLanguageChanged(object? sender, EventArgs args)
+    {
+        if (!_disposed) ShowResult(_shown);
+    }
+
+    /// <summary>Writes one line of state into the page's footer.</summary>
+    /// <param name="key">The application's text.</param><param name="arguments">Its values.</param>
+    private void SetStatus(string key, params object?[] arguments)
+    {
+        if (_context is { } context && _page is { } page)
+            context.Window.Localization.Bind(page.Status, TextBlock.TextProperty, key, arguments);
+    }
 
     /// <summary>Chooses an independent installed-game directory through the borrowed native window.</summary>
     /// <param name="sender">The folder command.</param><param name="args">The native activation event.</param>
@@ -68,16 +207,16 @@ public sealed partial class GameSetupTab : UserControl, IAsyncDisposable
     {
         if (_context is not { IsClosing: false } context) return;
         var path = await context.Window.PickFolderAsync();
-        if (!_disposed && !context.IsClosing && path is not null) GameFolder.Text = path;
+        if (!_disposed && !context.IsClosing && path is not null) _gameFolder.Text = path;
     });
 
     /// <summary>Chooses a caller-supplied wrapper ZIP or DLL without downloading or deploying it.</summary>
     /// <param name="sender">The wrapper command.</param><param name="args">The native activation event.</param>
-    private async void PickWrapper_Click(object sender, RoutedEventArgs args) => await PickFileAsync(WrapperPath, [".zip", ".dll"]);
+    private async void PickWrapper_Click(object sender, RoutedEventArgs args) => await PickFileAsync(_wrapperPath, [".zip", ".dll"]);
 
     /// <summary>Chooses a caller-supplied JimmyHook DLL without downloading or deploying it.</summary>
     /// <param name="sender">The hook command.</param><param name="args">The native activation event.</param>
-    private async void PickHook_Click(object sender, RoutedEventArgs args) => await PickFileAsync(HookPath, [".dll"]);
+    private async void PickHook_Click(object sender, RoutedEventArgs args) => await PickFileAsync(_hookPath, [".dll"]);
 
     /// <summary>Serializes a native file choice with all setup work and rejects late picker results during shutdown.</summary>
     /// <param name="target">The retained optional-file text input.</param>
@@ -94,7 +233,7 @@ public sealed partial class GameSetupTab : UserControl, IAsyncDisposable
     /// <param name="sender">The action selector.</param><param name="args">The native selection event.</param>
     private void ModeBox_SelectionChanged(object sender, SelectionChangedEventArgs args)
     {
-        if (_constructed && !_disposed) RefreshControls();
+        if (!_disposed) RefreshControls();
     }
 
     /// <summary>Inspects the captured apply or restore request without writing any game file.</summary>
@@ -111,17 +250,17 @@ public sealed partial class GameSetupTab : UserControl, IAsyncDisposable
     private Task StartAsync(bool dryRun)
     {
         if (!CanStart) return Task.CompletedTask;
-        var folder = GameFolder.Text.Trim();
+        var folder = _gameFolder.Text.Trim();
         if (folder.Length == 0)
         {
-            UiText.Bind(LocalStatus, TextBlock.TextProperty, "GameSetup.FolderRequired");
+            SetStatus("GameSetup.FolderRequired");
             return Task.CompletedTask;
         }
         var restore = IsRestore;
-        var steps = (StepsBox.SelectedItem as ComboBoxItem)?.Tag as string;
+        var steps = (_steps.SelectedItem as ComboBoxItem)?.Tag as string;
         var request = new GameSetupRequest(folder, !restore && steps == "CdCheck",
-            !restore && steps == "Launcher", restore ? null : OptionalPath(WrapperPath.Text),
-            restore ? null : OptionalPath(HookPath.Text), restore, dryRun, !restore && ForceBox.IsChecked == true);
+            !restore && steps == "Launcher", restore ? null : OptionalPath(_wrapperPath.Text),
+            restore ? null : OptionalPath(_hookPath.Text), restore, dryRun, !restore && _force.IsChecked == true);
         return RunExclusiveAsync(() => ExecuteAsync(request));
     }
 
@@ -133,12 +272,11 @@ public sealed partial class GameSetupTab : UserControl, IAsyncDisposable
     {
         var jobs = _jobs ?? throw new InvalidOperationException("Game setup is not bound to a window.");
         var revision = ++_revision;
-        var identity = new object();
         var observedSteps = new List<GameSetupStep>();
         GameSetupResult? completed = null;
         _running = true;
-        Results.SetDocument(GameSetupPresentation.Create(identity, new GameSetupResult(request, [], null, false), running: true));
-        UiText.Bind(LocalStatus, TextBlock.TextProperty, request.DryRun ? "GameSetup.NoWrites" : "GameSetup.RetainedOutcomes");
+        ShowResult(new GameSetupResult(request, [], null, false));
+        SetStatus(request.DryRun ? "GameSetup.NoWrites" : "GameSetup.RetainedOutcomes");
         var observedRequest = request with
         {
             StepCompleted = step => DispatcherQueue.TryEnqueue(() =>
@@ -147,9 +285,8 @@ public sealed partial class GameSetupTab : UserControl, IAsyncDisposable
                 try
                 {
                     observedSteps.Add(step);
-                    Results.SetDocument(GameSetupPresentation.Create(identity,
-                        new GameSetupResult(request, observedSteps.ToArray(), null, false), running: true));
-                    UiText.Bind(LocalStatus, TextBlock.TextProperty, "GameSetup.StepCompleted", observedSteps.Count, step.FileName);
+                    ShowResult(new GameSetupResult(request, observedSteps.ToArray(), null, false));
+                    SetStatus("GameSetup.StepCompleted", observedSteps.Count, step.FileName);
                 }
                 catch (Exception error) { ReportFailure(error); }
             })
@@ -167,19 +304,17 @@ public sealed partial class GameSetupTab : UserControl, IAsyncDisposable
         {
             var presentation = await jobs.RunAsync(new SequentialOperationRequest<GameSetupInvocation, GameSetupResult>([invocation]), status);
             _running = false;
-            if (!_disposed && _context is { IsClosing: false } context)
+            if (!_disposed && _context is { IsClosing: false } context && _page is { } page)
             {
                 if (completed is { } result)
                 {
-                    Results.SetDocument(GameSetupPresentation.Create(identity, result));
-                    context.Window.Localization.Bind(LocalStatus, TextBlock.TextProperty, GameSetupPresentation.Status(result).Resolve);
+                    ShowResult(result);
+                    context.Window.Localization.Bind(page.Status, TextBlock.TextProperty, GameSetupPresentation.Status(result).Resolve);
                 }
                 else if (presentation.Operation.ExecutionFailure is { } error)
-                    Results.SetDocument(GameSetupPresentation.Create(identity,
-                        new GameSetupResult(request, observedSteps.ToArray(), error, false)));
+                    ShowResult(new GameSetupResult(request, observedSteps.ToArray(), error, false));
                 else
-                    Results.SetDocument(GameSetupPresentation.Create(identity,
-                        new GameSetupResult(request, observedSteps.ToArray(), null, true)));
+                    ShowResult(new GameSetupResult(request, observedSteps.ToArray(), null, true));
             }
             presentation.ThrowIfUnreportedFailure();
         }
@@ -210,10 +345,14 @@ public sealed partial class GameSetupTab : UserControl, IAsyncDisposable
     /// <summary>Keeps request options fixed during native picking and admitted work while retaining inactive mode choices.</summary>
     private void RefreshControls()
     {
-        InputPanel.IsEnabled = CanStart;
-        ApplyOptions.IsEnabled = !IsRestore;
-        UiText.Bind(ApplyButton, ContentControl.ContentProperty, IsRestore ? "GameSetup.Restore" : "GameSetup.Apply");
-        UiText.Bind(ModeHelp, TextBlock.TextProperty, IsRestore ? "GameSetup.RestoreHelp" : "GameSetup.ApplyHelp");
+        if (_context is not { } context) return;
+        var free = CanStart;
+        foreach (Control input in new Control[] { _gameFolder, _pickGameFolder, _mode, _preview, _apply }) input.IsEnabled = free;
+        foreach (Control option in new Control[] { _steps, _wrapperPath, _pickWrapper, _hookPath, _pickHook, _force })
+            option.IsEnabled = free && !IsRestore;
+        var localization = context.Window.Localization;
+        localization.Bind(_apply, ContentControl.ContentProperty, IsRestore ? "GameSetup.Restore" : "GameSetup.Apply");
+        localization.Bind(_mode, ToolTipService.ToolTipProperty, IsRestore ? "GameSetup.RestoreHelp" : "GameSetup.ApplyHelp");
     }
 
     /// <summary>Retains an error locally and forwards unexpected presentation failures to the existing diagnostic sink.</summary>
@@ -222,7 +361,7 @@ public sealed partial class GameSetupTab : UserControl, IAsyncDisposable
     {
         try
         {
-            UiText.Bind(LocalStatus, TextBlock.TextProperty, "GameSetup.OperationFailed", error.Message);
+            SetStatus("GameSetup.OperationFailed", error.Message);
             _context?.Window.ReportFailure(nameof(GameSetupTab), error);
         }
         catch (Exception reportingError) { _retirementFailures.Add(new AggregateException(error, reportingError)); }
@@ -242,12 +381,13 @@ public sealed partial class GameSetupTab : UserControl, IAsyncDisposable
         _disposed = true;
         _running = false;
         ++_revision;
+        if (_context is { } context) context.Window.Localization.Language.Changed -= OnLanguageChanged;
         var actionRetirement = _actions.DisposeAsync().AsTask();
         _ = DisposeCoreAsync(completion, actionRetirement);
         return new ValueTask(_disposeTask);
     }
 
-    /// <summary>Retires shared jobs and their full native continuations before releasing structured presentation.</summary>
+    /// <summary>Retires shared jobs and their full native continuations before releasing the page.</summary>
     /// <param name="completion">The retirement marker published before native callbacks can reenter.</param>
     /// <param name="actionRetirement">Shared's complete picker/action drain, admitted before existing job cancellation.</param>
     /// <returns>Completion after all independent releases and reporting failures have been observed.</returns>
@@ -264,13 +404,10 @@ public sealed partial class GameSetupTab : UserControl, IAsyncDisposable
             if (drain.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
             else failures.Add(error);
         }
-        try { Results.Dispose(); }
-        catch (Exception error) { failures.Add(error); }
-        try { Workspace.Dispose(); }
+        try { _page?.Dispose(); }
         catch (Exception error) { failures.Add(error); }
         failures.AddRange(_retirementFailures);
         if (failures.Count == 0) completion.TrySetResult();
         else completion.TrySetException(new AggregateException("Game setup cleanup failed.", failures));
     }
-
 }

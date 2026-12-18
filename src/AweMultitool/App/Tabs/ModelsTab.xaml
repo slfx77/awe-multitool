@@ -13,85 +13,70 @@
     xmlns:operations="using:Slfx77.Multitool.WinUI.Operations"
     xmlns:native="using:Slfx77.Multitool.WinUI.Direct3D12.Scenes">
 
-    <Grid Padding="16">
+    <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" Margin="0,0,0,12">
+        <Grid Grid.Row="0" Style="{StaticResource WorkspaceBarStyle}" Padding="12,0" Visibility="Collapsed">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <Button Grid.Column="0" Margin="0,0,8,0" Visibility="Collapsed" x:Name="BrowseButton" Click="Browse_Click" loc:UiText.Resources="Content=Gui.ModelsTab.BrowseButton.Content" />
-            <Button Grid.Column="1" Margin="0,0,8,0" Click="OpenModel_Click" loc:UiText.Resources="Content=Gui.ModelsTab.Openmodel.Content" />
+            <Button x:Name="OpenModelButton" Grid.Column="1" VerticalAlignment="Center" Click="OpenModel_Click" loc:UiText.Resources="Content=Gui.ModelsTab.Openmodel.Content" />
             <TextBlock Grid.Column="2" x:Name="FolderText"
                        VerticalAlignment="Center"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                        TextTrimming="CharacterEllipsis" />
         </Grid>
 
-        <layout:BrowserWorkspace x:Name="Workspace" Grid.Row="1"
-                                 InitialBrowserWidth="0.55*" BrowserMinimumWidth="200"
-                                 PreviewMinimumWidth="240"
-                                 InitialInspectorWidth="0.6*" InspectorMinimumWidth="215">
-            <layout:BrowserWorkspace.BrowserContent>
+        <layout:AssetBrowserLayout x:Name="Workspace" Grid.Row="1" UseExploreLayout="True">
+            <layout:AssetBrowserLayout.GalleryContent>
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <browsing:BrowserFilterToolbar x:Name="SearchToolbar" Grid.Row="0" Margin="8,0,8,8">
-                        <browsing:BrowserFilterToolbar.Filters>
+                    <layout:AssetResultsPanel x:Name="SearchToolbar" Grid.RowSpan="2">
+                        <layout:AssetResultsPanel.Filters>
                             <browsing:BrowserTypeFilterControl x:Name="ModelTypeFilters" />
-                        </browsing:BrowserFilterToolbar.Filters>
-                        <browsing:BrowserFilterToolbar.Actions>
-                            <browsing:ThumbnailCacheControl x:Name="ThumbnailCacheActions" />
-                        </browsing:BrowserFilterToolbar.Actions>
-                    </browsing:BrowserFilterToolbar>
-                    <browsing:ThumbnailGallery x:Name="ModelGallery" Grid.Row="1">
-                        <browsing:ThumbnailGallery.ListItemTemplate>
-                            <DataTemplate x:DataType="local:ModelThumbnailTile">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <CheckBox controls:CheckBoxState.Value="{x:Bind ExportCheckState, Mode=OneWay}"
-                                              IsEnabled="{x:Bind CanCheck, Mode=OneWay}" IsThreeState="False"
-                                              Loaded="ModelCheck_Loaded" Click="ModelCheck_Click"
-                                              MinWidth="0" Width="32" Padding="0" VerticalAlignment="Center"
-                                              AutomationProperties.AutomationId="Models.ExportCheck"
-                                              AutomationProperties.Name="{x:Bind DisplayName, Mode=OneWay}"
-                                              AutomationProperties.HelpText="{x:Bind PresentationMetadata, Mode=OneWay}"
-                                              ToolTipService.ToolTip="{x:Bind PresentationMetadata, Mode=OneWay}" />
-                                <browsing:BrowserRowView Grid.Column="1" RowPadding="{x:Bind Row.Indent}"
-                                    Title="{x:Bind DisplayName, Mode=OneWay}" TitleTrimming="None"
-                                    Summary="{x:Bind Caption, Mode=OneWay}"
-                                    ChevronGlyph="{x:Bind Row.ChevronGlyph, Mode=OneWay}"
-                                    ChevronVisibility="{x:Bind Row.ChevronVisibility}"
-                                    ToolTipService.ToolTip="{x:Bind Metadata, Mode=OneWay}"
-                                    AutomationProperties.Name="{x:Bind PresentationMetadata, Mode=OneWay}" />
-                                </Grid>
-                            </DataTemplate>
-                        </browsing:ThumbnailGallery.ListItemTemplate>
-                    </browsing:ThumbnailGallery>
+                        </layout:AssetResultsPanel.Filters>
+                        <browsing:ThumbnailGallery x:Name="ModelGallery">
+                            <browsing:ThumbnailGallery.ListItemTemplate>
+                                <DataTemplate x:DataType="local:ModelThumbnailTile">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <CheckBox controls:CheckBoxState.Value="{x:Bind ExportCheckState, Mode=OneWay}"
+                                                  IsEnabled="{x:Bind CanCheck, Mode=OneWay}" IsThreeState="False"
+                                                  Loaded="ModelCheck_Loaded" Click="ModelCheck_Click"
+                                                  MinWidth="0" Width="32" Padding="0" VerticalAlignment="Center"
+                                                  AutomationProperties.AutomationId="Models.ExportCheck"
+                                                  AutomationProperties.Name="{x:Bind DisplayName, Mode=OneWay}"
+                                                  AutomationProperties.HelpText="{x:Bind PresentationMetadata, Mode=OneWay}"
+                                                  ToolTipService.ToolTip="{x:Bind PresentationMetadata, Mode=OneWay}" />
+                                    <browsing:BrowserRowView Grid.Column="1" RowPadding="{x:Bind Row.Indent}"
+                                        Title="{x:Bind DisplayName, Mode=OneWay}" TitleTrimming="None"
+                                        Summary="{x:Bind Caption, Mode=OneWay}"
+                                        ChevronGlyph="{x:Bind Row.ChevronGlyph, Mode=OneWay}"
+                                        ChevronVisibility="{x:Bind Row.ChevronVisibility}"
+                                        ToolTipService.ToolTip="{x:Bind Metadata, Mode=OneWay}"
+                                        AutomationProperties.Name="{x:Bind PresentationMetadata, Mode=OneWay}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </browsing:ThumbnailGallery.ListItemTemplate>
+                        </browsing:ThumbnailGallery>
+                    </layout:AssetResultsPanel>
                 </Grid>
-            </layout:BrowserWorkspace.BrowserContent>
+            </layout:AssetBrowserLayout.GalleryContent>
 
-            <layout:BrowserWorkspace.PreviewContent>
-                <Border Style="{StaticResource ExploreStageStyle}">
-                    <Grid>
-                        <local:ModelViewerControl x:Name="ModelViewer" />
-                        <native:NativeScenePreview x:Name="NativeModelHost" Visibility="Collapsed" Margin="8"
-                                                  AutomationPrefix="Models.Native" />
-                    </Grid>
-                </Border>
-            </layout:BrowserWorkspace.PreviewContent>
 
-            <layout:BrowserWorkspace.InspectorHeader>
+            <layout:AssetBrowserLayout.PreviewHeader>
                 <layout:ResponsiveSelectorBar x:Name="PanelSelector"
                              SelectionChanged="PanelSelector_SelectionChanged">
                     <SelectorBarItem x:Name="DetailsPanelItem" loc:UiText.Resources="Text=Gui.ModelsTab.DetailsPanelItem.Text" />
@@ -99,9 +84,21 @@
                     <SelectorBarItem x:Name="SourceChecksPanelItem" AutomationProperties.AutomationId="Models.SourceChecks.Panel"
                                      loc:UiText.Resources="Text=Models.SourceChecks.Title" />
                 </layout:ResponsiveSelectorBar>
-            </layout:BrowserWorkspace.InspectorHeader>
-            <layout:BrowserWorkspace.InspectorContent>
+            </layout:AssetBrowserLayout.PreviewHeader>
+            <layout:AssetBrowserLayout.PreviewContent>
                 <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" MinHeight="220" />
+                        <RowDefinition Height="1.15*" />
+                    </Grid.RowDefinitions>
+                    <Border Grid.Row="0" Margin="12,12,12,0" Style="{StaticResource ExploreStageStyle}">
+                        <Grid>
+                            <local:ModelViewerControl x:Name="ModelViewer" />
+                            <native:NativeScenePreview x:Name="NativeModelHost" Visibility="Collapsed" Margin="8"
+                                                      AutomationPrefix="Models.Native" />
+                        </Grid>
+                    </Border>
+                    <Grid Grid.Row="1">
                     <documents:StructuredDetailsView x:Name="DetailsPane"
                         AutomationProperties.AutomationId="Models.Details">
                         <documents:StructuredDetailsView.WorkflowContent>
@@ -232,28 +229,8 @@
                                        Style="{StaticResource CaptionTextBlockStyle}"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                        TextWrapping="Wrap" loc:UiText.Resources="Text=Gui.ModelsTab.glTFbinarycarriesthegeometrytexturesandanimation.Text" />
-                            <TextBlock x:Name="CheckedSummary" TextWrapping="Wrap"
-                                       AutomationProperties.AutomationId="Models.CheckedSummary"
-                                       loc:UiText.Resources="Text=Models.Checks.None" />
                             <operations:OutputFolderControl x:Name="ExportDestination"
                                 BrowseRequested="BrowseExportDestination_Click" />
-                            <Button x:Name="ExportCheckedButton" IsEnabled="False" HorizontalAlignment="Stretch"
-                                    AutomationProperties.AutomationId="Models.ExportChecked" Click="ExportChecked_Click"
-                                    loc:UiText.Resources="Content=Models.Checks.Export" />
-                            <Grid ColumnSpacing="8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <Button x:Name="CheckVisibleButton" IsEnabled="False" HorizontalAlignment="Stretch"
-                                        AutomationProperties.AutomationId="Models.CheckVisible" Click="CheckVisible_Click">
-                                    <TextBlock TextWrapping="Wrap" loc:UiText.Resources="Text=Models.Checks.Visible" />
-                                </Button>
-                                <Button x:Name="ClearChecksButton" Grid.Column="1" IsEnabled="False" HorizontalAlignment="Stretch"
-                                        AutomationProperties.AutomationId="Models.ClearChecks" Click="ClearChecks_Click">
-                                    <TextBlock TextWrapping="Wrap" loc:UiText.Resources="Text=Models.Checks.Clear" />
-                                </Button>
-                            </Grid>
                             <Button x:Name="ExportGlbButton"
                                     AutomationProperties.AutomationId="Models.ExportSelected"
                                     HorizontalAlignment="Stretch" IsEnabled="False"
@@ -335,8 +312,22 @@
                                        TextWrapping="Wrap" />
                         </StackPanel>
                     </ScrollViewer>
+                    </Grid>
                 </Grid>
-            </layout:BrowserWorkspace.InspectorContent>
-        </layout:BrowserWorkspace>
+            </layout:AssetBrowserLayout.PreviewContent>
+            <layout:AssetBrowserLayout.BottomCommands>
+                <Border Padding="12,6,12,6" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource ExploreDividerBrush}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Button x:Name="ClearChecksButton" IsEnabled="False" Click="ClearChecks_Click"
+                                AutomationProperties.AutomationId="Models.ClearChecks"
+                                loc:UiText.Resources="Content=Models.Checks.Clear" />
+                        <Button x:Name="ExportCheckedButton" IsEnabled="False" Click="ExportChecked_Click"
+                                AutomationProperties.AutomationId="Models.ExportChecked"
+                                loc:UiText.Resources="Content=Models.Checks.Export" />
+                        <browsing:ThumbnailCacheControl x:Name="ThumbnailCacheActions" HorizontalAlignment="Left" />
+                    </StackPanel>
+                </Border>
+            </layout:AssetBrowserLayout.BottomCommands>
+        </layout:AssetBrowserLayout>
     </Grid>
 </UserControl>

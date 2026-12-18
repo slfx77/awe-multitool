@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using AweMultitool.Core.BinaryIO;
+using AweMultitool.Core.Localization;
 
 namespace AweMultitool.Core.Formats.Script;
 
@@ -118,7 +119,7 @@ public static class ScriptTableFile
         if (p != data.Length)
         {
             throw new InvalidDataException(
-                $"'{name}': {lineCount} line(s) consume {p} bytes but the file is {data.Length}. " +
+                $"'{name}': {EnglishCount.Of(lineCount, "line consumes", "lines consume")} {p} bytes but the file is {data.Length}. " +
                 $"The table has no magic or version, so exact consumption is the only check there " +
                 $"is, and this file fails it.");
         }
@@ -172,7 +173,7 @@ public static class ScriptTableFile
         if (trailing != 0)
         {
             throw new InvalidDataException(
-                $"'{name}': {lineCount} line(s) consume {position} bytes but the stream has trailing data. " +
+                $"'{name}': {EnglishCount.Of(lineCount, "line consumes", "lines consume")} {position} bytes but the stream has trailing data. " +
                 "The table has no magic or version, so exact consumption is the only check there " +
                 "is, and this file fails it.");
         }

@@ -99,9 +99,48 @@ public sealed class AseStrictParserTests
     [InlineData("*MATERIAL_COUNT 1", "*MATERIAL_COUNT 2")]
     [InlineData("*MATERIAL_COUNT 1", "*MATERIAL_COUNT bad")]
     [InlineData("*MATERIAL_REF 0", "*MATERIAL_REF 1")]
-    [InlineData("*MESH_MTLID 0", "*MESH_MTLID 1")]
     public void StrictMaterialDomainsRejectMissingOrForeignSlots(string before, string after) =>
         AssertMalformedMeshReplacement(before, after);
+
+    /// <summary>A plain material is worn by every face whatever its id, which the face keeps; only a multi-material bounds the id.</summary>
+    [Fact]
+    public void StrictFaceIdsAreBoundedOnlyByMultiMaterialSlots()
+    {
+        var text = Scene(Object("mesh", Mesh(0)));
+        var plain = Parse(text.Replace("*MESH_MTLID 0", "*MESH_MTLID 5", StringComparison.Ordinal));
+        var material = Assert.Single(plain.Materials);
+        var face = Assert.Single(Assert.Single(Assert.Single(plain.Objects).Frames).Faces);
+
+        Assert.Equal(5, face.MaterialId);
+        Assert.Same(material, material.Resolve(face.MaterialId));
+
+        var multi = text.Replace("*MATERIAL_NAME \"material\"", "*MATERIAL_NAME \"material\" *NUMSUBMTLS 2 " +
+            "*SUBMATERIAL 0 { *MATERIAL_NAME \"first\" } *SUBMATERIAL 1 { *MATERIAL_NAME \"second\" }", StringComparison.Ordinal);
+        var second = Parse(multi.Replace("*MESH_MTLID 0", "*MESH_MTLID 1", StringComparison.Ordinal));
+        Assert.Equal("second", Assert.Single(second.Materials).Resolve(1).Name);
+        Assert.Throws<InvalidDataException>(() => Parse(multi.Replace("*MESH_MTLID 0", "*MESH_MTLID 2", StringComparison.Ordinal)));
+    }
+
+    /// <summary>A smoothing list may end with one separator, as group 32 is written in two shipped meshes.</summary>
+    /// <param name="groups">The authored smoothing list.</param>
+    [Theory]
+    [InlineData("32,")]
+    [InlineData("1,32,")]
+    [InlineData("1,32")]
+    public void StrictSmoothingListAcceptsOneTrailingSeparator(string groups) =>
+        Assert.Single(Parse(Scene(Object("mesh", Mesh(0))).Replace("*MESH_SMOOTHING 1,2", "*MESH_SMOOTHING " + groups,
+            StringComparison.Ordinal)).Objects);
+
+    /// <summary>Any other empty or negative smoothing group still fails strictly.</summary>
+    /// <param name="groups">The malformed smoothing list.</param>
+    [Theory]
+    [InlineData(",")]
+    [InlineData("32,,")]
+    [InlineData("1,,32")]
+    [InlineData(",32")]
+    [InlineData("-1")]
+    public void StrictSmoothingListRejectsOtherEmptyOrNegativeGroups(string groups) =>
+        AssertMalformedMeshReplacement("*MESH_SMOOTHING 1,2", "*MESH_SMOOTHING " + groups);
 
     /// <summary>Replaces a declared source fragment and requires strict parsing to report malformed data.</summary>
     /// <param name="before">The complete valid fixture fragment to replace.</param>

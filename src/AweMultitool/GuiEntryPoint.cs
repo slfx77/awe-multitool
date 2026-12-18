@@ -16,7 +16,11 @@ internal static class GuiEntryPoint
         // A bare folder or archive path becomes the Explore source at startup.
         App.ViewerParity = parity;
         App.ViewerParityStartupFailed = false;
-        App.StartupSource = parity is null ? Array.Find(args, static a => Directory.Exists(a) || File.Exists(a)) : null;
+        App.Picture = parity is null ? PagePicture.Parse(args) : null;
+        string? picture = App.Picture?.Path;
+        App.StartupSource = parity is null
+            ? Array.Find(args, a => (Directory.Exists(a) || File.Exists(a)) && !string.Equals(Path.GetFullPath(a), picture, StringComparison.OrdinalIgnoreCase))
+            : null;
 
         AppDomain.CurrentDomain.UnhandledException += static (_, e) =>
             Console.WriteLine($"[AweMultitool] Fatal: {e.ExceptionObject}");

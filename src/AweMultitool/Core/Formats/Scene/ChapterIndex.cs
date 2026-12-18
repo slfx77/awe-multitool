@@ -1,4 +1,5 @@
 using AweMultitool.Core.BinaryIO;
+using AweMultitool.Core.Localization;
 using Slfx77.Multitool.Core.IO;
 
 namespace AweMultitool.Core.Formats.Scene;
@@ -111,7 +112,7 @@ public sealed class ChapterIndex
         if (!IsChapterIndex(data))
         {
             throw new InvalidDataException(
-                $"'{name}': declares {count} scene(s), which needs {2 + count * EntryLength} " +
+                $"'{name}': declares {EnglishCount.Of(count, "scene", "scenes")}, which needs {2 + count * EntryLength} " +
                 $"bytes, but the file is {data.Length}.");
         }
 

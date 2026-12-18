@@ -70,6 +70,11 @@ try {
         $element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
         Start-Sleep -Milliseconds 150
     }
+    function Switch-Element($element) {
+        if ($null -eq $element) { throw 'Required check box was absent.' }
+        $element.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+        Start-Sleep -Milliseconds 150
+    }
     function Select-Record([string]$identity) {
         $row = Find-Id ('Archive.' + $identity)
         if ($null -eq $row) { throw "Record identity missing: $identity" }
@@ -101,17 +106,17 @@ try {
         Start-Sleep -Milliseconds 700
         if ([ArchiveSmokeNative]::IsWindow($handle)) { throw 'Picker did not accept the explicit full path.' }
     }
-    Wait-Text '4 of 4 records visible*0 selected*'
+    Wait-Text '4 of 4 items'; Wait-Text '0 selected'
     $maps = Find-Id 'Explore.maps'
     if ($maps -and -not $maps.Current.IsOffscreen) { throw 'Archive source incorrectly exposed native Maps.' }
     Select-Record 'records/00000000'
     Select-Record 'records/00000001'
-    Wait-Text '*2 selected for export'
+    Wait-Text '2 selected'
     Invoke-Element (Find-Id 'Explore.assets')
     Wait-Text 'Original image*1 × 1'
     Set-Filter 'voice'
-    Wait-Text '1 of 4 records visible*2 selected*'
-    Invoke-Element (Find-Id 'Archive.SelectVisible')
+    Wait-Text '1 of 4 items'; Wait-Text '2 selected'
+    Switch-Element (Find-Id 'Archive.SelectVisible')
     Wait-Text 'Original WAVE ready*'
     Invoke-Element (Find-Id 'Archive.Play')
     Wait-Text '00:01 / 00:02'
@@ -120,10 +125,10 @@ try {
     Wait-Text 'Original WAVE ready*'
     if ((Find-Id 'Archive.Stop').Current.IsEnabled) { throw 'Audio remained active after leaving Assets.' }
     Set-Filter 'native'
-    Invoke-Element (Find-Id 'Archive.SelectVisible')
+    Switch-Element (Find-Id 'Archive.SelectVisible')
     Wait-Text 'No standalone image or WAVE preview*'
     Set-Filter ''
-    Wait-Text '4 of 4 records visible*4 selected*'
+    Wait-Text '4 of 4 items'; Wait-Text '4 selected'
     Invoke-Element (Find-Id 'Archive.Export')
     Complete-Picker $outputPath $true
     Wait-Text '*exported 4 of 4 selected records*0 failed'
@@ -133,7 +138,7 @@ try {
     $hashes = @($files | ForEach-Object { (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() })
     foreach ($record in $expected) { if ($record.sha256 -notin $hashes) { throw 'GUI export did not preserve an original payload hash.' } }
     Invoke-Element (Find-Name 'Refresh')
-    Wait-Text '4 of 4 records visible*0 selected*'
+    Wait-Text '4 of 4 items'; Wait-Text '0 selected'
     Invoke-Element (Find-Id 'Explore.OpenFolder')
     Complete-Picker $outputPath $true
     $deadline = [DateTime]::UtcNow.AddSeconds(10)
@@ -141,7 +146,7 @@ try {
     if (-not $maps -or $maps.Current.IsOffscreen) { throw 'Folder source did not restore native Maps.' }
     Invoke-Element (Find-Id 'Explore.OpenArchive')
     Complete-Picker $source $false
-    Wait-Text '4 of 4 records visible*0 selected*'
+    Wait-Text '4 of 4 items'; Wait-Text '0 selected'
     Write-Output 'Archive GUI identity/filter/selection/image/audio/unsupported/export/refresh/folder replacement passed.'
 }
 finally {

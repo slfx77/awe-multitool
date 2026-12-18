@@ -14,7 +14,9 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Padding="12,8">
+        <ScrollViewer Grid.Row="0" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto"
+                      VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+        <StackPanel Orientation="Horizontal" Spacing="8" Padding="12,8">
             <DropDownButton x:Name="CameraViewsButton" AutomationProperties.AutomationId="Viewer.Camera.Views"
                             loc:UiText.Resources="Content=Gui.ModelViewerControl.View.Content">
                 <DropDownButton.Flyout>
@@ -46,6 +48,7 @@
                           Click="Animate_Click" loc:UiText.Resources="Content=Gui.ModelViewerControl.AnimateButton.Content;ToolTip=Gui.ModelViewerControl.AnimateButton.ToolTip"
                           />
         </StackPanel>
+        </ScrollViewer>
 
         <controls:WebView2 x:Name="ModelWebView" Grid.Row="1" />
 

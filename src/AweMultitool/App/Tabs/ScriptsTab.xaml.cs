@@ -2,6 +2,7 @@ using System.Globalization;
 using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.Core.Operations;
+using AweMultitool.Core.Localization;
 using AweMultitool.Core.Browsing;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Documents;
@@ -39,6 +40,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
 
     private List<ListRow> _files = [];
     private readonly BrowserFilterController<ListRow> _fileFilter = new(FileSearchFields);
+    private string _itemsNoun = "Object";
     private readonly BrowserTypeFilterSelection _fileTypes = new();
     private ListRow? _selectedFile;
     private ListRow? _selectedItem;
@@ -106,8 +108,10 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         ContentsView.Initialize(context.Window.Localization, "Scripts.Contents");
         ContentsView.Failed += OnScriptContentsFailed;
         FileSearchToolbar.InitializeSearch(context.Window.Localization);
+        FileSearchToolbar.SetSearchCaption(static catalog => catalog.GetString("Scripts.SearchFiles"));
         FileTypeFilters.Initialize(_fileTypes, context.Window.Localization, "Scripts.Filter.Kinds");
         FilterBox.InitializeSearch(context.Window.Localization);
+        SetItemsNoun("Object");
         DialoguePreview.Initialize(context.Window.Localization,
             DocumentText.Resource("Gui.ScriptsTab.Dialogueaudio.Text"), "Dialogue");
         _export = new ExportJobPresenter<ScriptExportRequest, OperationAttempt<bool>>(
@@ -273,8 +277,9 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
             {
                 Entry = entry,
                 DisplayName = entry.Stem,
-                Summary = $"id '{entry.Level.LevelId}' · {entry.Level.Objects.Count} object(s), " +
-                          $"{linkCounts.GetValueOrDefault(entry)} link(s)" +
+                Summary = $"id '{entry.Level.LevelId}' · " +
+                          $"{EnglishCount.Of(entry.Level.Objects.Count, "object", "objects")}, " +
+                          $"{EnglishCount.Of(linkCounts.GetValueOrDefault(entry), "link", "links")}" +
                           (string.IsNullOrEmpty(directory) ? "" : $" · {directory}")
             });
         }
@@ -340,7 +345,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
             Table = source.Table,
             Sha256 = source.Sha256,
             DisplayName = Path.GetFileNameWithoutExtension(source.Path),
-            Summary = $"{source.Table.Lines.Count} line(s)" +
+            Summary = EnglishCount.Of(source.Table.Lines.Count, "line", "lines") +
                 (string.IsNullOrEmpty(directory) ? "" : $" · {directory}")
         };
     }
@@ -410,6 +415,25 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
                 ? _selectedFile : null;
         }
         finally { _updatingFileProjection = false; }
+        FileFooter.Visibility = _files.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        UiText.Bind(FileCount, TextBlock.TextProperty, "Scripts.FilesShown", _fileFilter.VisibleItems.Count, _files.Count);
+    }
+
+    /// <summary>Names what the middle table lists, in its search field and in the count under it.</summary>
+    /// <param name="noun">Object, Line or Row.</param>
+    private void SetItemsNoun(string noun)
+    {
+        _itemsNoun = noun;
+        FilterBox.SetSearchCaption(catalog => catalog.GetString("Scripts.Search." + noun));
+        RefreshItemCount();
+    }
+
+    /// <summary>Counts the table's shown rows under it.</summary>
+    private void RefreshItemCount()
+    {
+        var count = ItemList.Items.Count;
+        ItemFooter.Visibility = count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        UiText.Bind(ItemCount, TextBlock.TextProperty, "Scripts.Count." + _itemsNoun + (count == 1 ? ".One" : ".Many"), count);
     }
 
     /// <summary>Refreshes file visibility after shared search input.</summary>
@@ -470,6 +494,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         _currentTable = null;
         _lineRows = [];
         UiText.Bind(ItemsTitle, TextBlock.TextProperty, "Scripts.Objects");
+        SetItemsNoun("Object");
         SetItemTableKind(ScriptItemTableKind.Entity);
         BackButton.IsEnabled = _referenceNavigation.CanGoBack;
 
@@ -501,6 +526,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         _currentTable = row;
         _objectRows = [];
         UiText.Bind(ItemsTitle, TextBlock.TextProperty, "Scripts.Lines");
+        SetItemsNoun("Line");
         SetItemTableKind(ScriptItemTableKind.TableLine);
 
         // Back retraces entity chains; pressing it while reading a table would silently discard
@@ -535,6 +561,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         BackButton.IsEnabled = false;
         UiText.Bind(ItemsTitle, TextBlock.TextProperty,
             row.Source.Definition is not null ? "Scripts.Gen4.AuthoredRows" : "Scripts.Gen4.ParsedRows");
+        SetItemsNoun("Row");
         SetItemTableKind(row.Source.Definition is not null ? ScriptItemTableKind.Definition : ScriptItemTableKind.Script);
         var rows = new List<Gen4TextItemRow>();
         if (row.Source.Definition is { } definition)

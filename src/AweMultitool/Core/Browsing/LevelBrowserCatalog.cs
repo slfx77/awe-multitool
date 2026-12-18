@@ -3,6 +3,7 @@ using AweMultitool.Core.Formats.Archives;
 using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Mesh.Ase;
 using AweMultitool.Core.Formats.Omt;
+using AweMultitool.Core.Localization;
 using Slfx77.Multitool.Core.Browsing;
 
 namespace AweMultitool.Core.Browsing;
@@ -90,6 +91,8 @@ public static class LevelBrowserCatalog
     {
         var stem = Path.GetFileNameWithoutExtension(file);
         var textures = chunks.Count(static chunk => chunk.Directory == OmtFile.CanvasType);
+        var shapeCount = EnglishCount.Of(shapeChunks.Count, "shape", "shapes");
+        var textureCount = EnglishCount.Of(textures, "texture", "textures");
         var scenarios = LevelAssembler.Scenarios(file, token);
         if (scenarios.Count > 0)
         {
@@ -101,8 +104,8 @@ public static class LevelBrowserCatalog
                 ShapeCount = shapeChunks.Count,
                 Kind = ContainerKind.Level,
                 Summary = string.Equals(scenario.EntityStem, stem, StringComparison.OrdinalIgnoreCase)
-                    ? $"{shapeChunks.Count} shape(s), {textures} texture(s)"
-                    : $"scenario on {stem}.omt · {shapeChunks.Count} shape(s), {textures} texture(s)"
+                    ? $"{shapeCount}, {textureCount}"
+                    : $"scenario on {stem}.omt · {shapeCount}, {textureCount}"
             });
         }
 
@@ -116,7 +119,7 @@ public static class LevelBrowserCatalog
                     DisplayName = stem,
                     ShapeCount = shapeChunks.Count,
                     Kind = ContainerKind.Sky,
-                    Summary = $"sky · {textures} texture(s)"
+                    Summary = $"sky · {textureCount}"
                 }
             ];
         }

@@ -46,9 +46,10 @@ public sealed partial class TexturesTab
         _checks = null;
         foreach (var row in _sources.OfType<CanvasSourceRow>()) row.RefreshExportCheck(false, false);
         ExportCheckedButton.IsEnabled = false;
-        CheckVisibleButton.IsEnabled = false;
         ClearChecksButton.IsEnabled = false;
-        if (!_disposed) UiText.Bind(CheckedSummary, TextBlock.TextProperty, "CanvasBrowser.NoChecked");
+        SearchToolbar.Results.SelectVisible.IsEnabled = false;
+        SearchToolbar.Results.SelectVisible.IsChecked = false;
+        if (!_disposed) UiText.Bind(SearchToolbar.Results.CheckedStatus, TextBlock.TextProperty, "CanvasBrowser.CheckedCount", 0);
     }
 
     /// <summary>Rebinds refreshed live and recovered handles while preserving recursive rules and exact exclusions.</summary>
@@ -85,10 +86,14 @@ public sealed partial class TexturesTab
         foreach (var item in _items) item.RefreshExportCheck();
         var count = current ? _checks!.SelectedCount : 0;
         RefreshExportAvailability();
-        CheckVisibleButton.IsEnabled = current && _galleryCheckSource is not null && _gallery.Count > 0;
         ClearChecksButton.IsEnabled = current && _catalogue.Count > 0;
-        if (count == 0) UiText.Bind(CheckedSummary, TextBlock.TextProperty, "CanvasBrowser.NoChecked");
-        else UiText.Bind(CheckedSummary, TextBlock.TextProperty, "CanvasBrowser.CheckedCount", count);
+        UiText.Bind(SearchToolbar.Results.CheckedStatus, TextBlock.TextProperty, "CanvasBrowser.CheckedCount", count);
+        var box = SearchToolbar.Results.SelectVisible;
+        var on = current && _galleryCheckSource is { } shown
+            ? _gallery.Count(item => _checks!.Contains(shown, item.Reference) && _checks.IsChecked(shown, item.Reference))
+            : 0;
+        box.IsEnabled = current && _galleryCheckSource is not null && _gallery.Count > 0;
+        box.IsChecked = on == 0 ? false : on == _gallery.Count ? true : null;
     }
 
     /// <summary>Applies one native check action under the current source and contains event-handler failures.</summary>
@@ -124,13 +129,17 @@ public sealed partial class TexturesTab
             ChangeTextureChecks(checks => checks.SetChecked(source, box.IsChecked == true));
     }
 
-    /// <summary>Checks only currently visible images, retaining hidden checks and all preview state.</summary>
-    /// <param name="sender">The check-visible command in the export pane.</param>
+    /// <summary>Checks the shown images, or clears them when all are checked; hidden checks and previews stay.</summary>
+    /// <param name="sender">The results' Select visible box.</param>
     /// <param name="args">The native activation event.</param>
     private void CheckVisible_Click(object sender, RoutedEventArgs args)
     {
-        if (_galleryCheckSource is { } source)
-            ChangeTextureChecks(checks => checks.SetChecked(_gallery.Select(item => (source, item.Reference)), true));
+        if (_galleryCheckSource is { } source && HasCurrentChecks)
+        {
+            var check = !_gallery.All(item => _checks!.Contains(source, item.Reference) && _checks.IsChecked(source, item.Reference));
+            ChangeTextureChecks(checks => checks.SetChecked(_gallery.Select(item => (source, item.Reference)), check));
+        }
+        else RefreshTextureChecks();
     }
 
     /// <summary>Clears rules and exclusions across every source, including hidden or temporarily undiscovered images.</summary>

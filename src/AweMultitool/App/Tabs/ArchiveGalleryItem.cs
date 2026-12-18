@@ -11,7 +11,7 @@ namespace AweMultitool;
 /// <remarks>Payload decoding belongs to the source-leased shared thumbnail worker, independently of checks and focus.</remarks>
 public sealed class ArchiveGalleryItem : ThumbnailItem<AssetReference>
 {
-    private readonly AssetCheckSelection<ArchiveCatalogEntry>? _selection;
+    private readonly AssetCheckSelection<object>? _selection;
     private readonly CabinetOmtCatalog? _cabinet;
     private readonly Action? _cabinetCheckChanged;
     private readonly Func<BrowserSnapshot?> _currentSnapshot;
@@ -26,7 +26,7 @@ public sealed class ArchiveGalleryItem : ThumbnailItem<AssetReference>
     /// <param name="currentSnapshot">The window's current valid selection source, or null when retired.</param>
     /// <param name="catalog">The window's display catalog; machine identities remain invariant.</param>
     /// <exception cref="ArgumentException">The record does not belong to the supplied selection.</exception>
-    internal ArchiveGalleryItem(ArchiveCatalogEntry entry, AssetCheckSelection<ArchiveCatalogEntry> selection,
+    internal ArchiveGalleryItem(ArchiveCatalogEntry entry, AssetCheckSelection<object> selection,
         Func<BrowserSnapshot?> currentSnapshot, IStringCatalog catalog) : this(entry, currentSnapshot, catalog)
     {
         ArgumentNullException.ThrowIfNull(selection);

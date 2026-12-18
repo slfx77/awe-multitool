@@ -2,6 +2,7 @@ using Slfx77.Multitool.Core.Concurrency;
 using System.Globalization;
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.WinUI.Layout;
+using Slfx77.Multitool.WinUI.Styles;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.Core.Settings;
 using Slfx77.Multitool.WinUI.Images;
@@ -25,6 +26,7 @@ using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Core.Tables;
 using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.Core.Lifetime;
 using Slfx77.Multitool.Core.Models.Sources;
@@ -42,26 +44,26 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private readonly BrowserFilterController<ArchiveGalleryItem> _filter =
         new(static item => new[] { item.Entry.OriginalPath, item.Entry.Reference.Path, item.Entry.ExportPath,
             item.Entry.OmtEntry?.Type ?? string.Empty, item.Entry.OmtEntry?.Id.ToString(CultureInfo.InvariantCulture) ?? string.Empty });
-    private readonly BrowserFilterToolbar _toolbar = new();
+    private readonly BrowserViewSelector _views = new(thumbnailsFirst: true);
+    private readonly AssetResultsView _results;
     private readonly ThumbnailCacheControl _cacheActions = new();
     private readonly BrowserTypeFilterSelection _assetTypes = new();
     private readonly BrowserTypeFilterControl _typeFilters = new();
     private readonly ThumbnailGallery _gallery = new()
     {
-        ViewMode = BrowserViewMode.List,
+        ViewMode = BrowserViewMode.Thumbnails,
         RevealUncheckedCheckForSelection = false
     };
     private readonly Grid _archiveRoot = new();
-    private readonly Grid _archiveBrowser = new() { Margin = new Thickness(16), RowSpacing = 8 };
-    private readonly Grid _archiveRecords = new();
+    private readonly Grid _archiveBrowser = new();
     private ArchiveDataWorkspace? _archiveData;
-    private readonly BrowserWorkspace _browserWorkspace = new()
+
+    /// <summary>Opens the named Data tab of the open archive.</summary>
+    internal bool SelectDataTab(string key) => _archiveData?.Select(key) ?? false;
+    private readonly AssetBrowserLayout _assetLayout = new() { UseExploreLayout = true };
+    private readonly PanelRailPage _extractionPage = new()
     {
-        HasInspector = false,
-        InitialBrowserWidth = new GridLength(1, GridUnitType.Star),
-        BrowserMinimumWidth = 220,
-        PreviewMinimumWidth = 220,
-        BrowserSplitterAutomationId = "Archive.Splitter"
+        CaptionKey = "Archive.ExtractionSettings", Glyph = "\uE713", FillsPane = true, AutomationId = "Archive.ExtractionSettings"
     };
     private readonly ArchiveFolderNavigation _folders;
     private readonly Dictionary<ArchiveCatalogEntry, ArchiveGalleryItem> _tiles = new(ReferenceEqualityComparer.Instance);
@@ -88,7 +90,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private Task _thumbnailScaleRefresh = Task.CompletedTask;
     private Task _thumbnailRetirement = Task.CompletedTask;
     private readonly RetainedAsyncDisposal _thumbnailInputs = new();
-    private readonly TextBlock _summary = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _summary;
     private readonly StructuredDetailsView _details = new();
     private readonly Expander _detailsPanel = new()
     {
@@ -136,7 +138,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private readonly Grid _preview = new() { RowSpacing = 8 };
     private readonly RowDefinition _detailsRow = new() { Height = new GridLength(2, GridUnitType.Star) };
     private readonly RowDefinition _previewRow = new() { Height = new GridLength(3, GridUnitType.Star) };
-    private AssetCheckSelection<ArchiveCatalogEntry>? _selection;
+    private AssetCheckSelection<object>? _selection;
+    private TableSort _sort = TableSort.None;
     private readonly CheckBox _expandCabinetExports = new() { Visibility = Visibility.Collapsed };
     private long _cabinetLocationRequest;
     private readonly List<Task> _pending = [];
@@ -146,7 +149,6 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private BrowserSnapshot? _catalogSnapshot;
     private CancellationTokenSource? _catalogWork;
     private readonly PresentationActivity _catalogActivity;
-    private readonly TextBlock _scope = new() { TextWrapping = TextWrapping.Wrap };
     private bool _catalogFailed;
     private ArchiveCatalogEntry? _focused;
     private ArchiveCatalogEntry? _contentEntry;
@@ -204,15 +206,21 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _media = new NativeMediaSession(_playback);
         _media.Failed += OnPlaybackFailed;
         var root = _archiveBrowser;
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition());
-        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        AutomationProperties.SetAutomationId(_toolbar, "Archive.FilterToolbar");
-        _toolbar.SearchChanged += OnSearchChanged;
-        _toolbar.SettingsFailed += OnViewSettingsFailed;
+        _results = new AssetResultsView(_views, _gallery);
+        _summary = _results.Status;
+        UiText.Bind(_results.SelectVisible, ContentControl.ContentProperty, "Archive.SelectVisible");
+        AutomationProperties.SetAutomationId(_results.SelectVisible, "Archive.SelectVisible");
+        _results.SelectVisible.IsEnabled = false;
+        _results.SelectVisible.Click += (_, _) => ToggleVisible();
+        _results.Sort.Visibility = Visibility.Visible;
+        AutomationProperties.SetAutomationId(_results.Sort, "Archive.Sort");
+        AutomationProperties.SetAutomationId(_results, "Archive.FilterToolbar");
+        AutomationProperties.SetAutomationId(_results.Search, "Browser.Search");
+        AutomationProperties.SetAutomationId(_results.ToggleTree, "Archive.Folders.Toggle");
+        _assetLayout.UseTreeToolbarButton(_results.ToggleTree);
+        _results.Search.TextChanged += OnSearchTextChanged;
+        _views.SettingsFailed += OnViewSettingsFailed;
         _cacheActions.Failed += OnThumbnailCacheFailed;
-        _toolbar.Actions = _cacheActions;
         var filters = new StackPanel { Spacing = 8 };
         filters.Children.Add(_typeFilters);
         _assetTypes.Changed += OnAssetTypesChanged;
@@ -226,12 +234,11 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _renamedOnly.Unchecked += OnFilterChanged;
         filters.Children.Add(_readableOnly);
         filters.Children.Add(_renamedOnly);
-        _toolbar.Filters = filters;
-        _folders = new ArchiveFolderNavigation(_toolbar, _browserWorkspace, OnLocationChanged, CheckFolderContents,
-            entry => Track(OpenCabinetContainerAsync(entry)));
-        root.Children.Add(_folders.Toolbar);
-        Grid.SetRow(_folders.View, 2);
-        root.Children.Add(_folders.View);
+        _results.Filter.Flyout = new Flyout { Content = filters };
+        _folders = new ArchiveFolderNavigation(_assetLayout, _results, OnLocationChanged,
+            CheckFolderContents, entry => Track(OpenCabinetContainerAsync(entry)));
+        _assetLayout.LocationBar = _folders.Location;
+        _assetLayout.TreeContent = _folders.Tree;
         AutomationProperties.SetAutomationId(_summary, "Archive.Summary");
         AutomationProperties.SetAutomationId(_details, "Archive.Details");
         AutomationProperties.SetAutomationId(_detailsPanel, "Archive.DetailsPanel");
@@ -239,7 +246,6 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         UiText.Bind(_detailsPanel, AutomationProperties.NameProperty, "Fact.Properties");
         AutomationProperties.SetAutomationId(_previewStatus, "Archive.PreviewStatus");
         AutomationProperties.SetAutomationId(_exportStatus, "Archive.ExportStatus");
-        Grid.SetRow(_summary, 1); root.Children.Add(_summary);
         _gallery.ItemsView.IsSynchronizedWithCurrentItem = false;
         _gallery.ItemsView.ItemsSource = _filter.VisibleItems;
         _gallery.ItemsView.SelectionChanged += OnSelectionChanged;
@@ -247,7 +253,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _gallery.ThumbnailRequested += OnThumbnailRequested;
         _gallery.ThumbnailScaleChanged += OnThumbnailScaleChanged;
         AutomationProperties.SetAutomationId(_gallery.ItemsView, "Archive.Entries");
-        _browserWorkspace.BrowserContent = _gallery;
+        _assetLayout.GalleryContent = _results;
         var right = new Grid { RowSpacing = 8 };
         right.RowDefinitions.Add(_detailsRow);
         right.RowDefinitions.Add(_previewRow);
@@ -301,11 +307,9 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         Grid.SetRow(_nativeModelHost, 3); _preview.Children.Add(_nativeModelHost);
         Grid.SetRow(_preview, 1); right.Children.Add(_preview);
         right.Margin = new Thickness(12);
-        _browserWorkspace.PreviewContent = right;
+        _assetLayout.PreviewContent = right;
         var footer = new StackPanel { Spacing = 8 };
         var actions = new ResponsiveCommandPanel();
-        var select = new Button();
-        ConfigureButton(select, "Archive.SelectVisible", "Archive.SelectVisible", (_, _) => CheckVisible());
         var clear = new Button();
         ConfigureButton(clear, "Archive.ClearSelection", "Archive.ClearSelection", (_, _) =>
         {
@@ -324,19 +328,28 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         AutomationProperties.SetAutomationId(_exportProgress, "Archive.ExportProgress");
         _cancelExport.Visibility = Visibility.Collapsed;
         _export.IsEnabled = _cancelExport.IsEnabled = false;
-        actions.Children.Add(select); actions.Children.Add(clear); actions.Children.Add(_export);
-        actions.Children.Add(_expandCabinetExports);
+        actions.Children.Add(clear); actions.Children.Add(_export);
+        actions.Children.Add(_cacheActions);
         InitializeModelExportControls(actions);
         _exportDestination.BrowseRequested += ExportDestination_BrowseRequested;
-        _exportControls.Children.Add(_exportDestination);
+        _extractionPage.Content = new StackPanel
+        {
+            Spacing = 8, Margin = new Thickness(12), Children = { _exportDestination, _expandCabinetExports }
+        };
+        _assetLayout.RailPages.Add(_extractionPage);
         _exportControls.Children.Add(actions);
         footer.Children.Add(_exportControls);
         footer.Children.Add(_cancelExport);
         footer.Children.Add(_exportProgress);
         footer.Children.Add(_exportStatus);
-        UiText.Bind(_scope, TextBlock.TextProperty, "Archive.Scope");
-        footer.Children.Add(_scope);
-        Grid.SetRow(footer, 3); root.Children.Add(footer);
+        _exportStatus.Visibility = Visibility.Collapsed;
+        _exportStatus.RegisterPropertyChangedCallback(TextBlock.TextProperty, (_, _) =>
+            _exportStatus.Visibility = string.IsNullOrEmpty(_exportStatus.Text) ? Visibility.Collapsed : Visibility.Visible);
+        _assetLayout.BottomCommands = new Border
+        {
+            Child = footer, Padding = new Thickness(12, 6, 12, 6), BorderThickness = new Thickness(0, 1, 0, 0)
+        }.Paint(Border.BorderBrushProperty, "ExploreDividerBrush");
+        root.Children.Add(_assetLayout);
         _archiveRoot.Children.Add(root);
         Content = _archiveRoot;
         _catalogActivity = new PresentationActivity(this, OnArchivePresentationInactive, OnArchivePresentationActive);
@@ -351,7 +364,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     /// <exception cref="ObjectDisposedException">The pane is already disposed.</exception>
     /// <exception cref="InvalidOperationException">The pane was previously bound.</exception>
     internal void Bind(WindowWorkflowContext context, BrowserViewSettings viewSettings,
-        ApplicationThumbnailCache thumbnailCache)
+        ApplicationThumbnailCache thumbnailCache, UnusedContentPage unused)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(context);
@@ -368,7 +381,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         BindModelAnimationControls();
         localization.BindChoice(_mediaMode, "Archive.View.Preview");
         localization.BindChoice(_contentsMode, "Archive.View.Contents");
-        _browserWorkspace.Initialize(localization, "Fact.Records", null, "Archive");
+        _assetLayout.Initialize(localization, null, "Archive");
         _exportJobs = new ExportJobPresenter<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>(
             ArchiveExportItemOperation.CreateRecoverable(), _exportProgress, _exportStatus, _cancelExport, localization,
             static result => result.IsSuccess);
@@ -378,7 +391,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _cacheActions.Initialize(thumbnailCache, localization, "Archive.ThumbnailCache.Clear");
         _typeFilters.Initialize(_assetTypes, localization, "Archive.Filter.Types");
         _contents.Initialize(localization, "Archive.Contents", alignCommands: true);
-        _archiveData = new ArchiveDataWorkspace(context, _archiveRecords);
+        _archiveData = new ArchiveDataWorkspace(context, unused, ExportRecordsAsync);
         _archiveRoot.Children.Add(_archiveData.View);
         MountArchiveVariant(_showingAssets != false);
         workspace.Changed += OnSourceChanged;
@@ -392,7 +405,9 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private async Task InitializeToolbarAsync(BrowserViewSettings settings)
     {
         _folders.Initialize(_localization!);
-        try { await _toolbar.InitializeAsync(_gallery, _localization!, settings); }
+        _results.Sort.Flyout = BrowserSortMenu.Create(_localization!, "Archive.Sort",
+            [("name", "Archive.Sort.Name"), ("type", "Archive.Sort.Type"), ("size", "Archive.Sort.Size")], () => _sort, Arrange);
+        try { await _views.InitializeAsync(_gallery, _localization!, settings); }
         catch (Exception error) { if (!_disposed) UiText.SetValue(_exportStatus, TextBlock.TextProperty, error.Message); }
     }
 
@@ -418,7 +433,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         if (_disposed || _localization is null) return;
         var catalog = ThumbnailStrings;
         foreach (var tile in _tiles.Values) tile.SetDisplayCatalog(catalog);
-        _folders.SetRootLabel(_localization.Language.Catalog.GetString("Archive.AllFolders"));
+        _folders.SetRootLabel(RootLabel());
         RefreshModelShapeCaptions();
     }
 
@@ -440,7 +455,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         var inspectingContents = _showingAssets is true && ReferenceEquals(_previewMode.SelectedItem, _contentsMode);
         _showExportControls.Visibility = inspectingContents ? Visibility.Visible : Visibility.Collapsed;
         var showControls = !inspectingContents || _showExportControls.IsChecked == true;
-        _exportControls.Visibility = _scope.Visibility = showControls ? Visibility.Visible : Visibility.Collapsed;
+        _exportControls.Visibility = showControls ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>Reports shared image or text/hex preview failures through the existing application diagnostics.</summary>
@@ -487,14 +502,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private void MountArchiveVariant(bool showAssets)
     {
         if (_archiveData is not { } data) return;
-        var current = showAssets ? _archiveRecords : _archiveRoot;
-        var destination = showAssets ? _archiveRoot : _archiveRecords;
-        var index = current.Children.IndexOf(_archiveBrowser);
-        if (index >= 0)
-        {
-            current.Children.RemoveAt(index);
-            destination.Children.Add(_archiveBrowser);
-        }
+        _archiveBrowser.Visibility = showAssets ? Visibility.Visible : Visibility.Collapsed;
         data.View.Visibility = showAssets ? Visibility.Collapsed : Visibility.Visible;
         Track(data.SetPresentationActiveAsync(!showAssets && _catalogActivity.IsActive));
     }
@@ -548,7 +556,6 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         });
         var folder = _catalogSnapshot?.Source is FolderAssetSource;
         _readableOnly.Visibility = folder ? Visibility.Collapsed : Visibility.Visible;
-        UiText.Bind(_scope, TextBlock.TextProperty, folder ? "Files.Scope" : "Archive.Scope");
         EnsureFolderCatalog();
         RefreshExportControls();
     }
@@ -566,10 +573,12 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _source = catalog;
         var cabinet = catalog?.CabinetOmt;
         _expandCabinetExports.Visibility = cabinet is null ? Visibility.Collapsed : Visibility.Visible;
+        var listed = catalog is not null && (cabinet is not null || _catalogSnapshot is not null) ? catalog.Catalog : [];
+        var root = _folders.Build(listed, cabinet is not null, RootLabel());
         if (catalog is not null && cabinet is null && _catalogSnapshot is { } snapshot)
         {
-            _selection = new AssetCheckSelection<ArchiveCatalogEntry>(snapshot, catalog.Catalog,
-                static _ => Array.Empty<ArchiveCatalogEntry>(), static entry => entry.Reference);
+            _selection = new AssetCheckSelection<object>(snapshot, [root],
+                ArchiveFolderNavigation.ChildrenOf, ArchiveFolderNavigation.IdentityOf);
             _selection.Changed += OnChecksChanged;
         }
         _focused = null;
@@ -581,10 +590,9 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
             _tiles.Clear();
             if (catalog is not null && (_selection is not null || cabinet is not null))
                 AddTiles(catalog.Catalog);
-            _filter.ReplaceItems(_tiles.Values);
+            _filter.ReplaceItems(ArrangedTiles());
             _assetTypes.ReplaceOptions(ArchiveAssetTypeHints.CreateOptions(_tiles.Keys), resetSelection: true);
-            _folders.SetRootLabel(_localization?.Language.Catalog.GetString("Archive.AllFolders") ?? string.Empty);
-            _folders.SetEntries(_tiles.Keys, catalog is not null, cabinet);
+            _folders.SetEntries(catalog is not null, cabinet, _selection);
         }
         finally { _updatingSelection = false; }
         ApplyFilter();
@@ -674,17 +682,17 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
 
     /// <summary>Refreshes only changed native check bindings after the existing owner commits one coherent batch.</summary>
     /// <param name="sender">The current source's fixed catalog selection.</param><param name="args">Its final changed node states.</param>
-    private void OnChecksChanged(object? sender, AssetChecksChangedEventArgs<ArchiveCatalogEntry> args)
+    private void OnChecksChanged(object? sender, AssetChecksChangedEventArgs<object> args)
     {
         if (_disposed || !ReferenceEquals(sender, _selection)) return;
         foreach (var change in args.Changes)
-            if (_tiles.TryGetValue(change.Node, out var tile)) tile.RefreshChecks();
+            if (change.Node is ArchiveCatalogEntry entry && _tiles.TryGetValue(entry, out var tile)) tile.RefreshChecks();
         UpdateSelectionStatus();
     }
 
     /// <summary>Applies native search input through the shared retained projection.</summary>
     /// <param name="sender">The common browser toolbar.</param><param name="args">The changed query.</param>
-    private void OnSearchChanged(object? sender, EventArgs args) => ApplyFilter();
+    private void OnSearchTextChanged(object sender, TextChangedEventArgs args) => ApplyFilter();
 
     /// <summary>Combines domain checkbox predicates with the same search projection.</summary>
     /// <param name="sender">One contextual archive filter.</param><param name="args">Its new native check state.</param>
@@ -713,7 +721,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _updatingSelection = true;
         try
         {
-            _filter.SetFilter(_toolbar.Query, tile => _folders.Contains(tile.Entry) &&
+            _filter.SetFilter(_results.Search.Text, tile => _folders.Contains(tile.Entry) &&
                 _assetTypes.IsSelected(tile.KindId) && (!readableOnly || tile.Entry.CanRead) &&
                 (!renamedOnly || tile.Entry.HasConflictingPath));
             _gallery.ItemsView.SelectedItem = _focused is { } entry && _tiles.TryGetValue(entry, out var focused) &&
@@ -724,16 +732,48 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Checks the visible original records in one existing-controller batch without selecting a preview.</summary>
-    private void CheckVisible()
+    /// <summary>Checks every shown item, or clears them when all are checked already.</summary>
+    private void ToggleVisible()
     {
-        if (CurrentSelectionSnapshot() is not { } snapshot) return;
+        if (CurrentSelectionSnapshot() is not { } snapshot)
+        {
+            UpdateSelectionStatus();
+            return;
+        }
+        var check = !_filter.VisibleItems.All(tile => tile.IsChecked);
         if (_source?.CabinetOmt is { } cabinet)
         {
-            cabinet.CheckVisible(_filter.VisibleItems.Select(tile => tile.Entry));
+            if (check) cabinet.CheckVisible(_filter.VisibleItems.Select(tile => tile.Entry));
+            else foreach (var tile in _filter.VisibleItems) cabinet.SetChecked(tile.Entry, false);
             RefreshCabinetChecks();
         }
         else _selection!.Apply(snapshot,
-            _filter.VisibleItems.Select(tile => new AssetCheckChange<ArchiveCatalogEntry>(tile.Entry, true)));
+            _filter.VisibleItems.Select(tile => new AssetCheckChange<object>(tile.Entry, check)));
+        UpdateSelectionStatus();
+    }
+
+    /// <summary>The items in the chosen order; catalog order while no sort is chosen.</summary>
+    private IEnumerable<ArchiveGalleryItem> ArrangedTiles()
+    {
+        IEnumerable<ArchiveGalleryItem> tiles = _tiles.Values;
+        if (_sort.ColumnId is not { } column) return tiles;
+        var ordered = column switch
+        {
+            "type" => tiles.OrderBy(tile => Path.GetExtension(tile.Entry.OriginalPath), StringComparer.OrdinalIgnoreCase)
+                .ThenBy(tile => tile.DisplayName, StringComparer.OrdinalIgnoreCase),
+            "size" => tiles.OrderBy(tile => tile.Entry.Length),
+            _ => tiles.OrderBy(tile => tile.DisplayName, StringComparer.OrdinalIgnoreCase)
+        };
+        return _sort.Ascending ? ordered : ordered.Reverse();
+    }
+
+    private void Arrange(TableSort sort)
+    {
+        _sort = sort;
+        _updatingSelection = true;
+        try { _filter.ReplaceItems(ArrangedTiles()); }
+        finally { _updatingSelection = false; }
+        ApplyFilter();
     }
 
     private void CheckFolderContents()
@@ -742,7 +782,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         if (_source?.CabinetOmt is { } cabinet)
             Track(DiscoverCabinetScopeAsync(cabinet, _folders.CurrentScope));
         else _selection!.Apply(snapshot, _tiles.Keys.Where(_folders.ContainsDescendant)
-                .Select(entry => new AssetCheckChange<ArchiveCatalogEntry>(entry, true)));
+                .Select(entry => new AssetCheckChange<object>(entry, true)));
     }
 
     private bool ContainsCheckableEntry(ArchiveCatalogEntry entry) =>
@@ -789,7 +829,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
             var files = await cabinet.OpenContainerAsync(entry, snapshot.CancellationToken);
             if (!IsCurrentRequest()) return;
             AddTiles(files);
-            _filter.ReplaceItems(_tiles.Values);
+            _filter.ReplaceItems(ArrangedTiles());
             _assetTypes.ReplaceOptions(ArchiveAssetTypeHints.CreateOptions(_tiles.Keys), resetSelection: false);
             _folders.ShowArchive(entry);
         }
@@ -997,10 +1037,23 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Shows selected counts independently of the current filter or focused preview row.</summary>
+    /// <summary>The tree's root and the breadcrumb's first step: the opened folder's or file's name.</summary>
+    private string RootLabel()
+    {
+        var path = _workspace?.SourcePath;
+        var name = string.IsNullOrEmpty(path) ? null : Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
+        return string.IsNullOrEmpty(name) ? _localization?.Language.Catalog.GetString("Archive.AllFolders") ?? string.Empty : name;
+    }
+
     private void UpdateSelectionStatus()
     {
         var count = CheckedCount;
-        UiText.Bind(_summary, TextBlock.TextProperty, "Archive.Counts", _filter.VisibleItems.Count, _source?.Catalog.Count ?? 0, count);
+        UiText.Bind(_summary, TextBlock.TextProperty, "Archive.Counts", _filter.VisibleItems.Count, _source?.Catalog.Count ?? 0);
+        UiText.Bind(_results.CheckedStatus, TextBlock.TextProperty, "Archive.CheckedCount", count);
+        var visible = _filter.VisibleItems;
+        var checkedVisible = visible.Count(tile => tile.IsChecked);
+        _results.SelectVisible.IsChecked = checkedVisible == 0 ? false : checkedVisible == visible.Count ? true : null;
+        _results.SelectVisible.IsEnabled = !_disposed && visible.Count > 0 && CurrentSelectionSnapshot() is not null;
         _export.IsEnabled = !_disposed && count > 0 && !_exportActions.IsBusy && _exportJobs?.IsRunning != true;
         RefreshDisplayedImageExport();
         RefreshModelExportControls();
@@ -1468,6 +1521,17 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
 
     /// <summary>Admits the complete captured export, including the optional picker and final input release.</summary>
     /// <param name="sender">The export command.</param><param name="e">The native click notification.</param>
+    /// <summary>Exports the Records page's checked rows as originals, as Extract selected does.</summary>
+    /// <param name="entries">The checked identities in table order.</param>
+    /// <returns>The export status, empty when nothing ran.</returns>
+    private async Task<string> ExportRecordsAsync(IReadOnlyList<AssetReference> entries)
+    {
+        if (_disposed || _source is not { CabinetOmt: null } source || CurrentSelectionSnapshot() is not { } snapshot || entries.Count == 0)
+            return string.Empty;
+        await _exportActions.RunAsync(() => MediaInputLease.Own(snapshot.AcquireLease()), () => ExportAsync(source, entries));
+        return _disposed ? string.Empty : _exportStatus.Text;
+    }
+
     private async void Export_Click(object sender, RoutedEventArgs e)
     {
         if (_disposed || _source is not { } source || CurrentSelectionSnapshot() is not { } snapshot || CheckedCount == 0)
@@ -1797,8 +1861,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         TryRelease(_catalogActivity.Dispose, failures);
         TryRelease(_modelActivity.Dispose, failures);
         TryRelease(SuspendCatalogDiscovery, failures);
-        _toolbar.SearchChanged -= OnSearchChanged;
-        _toolbar.SettingsFailed -= OnViewSettingsFailed;
+        _results.Search.TextChanged -= OnSearchTextChanged;
+        _views.SettingsFailed -= OnViewSettingsFailed;
         _cacheActions.Failed -= OnThumbnailCacheFailed;
         _assetTypes.Changed -= OnAssetTypesChanged;
         TryRelease(_typeFilters.Dispose, failures);
@@ -1823,7 +1887,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _convertCheckedModels.Click -= ConvertCheckedModels_Click;
         TryRelease(_modelExportFlyout.Hide, failures);
         if (_localization is not null) _localization.Language.Changed -= OnDisplayLanguageChanged;
-        var toolbarDisposal = Task.WhenAll(StartRetirement(_toolbar.DisposeAsync), StartRetirement(_cacheActions.DisposeAsync));
+        var toolbarDisposal = Task.WhenAll(StartRetirement(_views.DisposeAsync), StartRetirement(_cacheActions.DisposeAsync));
         TryRelease(RetireThumbnails, failures);
         if (_workspace is not null) _workspace.Changed -= OnSourceChanged;
         if (_selection is not null) _selection.Changed -= OnChecksChanged;
@@ -1860,7 +1924,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         catch (Exception failure) { failures.Add(failure); }
         await _sourceRetirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         TryRelease(_playback.Dispose, failures);
-        TryRelease(_browserWorkspace.Dispose, failures);
+        try { await _assetLayout.DisposeAsync(); }
+        catch (Exception failure) { failures.Add(failure); }
         TryRelease(_details.Dispose, failures);
         TryRelease(_gallery.Dispose, failures);
         TryRelease(_filter.Dispose, failures);

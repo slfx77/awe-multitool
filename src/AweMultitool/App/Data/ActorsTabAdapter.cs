@@ -21,6 +21,7 @@ using Slfx77.Multitool.WinUI.Direct3D12;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
 using Slfx77.Multitool.WinUI.Images;
 using Slfx77.Multitool.WinUI.Operations;
+using Slfx77.Multitool.WinUI.Workspaces;
 
 namespace AweMultitool;
 
@@ -30,10 +31,10 @@ internal sealed class ActorsTabAdapter(WindowWorkflowContext context, Applicatio
     private readonly BrowserFilterController<ActorRow> _filter = new(static row =>
         [row.DisplayName, row.Caption, row.Reference.Art.OriginalPath]);
     private readonly NativeScenePreview _preview = new() { AutomationPrefix = "Awe.Actors.Native" };
-    private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
-    private readonly TextBlock _inspector = new()
-    { Margin = new Thickness(10), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+    private readonly StackPanel _details = new();
     private readonly TextBlock _exportStatus = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly StackPanel _exportFeedback = new() { Spacing = 6, Visibility = Visibility.Collapsed };
+    private (string Resource, object?[] Args)? _stageMessage;
     private readonly Button _export = new() { IsEnabled = false };
     private readonly Button _cancelExport = new() { Visibility = Visibility.Collapsed };
     private readonly HashSet<AweGenOneActorArt> _checked = [];
@@ -42,7 +43,7 @@ internal sealed class ActorsTabAdapter(WindowWorkflowContext context, Applicatio
     private NativeModelPresenter? _presenter;
     private RetainedWorkflowOperation? _exportActions;
     private ExportJobPresenter<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>? _exportJob;
-    private ActorBrowserView? _view;
+    private ActorWorkspace? _view;
     private Task _initialization = Task.CompletedTask;
     private ThumbnailLoader<AweGenOneActorArt>? _thumbnails;
     private Task _thumbnailRefresh = Task.CompletedTask;
@@ -58,30 +59,35 @@ internal sealed class ActorsTabAdapter(WindowWorkflowContext context, Applicatio
     internal FrameworkElement View => _view ??= CreateView();
     internal bool NativeResourcesRetired => _presenter is null && !_thumbnailInputs.HasPending && _thumbnails is null;
 
-    private ActorBrowserView CreateView()
+    private ActorWorkspace CreateView()
     {
-        var view = new ActorBrowserView();
-        AutomationProperties.SetAutomationId(view.Gallery, "Awe.Actors.ClassArt");
-        context.Window.Localization.Bind(view.Gallery, AutomationProperties.NameProperty, "Data.Actors.ClassArt");
-        AutomationProperties.SetAutomationId(_status, "Awe.Actors.Status");
-        AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
-        view.Gallery.ItemsView.SelectionChanged += OnSelectionChanged;
-        view.Gallery.ItemsView.ItemsSource = _filter.VisibleItems;
-        view.Gallery.ThumbnailRequested += OnThumbnailRequested;
-        view.Gallery.ThumbnailScaleChanged += OnThumbnailScaleChanged;
-        view.Toolbar.SearchChanged += OnSearchChanged;
-        view.Toolbar.SelectionCommandsVisible = true;
-        view.Toolbar.SelectAllRequested += OnCheckVisible;
-        view.Toolbar.SelectNoneRequested += OnUncheckAll;
         var localization = context.Window.Localization;
         AutomationProperties.SetAutomationId(_export, "Awe.Actors.ExportChecked");
         localization.Bind(_export, ContentControl.ContentProperty, "Data.Actors.ExportChecked");
         localization.Bind(_cancelExport, ContentControl.ContentProperty, "Archive.CancelExport");
         _export.Click += OnExportChecked;
         _cancelExport.Click += OnCancelExport;
-        view.Toolbar.Actions = new StackPanel
-        { Orientation = Orientation.Horizontal, Spacing = 4, Children = { _export, _cancelExport } };
+        _preview.Visibility = Visibility.Collapsed;
         var progress = new ProgressBar { Visibility = Visibility.Collapsed };
+        _exportFeedback.Children.Add(progress);
+        _exportFeedback.Children.Add(_exportStatus);
+        progress.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_, _) => RefreshExportFeedback(progress));
+        _exportStatus.RegisterPropertyChangedCallback(TextBlock.TextProperty, (_, _) => RefreshExportFeedback(progress));
+        var view = new ActorWorkspace(localization, new ActorWorkspaceParts
+        {
+            Stage = _preview, Animation = _exportFeedback, Commands = [_export, _cancelExport],
+            Pages = [new WorkspacePage("Details", "Data.Actors.Details", new ScrollViewer { Content = _details })]
+        }, "Awe.Actors");
+        AutomationProperties.SetAutomationId(view.Gallery, "Awe.Actors.ClassArt");
+        localization.Bind(view.Gallery, AutomationProperties.NameProperty, "Data.Actors.ClassArt");
+        view.Gallery.ItemsView.SelectionChanged += OnSelectionChanged;
+        view.Gallery.ItemsView.ItemsSource = _filter.VisibleItems;
+        view.Gallery.ThumbnailRequested += OnThumbnailRequested;
+        view.Gallery.ThumbnailScaleChanged += OnThumbnailScaleChanged;
+        view.Toolbar.SearchChanged += OnSearchChanged;
+        view.SelectAllRequested += OnCheckVisible;
+        view.DeselectAllRequested += OnUncheckAll;
+        localization.Language.Changed += OnLanguageChanged;
         _exportJob = new ExportJobPresenter<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>(
             ArchiveExportItemOperation.CreateRecoverable(), progress, _exportStatus, _cancelExport, localization,
             static result => result.IsSuccess);
@@ -93,21 +99,105 @@ internal sealed class ActorsTabAdapter(WindowWorkflowContext context, Applicatio
                 "Actor artwork retirement reporting failed.", "Actor artwork needs another retirement attempt.",
                 "Actor artwork retirement remains incomplete."));
 
-        var grid = new Grid { RowSpacing = 8 };
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(_preview, 1);
-        _preview.Visibility = Visibility.Collapsed;
-        grid.Children.Add(_status);
-        grid.Children.Add(_preview);
-        var exportFeedback = new StackPanel { Children = { progress, _exportStatus } };
-        Grid.SetRow(exportFeedback, 2);
-        grid.Children.Add(exportFeedback);
-        view.Workspace.PreviewContent = grid;
-        view.Workspace.InspectorContent = _inspector;
-        _initialization = view.InitializeAsync(context.Window.Localization);
+        _view = view;
+        _initialization = InitializeViewAsync(view);
+        RefreshCounts();
+        ApplyStageMessage();
         return view;
+    }
+
+    private static async Task InitializeViewAsync(ActorWorkspace view)
+    {
+        await view.InitializeAsync();
+        view.Toolbar.SetSearchCaption(static catalog => catalog.GetString("Data.Actors.Search"));
+        view.Gallery.ViewMode = BrowserViewMode.Thumbnails;
+    }
+
+    private void RefreshExportFeedback(ProgressBar progress) => _exportFeedback.Visibility =
+        progress.Visibility == Visibility.Visible || !string.IsNullOrEmpty(_exportStatus.Text) ? Visibility.Visible : Visibility.Collapsed;
+
+    private void OnLanguageChanged(object? sender, EventArgs args)
+    {
+        if (_closed) return;
+        ApplyStageMessage();
+        RefreshCounts();
+        ShowDetails(_view?.Gallery.ItemsView.SelectedItem as ActorRow);
+    }
+
+    /// <summary>Counts the shown and checked actors under the list and enables Select all and Deselect all.</summary>
+    private void RefreshCounts()
+    {
+        if (_view is not { } view) return;
+        var language = context.Window.Localization.Language;
+        int shown = _filter.VisibleItems.Count, marked = _filter.VisibleItems.Count(row => _checked.Contains(row.Reference));
+        view.Status = string.Format(language.Culture, language.GetString("Data.Actors.Shown"), shown, marked);
+        view.SetSelection(marked < shown, _checked.Count > 0);
+    }
+
+    /// <summary>Fills the Details page with the open actor's class and artwork, and its other artwork.</summary>
+    private void ShowDetails(ActorRow? row)
+    {
+        _details.Children.Clear();
+        if (row is null) return;
+        var language = context.Window.Localization.Language;
+        var art = row.Reference.Art;
+        var code = row.Reference.ClassCode;
+        _details.Children.Add(PanelSection.Untitled(PanelRow.Facts(
+            (language.GetString("Data.Actors.EngineClass"), row.Reference.EngineClass),
+            (language.GetString("Data.Actors.ClassCode"), code.Length > 0 ? code : language.GetString("Data.Actors.NoCode")),
+            (language.GetString("Data.Actors.Artwork"), art.OriginalPath),
+            (language.GetString("Data.Actors.Type"), Path.GetExtension(art.OriginalPath).ToUpperInvariant() switch
+            {
+                ".GRN" => language.GetString("Data.Actors.Type.Granny"),
+                ".ASE" => language.GetString("Data.Actors.Type.Ase"),
+                _ => row.Detail
+            }),
+            (language.GetString("Data.Actors.Size"), string.Format(language.Culture, language.GetString("Data.Actors.Bytes"), art.Length)))));
+        ActorRow[] others = [.. _rows.Where(other => other != row && other.Reference.EngineClass == row.Reference.EngineClass)];
+        if (others.Length > 0)
+            _details.Children.Add(new PanelSection(language.GetString("Data.Actors.OtherArtwork"), OtherArtwork(others)));
+    }
+
+    private Grid OtherArtwork(ActorRow[] others)
+    {
+        const int columns = 4;
+        var grid = new Grid { ColumnSpacing = WorkspaceMetrics.Gap, RowSpacing = WorkspaceMetrics.Gap, HorizontalAlignment = HorizontalAlignment.Left };
+        for (int i = 0; i < columns; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(65) });
+        for (int i = 0; i < others.Length; i++)
+        {
+            var other = others[i];
+            var name = Path.GetFileNameWithoutExtension(other.Reference.Art.OriginalPath);
+            var image = new Image { Source = other.Thumbnail };
+            System.ComponentModel.PropertyChangedEventHandler follow = (_, change) =>
+            {
+                if (change.PropertyName is null or "" or nameof(ThumbnailTile.Thumbnail)) image.Source = other.Thumbnail;
+            };
+            other.PropertyChanged += follow;
+            image.Unloaded += (_, _) => other.PropertyChanged -= follow;
+            if (other.Thumbnail is null) OnThumbnailRequested(this, other);
+            var picture = new Border
+            {
+                Width = 44, Height = 44, CornerRadius = new CornerRadius(4),
+                Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["ExploreSceneBrush"],
+                Child = image
+            };
+            var button = new Button
+            {
+                Padding = new Thickness(4), Width = 65, Content = new StackPanel
+                {
+                    Spacing = 4,
+                    Children = { picture, new TextBlock { Text = name, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis } }
+                }
+            };
+            AutomationProperties.SetName(button, name);
+            ToolTipService.SetToolTip(button, other.Reference.Art.OriginalPath);
+            button.Click += (_, _) => { if (_view is { } view && _filter.VisibleItems.Contains(other)) view.Gallery.ItemsView.SelectedItem = other; };
+            if (i % columns == 0) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Grid.SetColumn(button, i % columns);
+            Grid.SetRow(button, i / columns);
+            grid.Children.Add(button);
+        }
+        return grid;
     }
 
     internal void EnableNativePreview(Direct3D12Graphics graphics)
@@ -151,6 +241,9 @@ internal sealed class ActorsTabAdapter(WindowWorkflowContext context, Applicatio
         ShowStatus("Data.Actors.Choose");
         _rows = rows.Select(CreateRow).ToArray();
         _filter.ReplaceItems(_rows);
+        RefreshCounts();
+        if (_view is { } view && view.Gallery.ItemsView.SelectedItem is null && _rows.Length > 0)
+            view.Gallery.ItemsView.SelectedItem = _rows[0];
     }
 
     private ActorRow CreateRow(AweGenOneActorArt item)
@@ -160,7 +253,11 @@ internal sealed class ActorsTabAdapter(WindowWorkflowContext context, Applicatio
         return row;
     }
 
-    private void OnSearchChanged(object? sender, EventArgs args) => _filter.SetFilter(_view?.Toolbar.Query ?? "");
+    private void OnSearchChanged(object? sender, EventArgs args)
+    {
+        _filter.SetFilter(_view?.Toolbar.Query ?? "");
+        RefreshCounts();
+    }
 
     private void SetChecked(ActorRow row, bool value)
     {
@@ -172,18 +269,21 @@ internal sealed class ActorsTabAdapter(WindowWorkflowContext context, Applicatio
         RefreshExportAvailability();
     }
 
-    private void OnCheckVisible(object sender, RoutedEventArgs args)
+    private void OnCheckVisible(object? sender, EventArgs args)
     {
         foreach (var row in _filter.VisibleItems) SetChecked(row, true);
     }
 
-    private void OnUncheckAll(object sender, RoutedEventArgs args)
+    private void OnUncheckAll(object? sender, EventArgs args)
     {
         foreach (var row in _rows) SetChecked(row, false);
     }
 
-    private void RefreshExportAvailability() =>
+    private void RefreshExportAvailability()
+    {
         _export.IsEnabled = !_closed && _checked.Count != 0 && _exportActions?.IsBusy == false;
+        RefreshCounts();
+    }
 
     private void OnExportFailure(Exception failure)
     {
@@ -288,7 +388,9 @@ internal sealed class ActorsTabAdapter(WindowWorkflowContext context, Applicatio
         _selection = CancellationTokenSource.CreateLinkedTokenSource(snapshot.CancellationToken);
         _preview.Visibility = Visibility.Collapsed;
         var row = _view?.Gallery.ItemsView.SelectedItem as ActorRow;
-        _inspector.Text = row?.InspectorText ?? string.Empty;
+        ShowDetails(row);
+        _view?.ShowName(row?.DisplayName ?? string.Empty,
+            row is null ? null : row.Reference.ClassCode.Length > 0 ? $"{row.Reference.ClassCode} · {row.Reference.Art.OriginalPath}" : row.Reference.Art.OriginalPath);
         _selectionWork = ShowAsync(_selectionWork, previous, snapshot, catalog, row,
             _selection.Token);
     }
@@ -370,8 +472,19 @@ internal sealed class ActorsTabAdapter(WindowWorkflowContext context, Applicatio
             .ReportFailure(nameof(ActorsTabAdapter), failure);
     }
 
-    private void ShowStatus(string resource, params object?[] args) =>
-        context.Window.Localization.Bind(_status, TextBlock.TextProperty, resource, args);
+    private void ShowStatus(string resource, params object?[] args)
+    {
+        _stageMessage = (resource, args);
+        ApplyStageMessage();
+    }
+
+    /// <summary>Writes the preview's state in the line under the stage, in the display language.</summary>
+    private void ApplyStageMessage()
+    {
+        if (_view is not { } view || _stageMessage is not { } message) return;
+        var language = context.Window.Localization.Language;
+        view.StageStatus = string.Format(language.Culture, language.GetString(message.Resource), message.Args);
+    }
 
     internal async Task ClearAsync()
     {
@@ -382,7 +495,8 @@ internal sealed class ActorsTabAdapter(WindowWorkflowContext context, Applicatio
         _filter.ReplaceItems([]);
         _checked.Clear();
         RefreshExportAvailability();
-        _inspector.Text = string.Empty;
+        ShowDetails(null);
+        _view?.ShowName(string.Empty, null);
         var selection = _selection;
         _selection = null;
         selection?.Cancel();
@@ -401,14 +515,15 @@ internal sealed class ActorsTabAdapter(WindowWorkflowContext context, Applicatio
             _closed = true;
             _export.Click -= OnExportChecked;
             _cancelExport.Click -= OnCancelExport;
+            context.Window.Localization.Language.Changed -= OnLanguageChanged;
             if (_view is { } view)
             {
                 view.Gallery.ItemsView.SelectionChanged -= OnSelectionChanged;
                 view.Gallery.ThumbnailRequested -= OnThumbnailRequested;
                 view.Gallery.ThumbnailScaleChanged -= OnThumbnailScaleChanged;
                 view.Toolbar.SearchChanged -= OnSearchChanged;
-                view.Toolbar.SelectAllRequested -= OnCheckVisible;
-                view.Toolbar.SelectNoneRequested -= OnUncheckAll;
+                view.SelectAllRequested -= OnCheckVisible;
+                view.DeselectAllRequested -= OnUncheckAll;
             }
         }
         await ClearAsync();
@@ -432,9 +547,8 @@ internal sealed class ActorsTabAdapter(WindowWorkflowContext context, Applicatio
         public override string Caption => Reference.ClassCode;
         public override string ListCaption => Reference.Art.OriginalPath;
         public override string AutomationKey => Reference.EngineClass + ":" + Reference.Art.Reference.Path;
-        public override string Badge => Path.GetExtension(Reference.Art.OriginalPath).TrimStart('.').ToUpperInvariant();
+        public override string Detail => Path.GetExtension(Reference.Art.OriginalPath).TrimStart('.').ToUpperInvariant();
+        public override string Badge => string.Empty;
         public override string NoArtworkGlyph => "\uE77B";
-        public string InspectorText => string.Join(Environment.NewLine, Reference.EngineClass,
-            Reference.ClassCode, Reference.Art.OriginalPath);
     }
 }

@@ -10,6 +10,7 @@ using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Presentation.Reports;
 using Slfx77.Multitool.WinUI.Operations;
 using Slfx77.Multitool.WinUI.Reports;
+using Slfx77.Multitool.WinUI.Workspaces;
 
 namespace AweMultitool;
 
@@ -18,7 +19,7 @@ internal sealed class ReportsTabAdapter : IAsyncDisposable
 {
     private readonly WindowWorkflowContext _context;
     private readonly ReportsView _reports;
-    private readonly OutputFolderControl _folder = new();
+    private readonly OutputFolderControl _folder = new() { ShowsLabel = false };
     private readonly ComboBox _format = new();
     private readonly CheckBox _overwrite = new();
     private readonly Button _cancel = new() { Visibility = Visibility.Collapsed };
@@ -31,7 +32,7 @@ internal sealed class ReportsTabAdapter : IAsyncDisposable
     {
         _context = context;
         var localization = context.Window.Localization;
-        _reports = new ReportsView(localization, ExportAsync);
+        _reports = new ReportsView(localization, ExportAsync, useReader: true) { ExportFocusedWhenUnchecked = true };
         _folder.Initialize(localization, "AWE.Reports.Output");
         _folder.BrowseRequested += OnPickFolder;
         AutomationProperties.SetAutomationId(_format, "AWE.Reports.Format");
@@ -43,6 +44,7 @@ internal sealed class ReportsTabAdapter : IAsyncDisposable
             _format.Items.Add(item);
         }
         _format.SelectedIndex = 0;
+        _format.Width = 177;
         AutomationProperties.SetAutomationId(_overwrite, "AWE.Reports.Overwrite");
         localization.Bind(_overwrite, ContentControl.ContentProperty, "Data.Reports.Overwrite");
         AutomationProperties.SetAutomationId(_cancel, "AWE.Reports.Cancel");
@@ -50,17 +52,15 @@ internal sealed class ReportsTabAdapter : IAsyncDisposable
         _cancel.Click += OnCancel;
         AutomationProperties.SetAutomationId(_progress, "AWE.Reports.Progress");
 
-        var options = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        options.Children.Add(_format);
-        options.Children.Add(_overwrite);
-        options.Children.Add(_cancel);
-        var destination = new StackPanel { Spacing = 4, Children = { _folder, options, _progress } };
-        View = new Grid { RowSpacing = 4 };
-        View.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var output = new OutputBar { IsAtTop = true };
+        output.Show(localization, static catalog => catalog.GetString("Data.Reports.Output"), _folder, _format, _overwrite, _cancel);
+        _reports.Options = output;
+        View = new Grid();
         View.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        View.Children.Add(destination);
-        Grid.SetRow(_reports, 1);
+        View.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         View.Children.Add(_reports);
+        Grid.SetRow(_progress, 1);
+        View.Children.Add(_progress);
     }
 
     internal Grid View { get; }

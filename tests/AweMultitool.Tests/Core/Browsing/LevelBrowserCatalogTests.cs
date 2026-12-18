@@ -31,7 +31,7 @@ public sealed class LevelBrowserCatalogTests
         Assert.Equal(3, rows.Count(static row => row.Kind == ContainerKind.Prop));
         Assert.Equal(2, rows.Count(static row => row.Kind == ContainerKind.Sky));
         var alpha = rows[0];
-        Assert.Equal("2 shape(s), 1 texture(s)", alpha.Summary);
+        Assert.Equal("2 shapes, 1 texture", alpha.Summary);
         Assert.Equal(2, alpha.ShapeCount);
         Assert.Equal(-1, alpha.ShapeId);
         Assert.Null(alpha.ShapeOrdinal);
@@ -53,7 +53,7 @@ public sealed class LevelBrowserCatalogTests
         Assert.Equal("prop from kits.omt", firstProp.Summary);
         Assert.Equal(1, firstProp.ShapeCount);
         Assert.Null(firstProp.Scenario);
-        Assert.Equal("sky · 2 texture(s)", rows[6].Summary);
+        Assert.Equal("sky · 2 textures", rows[6].Summary);
         Assert.Equal("Skies", rows[6].Group);
         Assert.Equal(-1, rows[6].ShapeId);
         Assert.All(rows.Where(static row => row.Kind != ContainerKind.Prop), static row => Assert.Null(row.ShapeOrdinal));
@@ -109,9 +109,9 @@ public sealed class LevelBrowserCatalogTests
             Assert.Equal(2, scenarios[index].ShapeCount);
             Assert.Equal(Path.Combine(directory.Root, "gam", ScenarioNames[index] + ".gam"), scenarios[index].Scenario!.EntityFilePath);
         }
-        Assert.Equal("scenario on level5.omt · 2 shape(s), 1 texture(s)", scenarios[1].Summary);
+        Assert.Equal("scenario on level5.omt · 2 shapes, 1 texture", scenarios[1].Summary);
         Assert.Equal(bonus, scenarios[3].Path);
-        Assert.Equal("scenario on Bonus01.omt · 1 shape(s), 0 texture(s)", scenarios[3].Summary);
+        Assert.Equal("scenario on Bonus01.omt · 1 shape, 0 textures", scenarios[3].Summary);
         var prop = Assert.Single(rows, static row => row.Kind == ContainerKind.Prop);
         Assert.Equal(unrelated, prop.Path);
         Assert.Null(prop.Scenario);

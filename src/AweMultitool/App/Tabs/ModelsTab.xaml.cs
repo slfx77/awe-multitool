@@ -48,6 +48,7 @@ namespace AweMultitool;
 public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 {
     private readonly BrowserFilterController<ModelThumbnailTile> _modelFilter;
+    private readonly Button _noTree = new();
     private readonly Dictionary<ListRow, ModelThumbnailTile> _tiles = new(ReferenceEqualityComparer.Instance);
     private ListRow? _selectedRow;
     private InspectionTarget? _modelDetailsTarget;
@@ -130,6 +131,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
 
     /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
     /// <exception cref="InvalidOperationException">The pane has not been bound to its owning window.</exception>
+    private AssetTabLocation? _location;
     private WindowWorkflowContext Workflow => _workflowContext ??
         throw new InvalidOperationException("The pane has not been bound to its owning workflow.");
 
@@ -201,6 +203,12 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         ModelGallery.ThumbnailRequested += ModelThumbnailRequested;
         ModelGallery.ThumbnailScaleChanged += ModelThumbnailScaleChanged;
         SearchToolbar.SearchChanged += Filter_TextChanged;
+        var selectVisible = SearchToolbar.Results.SelectVisible;
+        selectVisible.Visibility = Visibility.Visible;
+        selectVisible.IsEnabled = false;
+        UiText.Bind(selectVisible, ContentControl.ContentProperty, "Models.Checks.Visible");
+        AutomationProperties.SetAutomationId(selectVisible, "Models.CheckVisible");
+        selectVisible.Click += CheckVisible_Click;
         _modelTypes.Changed += OnModelTypesChanged;
         SearchToolbar.SettingsFailed += ModelViewSettingsFailed;
         ModelViewer.SetIdlePromptKey("Viewer.IdleModel");
@@ -237,8 +245,10 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         InitializeSourceChecks();
         _thumbnailLanguage = context.Window.Localization.Language;
         _thumbnailLanguage.Changed += ModelThumbnailLanguageChanged;
-        Workspace.Initialize(context.Window.Localization,
-            "Gui.ModelsTab.Models.Text", "Gui.ModelsTab.DetailsPanelItem.Text", "Models");
+        // Models are grouped by container in the gallery, so the layout's tree pane stays hidden.
+        Workspace.UseTreeToolbarButton(_noTree);
+        Workspace.Initialize(context.Window.Localization, null, "Models");
+        Workspace.TreePanel.SetCollapsed(true);
         RefreshExportAvailability();
     }
 
@@ -257,6 +267,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
             // A SelectorBar rejects a selection before it is loaded.
             PanelSelector.SelectedItem = DetailsPanelItem;
             var workflowPath = Path.Combine(Path.GetDirectoryName(SettingsLocation.ForApplication("AweMultitool"))!, "workflow.json");
+            _location ??= new AssetTabLocation(Workflow.Window.Localization, Workspace, FolderText, "Assets.ModelsOnly", OpenModelButton);
             await SearchToolbar.InitializeAsync(ModelGallery, Workflow.Window.Localization,
                 new BrowserViewSettings(new WorkflowSettingsStore(workflowPath), "Models"));
             if (_disposed) return;
@@ -541,6 +552,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         ModelGallery.ThumbnailRequested -= ModelThumbnailRequested;
         ModelGallery.ThumbnailScaleChanged -= ModelThumbnailScaleChanged;
         SearchToolbar.SearchChanged -= Filter_TextChanged;
+        _location?.Dispose();
+        SearchToolbar.Results.SelectVisible.Click -= CheckVisible_Click;
         SearchToolbar.SettingsFailed -= ModelViewSettingsFailed;
         ThumbnailCacheActions.Failed -= OnThumbnailCacheFailed;
         if (_thumbnailLanguage is not null) _thumbnailLanguage.Changed -= ModelThumbnailLanguageChanged;
@@ -549,7 +562,9 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         if (_nativePresenter is not null) _nativePresenter.PresentationFailed -= OnNativePresentationFailed;
         if (_nativePresenter is not null) _nativePresenter.SharedPresentationFailed -= OnSharedNativePresentationFailed;
         Loaded -= OnLoaded;
-        Workspace.Dispose();
+        Task layoutRetirement;
+        try { layoutRetirement = Workspace.DisposeAsync().AsTask(); }
+        catch (Exception exception) { failures.Add(exception); layoutRetirement = Task.CompletedTask; }
         _modelDetailsTarget = null;
         DetailsPane.Dispose();
         SourceCheckResultView.Failed -= SourceCheckPresentationFailed;
@@ -577,6 +592,8 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         try { await thumbnailRetirement; }
         catch (Exception exception) { failures.Add(exception); }
         try { await cacheRetirement; }
+        catch (Exception exception) { failures.Add(exception); }
+        try { await layoutRetirement; }
         catch (Exception exception) { failures.Add(exception); }
         try { await SearchToolbar.DisposeAsync(); ModelGallery.Dispose(); }
         catch (Exception exception) { failures.Add(exception); }
@@ -1075,7 +1092,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
                         DisplayName = Path.GetFileNameWithoutExtension(file),
                         ShapeCount = children.Length,
                         CachedChildren = children,
-                        Summary = $"{children.Length} shape(s)"
+                        Summary = EnglishCount.Of(children.Length, "shape", "shapes")
                     });
                 }
             }
@@ -2497,7 +2514,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
         DetailsPane.UseSharedCatalog = true;
         DetailsPane.SetDocument(document, sourceCancellation: cancellationToken);
         PanelSelector.SelectedItem = DetailsPanelItem;
-        Workspace.InspectorPanel.SetCollapsed(false);
+        Workspace.PreviewPanel.SetCollapsed(false);
     }
 
     /// <summary>Retains one detail-only occurrence across recipe changes within the same source generation.</summary>
@@ -3110,7 +3127,7 @@ public sealed partial class ModelsTab : UserControl, IAsyncDisposable
     private void AnnounceExportTerminal(long revision)
     {
         if (_disposed || !_presentationActive || !IsLoaded || Visibility != Visibility.Visible ||
-            ExportPane.Visibility != Visibility.Visible || Workspace.InspectorPanel.IsCollapsed ||
+            ExportPane.Visibility != Visibility.Visible || Workspace.PreviewPanel.IsCollapsed ||
             revision != _exportRequestRevision || string.IsNullOrWhiteSpace(ExportStatus.Text)) return;
         try
         {

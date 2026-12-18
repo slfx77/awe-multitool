@@ -34,10 +34,14 @@ public sealed partial class App : Application
     /// <summary>Records a failed developer-route startup; ordinary GUI invocations do not use this outcome.</summary>
     internal static bool ViewerParityStartupFailed { get; set; }
 
+    /// <summary>A developer request to draw one page into a file outside the desktop, or null for an ordinary start.</summary>
+    internal static PagePicture? Picture { get; set; }
+
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         MainWindow = new MainWindow();
-        MainWindow.Activate();
+        if (Picture is null) MainWindow.Activate();
+        else Slfx77.Multitool.WinUI.Shell.WindowPicture.ShowOutsideDesktop(MainWindow);
     }
 
     // DllImport rather than LibraryImport: the source generator emits unsafe code, and enabling

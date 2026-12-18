@@ -1,10 +1,10 @@
 using AweMultitool.Core.Install;
 using Slfx77.Multitool.Core.Documents;
-using Slfx77.Multitool.Core.Inspection;
+using Slfx77.Multitool.Core.Localization;
 
 namespace AweMultitool;
 
-/// <summary>Copies independent setup outcomes into native structured facts without reading or modifying game files.</summary>
+/// <summary>Copies independent setup outcomes into texts for the page without reading or modifying game files.</summary>
 internal static class GameSetupPresentation
 {
     /// <summary>Counts actual changed files, keeping dry-run intentions separate from completed writes and removals.</summary>
@@ -36,53 +36,25 @@ internal static class GameSetupPresentation
         return DocumentText.Resource(request.Restore ? "GameSetup.Restoring" : "GameSetup.Applying");
     }
 
-    /// <summary>Builds ordered file outcomes and optional-component notices over one independent run identity.</summary>
-    /// <param name="identity">The pane's immutable marker for this explicit invocation.</param>
-    /// <param name="result">The complete or observed partial outcomes.</param>
-    /// <param name="running">Whether more outcomes may still arrive from the admitted operation.</param>
-    /// <returns>Copied metadata with resource expressions that follow display-language changes.</returns>
-    internal static StructuredDocument Create(object identity, GameSetupResult result, bool running = false)
-    {
-        var request = result.Request;
-        List<DocumentProperty> facts =
-        [
-            Fact("GameSetup.GameFolder", DocumentText.Raw(request.GameDirectory)),
-            Fact("GameSetup.Mode", DocumentText.Resource(request.Restore ? "GameSetup.Mode.Restore" : "GameSetup.Mode.Apply")),
-            Fact("GameSetup.DryRun", YesNo(request.DryRun)),
-            Fact("GameSetup.Force", YesNo(request.Force)),
-            Fact("GameSetup.ChangedFiles", DocumentText.Resource("GameSetup.Count", ChangedFiles(result)))
-        ];
-        if (!request.Restore)
-        {
-            facts.Add(Fact("GameSetup.StepSelection", SelectedSteps(request)));
-            if (request.WrapperSource is { } wrapper) facts.Add(Fact("GameSetup.Wrapper", DocumentText.Raw(wrapper)));
-            if (request.HookSource is { } hook) facts.Add(Fact("GameSetup.Hook", DocumentText.Raw(hook)));
-        }
-        List<DocumentSection> sections = [];
-        foreach (var step in result.Steps)
-        {
-            List<DocumentProperty> properties = [Fact("GameSetup.Outcome", Outcome(step, request.DryRun))];
-            if (step.Result is { } outcome)
-                properties.Add(Fact("GameSetup.Detail", DocumentText.Raw(outcome.Detail)));
-            sections.Add(new DocumentSection(DocumentText.Raw(step.FileName), properties));
-        }
-        if (result.Error is { } error)
-            sections.Add(new DocumentSection(DocumentText.Resource("GameSetup.Error"),
-                [Fact("GameSetup.Detail", DocumentText.Raw(error.Message))]));
-        return new StructuredDocument(new InspectionDomain(identity, 0, identity, typeof(GameSetupPresentation), identity, 0),
-            DocumentText.Resource(request.DryRun ? "GameSetup.PreviewResult" : "GameSetup.Result"),
-            caption: running ? Running(request) : Status(result), facts: facts, sections: sections,
-            note: DocumentText.Resource(request.DryRun ? "GameSetup.NoWrites" : "GameSetup.RetainedOutcomes"));
-    }
+    /// <summary>The heading over the outcomes: planned changes before a run and for a preview, results after a run.</summary>
+    /// <param name="request">The operation shown, or null before the first one.</param>
+    /// <returns>The heading's resource key.</returns>
+    internal static string Title(GameSetupRequest? request) =>
+        request is { DryRun: false } ? "GameSetup.Result" : "GameSetup.PreviewResult";
 
-    /// <summary>Describes the portable step flags without exposing their default-all encoding to the native selector.</summary>
-    /// <param name="request">The original portable request.</param>
-    /// <returns>The localized step selection represented by the result.</returns>
-    private static DocumentText SelectedSteps(GameSetupRequest request)
+    /// <summary>Lists each file's outcome and detail in order, and a failure as the last row.</summary>
+    /// <param name="result">The complete or observed partial outcomes.</param>
+    /// <param name="catalog">The display language's texts.</param>
+    /// <returns>One row per file: its name, what happened or would happen, and the detail.</returns>
+    internal static IReadOnlyList<IReadOnlyList<string>> Rows(GameSetupResult result, IStringCatalog catalog)
     {
-        if (!request.CdCheck && !request.Launcher) return DocumentText.Resource("GameSetup.AllSteps");
-        if (request.CdCheck && request.Launcher) return DocumentText.Resource("GameSetup.BothSteps");
-        return DocumentText.Resource(request.CdCheck ? "GameSetup.CdCheck" : "GameSetup.Launcher");
+        List<IReadOnlyList<string>> rows =
+        [
+            .. result.Steps.Select(step => (IReadOnlyList<string>)
+                [step.FileName, Outcome(step, result.Request.DryRun).Resolve(catalog), step.Result?.Detail ?? string.Empty])
+        ];
+        if (result.Error is { } error) rows.Add([catalog.GetString("GameSetup.Error"), string.Empty, error.Message]);
+        return rows;
     }
 
     /// <summary>Localizes the file action while retaining missing dependencies and dry-run tense explicitly.</summary>
@@ -101,13 +73,4 @@ internal static class GameSetupPresentation
             _ => DocumentText.Resource("GameSetup.Skipped")
         };
     }
-
-    /// <summary>Creates an immutable localized boolean display value.</summary>
-    /// <param name="value">The captured option value.</param><returns>The appropriate yes or no expression.</returns>
-    private static DocumentText YesNo(bool value) => DocumentText.Resource(value ? "GameSetup.Yes" : "GameSetup.No");
-
-    /// <summary>Creates one localized label paired with an invariant or resource-based value.</summary>
-    /// <param name="key">The application label key.</param><param name="value">The copied display value.</param>
-    /// <returns>The structured fact.</returns>
-    private static DocumentProperty Fact(string key, DocumentText value) => new(DocumentText.Resource(key), value);
 }

@@ -6,6 +6,7 @@ using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Playback;
 using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.WinUI.Workflows;
+using AweMultitool.Core.Localization;
 using AweMultitool.Core.Browsing;
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.WinUI.Images;
@@ -38,6 +39,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
 
     /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
     /// <exception cref="InvalidOperationException">The pane has not been bound to its owning window.</exception>
+    private AssetTabLocation? _location;
     private WindowWorkflowContext Workflow => _workflowContext ??
         throw new InvalidOperationException("The pane has not been bound to its owning workflow.");
 
@@ -123,6 +125,12 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         TextureGallery.ThumbnailScaleChanged += OnThumbnailScaleChanged;
         SearchToolbar.SettingsFailed += OnViewSettingsFailed;
         SearchToolbar.SearchChanged += Filter_TextChanged;
+        var selectVisible = SearchToolbar.Results.SelectVisible;
+        selectVisible.Visibility = Visibility.Visible;
+        selectVisible.IsEnabled = false;
+        UiText.Bind(selectVisible, ContentControl.ContentProperty, "CanvasBrowser.CheckVisible");
+        AutomationProperties.SetAutomationId(selectVisible, "Textures.CheckVisible");
+        selectVisible.Click += CheckVisible_Click;
         ThumbnailCacheActions.Failed += OnThumbnailCacheFailed;
         Preview.ChannelConversionFailed += OnImageConversionFailed;
         Preview.MipLevelChanged += OnImageSubresourceChanged;
@@ -186,8 +194,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
             new RecoverableOperation<TextureExportRequest, bool>(new TextureExportOperation(), LooseImageFile.IsDecodeFailure),
             ExportProgress, ExportStatus, CancelExportButton, localization,
             static result => result.IsSuccess && result.Value);
-        Workspace.Initialize(localization,
-            "Gui.TexturesTab.Containers.Text", "Gui.TexturesTab.DetailsPanelItem.Text", "Textures");
+        Workspace.Initialize(localization, null, "Textures");
         _displayLanguage = context.Window.Localization.Language;
         _displayLanguage.Changed += OnDisplayLanguageChanged;
         RefreshExportAvailability();
@@ -267,9 +274,11 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         var containerDisposal = StartRetirement(_containerJob.DisposeAsync);
         var previewDisposal = StartRetirement(_previewJob.DisposeAsync);
         TryRelease(() => Loaded -= OnLoaded, failures);
-        TryRelease(Workspace.Dispose, failures);
+        var layoutDisposal = StartRetirement(Workspace.DisposeAsync);
         TryRelease(() => Gallery.SelectionChanged -= Gallery_SelectionChanged, failures);
         TryRelease(() => SearchToolbar.SearchChanged -= Filter_TextChanged, failures);
+        TryRelease(() => _location?.Dispose(), failures);
+        TryRelease(() => SearchToolbar.Results.SelectVisible.Click -= CheckVisible_Click, failures);
         TryRelease(() => TextureGallery.ThumbnailRequested -= OnThumbnailRequested, failures);
         TryRelease(() => TextureGallery.ThumbnailScaleChanged -= OnThumbnailScaleChanged, failures);
         if (_displayLanguage is { } language)
@@ -279,7 +288,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         TryRelease(_filter.Dispose, failures);
         TryRelease(TextureGallery.Dispose, failures);
         TryRelease(DetailsPane.Dispose, failures);
-        var retirement = Task.WhenAll(viewModeDisposal, exportDisposal, containerDisposal, previewDisposal, folderRetirement,
+        var retirement = Task.WhenAll(viewModeDisposal, layoutDisposal, exportDisposal, containerDisposal, previewDisposal, folderRetirement,
             _sourceRetirement, _thumbnailScaleWork, Preview.ChannelUpdate);
         await retirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         if (retirement.Exception is { } errors) failures.AddRange(errors.InnerExceptions);
@@ -425,6 +434,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
         {
             PanelSelector.SelectedItem = DetailsPanelItem;
             var workflowPath = Path.Combine(Path.GetDirectoryName(SettingsLocation.ForApplication("AweMultitool"))!, "workflow.json");
+            _location ??= new AssetTabLocation(Workflow.Window.Localization, Workspace, FolderText, "Assets.TexturesOnly", RecoveredCheckBox);
             await SearchToolbar.InitializeAsync(TextureGallery, Workflow.Window.Localization,
                 new BrowserViewSettings(new WorkflowSettingsStore(workflowPath), "Textures"));
             if (_disposed) return;
@@ -516,7 +526,7 @@ public sealed partial class TexturesTab : UserControl, IDisposable, IAsyncDispos
                 Source = source,
                 Items = source.Live,
                 DisplayName = source.DisplayName,
-                Summary = $"{source.Live.Count} image(s)"
+                Summary = EnglishCount.Of(source.Live.Count, "image", "images")
             };
             row.SetDisplayCatalog(displayCatalog);
             _sources.Add(row);

@@ -116,6 +116,22 @@ public sealed class ChapterIndexStreamTests
         return bytes;
     }
 
+    /// <summary>An index too short for the scenes it declares is refused with that count written out.</summary>
+    /// <param name="count">The declared scene count of a file that holds no entry.</param>
+    /// <param name="expected">The count and the bytes it needs, as the error words them.</param>
+    [Theory]
+    [InlineData(1, "1 scene, which needs 260 bytes")]
+    [InlineData(2, "2 scenes, which needs 518 bytes")]
+    public void AnIndexTooShortForItsScenesIsRefusedWithTheCountWrittenOut(int count, string expected)
+    {
+        var payload = new byte[2];
+        BinaryPrimitives.WriteUInt16LittleEndian(payload, checked((ushort)count));
+
+        var error = Assert.Throws<InvalidDataException>(() => ChapterIndex.Parse(payload, "short.loc"));
+
+        Assert.Equal($"'short.loc': declares {expected}, but the file is 2.", error.Message);
+    }
+
     /// <summary>Places the chapter after unrelated prefix bytes so every parser read must honor its incoming position.</summary>
     /// <param name="payload">The complete chapter payload, with no trailing container bytes.</param>
     /// <returns>The small containing byte array.</returns>

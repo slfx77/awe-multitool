@@ -60,9 +60,14 @@ internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelP
         AutomationProperties.SetAutomationId(_sourceDetails, "Maps.Level.SourceDetails");
         _levelLayerControl.Initialize(_levelLayers.Selection, localization, "Levels.Layers");
         _levelLayerControl.UserSelectionChanged += OnLevelLayersChanged;
+        var layersTitle = new TextBlock { Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] };
+        localization.Bind(layersTitle, TextBlock.TextProperty, "Maps.Level.Layers");
+        _levelSettings.Children.Add(layersTitle);
         _levelSettings.Children.Add(_levelLayerControl);
         _levelSettings.Children.Add(_story);
         AutomationProperties.SetAutomationId(_story, "Maps.Level.Story");
+        localization.Bind(_story, ComboBox.HeaderProperty, "Maps.Level.StoryProgress");
+        _story.HorizontalAlignment = HorizontalAlignment.Stretch;
         localization.Bind(_story, AutomationProperties.HelpTextProperty, "Gui.LevelsTab.StoryCombo.ToolTip");
         _story.SelectionChanged += OnStoryChanged;
         BindMapToggle(_sceneBackground, "Maps.Scene.Background", "Gui.ScenesTab.BackgroundCheckBox.Content");
@@ -86,6 +91,7 @@ internal sealed class AweWorldCatalogPane : IAsyncDisposable, IWorldViewerPanelP
         _host.EntryChanged += OnEntryChanged;
         _host.Map.DocumentChanged += OnMapChanged;
         _host.SetPanelProvider(this);
+        _host.CatalogCaptionsKey = "Maps.Levels";
         _host.SetPresentationActive(false);
         // Retire even a hidden preview before the binding admits the next folder.
         context.Workspace.Changed += OnSourceChanged;

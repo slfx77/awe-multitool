@@ -16,6 +16,7 @@ namespace AweMultitool;
 public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
 {
     private readonly OwnedPreparation<CarveScanResult> _scanPreparation = new();
+    private string _offeredInput = string.Empty;
     private readonly List<Exception> _retirementFailures = [];
     private readonly ExclusiveWorkflowOperation _actions;
     private WindowWorkflowContext? _context;
@@ -75,6 +76,19 @@ public sealed partial class RecoveryTab : UserControl, IAsyncDisposable
             ExportProgress, ExportStatus, CancelExportButton, localization,
             static attempt => attempt.IsSuccess && attempt.Value);
         RefreshAvailability();
+    }
+
+    /// <summary>Names the open source as the place to look in, unless the user chose another place.</summary>
+    /// <param name="path">The open folder or container, or null.</param>
+    internal void OfferInput(string? path)
+    {
+        if (_disposed || string.IsNullOrEmpty(path) ||
+            !string.Equals(InputPath.Text.Trim(), _offeredInput, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        InputPath.Text = _offeredInput = path;
     }
 
     /// <summary>Whether this independent workflow can admit another source, picker or export action.</summary>

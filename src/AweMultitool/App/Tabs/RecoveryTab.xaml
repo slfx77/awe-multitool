@@ -11,47 +11,38 @@
     xmlns:native="using:Slfx77.Multitool.WinUI.Direct3D12.Scenes"
     xmlns:tables="using:Slfx77.Multitool.WinUI.Tables"
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout">
-    <Grid Padding="16" RowSpacing="12">
+    <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
-                CornerRadius="8" Padding="12">
-            <StackPanel Spacing="8">
-                <TextBlock Style="{StaticResource SubtitleTextBlockStyle}"
-                           local:UiText.Resources="Text=Recovery.NavigationTitle" />
-                <TextBlock TextWrapping="Wrap" local:UiText.Resources="Text=Recovery.Help" />
-                <ContentControl x:Name="InputPanel" IsEnabled="False" IsTabStop="False"
-                                HorizontalContentAlignment="Stretch">
-                <Grid RowSpacing="8" ColumnSpacing="8">
+        <StackPanel Style="{StaticResource WorkspaceFieldsStyle}">
+            <ContentControl x:Name="InputPanel" IsEnabled="False" IsTabStop="False"
+                            HorizontalContentAlignment="Stretch">
+                <Grid RowSpacing="6" ColumnSpacing="6">
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" MinHeight="32" />
+                        <RowDefinition Height="Auto" MinHeight="32" />
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="98" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBox x:Name="InputPath" AutomationProperties.AutomationId="Recovery.Input"
-                             local:UiText.Resources="Header=Recovery.Input;PlaceholderText=Recovery.InputPlaceholder" />
-                    <Button Grid.Column="1" VerticalAlignment="Bottom" Click="PickFile_Click"
+                    <TextBlock VerticalAlignment="Center" Foreground="{ThemeResource ExploreMutedBrush}" local:UiText.Resources="Text=Recovery.Input" />
+                    <TextBox x:Name="InputPath" Grid.Column="1" AutomationProperties.AutomationId="Recovery.Input"
+                             local:UiText.Resources="AutomationName=Recovery.Input;PlaceholderText=Recovery.InputPlaceholder;ToolTip=Recovery.Help" />
+                    <Button Grid.Column="2" Click="PickFile_Click"
                             AutomationProperties.AutomationId="Recovery.PickFile"
                             local:UiText.Resources="Content=Recovery.PickFile" />
-                    <Button Grid.Column="2" VerticalAlignment="Bottom" Click="PickDirectory_Click"
+                    <Button Grid.Column="3" Click="PickDirectory_Click"
                             AutomationProperties.AutomationId="Recovery.PickDirectory"
                             local:UiText.Resources="Content=Recovery.PickDirectory" />
-                    <layout:ResponsiveCommandPanel Grid.Row="1" Grid.ColumnSpan="3">
-                        <Grid ColumnSpacing="8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock VerticalAlignment="Center" local:UiText.Resources="Text=Recovery.Kind" />
-                            <ComboBox x:Name="KindBox" Grid.Column="1" MinWidth="130" SelectedIndex="0"
+                    <TextBlock Grid.Row="1" VerticalAlignment="Center" Foreground="{ThemeResource ExploreMutedBrush}" local:UiText.Resources="Text=Recovery.Kind" />
+                    <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="6">
+                        <ComboBox x:Name="KindBox" MinWidth="130" SelectedIndex="0"
                                       AutomationProperties.AutomationId="Recovery.Kind"
                                       local:UiText.Resources="AutomationName=Recovery.Kind">
                                 <ComboBoxItem Tag="All" AutomationProperties.AutomationId="Recovery.Kind.All" />
@@ -59,26 +50,30 @@
                                 <ComboBoxItem Tag="Canvas" AutomationProperties.AutomationId="Recovery.Kind.Canvas" />
                                 <ComboBoxItem Tag="Shape" AutomationProperties.AutomationId="Recovery.Kind.Shape" />
                             </ComboBox>
-                        </Grid>
-                        <CheckBox x:Name="IncludeAllBox" VerticalAlignment="Bottom"
+                        <CheckBox x:Name="IncludeAllBox" VerticalAlignment="Center" Margin="6,0"
                                   AutomationProperties.AutomationId="Recovery.IncludeAll"
                                   local:UiText.Resources="Content=Recovery.IncludeAll" />
-                        <Button VerticalAlignment="Bottom" Click="Scan_Click"
+                        <Button Style="{StaticResource AccentButtonStyle}" Click="Scan_Click"
                                 AutomationProperties.AutomationId="Recovery.Scan"
-                                local:UiText.Resources="Content=Recovery.Scan" />
-                    </layout:ResponsiveCommandPanel>
+                                local:UiText.Resources="Content=Recovery.Scan;ToolTip=Recovery.ScanHelp" />
+                    </StackPanel>
                 </Grid>
-                </ContentControl>
-                <ProgressBar x:Name="ScanProgress" IsIndeterminate="True" Visibility="Collapsed"
-                             AutomationProperties.AutomationId="Recovery.ScanProgress" />
-                <Button x:Name="CancelScanButton" Visibility="Collapsed" Click="CancelScan_Click"
-                        AutomationProperties.AutomationId="Recovery.CancelScan"
-                        local:UiText.Resources="Content=Recovery.CancelScan" />
-                <TextBlock x:Name="LocalStatus" TextWrapping="Wrap"
+            </ContentControl>
+            <Grid ColumnSpacing="6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="LocalStatus" VerticalAlignment="Center" Style="{StaticResource ExploreMetadataStyle}"
                            AutomationProperties.AutomationId="Recovery.Status"
                            local:UiText.Resources="Text=Recovery.Ready" />
-            </StackPanel>
-        </Border>
+                <Button x:Name="CancelScanButton" Grid.Column="1" Visibility="Collapsed" Click="CancelScan_Click"
+                        AutomationProperties.AutomationId="Recovery.CancelScan"
+                        local:UiText.Resources="Content=Recovery.CancelScan" />
+            </Grid>
+            <ProgressBar x:Name="ScanProgress" IsIndeterminate="True" Visibility="Collapsed"
+                         AutomationProperties.AutomationId="Recovery.ScanProgress" />
+        </StackPanel>
         <layout:BrowserWorkspace x:Name="Workspace" Grid.Row="1"
                                  InitialBrowserWidth="400" BrowserMinimumWidth="280" PreviewMinimumWidth="280"
                                  InitialInspectorWidth="300" InspectorMinimumWidth="240">
@@ -224,46 +219,49 @@
                                                  AutomationProperties.AutomationId="Recovery.Details" />
             </layout:BrowserWorkspace.InspectorContent>
         </layout:BrowserWorkspace>
-        <StackPanel Grid.Row="2" Spacing="8">
+        <StackPanel Grid.Row="2">
             <ContentControl x:Name="OutputPanel" IsEnabled="False" IsTabStop="False"
                             HorizontalContentAlignment="Stretch">
-                <Grid ColumnSpacing="8" RowSpacing="8">
+                <Grid Style="{StaticResource WorkspaceActionBarStyle}" ColumnSpacing="6">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <TextBlock VerticalAlignment="Center" local:UiText.Resources="Text=Recovery.Output" />
-                    <TextBox x:Name="OutputPath" Grid.Column="1" Text="TestOutput/carved"
+                    <TextBlock VerticalAlignment="Center" Margin="0,0,2,0" local:UiText.Resources="Text=Recovery.Output" />
+                    <TextBox x:Name="OutputPath" Grid.Column="1" Text="TestOutput/carved" VerticalAlignment="Center"
                              AutomationProperties.AutomationId="Recovery.Output"
                              local:UiText.Resources="AutomationName=Recovery.Output" />
                     <Button Grid.Column="2" Click="PickOutput_Click"
                             AutomationProperties.AutomationId="Recovery.PickOutput"
                             local:UiText.Resources="Content=Recovery.PickOutput" />
-                    <layout:ResponsiveCommandPanel Grid.Row="1" Grid.ColumnSpan="3">
-                        <Button x:Name="ExportSelectedButton" IsEnabled="False"
-                                Click="ExportSelected_Click" AutomationProperties.AutomationId="Recovery.ExportSelected"
-                                local:UiText.Resources="Content=Recovery.ExportSelected" />
-                        <Button x:Name="ExportAllButton" IsEnabled="False"
-                                Click="ExportAll_Click" AutomationProperties.AutomationId="Recovery.ExportAll"
-                                local:UiText.Resources="Content=Recovery.ExportAll" />
-                    </layout:ResponsiveCommandPanel>
+                    <Button x:Name="ExportSelectedButton" Grid.Column="3" IsEnabled="False"
+                            Style="{StaticResource AccentButtonStyle}"
+                            Click="ExportSelected_Click" AutomationProperties.AutomationId="Recovery.ExportSelected"
+                            local:UiText.Resources="Content=Recovery.ExportSelected" />
+                    <Button x:Name="ExportAllButton" Grid.Column="4" IsEnabled="False"
+                            Click="ExportAll_Click" AutomationProperties.AutomationId="Recovery.ExportAll"
+                            local:UiText.Resources="Content=Recovery.ExportAll;ToolTip=Recovery.ExportHelp" />
                 </Grid>
             </ContentControl>
-            <TextBlock TextWrapping="Wrap" local:UiText.Resources="Text=Recovery.ExportHelp" />
-            <Button x:Name="CancelExportButton" Visibility="Collapsed" Click="CancelExport_Click"
-                    AutomationProperties.AutomationId="Recovery.CancelExport"
-                    local:UiText.Resources="Content=Recovery.CancelExport" />
+            <Grid ColumnSpacing="6" Padding="12,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ScrollViewer MaxHeight="150" HorizontalScrollBarVisibility="Disabled" VerticalAlignment="Center">
+                    <TextBlock x:Name="ExportStatus" TextWrapping="Wrap" Style="{StaticResource ExploreMetadataStyle}"
+                               AutomationProperties.AutomationId="Recovery.ExportStatus" />
+                </ScrollViewer>
+                <Button x:Name="CancelExportButton" Grid.Column="1" Visibility="Collapsed" Click="CancelExport_Click"
+                        Margin="0,0,0,6"
+                        AutomationProperties.AutomationId="Recovery.CancelExport"
+                        local:UiText.Resources="Content=Recovery.CancelExport" />
+            </Grid>
             <ProgressBar x:Name="ExportProgress" Visibility="Collapsed"
                          AutomationProperties.AutomationId="Recovery.ExportProgress" />
-            <ScrollViewer MaxHeight="150" HorizontalScrollBarVisibility="Disabled">
-                <TextBlock x:Name="ExportStatus" TextWrapping="Wrap"
-                           AutomationProperties.AutomationId="Recovery.ExportStatus" />
-            </ScrollViewer>
         </StackPanel>
     </Grid>
 </UserControl>

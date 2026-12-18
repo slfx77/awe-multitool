@@ -14,7 +14,7 @@
     xmlns:playback="using:Slfx77.Multitool.WinUI.Playback"
     xmlns:records="using:Slfx77.Multitool.WinUI.Records">
 
-    <Grid Padding="16">
+    <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -44,6 +44,7 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <browsing:BrowserFilterToolbar x:Name="FileSearchToolbar"
                                                    AutomationProperties.AutomationId="Scripts.FileFilters">
@@ -59,7 +60,7 @@
                             <DataTemplate x:DataType="local:ListRow">
                                 <browsing:BrowserRowView RowPadding="{x:Bind Indent}"
                                     DataContextChanged="FileSummary_DataContextChanged"
-                                    Title="{x:Bind DisplayName}" Badge="{x:Bind Badge}"
+                                    Title="{x:Bind DisplayName}"
                                     AutomationProperties.Name="{x:Bind DisplayName}" />
                             </DataTemplate>
                         </ListView.ItemTemplate>
@@ -73,6 +74,11 @@
                                        TextWrapping="Wrap" />
                         </ScrollViewer>
                     </Expander>
+                    <Border x:Name="FileFooter" Grid.Row="3" Padding="12,6" Visibility="Collapsed"
+                            Style="{StaticResource WorkspaceRuleAboveStyle}">
+                        <TextBlock x:Name="FileCount" Style="{StaticResource ExploreMetadataStyle}"
+                                   AutomationProperties.AutomationId="Scripts.FileCount" />
+                    </Border>
                 </Grid>
             </layout:BrowserWorkspace.BrowserContent>
 
@@ -86,12 +92,9 @@
                                VerticalAlignment="Center"
                                Style="{StaticResource BodyStrongTextBlockStyle}" loc:UiText.Resources="Text=Scripts.Objects" />
                     <Button x:Name="BackButton" Grid.Column="1"
-                            IsEnabled="False" Padding="6,2"
+                            IsEnabled="False"
                             AutomationProperties.AutomationId="Scripts.Back"
-                            Click="Back_Click" loc:UiText.Resources="ToolTip=Gui.ScriptsTab.BackButton.ToolTip;AutomationName=Gui.ScriptsTab.BackButton.ToolTip"
-                           >
-                        <FontIcon Glyph="&#xE72B;" FontSize="12" />
-                    </Button>
+                            Click="Back_Click" loc:UiText.Resources="Content=Scripts.Back;ToolTip=Gui.ScriptsTab.BackButton.ToolTip;AutomationName=Gui.ScriptsTab.BackButton.ToolTip" />
                 </Grid>
             </layout:BrowserWorkspace.PreviewHeader>
             <layout:BrowserWorkspace.PreviewContent>
@@ -99,7 +102,13 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
+                    <Border x:Name="ItemFooter" Grid.Row="2" Padding="12,6" Visibility="Collapsed"
+                            Style="{StaticResource WorkspaceRuleAboveStyle}">
+                        <TextBlock x:Name="ItemCount" Style="{StaticResource ExploreMetadataStyle}"
+                                   AutomationProperties.AutomationId="Scripts.ItemCount" />
+                    </Border>
                     <browsing:BrowserFilterToolbar x:Name="FilterBox" Grid.Row="0"
                                                    Margin="12,0,12,8"
                                                    AutomationProperties.AutomationId="Scripts.ItemSearch" />

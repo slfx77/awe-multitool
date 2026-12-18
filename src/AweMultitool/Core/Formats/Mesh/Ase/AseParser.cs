@@ -547,8 +547,11 @@ public static class AseParser
                     pending = null;
                 else if (reader.IsStrict && pending == "*MESH_SMOOTHING")
                 {
-                    foreach (var group in token.Split(','))
-                        reader.Require(int.TryParse(token[group], NumberStyles.Integer, CultureInfo.InvariantCulture, out var smoothing) && smoothing >= 0,
+                    // jimpickup.ASE and waterhydrant.ASE end a list with one separator ("32,"). The list is validated, never kept.
+                    var groups = token.EndsWith(",", StringComparison.Ordinal) ? token[..^1] : token;
+                    reader.Require(!groups.IsEmpty, "Invalid smoothing group integer.");
+                    foreach (var group in groups.Split(','))
+                        reader.Require(int.TryParse(groups[group], NumberStyles.Integer, CultureInfo.InvariantCulture, out var smoothing) && smoothing >= 0,
                             "Invalid smoothing group integer.");
                     pending = null;
                     continue;
@@ -791,6 +794,9 @@ public static class AseParser
     }
 
     /// <summary>Validates retained object material references and every selected submaterial domain after all source declarations.</summary>
+    /// <remarks>A face id selects a slot only in a multi-material. A plain material is worn by every face whatever its id, as
+    /// <see cref="AseMaterial.Resolve" /> and the conversion builder read it, and the face keeps its id. 205 of the 549 ASE
+    /// files of the two Jimmy Neutron PC games give a plain material face ids above 0 (bennystop.ASE: 0 to 5).</remarks>
     private static void ValidateObjectMaterials(AseTokenReader reader, List<AseGeometryObject> objects, List<AseMaterial> materials)
     {
         foreach (var item in objects)
@@ -800,13 +806,13 @@ public static class AseParser
             if (item.MaterialRef < 0) continue;
             RequireIndex(reader, item.MaterialRef, materials.Count, "object material");
             var material = materials[item.MaterialRef];
+            if (material.SubMaterials.Count == 0) continue;
             foreach (var frame in item.Frames)
             {
                 foreach (var face in frame.Faces)
                 {
                     reader.CheckCancellation();
-                    RequireIndex(reader, face.MaterialId, material.SubMaterials.Count == 0 ? 1 : material.SubMaterials.Count,
-                        "face submaterial");
+                    RequireIndex(reader, face.MaterialId, material.SubMaterials.Count, "face submaterial");
                 }
             }
         }

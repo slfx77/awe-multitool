@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:tabs="using:AweMultitool" x:Class="AweMultitool.MainWindow" xmlns:shell="using:Slfx77.Multitool.WinUI.Shell">
-  <shell:ApplicationShell x:Name="ApplicationFrame" Title="Awe Multitool" UseAssetsNavigationThresholds="True">
+  <shell:ApplicationShell x:Name="ApplicationFrame" Title="Awe Multitool">
     <shell:ApplicationShell.KeyboardAccelerators>
       <KeyboardAccelerator Key="F1" Invoked="KeyboardHelp_Invoked"/>
     </shell:ApplicationShell.KeyboardAccelerators>
@@ -22,10 +22,10 @@
             <tabs:TexturesTab x:Name="TexturesTabContent" Visibility="Collapsed"/>
             <tabs:AudioTab x:Name="AudioTabContent" Visibility="Collapsed"/>
             <tabs:ScriptsTab x:Name="ScriptsTabContent" Visibility="Visible"/>
+            <tabs:RecoveryTab x:Name="RecoveryTabContent"/>
             <tabs:ArchiveTab x:Name="ArchiveTabContent" Visibility="Collapsed"/>
           </Grid>
         </Grid>
-        <tabs:RecoveryTab x:Name="RecoveryTabContent" Visibility="Collapsed"/>
         <tabs:GameSetupTab x:Name="GameSetupTabContent" Visibility="Collapsed"/>
         <ContentPresenter x:Name="SettingsHost" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
       </Grid>

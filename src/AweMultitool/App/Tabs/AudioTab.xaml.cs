@@ -28,6 +28,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
 
     /// <summary>The borrowed source and window services assigned before this pane is loaded.</summary>
     /// <exception cref="InvalidOperationException">The pane has not been bound to its owning window.</exception>
+    private AssetTabLocation? _location;
     private WindowWorkflowContext Workflow => _workflowContext ??
         throw new InvalidOperationException("The pane has not been bound to its owning workflow.");
 
@@ -37,6 +38,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
     private static readonly TimeSpan LoopPreviewLength = TimeSpan.FromMinutes(5);
 
     private ExportJobPresenter<AudioExportRequest, OperationAttempt<bool>>? _export;
+    private readonly Button _noTree = new();
     private readonly ExclusiveWorkflowOperation _exportActions;
     private readonly ExclusiveWorkflowOperation _destinationActions;
     private readonly NativeMediaSession _media;
@@ -91,6 +93,12 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         AudioGallery.ThumbnailScaleChanged += OnAudioThumbnailScaleChanged;
         SearchToolbar.SearchChanged += Filter_TextChanged;
         SearchToolbar.SettingsFailed += OnViewSettingsFailed;
+        var selectVisible = SearchToolbar.Results.SelectVisible;
+        selectVisible.Visibility = Visibility.Visible;
+        selectVisible.IsEnabled = false;
+        UiText.Bind(selectVisible, ContentControl.ContentProperty, "AudioBrowser.CheckVisible");
+        AutomationProperties.SetAutomationId(selectVisible, "Audio.CheckVisible");
+        selectVisible.Click += CheckVisible_Click;
 
         _media = new NativeMediaSession(AudioPlayback);
         _media.Failed += OnPlayerFailed;
@@ -121,8 +129,10 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             static result => result.IsSuccess && result.Value);
         _displayLanguage = context.Window.Localization.Language;
         _displayLanguage.Changed += OnDisplayLanguageChanged;
-        Workspace.Initialize(context.Window.Localization,
-            "Gui.AudioTab.Sounds.Text", "Gui.AudioTab.DetailsPanelItem.Text", "Audio");
+        // Sounds are grouped under their containers in the gallery, so the layout's tree pane stays hidden.
+        Workspace.UseTreeToolbarButton(_noTree);
+        Workspace.Initialize(context.Window.Localization, null, "Audio");
+        Workspace.TreePanel.SetCollapsed(true);
     }
 
     /// <summary>Retires audio and artwork when the window replaces its source, retaining native volume.</summary>
@@ -269,8 +279,10 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
             AudioGallery.ThumbnailRequested -= OnAudioThumbnailRequested;
             AudioGallery.ThumbnailScaleChanged -= OnAudioThumbnailScaleChanged;
             SearchToolbar.SearchChanged -= Filter_TextChanged;
+            _location?.Dispose();
+            SearchToolbar.Results.SelectVisible.Click -= CheckVisible_Click;
             if (_displayLanguage is { } language) language.Changed -= OnDisplayLanguageChanged;
-            Detach(Workspace.Dispose);
+            Retire(Workspace.DisposeAsync);
             Retire(() => _folder?.DisposeAsync() ?? ValueTask.CompletedTask);
             Retire(_scanJob.DisposeAsync);
         }
@@ -356,6 +368,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
         {
             PanelSelector.SelectedItem = DetailsPanelItem;
             var workflowPath = Path.Combine(Path.GetDirectoryName(SettingsLocation.ForApplication("AweMultitool"))!, "workflow.json");
+            _location ??= new AssetTabLocation(Workflow.Window.Localization, Workspace, FolderText, "Assets.AudioOnly", RecoveredCheckBox);
             await SearchToolbar.InitializeAsync(AudioGallery, Workflow.Window.Localization,
                 new BrowserViewSettings(new WorkflowSettingsStore(workflowPath), "Audio"));
             if (_disposed) return;
@@ -537,6 +550,7 @@ public sealed partial class AudioTab : UserControl, IAsyncDisposable
                 SoundList.SelectedItem = selected;
         }
         finally { _updatingProjection = false; }
+        RefreshSelectVisible();
     }
 
     /// <summary>Records committed visibility changes without forcing scrolling during group expansion or recovery.</summary>

@@ -1,4 +1,5 @@
 using AweMultitool.Core.Browsing;
+using AweMultitool.Core.Formats.Audio;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -63,22 +64,48 @@ public sealed partial class AudioTab
         var count = current ? _checks!.SelectedCount : 0;
         ExportCheckedButton.IsEnabled = count > 0 && !_exportActions.IsBusy;
         ClearChecksButton.IsEnabled = current && _all.Count > 0;
-        if (count == 0) UiText.Bind(CheckedSummary, TextBlock.TextProperty, "AudioBrowser.NoChecked");
-        else UiText.Bind(CheckedSummary, TextBlock.TextProperty, "AudioBrowser.CheckedCount", count);
+        UiText.Bind(SearchToolbar.Results.CheckedStatus, TextBlock.TextProperty, "AudioBrowser.CheckedCount", count);
+        RefreshSelectVisible();
     }
 
-    /// <summary>Checks the visible sound rows without replacing hidden checks or starting preview playback.</summary>
-    /// <param name="sender">The browser's check-visible command.</param>
+    /// <summary>The sounds the list shows now, with their banks.</summary>
+    private IEnumerable<(AudioSource Source, AudioRef Reference)> VisibleSounds() =>
+        _groups.VisibleItems.SelectMany(presentation =>
+        {
+            var group = _groupRows[presentation];
+            return group.Filter.VisibleItems.Select(item => (group.Source, item.Reference));
+        });
+
+    /// <summary>Shows whether none, some or all of the shown sounds are checked.</summary>
+    private void RefreshSelectVisible()
+    {
+        var box = SearchToolbar.Results.SelectVisible;
+        int shown = 0, on = 0;
+        if (HasCurrentChecks)
+        {
+            foreach (var (source, reference) in VisibleSounds())
+            {
+                shown++;
+                if (_checks!.IsChecked(source, reference)) on++;
+            }
+        }
+        box.IsChecked = on == 0 ? false : on == shown ? true : null;
+        box.IsEnabled = !_disposed && shown > 0;
+    }
+
+    /// <summary>Checks the shown sounds, or clears them when all are checked; hidden checks and playback stay.</summary>
+    /// <param name="sender">The results' Select visible box.</param>
     /// <param name="args">The native command activation.</param>
     private void CheckVisible_Click(object sender, RoutedEventArgs args)
     {
-        if (!HasCurrentChecks) return;
-        var visible = _groups.VisibleItems.SelectMany(presentation =>
+        if (!HasCurrentChecks)
         {
-            var group = _groupRows[presentation];
-            return group.Filter.VisibleItems.Select(item => (Source: group.Source, Reference: item.Reference));
-        });
-        _checks!.SetChecked(visible, true);
+            RefreshSelectVisible();
+            return;
+        }
+        var visible = VisibleSounds().ToArray();
+        var check = !visible.All(sound => _checks!.IsChecked(sound.Source, sound.Reference));
+        _checks!.SetChecked(visible, check);
         RefreshAudioChecks();
     }
 

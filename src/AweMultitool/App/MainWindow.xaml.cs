@@ -44,10 +44,9 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private SettingsView? _sharedSettings;
     private DisplayLanguage _strings => DisplayLanguage;
     private ExploreShell? _shell;
-    private SourceToolbar? _sourceToolbar;
-    private ExplorePageHeader? _sourceHeader;
-    private AppBarButton? _refreshButton;
-    private NavigationViewItem? _recoveryNavigationItem;
+    private Slfx77.Multitool.WinUI.Workspaces.SourceBar? _sourceBar;
+    private Button? _refreshButton;
+    private readonly UnusedContentPage _unusedContent;
     private NavigationViewItem? _gameSetupNavigationItem;
     private bool _synchronizingNavigation;
     private ContentDialog? _keyboardShortcutsDialog;
@@ -100,11 +99,13 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             new Slfx77.Multitool.WinUI.Workflows.WindowWorkflowServices(this, Localization,
                 SetStatus, SetStatusResource, ReportWorkflowFailure), () => _closed, _mediaDecoders);
         PersistentWorkspace.Children.Remove(ScriptsTabContent);
-        _dataWorkspace = new DataWorkspace(CreateWorkflowContext("Data"), ScriptsTabContent, _dataCatalog, ThumbnailCache);
+        PersistentWorkspace.Children.Remove(RecoveryTabContent);
+        _unusedContent = new UnusedContentPage(RecoveryTabContent);
+        _dataWorkspace = new DataWorkspace(CreateWorkflowContext("Data"), ScriptsTabContent, _unusedContent, _dataCatalog, ThumbnailCache);
         PersistentWorkspace.Children.Add(_dataWorkspace.View);
         BindFolderWorkflows();
         RecoveryTabContent.ConfigureThumbnailCache(ThumbnailCache);
-        RecoveryTabContent.Bind(CreateWorkflowContext("Recovery"));
+        RecoveryTabContent.Bind(CreateWorkflowContext("Data"));
         GameSetupTabContent.Bind(CreateWorkflowContext("GameSetup"));
         TexturesTabContent.ConfigureThumbnailCache(ThumbnailCache);
         ModelsTabContent.ConfigureThumbnailCache(ThumbnailCache);
@@ -128,7 +129,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         BuildShell(CultureInfo.CurrentUICulture);
         var workflowPath = Path.Combine(Path.GetDirectoryName(SettingsLocation.ForApplication("AweMultitool"))!, "workflow.json");
         ArchiveTabContent.Bind(CreateWorkflowContext("Archive"),
-            new BrowserViewSettings(new WorkflowSettingsStore(workflowPath), "Archive"), ThumbnailCache);
+            new BrowserViewSettings(new WorkflowSettingsStore(workflowPath), "Archive"), ThumbnailCache, _unusedContent);
         DisplayLanguage.Changed += OnDisplayLanguageChanged;
         RefreshDisplayLanguage();
 
@@ -257,6 +258,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                     await ModelsTabContent.OpenParitySourceAsync(parity.SourcePath, parity.AnimateOwnAnimation, parity.AnimationPath, parity.ShapeId);
             }
             else if (App.StartupSource is { } source) await Workspace.OpenSourceAsync(source);
+            if (App.Picture is { } picture) await TakePictureAsync(picture);
             if (Diagnostics.AudioWaveformProbe.IsEnabled) await RunAudioWaveformProbeAsync();
             else if (Diagnostics.ArchiveMediaProbe.IsEnabled) await RunArchiveMediaProbeAsync();
         }
@@ -383,17 +385,14 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         _shell.SetHostActive(false);
         RegisterExploreWorkflows();
         ExploreNavigationItem.Content = sharedStrings.GetString("Explore.Title");
-        foreach (var item in _shell.NavigationItems) ExploreNavigationItem.MenuItems.Add(item);
-        AddRecoveryNavigation();
-        _sourceToolbar = new SourceToolbar();
-        _sourceToolbar.SetLocalization(Localization, "Source.Empty");
-        _sourceToolbar.SetDetectionAutomationIds("Maps.GameTitle", "Maps.GamePlatform");
-        _sourceToolbar.AddCommand("Source.OpenFolder", "Explore.OpenFolder", new SymbolIcon(Symbol.OpenFile), OpenFolder_Click);
-        _sourceToolbar.AddCommand("Source.OpenArchive", "Explore.OpenArchive", new SymbolIcon(Symbol.Library), OpenArchive_Click);
-        _refreshButton = _sourceToolbar.AddCommand("Source.Refresh", "Explore.Refresh", new SymbolIcon(Symbol.Refresh), Refresh_Click);
+        ApplicationFrame.MountExploreNavigation(_shell);
+        AddToolNavigation();
+        _sourceBar = new Slfx77.Multitool.WinUI.Workspaces.SourceBar(Localization, "Source.Empty");
+        _sourceBar.AddCommand("Source.OpenArchive", "Explore.OpenArchive", OpenArchive_Click);
+        _sourceBar.AddCommand("Source.OpenFolder", "Explore.OpenFolder", OpenFolder_Click);
+        _refreshButton = _sourceBar.AddCommand("Source.Refresh", "Explore.Refresh", Refresh_Click, "\uE72C");
         _refreshButton.IsEnabled = false;
-        _sourceHeader = new ExplorePageHeader { Toolbar = _sourceToolbar };
-        _shell.SourceHeader = _sourceHeader;
+        _shell.SourceHeader = _sourceBar;
         _shell.NavigationSelectionChanged += OnExploreNavigationChanged;
         _shell.EffectivePresentationChanged += OnEffectivePresentationChanged;
         ShellHost.Children.Add(_shell);
@@ -431,32 +430,19 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             shell.RegisterRoute(new("Scenes", "maps", new("Scenes"), "View.Scenes", "Explore.maps.Scenes") { InView = true }, Localization);
             shell.RegisterRoute(new("Gen4", "maps", new("Gen4"), "View.Grids", "Explore.maps.Gen4") { InView = true }, Localization);
         }
-        shell.RegisterRoute(new("Models", "assets", new("Models"), "View.Models", "Explore.assets.Models"), Localization);
-        shell.RegisterRoute(new("Textures", "assets", new("Textures"), "View.Textures", "Explore.assets.Textures", true), Localization);
-        shell.RegisterRoute(new("Audio", "assets", new("Audio"), "View.Audio", "Explore.assets.Audio"), Localization);
-        shell.RegisterRoute(new("Files", "assets", new("Archive", "assets"), "View.Files", "Explore.assets.Files"), Localization);
+        shell.RegisterRoute(new("Files", "assets", new("Archive", "assets"), "View.Files", "Explore.assets.Files", true) { InView = true }, Localization);
+        shell.RegisterRoute(new("Models", "assets", new("Models"), "View.Models", "Explore.assets.Models") { InView = true }, Localization);
+        shell.RegisterRoute(new("Textures", "assets", new("Textures"), "View.Textures", "Explore.assets.Textures") { InView = true }, Localization);
+        shell.RegisterRoute(new("Audio", "assets", new("Audio"), "View.Audio", "Explore.assets.Audio") { InView = true }, Localization);
     }
 
-    /// <summary>Adds the independent workflows beneath the Recovery heading without changing Explore sources.</summary>
-    private void AddRecoveryNavigation()
+    /// <summary>Adds the tools that work without the Explore source, under the Tools heading.</summary>
+    private void AddToolNavigation()
     {
-        var header = new NavigationViewItemHeader();
-        UiText.Bind(header, ContentControl.ContentProperty, "Recovery.NavigationGroup");
-        AutomationProperties.SetAutomationId(header, "Navigation.Recovery");
-        AppNavigation.MenuItems.Add(header);
-
-        var caption = UiText.Label("Recovery.NavigationTitle");
-        caption.TextWrapping = TextWrapping.Wrap;
-        _recoveryNavigationItem = new NavigationViewItem { Icon = new SymbolIcon(Symbol.Document), Content = caption };
-        UiText.Bind(_recoveryNavigationItem, AutomationProperties.NameProperty, "Recovery.NavigationTitle");
-        UiText.Bind(_recoveryNavigationItem, ToolTipService.ToolTipProperty, "Recovery.NavigationTitle");
-        AutomationProperties.SetAutomationId(_recoveryNavigationItem, "Navigation.Recovery.Omt");
-        AppNavigation.MenuItems.Add(_recoveryNavigationItem);
-
-        _gameSetupNavigationItem = new NavigationViewItem { Icon = new SymbolIcon(Symbol.Repair) };
+        _gameSetupNavigationItem = new NavigationViewItem { Icon = new FontIcon { Glyph = "\uE70F" } };
         UiText.Bind(_gameSetupNavigationItem, ContentControl.ContentProperty, "GameSetup.NavigationTitle");
         AutomationProperties.SetAutomationId(_gameSetupNavigationItem, "Navigation.GameSetup");
-        AppNavigation.MenuItems.Add(_gameSetupNavigationItem);
+        ApplicationFrame.AddToolSection("Navigation.Tools", [_gameSetupNavigationItem]);
     }
 
     /// <summary>Routes native navigation to retained Explore, independent workflows or application Settings.</summary>
@@ -472,7 +458,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                 try { _shell.SetHostActive(false); }
                 finally
                 {
-                    RecoveryTabContent.Visibility = Visibility.Collapsed;
                     GameSetupTabContent.Visibility = Visibility.Collapsed;
                     ShellHost.Visibility = Visibility.Collapsed;
                     SettingsHost.Visibility = Visibility.Visible;
@@ -483,11 +468,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                 return;
             }
 
-            if (ReferenceEquals(args.SelectedItem, _recoveryNavigationItem))
-            {
-                ShowRecovery();
-            }
-            else if (ReferenceEquals(args.SelectedItem, _gameSetupNavigationItem))
+            if (ReferenceEquals(args.SelectedItem, _gameSetupNavigationItem))
             {
                 ShowGameSetup();
             }
@@ -506,30 +487,46 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         catch (Exception exception) { ReportWorkflowFailure(nameof(MainWindow), exception); }
     }
 
+    /// <summary>Opens the requested page, lets it fill, writes its picture and closes the window.</summary>
+    /// <param name="request">The page, the window size and the file.</param>
+    private async Task TakePictureAsync(PagePicture request)
+    {
+        Slfx77.Multitool.WinUI.Shell.WindowPicture.Resize(this, request.Width, request.Height);
+        switch (request.Page.Split('/'))
+        {
+            case ["settings"]: AppNavigation.SelectedItem = ApplicationFrame.SettingsNavigationItem; break;
+            case ["setup"]: AppNavigation.SelectedItem = _gameSetupNavigationItem; break;
+            case [var view, .. var tab] when Workspace.Archive is not null &&
+                                               view.ToLowerInvariant() is "data" or "assets":
+                // An archive replaces the folder views with its own; only its tab is chosen here.
+                _shell!.TrySelectView(_shell.NavigationItems.First(item => (string)item.Tag == view.ToLowerInvariant()));
+                ShowExplore();
+                SynchronizeExploreNavigation();
+                if (tab is [var archiveTab, ..])
+                    for (var tries = 0; tries < 40 && !ArchiveTabContent.SelectDataTab(archiveTab); tries++) await Task.Delay(250);
+                break;
+            case [var route, .. var tab]:
+                _shell!.SelectRoute(route);
+                ShowExplore();
+                SynchronizeExploreNavigation();
+                if (tab is [var key, ..])
+                    for (var tries = 0; tries < 40 && !_dataWorkspace.Select(key); tries++) await Task.Delay(250);
+                break;
+        }
+        await Task.Delay(request.Wait);
+        await Slfx77.Multitool.WinUI.Shell.WindowPicture.SaveAsync(ApplicationFrame, request.Path, request.Width);
+        Console.WriteLine($"[AweMultitool] Picture of {request.Page}: {request.Path}");
+        await _lifetime.CloseAsync();
+    }
+
     /// <summary>Activates the already selected shared presentation after restoring the existing Explore host.</summary>
     /// <remarks>Select the requested route before this call so returning from Settings never activates an old pane first.</remarks>
     private void ShowExplore()
     {
-        RecoveryTabContent.Visibility = Visibility.Collapsed;
         GameSetupTabContent.Visibility = Visibility.Collapsed;
         SettingsHost.Visibility = Visibility.Collapsed;
         ShellHost.Visibility = Visibility.Visible;
         _shell!.SetHostActive(true);
-    }
-
-    /// <summary>Deactivates Explore previews while retaining the recovery pane's separate inputs, results and jobs.</summary>
-    private void ShowRecovery()
-    {
-        try { _shell!.SetHostActive(false); }
-        finally
-        {
-            SettingsHost.Visibility = Visibility.Collapsed;
-            ShellHost.Visibility = Visibility.Collapsed;
-            GameSetupTabContent.Visibility = Visibility.Collapsed;
-            RecoveryTabContent.Visibility = Visibility.Visible;
-            _workflowStatus.SetWindowMessage(null);
-            _workflowStatus.SetActivePane("Recovery");
-        }
     }
 
     /// <summary>Deactivates Explore previews while preserving independent setup inputs, results and admitted jobs.</summary>
@@ -540,7 +537,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         {
             SettingsHost.Visibility = Visibility.Collapsed;
             ShellHost.Visibility = Visibility.Collapsed;
-            RecoveryTabContent.Visibility = Visibility.Collapsed;
             GameSetupTabContent.Visibility = Visibility.Visible;
             _workflowStatus.SetWindowMessage(null);
             _workflowStatus.SetActivePane("GameSetup");
@@ -560,8 +556,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         if (_closed) return;
         _workflowStatus.SetWindowMessage(null);
         var pane = _shell?.EffectivePresentation?.PaneId;
-        if (RecoveryTabContent.Visibility == Visibility.Visible) pane = "Recovery";
-        else if (GameSetupTabContent.Visibility == Visibility.Visible) pane = "GameSetup";
+        if (GameSetupTabContent.Visibility == Visibility.Visible) pane = "GameSetup";
         _workflowStatus.SetActivePane(pane);
     }
 
@@ -579,6 +574,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     /// <returns>The shared settings control.</returns>
     private SettingsView BuildSettingsPanel()
         => _sharedSettings = new SettingsView(Localization, "AweMultitool", WindowRoot)
+            .UseExploreLayout()
+            .AddRestoreDefaults()
             .AddAppearance()
             .AddLanguage()
             .AddThumbnailCache(ThumbnailCache);
@@ -660,7 +657,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private void OnSourceChanged(object? sender, EventArgs args)
     {
         if (_closed) return;
-        if (_sourceToolbar is not null) _sourceToolbar.SourcePath = Workspace.SourcePath ?? "";
+        if (_sourceBar is not null) _sourceBar.SourcePath = Workspace.SourcePath ?? "";
         RefreshSourceDetection();
         if (_refreshButton is not null) _refreshButton.IsEnabled = Workspace.SourcePath is not null;
         AudioTabContent.StopPlayback();
@@ -671,10 +668,10 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
 
     private void RefreshSourceDetection()
     {
-        if (_sourceHeader is not { } header) return;
         var title = Workspace.GameTitle;
-        header.PlatformLabel = title is null ? null : _strings.GetString("Maps.GamePlatform.PC");
-        header.SourceLabel = title ?? string.Empty;
+        if (title is null && Workspace.Archive is { } archive)
+            _sourceBar?.SetDetection(AweMultitool.Core.Presentation.Data.SourceOverviewPresentation.DetectedName(archive.Kind, _strings));
+        else _sourceBar?.SetDetection(title, title is null ? null : _strings.GetString("Maps.GamePlatform.PC"));
     }
 
     /// <summary>Supplies one complete folder or archive policy to the existing shared navigation owner.</summary>

@@ -17,7 +17,7 @@ namespace AweMultitool;
 internal sealed class DialogueTabAdapter : IAsyncDisposable
 {
     private readonly WindowWorkflowContext _context;
-    private readonly ComboBox _browseBy = new();
+    private readonly ComboBox _browseBy = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly TextBlock _title = new() { FontSize = 20, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _sourcePath = new() { TextWrapping = TextWrapping.Wrap };
     private readonly RecordView _fields = new();

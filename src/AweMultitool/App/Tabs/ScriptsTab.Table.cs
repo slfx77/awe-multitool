@@ -25,6 +25,7 @@ public sealed partial class ScriptsTab
     {
         if (_disposed) return;
         UpdateItemProjection(static () => { });
+        RefreshItemCount();
     }
 
     /// <summary>Passes the existing literal, case-insensitive search policy to the table's single projection.</summary>

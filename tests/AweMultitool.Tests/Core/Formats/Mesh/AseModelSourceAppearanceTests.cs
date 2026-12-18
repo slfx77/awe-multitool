@@ -55,6 +55,26 @@ public sealed class AseModelSourceAppearanceTests
         AssertBorrowedSource(source);
     }
 
+    /// <summary>A plain material's face ids keep its surface: it prepares textured and still lends its UVs to a pose.</summary>
+    /// <remarks>Jimmy Neutron's bennystop.ASE numbers its faces 0 to 5 under one plain material.</remarks>
+    [Fact]
+    public async Task PlainMaterialFaceIdsKeepSurfaceAndDonor()
+    {
+        await using var source = new AseSourceAppearanceFixture();
+        var surface = source.Add("game/ase/bennystop.ASE",
+            AseSourceAppearanceFixture.Ase(true).Replace("*MESH_MTLID 0", "*MESH_MTLID 3", StringComparison.Ordinal));
+        var pose = source.Add("game/ase/bennywalk.ASE", AseSourceAppearanceFixture.Ase(false));
+        source.Add("game/png/benny.png", AseSourceAppearanceFixture.Png(OwnColor));
+
+        var own = await PrepareAsync(source, surface);
+        var posed = await PrepareAsync(source, pose);
+
+        AssertImage(own, "benny", OwnColor);
+        AssertImage(posed, "benny", OwnColor);
+        Assert.DoesNotContain(posed.Diagnostics, item => item.Code is "awt.ase.invalid-preview-donor" or "awt.ase.donor-surface");
+        AssertBorrowedSource(source);
+    }
+
     /// <summary>A missing explicit class image does not silently substitute the material's unrelated artist bitmap.</summary>
     [Fact]
     public async Task MissingNamedClassTextureDoesNotFallThroughToBitmap()

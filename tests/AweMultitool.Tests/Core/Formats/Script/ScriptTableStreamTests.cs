@@ -75,6 +75,26 @@ public sealed class ScriptTableStreamTests
         Assert.False(stream.IsDisposed);
     }
 
+    /// <summary>A table followed by one more byte is refused with its line count written out, by both readers.</summary>
+    /// <param name="hex">A complete table and one trailing byte, in hexadecimal.</param>
+    /// <param name="expected">The line count and the bytes its lines take, as the error words them.</param>
+    [Theory]
+    [InlineData("000001", "0 lines consume 2 bytes")]
+    [InlineData("010001004000", "1 line consumes 5 bytes")]
+    [InlineData("020001004001004100", "2 lines consume 8 bytes")]
+    public void TrailingDataIsRefusedWithTheLineCountWrittenOut(string hex, string expected)
+    {
+        var bytes = Convert.FromHexString(hex);
+        using var stream = new MemoryStream(bytes);
+
+        var parsed = Assert.Throws<InvalidDataException>(() => ScriptTableFile.Parse(bytes, "tail.sb3"));
+        var read = Assert.Throws<InvalidDataException>(() =>
+            ScriptTableFile.ReadWithHash(stream, "tail.sb3", TestContext.Current.CancellationToken));
+
+        Assert.StartsWith($"'tail.sb3': {expected} but the file is {bytes.Length}. ", parsed.Message, StringComparison.Ordinal);
+        Assert.StartsWith($"'tail.sb3': {expected} but the stream has trailing data. ", read.Message, StringComparison.Ordinal);
+    }
+
     /// <summary>Bad counts, missing prefixes or payloads and save-file tails fail exactly as the span parser does.</summary>
     /// <param name="hex">The complete malformed raw input, independently specified in hexadecimal.</param>
     [Theory]

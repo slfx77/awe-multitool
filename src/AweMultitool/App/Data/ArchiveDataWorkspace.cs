@@ -1,10 +1,13 @@
 using AweMultitool.Core.Browsing;
+using AweMultitool.Core.Presentation.Data;
 using AweMultitool.Core.Presentation.Dialogue;
 using Microsoft.UI.Xaml;
+using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Presentation.DataTabs;
 using Slfx77.Multitool.WinUI.Data;
+using Slfx77.Multitool.WinUI.Workspaces;
 
 namespace AweMultitool;
 
@@ -12,20 +15,26 @@ namespace AweMultitool;
 internal sealed class ArchiveDataWorkspace : IAsyncDisposable
 {
     private readonly WindowWorkflowContext _context;
-    private readonly FrameworkElement _records;
+    private readonly Microsoft.UI.Xaml.Controls.Border _records = new();
+    private readonly Func<IReadOnlyList<AssetReference>, Task<string>> _export;
+    private RecordsPage? _recordsPage;
     private readonly DataCatalogSession _catalog = new();
     private readonly DialogueTabAdapter _dialogue;
     private readonly OverviewView _overview = new();
     private readonly DataTabHost _tabs = new();
     private BrowserSnapshot? _snapshot;
+    private readonly UnusedContentPage _unused;
+    private readonly Microsoft.UI.Xaml.Controls.Border _unusedPlace = UnusedContentPage.CreatePlace();
     private bool _ready;
     private bool _active;
     private bool _closed;
 
-    internal ArchiveDataWorkspace(WindowWorkflowContext context, FrameworkElement records)
+    internal ArchiveDataWorkspace(WindowWorkflowContext context, UnusedContentPage unused,
+        Func<IReadOnlyList<AssetReference>, Task<string>> export)
     {
         _context = context;
-        _records = records;
+        _export = export;
+        _unused = unused;
         _dialogue = new DialogueTabAdapter(context);
         var localization = context.Window.Localization;
         _overview.Initialize(localization);
@@ -35,6 +44,9 @@ internal sealed class ArchiveDataWorkspace : IAsyncDisposable
     }
 
     internal FrameworkElement View => _tabs;
+
+    /// <summary>Opens the named tab when the open archive has it.</summary>
+    internal bool Select(string key) => _tabs.TrySelect(key);
     internal bool IsRetired => _catalog.IsRetired;
 
     internal async Task SetSourceAsync(BrowserSnapshot? snapshot)
@@ -45,7 +57,7 @@ internal sealed class ArchiveDataWorkspace : IAsyncDisposable
         _ready = false;
         _catalog.FollowSource(snapshot);
         _overview.Clear();
-        await Task.WhenAll(_tabs.ResetSourceAsync(), _dialogue.ClearAsync());
+        await Task.WhenAll(_tabs.ResetSourceAsync(), _dialogue.ClearAsync(), RetireRecordsAsync().AsTask());
         if (_closed || !ReferenceEquals(_snapshot, snapshot)) return;
         SetTabs(false);
         _ready = snapshot is not null;
@@ -97,10 +109,11 @@ internal sealed class ArchiveDataWorkspace : IAsyncDisposable
         var tabs = new List<DataTabSpec>
         {
             new(DataTabKeys.Overview, DataTabKeys.CaptionKey(DataTabKeys.Overview), () => _overview, FillOverviewAsync),
-            new(DataTabKeys.Records, DataTabKeys.CaptionKey(DataTabKeys.Records), () => _records)
+            new(DataTabKeys.Records, DataTabKeys.CaptionKey(DataTabKeys.Records), () => _records, FillRecordsAsync)
         };
         if (hasDialogue)
             tabs.Add(new(DataTabKeys.Dialogue, DataTabKeys.CaptionKey(DataTabKeys.Dialogue), () => _dialogue.View, FillDialogueAsync));
+        tabs.Add(new(DataTabKeys.Unused, DataTabKeys.CaptionKey(DataTabKeys.Unused), () => _unusedPlace));
         _tabs.SetTabs(tabs);
         UpdateDialogueActivity();
     }
@@ -114,10 +127,34 @@ internal sealed class ArchiveDataWorkspace : IAsyncDisposable
             _overview.SetFacts(
             [
                 new(DocumentText.Resource("Data.Overview.Source"), archive.SourcePath),
+                SourceOverviewPresentation.Detected(archive.Kind, language),
                 new(DocumentText.Resource("Fact.Records"), archive.Catalog.Count.ToString("N0", language.Culture))
             ]);
         }
         return Task.CompletedTask;
+    }
+
+    private async Task FillRecordsAsync(DataTabFillContext context)
+    {
+        if (_snapshot is not { Source: IArchiveAssetSource archive } snapshot || _recordsPage is not null) return;
+        var export = archive is InstallShieldAssetSource ? null : _export;
+        var page = await RecordsPage.CreateAsync(new ArchiveRecordSource(snapshot, archive.Catalog, _context.Window.Localization, export),
+            _context.Window.Localization);
+        if (_closed || !ReferenceEquals(_snapshot, snapshot) || context.Token.IsCancellationRequested)
+        {
+            await page.DisposeAsync();
+            return;
+        }
+        _recordsPage = page;
+        _records.Child = page.View;
+    }
+
+    private ValueTask RetireRecordsAsync()
+    {
+        var page = _recordsPage;
+        _recordsPage = null;
+        _records.Child = null;
+        return page?.DisposeAsync() ?? ValueTask.CompletedTask;
     }
 
     private async Task FillDialogueAsync(DataTabFillContext context)
@@ -129,8 +166,11 @@ internal sealed class ArchiveDataWorkspace : IAsyncDisposable
 
     private void OnTabChanged(object? sender, string? key) => UpdateDialogueActivity();
 
-    private void UpdateDialogueActivity() =>
+    private void UpdateDialogueActivity()
+    {
         _dialogue.SetPresentationActive(_active && _tabs.SelectedKey == DataTabKeys.Dialogue);
+        if (_active && _tabs.SelectedKey == DataTabKeys.Unused) _unused.ShowIn(_unusedPlace, _snapshot?.Source is IArchiveAssetSource { Kind: ArchiveSourceKind.Omt } archive ? archive.SourcePath : null);
+    }
 
     public async ValueTask DisposeAsync()
     {
@@ -140,6 +180,7 @@ internal sealed class ArchiveDataWorkspace : IAsyncDisposable
             _snapshot = null;
             _tabs.SelectionChanged -= OnTabChanged;
         }
-        await Task.WhenAll(_tabs.ResetSourceAsync(), _dialogue.DisposeAsync().AsTask(), _catalog.DisposeAsync().AsTask());
+        await Task.WhenAll(_tabs.ResetSourceAsync(), _dialogue.DisposeAsync().AsTask(), _catalog.DisposeAsync().AsTask(),
+            RetireRecordsAsync().AsTask());
     }
 }

@@ -34,7 +34,11 @@ jobs:
 
     # Tests that need game files skip themselves when the corpus is absent, as on this runner.
     - name: Run Tests
-      run: tests/AweMultitool.Tests/bin/Release/net10.0/AweMultitool.Tests.exe
+      # Spectre.Console switches colour codes on whenever GITHUB_ACTIONS is set, even for the plain-text
+      # consoles the command tests capture, so the tests run without it.
+      run: |
+        Remove-Item Env:GITHUB_ACTIONS -ErrorAction SilentlyContinue
+        tests/AweMultitool.Tests/bin/Release/net10.0/AweMultitool.Tests.exe
 
   build-cli-cross-platform:
     runs-on: ubuntu-latest

@@ -246,6 +246,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         UiText.Bind(_detailsPanel, AutomationProperties.NameProperty, "Fact.Properties");
         AutomationProperties.SetAutomationId(_previewStatus, "Archive.PreviewStatus");
         AutomationProperties.SetAutomationId(_exportStatus, "Archive.ExportStatus");
+        _gallery.UseExploreTiles();
         _gallery.ItemsView.IsSynchronizedWithCurrentItem = false;
         _gallery.ItemsView.ItemsSource = _filter.VisibleItems;
         _gallery.ItemsView.SelectionChanged += OnSelectionChanged;

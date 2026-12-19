@@ -3,6 +3,7 @@ using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.WinUI.Images;
 
 namespace AweMultitool;
@@ -63,9 +64,21 @@ public sealed class ArchiveGalleryItem : ThumbnailItem<AssetReference>
     /// <summary>Gets the invariant filename-kind hint used only for visibility and generic presentation.</summary>
     public string KindId { get; }
 
-    /// <summary>Uses admitted metadata when available while keeping unknown timing distinct from a valid zero duration.</summary>
+    /// <summary>
+    ///     Uses admitted metadata when available while keeping unknown timing distinct from a valid zero duration; other
+    ///     files name their kind, as the designs' file cards do. The size stands at the end of the line.
+    /// </summary>
     public override string Caption => KnownMedia is not null || _timedMedia ? DurationCaption :
-        _catalog.Format("Archive.ItemCaption", Entry.Length);
+        _catalog.GetString("ArchiveRecords.Kind." + KindId);
+
+    /// <summary>The file's size at the end of the card's caption line; the list keeps the exact byte count.</summary>
+    public override string Detail => SizeText.Format(Entry.Length, _catalog);
+
+    /// <summary>The file's type in a box while the card has no picture, such as OMT or WAV.</summary>
+    public override string TypeLabel => Path.GetExtension(Entry.OriginalPath).TrimStart('.').ToUpperInvariant();
+
+    /// <summary>An archive shows as a container card, as the designs draw them.</summary>
+    public override bool IsContainer => KindId == "Archive";
 
     /// <summary>Preserves the full original path, exact record identity and byte count in List mode.</summary>
     public override string ListCaption => (Entry.IsLooseFile

@@ -20,12 +20,12 @@ internal sealed class ArchiveThumbnailStringCatalog(IStringCatalog application, 
     /// <summary>Formats source arguments through the catalog that owns the display expression.</summary>
     public string Format(string key, params object?[] arguments) => Catalog(key).Format(key, arguments);
 
-    /// <summary>Selects shared model/media captions explicitly while preserving the existing Files catalog.</summary>
+    /// <summary>Selects shared model/media captions and sizes explicitly while preserving the existing Files catalog.</summary>
     /// <param name="key">The invariant key emitted by the artwork producer or Files metadata adapter.</param>
     /// <returns>The borrowed catalog for this key, without reading sources or replacing artwork.</returns>
     private IStringCatalog Catalog(string key)
     {
         if (key.StartsWith("Models.Thumbnail.", StringComparison.Ordinal)) return _models;
-        return key == "Playback.Tracks.Unsupported" ? shared : application;
+        return key == "Playback.Tracks.Unsupported" || key.StartsWith("Size.", StringComparison.Ordinal) ? shared : application;
     }
 }

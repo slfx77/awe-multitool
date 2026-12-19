@@ -196,7 +196,6 @@
   "Archive.Folders": "File tree",
   "Archive.AllFolders": "All files",
   "Archive.RenamedOnly": "Export name conflicts",
-  "Archive.ItemCaption": "{0:N0} bytes",
   "Archive.ItemListCaption": "{0} · {1} · {2:N0} bytes",
   "Archive.Renamed": "Renamed",
   "Archive.ArtworkUnavailable": "Thumbnail artwork is not available for this archive record.",

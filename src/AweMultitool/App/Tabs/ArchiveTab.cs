@@ -41,14 +41,50 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private const int MaximumPreviewImageFrames = 256;
     private const long MaximumPreviewDecodedFrameBytes = 256L * 1024 * 1024;
     private const long MaximumPreviewModelBytes = 256L * 1024 * 1024;
-    private readonly BrowserFilterController<ArchiveGalleryItem> _filter =
-        new(static item => new[] { item.Entry.OriginalPath, item.Entry.Reference.Path, item.Entry.ExportPath,
-            item.Entry.OmtEntry?.Type ?? string.Empty, item.Entry.OmtEntry?.Id.ToString(CultureInfo.InvariantCulture) ?? string.Empty });
+    // Navigable folders have no source reference. Keep them out of all export, preview and decoding paths.
+    private sealed class FolderTile(ArchiveFolder folder, DisplayLanguage language) : ThumbnailTile
+    {
+        internal ArchiveFolder Folder => folder;
+        public override string Caption => language.GetString("Data.Overview.Folder");
+        public override string ListCaption => folder.Path;
+        public override string NoArtworkGlyph => "\uE8B7";
+        public override string Badge => string.Empty;
+        public override string AutomationKey => "Archive.Folder." + folder.Path;
+        public override bool CanRequestThumbnail => false;
+    }
+
+    // Type views offer a way into a mixed OMT, never a checkbox for exporting its entire payload.
+    private sealed class OmtTile(ArchiveGalleryItem file, OmtBrowserAction action) : ThumbnailTile
+    {
+        internal ArchiveGalleryItem File => file;
+        internal OmtBrowserAction Action => action;
+        public override string Caption => file.Caption;
+        public override string ListCaption => file.ListCaption;
+        public override string TypeLabel => file.TypeLabel;
+        public override bool IsContainer => true;
+        public override string Badge => file.Badge;
+        public override string AutomationKey => "Archive.Omt." + file.Entry.Reference.Path;
+        public override bool CanRequestThumbnail => false;
+    }
+
+    private readonly Dictionary<ArchiveCatalogEntry, OmtTile> _omtTiles = new(ReferenceEqualityComparer.Instance);
+    private readonly BrowserFilterController<ThumbnailTile> _filter = new(static item => item switch
+    {
+        ArchiveGalleryItem { Entry: var entry } => [entry.OriginalPath, entry.Reference.Path, entry.ExportPath,
+            entry.OmtEntry?.Type ?? string.Empty, entry.OmtEntry?.Id.ToString(CultureInfo.InvariantCulture) ?? string.Empty],
+        FolderTile folder => [folder.Folder.Path],
+        OmtTile { File.Entry: var entry } => [entry.OriginalPath, entry.Reference.Path, entry.ExportPath],
+        _ => []
+    });
+    private IReadOnlyList<ArchiveFolder>? _listedFolders;
+    private readonly ArchiveAssetViews _assetViews = new();
+    private readonly Dictionary<string, ArchiveCatalogEntry> _focusByView = new(StringComparer.Ordinal);
+    private readonly Button _tools = new() { Visibility = Visibility.Collapsed };
+    internal Action<string>? OpenTools { get; set; }
     private readonly BrowserViewSelector _views = new(thumbnailsFirst: true);
     private readonly AssetResultsView _results;
     private readonly ThumbnailCacheControl _cacheActions = new();
-    private readonly BrowserTypeFilterSelection _assetTypes = new();
-    private readonly BrowserTypeFilterControl _typeFilters = new();
+    private readonly BrowserTypeFilterControl _typeFilters = new() { ShowFolderOption = true };
     private readonly ThumbnailGallery _gallery = new()
     {
         ViewMode = BrowserViewMode.Thumbnails,
@@ -223,7 +259,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _cacheActions.Failed += OnThumbnailCacheFailed;
         var filters = new StackPanel { Spacing = 8 };
         filters.Children.Add(_typeFilters);
-        _assetTypes.Changed += OnAssetTypesChanged;
+        _assetViews.Types.Changed += OnAssetTypesChanged;
+        _typeFilters.FoldersChanged += OnAssetTypesChanged;
         UiText.Bind(_readableOnly, ContentControl.ContentProperty, "Archive.ReadableOnly");
         UiText.Bind(_renamedOnly, ContentControl.ContentProperty, "Archive.RenamedOnly");
         AutomationProperties.SetAutomationId(_readableOnly, "Archive.Filter.Readable");
@@ -237,6 +274,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _results.Filter.Flyout = new Flyout { Content = filters };
         _folders = new ArchiveFolderNavigation(_assetLayout, _results, OnLocationChanged,
             CheckFolderContents, entry => Track(OpenCabinetContainerAsync(entry)));
+        _tools.Click += (_, _) => OpenTools?.Invoke(_assetViews.Current);
+        _folders.Location.Commands = _tools;
         _assetLayout.LocationBar = _folders.Location;
         _assetLayout.TreeContent = _folders.Tree;
         AutomationProperties.SetAutomationId(_summary, "Archive.Summary");
@@ -249,6 +288,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _gallery.UseExploreTiles();
         _gallery.ItemsView.IsSynchronizedWithCurrentItem = false;
         _gallery.ItemsView.ItemsSource = _filter.VisibleItems;
+        _gallery.ItemActivated += OnItemActivated;
         _gallery.ItemsView.SelectionChanged += OnSelectionChanged;
         _gallery.ItemsView.ContainerContentChanging += OnContainerContentChanging;
         _gallery.ThumbnailRequested += OnThumbnailRequested;
@@ -390,7 +430,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         BindModelExport(localization);
         _thumbnailCache = thumbnailCache;
         _cacheActions.Initialize(thumbnailCache, localization, "Archive.ThumbnailCache.Clear");
-        _typeFilters.Initialize(_assetTypes, localization, "Archive.Filter.Types");
+        _typeFilters.Initialize(_assetViews.Types, localization, "Archive.Filter.Types");
         _contents.Initialize(localization, "Archive.Contents", alignCommands: true);
         _archiveData = new ArchiveDataWorkspace(context, unused, ExportRecordsAsync);
         _archiveRoot.Children.Add(_archiveData.View);
@@ -434,6 +474,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         if (_disposed || _localization is null) return;
         var catalog = ThumbnailStrings;
         foreach (var tile in _tiles.Values) tile.SetDisplayCatalog(catalog);
+        foreach (var folder in _filter.VisibleItems.OfType<FolderTile>()) folder.RefreshMetadata();
+        foreach (var omt in _omtTiles.Values) omt.RefreshMetadata();
         _folders.SetRootLabel(RootLabel());
         RefreshModelShapeCaptions();
     }
@@ -467,17 +509,32 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     }
 
     /// <summary>Switches metadata/preview presentation without changing the catalog or selected export identities.</summary>
-    /// <param name="view">Assets keeps properties in a compact native expander; Data defaults to the expanded full-height inspector.</param>
+    /// <param name="view">Files, Models, Textures or Audio select one browser projection. Data uses the archive inspector.</param>
     /// <remarks>Each destination retains its expansion choice for this pane's lifetime. Expanding properties never retires the central preview.</remarks>
     public void ShowView(string view)
     {
-        var showAssets = view == "assets";
-        if (_showingAssets == showAssets) return;
+        var showAssets = view != "data";
+        if (view == "assets") view = "Files";
+        var changingView = showAssets && _assetViews.Current != view;
+        if (_showingAssets == showAssets && !changingView) return;
+        if (changingView)
+        {
+            if (_focused is not null) _focusByView[_assetViews.Current] = _focused;
+            _updatingSelection = true;
+            try { _assetViews.Select(view); }
+            finally { _updatingSelection = false; }
+            _focused = null;
+            _details.Clear();
+            SetModelAnimationContext(null, null);
+            SetModelShapeContext(null, null);
+            ClearPreview();
+        }
         if (_showingAssets is true) _assetsDetailsExpanded = _detailsPanel.IsExpanded;
         else if (_showingAssets is false) _dataDetailsExpanded = _detailsPanel.IsExpanded;
         _showingAssets = showAssets;
         MountArchiveVariant(showAssets);
         _folders.SetAssetsActive(showAssets);
+        UpdateTools();
         OnLocationChanged();
         var visibility = showAssets ? Visibility.Visible : Visibility.Collapsed;
         _preview.Visibility = visibility;
@@ -488,6 +545,9 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _previewRow.Height = visibility == Visibility.Visible
             ? new GridLength(3, GridUnitType.Star) : GridLength.Auto;
         if (!showAssets) ClearPreview(preserveContents: true);
+        else if (changingView && _focusByView.TryGetValue(view, out var previous) &&
+                 VisibleTile(previous) is { } tile)
+            _gallery.ItemsView.SelectedItem = tile;
         else if (_focused is { } entry)
         {
             if (_previewMode.SelectedIndex == 1 && ReferenceEquals(_contentEntry, entry))
@@ -498,6 +558,17 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
             }
             else Track(PreviewAsync(entry));
         }
+    }
+
+    private void UpdateTools()
+    {
+        var view = _assetViews.Current;
+        // Preserve the dedicated folder workflows for shape inspection, recovery and batch conversion.
+        var available = _showingAssets == true && _workspace?.Archive is null && view != "Files";
+        _tools.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
+        if (!available) return;
+        UiText.Bind(_tools, ContentControl.ContentProperty, "Assets.Tools." + view);
+        AutomationProperties.SetAutomationId(_tools, "Explore.assets." + view + ".Tools");
     }
 
     private void MountArchiveVariant(bool showAssets)
@@ -543,6 +614,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     {
         if (_disposed) return;
         ResetModelExportSource();
+        UpdateTools();
         SuspendCatalogDiscovery();
         _catalogWork = null;
         _catalogFailed = false;
@@ -583,17 +655,19 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
             _selection.Changed += OnChecksChanged;
         }
         _focused = null;
+        _focusByView.Clear();
         _details.Clear();
         _updatingSelection = true;
         try
         {
             _gallery.ItemsView.SelectedItem = null;
             _tiles.Clear();
+            _omtTiles.Clear();
             if (catalog is not null && (_selection is not null || cabinet is not null))
                 AddTiles(catalog.Catalog);
             _filter.ReplaceItems(ArrangedTiles());
-            _assetTypes.ReplaceOptions(ArchiveAssetTypeHints.CreateOptions(_tiles.Keys), resetSelection: true);
-            _folders.SetEntries(catalog is not null, cabinet, _selection);
+            _assetViews.SetEntries(_tiles.Keys, newSource: true);
+            _folders.SetEntries(catalog is not null, _selection);
         }
         finally { _updatingSelection = false; }
         ApplyFilter();
@@ -614,6 +688,10 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
                 : new ArchiveGalleryItem(entry, cabinet, CurrentSelectionSnapshot, thumbnailStrings!, UpdateSelectionStatus)
                     { Reference = entry.Reference, DisplayName = displayName };
             _tiles.Add(entry, tile);
+            if (!tile.IsContainer) continue;
+            var action = ArchiveAssetViews.OmtAction(entry, cabinet);
+            if (action != OmtBrowserAction.None)
+                _omtTiles.Add(entry, new OmtTile(tile, action) { DisplayName = displayName });
         }
     }
 
@@ -710,6 +788,13 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private void OnLocationChanged()
     {
         ++_cabinetLocationRequest;
+        if (!ReferenceEquals(_listedFolders, _folders.ListedFolders))
+        {
+            var wasUpdating = _updatingSelection;
+            _updatingSelection = true;
+            try { _filter.ReplaceItems(ArrangedTiles()); }
+            finally { _updatingSelection = wasUpdating; }
+        }
         ApplyFilter();
     }
 
@@ -719,21 +804,33 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         if (_disposed) return;
         var readableOnly = _readableOnly.IsChecked == true;
         var renamedOnly = _renamedOnly.IsChecked == true;
+        bool MatchesScope(ArchiveCatalogEntry entry) => _folders.Contains(entry) &&
+            (!readableOnly || entry.CanRead) && (!renamedOnly || entry.HasConflictingPath);
         _updatingSelection = true;
         try
         {
-            _filter.SetFilter(_results.Search.Text, tile => _folders.Contains(tile.Entry) &&
-                _assetTypes.IsSelected(tile.KindId) && (!readableOnly || tile.Entry.CanRead) &&
-                (!renamedOnly || tile.Entry.HasConflictingPath));
-            _gallery.ItemsView.SelectedItem = _focused is { } entry && _tiles.TryGetValue(entry, out var focused) &&
-                _filter.VisibleItems.Contains(focused) ? focused : null;
+            var folders = _typeFilters.IncludeFolders;
+            _filter.SetFilter(_results.Search.Text, tile => tile switch
+            {
+                FolderTile => folders,
+                OmtTile omt => _assetViews.IncludesOmtAction(omt.Action, folders) && MatchesScope(omt.File.Entry),
+                ArchiveGalleryItem file => _assetViews.Types.IsSelected(file.KindId) && MatchesScope(file.Entry),
+                _ => false
+            });
+            _gallery.ItemsView.SelectedItem = _focused is { } entry ? VisibleTile(entry) : null;
         }
         finally { _updatingSelection = false; }
         UpdateSelectionStatus();
     }
 
-    /// <summary>Checks the visible original records in one existing-controller batch without selecting a preview.</summary>
-    /// <summary>Checks every shown item, or clears them when all are checked already.</summary>
+    private ThumbnailTile? VisibleTile(ArchiveCatalogEntry entry)
+    {
+        ThumbnailTile? tile = _assetViews.Current != "Files" && _omtTiles.TryGetValue(entry, out var omt)
+            ? omt : _tiles.GetValueOrDefault(entry);
+        return tile is not null && _filter.VisibleItems.Contains(tile) ? tile : null;
+    }
+
+    /// <summary>Checks the visible original records in one batch, or clears them when all are checked.</summary>
     private void ToggleVisible()
     {
         if (CurrentSelectionSnapshot() is not { } snapshot)
@@ -741,20 +838,30 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
             UpdateSelectionStatus();
             return;
         }
-        var check = !_filter.VisibleItems.All(tile => tile.IsChecked);
+        var visible = _filter.VisibleItems.OfType<ArchiveGalleryItem>().ToArray();
+        var check = !visible.All(tile => tile.IsChecked);
         if (_source?.CabinetOmt is { } cabinet)
         {
-            if (check) cabinet.CheckVisible(_filter.VisibleItems.Select(tile => tile.Entry));
-            else foreach (var tile in _filter.VisibleItems) cabinet.SetChecked(tile.Entry, false);
+            if (check) cabinet.CheckVisible(visible.Select(tile => tile.Entry));
+            else foreach (var tile in visible) cabinet.SetChecked(tile.Entry, false);
             RefreshCabinetChecks();
         }
         else _selection!.Apply(snapshot,
-            _filter.VisibleItems.Select(tile => new AssetCheckChange<object>(tile.Entry, check)));
+            visible.Select(tile => new AssetCheckChange<object>(tile.Entry, check)));
         UpdateSelectionStatus();
     }
 
     /// <summary>The items in the chosen order; catalog order while no sort is chosen.</summary>
-    private IEnumerable<ArchiveGalleryItem> ArrangedTiles()
+    private IEnumerable<ThumbnailTile> ArrangedTiles()
+    {
+        _listedFolders = _folders.ListedFolders;
+        return _listedFolders.OrderBy(folder => folder.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(folder => (ThumbnailTile)new FolderTile(folder, _localization!.Language) { DisplayName = folder.Name })
+            .Concat(_omtTiles.Values.OrderBy(tile => tile.DisplayName, StringComparer.OrdinalIgnoreCase))
+            .Concat(ArrangedFiles());
+    }
+
+    private IEnumerable<ArchiveGalleryItem> ArrangedFiles()
     {
         IEnumerable<ArchiveGalleryItem> tiles = _tiles.Values;
         if (_sort.ColumnId is not { } column) return tiles;
@@ -830,8 +937,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
             var files = await cabinet.OpenContainerAsync(entry, snapshot.CancellationToken);
             if (!IsCurrentRequest()) return;
             AddTiles(files);
-            _filter.ReplaceItems(ArrangedTiles());
-            _assetTypes.ReplaceOptions(ArchiveAssetTypeHints.CreateOptions(_tiles.Keys), resetSelection: false);
+            _listedFolders = null;
+            _assetViews.SetEntries(_tiles.Keys, newSource: false);
             _folders.ShowArchive(entry);
         }
         catch (OperationCanceledException) when (snapshot.CancellationToken.IsCancellationRequested) { }
@@ -849,13 +956,27 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
             ReferenceEquals(snapshot, CurrentSelectionSnapshot());
     }
 
+    private void OnItemActivated(object? sender, ThumbnailTile tile)
+    {
+        if (_disposed || CurrentSelectionSnapshot() is null || !_filter.VisibleItems.Contains(tile)) return;
+        if (tile is FolderTile folder) _folders.OpenLocation(folder.Folder);
+        else if (tile is OmtTile { Action: OmtBrowserAction.OpenContainer } omt) _folders.OpenLocation(omt.File.Entry);
+        else if (tile is ArchiveGalleryItem item && _source?.CabinetOmt?.CanOpenContainer(item.Entry) == true)
+            _folders.OpenLocation(item.Entry);
+    }
+
     /// <summary>Uses native keyboard or pointer row selection only for preview focus; checks have a separate binding.</summary>
     /// <param name="sender">The shared gallery's native single-selection surface.</param><param name="args">Its selection notification.</param>
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs args)
     {
-        if (_disposed || _updatingSelection || _filter.IsUpdating || CurrentSelectionSnapshot() is null ||
-            _gallery.ItemsView.SelectedItem is not ArchiveGalleryItem tile ||
-            !_tiles.TryGetValue(tile.Entry, out var current) || !ReferenceEquals(current, tile)) return;
+        if (_disposed || _updatingSelection || _filter.IsUpdating || CurrentSelectionSnapshot() is null) return;
+        var tile = _gallery.ItemsView.SelectedItem switch
+        {
+            ArchiveGalleryItem file => file,
+            OmtTile { Action: OmtBrowserAction.ChooseShape } omt => omt.File,
+            _ => null
+        };
+        if (tile is null || !_tiles.TryGetValue(tile.Entry, out var current) || !ReferenceEquals(current, tile)) return;
         Focus(tile.Entry);
     }
 
@@ -1049,12 +1170,22 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private void UpdateSelectionStatus()
     {
         var count = CheckedCount;
-        UiText.Bind(_summary, TextBlock.TextProperty, "Archive.Counts", _filter.VisibleItems.Count, _source?.Catalog.Count ?? 0);
+        var shown = 0;
+        var containers = 0;
+        var checkedVisible = 0;
+        foreach (var tile in _filter.VisibleItems)
+        {
+            if (tile is OmtTile) containers++;
+            if (tile is not ArchiveGalleryItem file) continue;
+            shown++;
+            if (file.IsChecked) checkedVisible++;
+        }
+        // A tab/filter change must not replace discovery progress or a failed read with "0 of 0".
+        if (_source is not null || (_catalogWork is null && !_catalogFailed))
+            UiText.Bind(_summary, TextBlock.TextProperty, "Archive.Counts", shown + containers, _tiles.Count);
         UiText.Bind(_results.CheckedStatus, TextBlock.TextProperty, "Archive.CheckedCount", count);
-        var visible = _filter.VisibleItems;
-        var checkedVisible = visible.Count(tile => tile.IsChecked);
-        _results.SelectVisible.IsChecked = checkedVisible == 0 ? false : checkedVisible == visible.Count ? true : null;
-        _results.SelectVisible.IsEnabled = !_disposed && visible.Count > 0 && CurrentSelectionSnapshot() is not null;
+        _results.SelectVisible.IsChecked = checkedVisible == 0 ? false : checkedVisible == shown ? true : null;
+        _results.SelectVisible.IsEnabled = !_disposed && shown > 0 && CurrentSelectionSnapshot() is not null;
         _export.IsEnabled = !_disposed && count > 0 && !_exportActions.IsBusy && _exportJobs?.IsRunning != true;
         RefreshDisplayedImageExport();
         RefreshModelExportControls();
@@ -1865,13 +1996,16 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _results.Search.TextChanged -= OnSearchTextChanged;
         _views.SettingsFailed -= OnViewSettingsFailed;
         _cacheActions.Failed -= OnThumbnailCacheFailed;
-        _assetTypes.Changed -= OnAssetTypesChanged;
+        _assetViews.Types.Changed -= OnAssetTypesChanged;
+        _typeFilters.FoldersChanged -= OnAssetTypesChanged;
+        OpenTools = null;
         TryRelease(_typeFilters.Dispose, failures);
         _readableOnly.Checked -= OnFilterChanged;
         TryRelease(_folders.Dispose, failures);
         _readableOnly.Unchecked -= OnFilterChanged;
         _renamedOnly.Checked -= OnFilterChanged;
         _renamedOnly.Unchecked -= OnFilterChanged;
+        _gallery.ItemActivated -= OnItemActivated;
         _gallery.ItemsView.SelectionChanged -= OnSelectionChanged;
         _gallery.ItemsView.ContainerContentChanging -= OnContainerContentChanging;
         _gallery.ThumbnailRequested -= OnThumbnailRequested;
@@ -1930,7 +2064,10 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         TryRelease(_details.Dispose, failures);
         TryRelease(_gallery.Dispose, failures);
         TryRelease(_filter.Dispose, failures);
+        _listedFolders = null;
+        _focusByView.Clear();
         _tiles.Clear();
+        _omtTiles.Clear();
         _selection = null;
         _focused = null;
         _source = null;

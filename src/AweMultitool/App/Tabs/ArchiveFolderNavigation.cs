@@ -32,7 +32,6 @@ internal sealed class ArchiveFolderNavigation : IDisposable
     private ArchiveFolder _root = new(string.Empty, string.Empty, null);
     private ArchiveFolder _scope;
     private AssetCheckSelection<object>? _checks;
-    private IReadOnlyList<ArchiveCatalogEntry> _archives = [];
     private ArchiveCatalogEntry? _archive;
     private bool _showingAssets;
     private bool _hasSource;
@@ -40,7 +39,7 @@ internal sealed class ArchiveFolderNavigation : IDisposable
 
     /// <summary>Drives the layout's folder tree and location bar.</summary>
     /// <param name="acceleratorScope">The element whose keyboard shortcuts include Alt+Up.</param>
-    /// <param name="results">The gallery's header: its Recursive box, folder chips and Select all.</param>
+    /// <param name="results">The gallery's header: its Recursive box and Select all.</param>
     /// <param name="scopeChanged">Called after the listed folder or archive changes.</param>
     /// <param name="selectFolderContents">Checks everything in the listed folder.</param>
     /// <param name="openArchive">Opens a container listed beside the folders.</param>
@@ -92,7 +91,6 @@ internal sealed class ArchiveFolderNavigation : IDisposable
         BindShared(_results.Recursive, ToolTipService.ToolTipProperty, "Browser.IncludeSubfoldersHelp");
         BindShared(_results.SelectFolder, ContentControl.ContentProperty, "Browser.SelectFolderContents");
         BindShared(_results.SelectFolder, ToolTipService.ToolTipProperty, "Browser.SelectFolderContentsHelp");
-        BindShared(_results.FoldersHeading, TextBlock.TextProperty, "Browser.ChildLocations");
         BindShared(_results.Sort, AutomationProperties.NameProperty, "Browser.Sort");
         BindShared(_results.Sort, ToolTipService.ToolTipProperty, "Browser.Sort");
         BindShared(_results.Search, TextBox.PlaceholderTextProperty, "Browser.Search");
@@ -112,7 +110,6 @@ internal sealed class ArchiveFolderNavigation : IDisposable
         if (_localization is null) return;
         var shared = SharedCatalog(_localization.Language.Catalog);
         _results.FilterLabel = shared.GetString("Browser.Filters");
-        _results.Shortcuts.SetCaptions(shared);
     }
 
     internal void SetAssetsActive(bool active)
@@ -170,11 +167,9 @@ internal sealed class ArchiveFolderNavigation : IDisposable
 
     /// <summary>Shows the folders <see cref="Build" /> gathered, with the source's checks.</summary>
     /// <param name="hasSource">Whether a source is open.</param>
-    /// <param name="cabinet">The opened cabinet, whose containers open beside the folders, or null.</param>
     /// <param name="checks">The source's check owner over the built folders, or null where the cabinet keeps its own checks.</param>
-    internal void SetEntries(bool hasSource, CabinetOmtCatalog? cabinet, AssetCheckSelection<object>? checks)
+    internal void SetEntries(bool hasSource, AssetCheckSelection<object>? checks)
     {
-        _archives = cabinet is null ? [] : _entryFolders.Keys.Where(cabinet.CanOpenContainer).ToArray();
         _checks = checks;
         _hasSource = hasSource;
         if (hasSource)
@@ -244,7 +239,7 @@ internal sealed class ArchiveFolderNavigation : IDisposable
 
     /// <summary>Lists a folder; an opened archive closes.</summary>
     /// <param name="folder">A folder of the current source.</param>
-    /// <param name="reveal">Whether the tree selects the folder's row too, as for a breadcrumb or chip.</param>
+    /// <param name="reveal">Whether the tree selects the folder's row too, as for a breadcrumb or gallery tile.</param>
     private void OpenFolder(ArchiveFolder folder, bool reveal)
     {
         if (!_showingAssets || !_hasSource || !_folderSet.Contains(folder)) return;
@@ -275,13 +270,11 @@ internal sealed class ArchiveFolderNavigation : IDisposable
         _results.Recursive.Visibility = available && _archive is null && _scope.Folders.Count != 0
             ? Visibility.Visible : Visibility.Collapsed;
         _results.SelectFolder.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
-        var children = available && _archive is null
-            ? _scope.Folders.Cast<object>().Concat(_archives.Where(entry =>
-                    _entryFolders.TryGetValue(entry, out var folder) && ReferenceEquals(folder, _scope)))
-                .OrderBy(LocationLabel, StringComparer.OrdinalIgnoreCase).ToArray()
-            : [];
-        _results.Shortcuts.Show(children, LocationLabel, OpenLocation, isContainer: static location => location is ArchiveCatalogEntry);
     }
+
+    /// <summary>Only the direct children are navigation tiles, even when files include subfolders.</summary>
+    internal IReadOnlyList<ArchiveFolder> ListedFolders =>
+        _showingAssets && _archive is null ? _scope.Folders : Array.Empty<ArchiveFolder>();
 
     private static string LocationLabel(object location) => location switch
     {
@@ -290,7 +283,7 @@ internal sealed class ArchiveFolderNavigation : IDisposable
         _ => string.Empty
     };
 
-    private void OpenLocation(object location)
+    internal void OpenLocation(object location)
     {
         if (location is ArchiveFolder folder) OpenFolder(folder, reveal: true);
         else if (location is ArchiveCatalogEntry archive && !ReferenceEquals(archive, _archive)) _openArchive(archive);
@@ -316,10 +309,8 @@ internal sealed class ArchiveFolderNavigation : IDisposable
         _results.Recursive.Unchecked -= OnIncludeSubfoldersChanged;
         _results.SelectFolder.Click -= OnSelectFolderContents;
         if (_localization is not null) _localization.Language.Changed -= OnLanguageChanged;
-        _results.Shortcuts.Show<object>([], LocationLabel, OpenLocation);
         _entryFolders.Clear();
         _folderSet.Clear();
-        _archives = [];
         _archive = null;
         _checks = null;
     }

@@ -40,12 +40,14 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private const int LogicalWidth = 1500;
     private const int LogicalHeight = 940;
     private static readonly string[] ArchiveHiddenViews = ["maps"];
+    private static readonly string[] FolderTools = ["Models.Tools", "Textures.Tools", "Audio.Tools"];
     private static readonly string[] StatusPaneIds = ["Data", "Levels", "Scenes", "Gen4", "WorldCatalog", "Models", "Textures", "Audio", "Archive", "Recovery", "GameSetup"];
     private SettingsView? _sharedSettings;
     private DisplayLanguage _strings => DisplayLanguage;
     private ExploreShell? _shell;
     private Slfx77.Multitool.WinUI.Workspaces.SourceBar? _sourceBar;
     private Button? _refreshButton;
+    private Button? _returnToBrowser;
     private readonly UnusedContentPage _unusedContent;
     private NavigationViewItem? _gameSetupNavigationItem;
     private bool _synchronizingNavigation;
@@ -250,7 +252,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                     Path.GetExtension(parity.SourcePath).Equals(".omt", StringComparison.OrdinalIgnoreCase))
                     await Workspace.OpenFolderAsync(Path.GetDirectoryName(parity.SourcePath)!);
                 if (_closed) return;
-                _shell!.SelectRoute(parity.LevelOptions is null ? "Models" : "Levels");
+                _shell!.SelectRoute(parity.LevelOptions is null ? "Models.Tools" : "Levels");
                 SynchronizeExploreNavigation();
                 if (parity.LevelOptions is { } levelOptions)
                     await LevelsTabContent.OpenParitySourceAsync(parity.SourcePath, levelOptions, parity.ShapeId, parity.ScenarioName);
@@ -305,7 +307,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private Task RunAudioWaveformProbeAsync(Exception? startupFailure = null) => Diagnostics.AudioWaveformProbe.RunAsync(
         this, AudioTabContent, route =>
         {
-            _shell!.SelectRoute(route);
+            _shell!.SelectRoute(route + ".Tools");
             ShowExplore();
             SynchronizeExploreNavigation();
         }, () => _lifetime.CloseAsync(), startupFailure);
@@ -388,6 +390,14 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         ApplicationFrame.MountExploreNavigation(_shell);
         AddToolNavigation();
         _sourceBar = new Slfx77.Multitool.WinUI.Workspaces.SourceBar(Localization, "Source.Empty");
+        _returnToBrowser = _sourceBar.AddCommand("Assets.ReturnToBrowser", "Explore.assets.Return",
+            (_, _) =>
+            {
+                var pane = _shell.EffectivePresentation?.PaneId;
+                if (pane is "Models" or "Textures" or "Audio")
+                    _shell.SelectRoute(pane);
+            }, "\uE72B");
+        _returnToBrowser.Visibility = Visibility.Collapsed;
         _sourceBar.AddCommand("Source.OpenArchive", "Explore.OpenArchive", OpenArchive_Click);
         _sourceBar.AddCommand("Source.OpenFolder", "Explore.OpenFolder", OpenFolder_Click);
         _refreshButton = _sourceBar.AddCommand("Source.Refresh", "Explore.Refresh", Refresh_Click, "\uE72C");
@@ -430,10 +440,15 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             shell.RegisterRoute(new("Scenes", "maps", new("Scenes"), "View.Scenes", "Explore.maps.Scenes") { InView = true }, Localization);
             shell.RegisterRoute(new("Gen4", "maps", new("Gen4"), "View.Grids", "Explore.maps.Gen4") { InView = true }, Localization);
         }
-        shell.RegisterRoute(new("Files", "assets", new("Archive", "assets"), "View.Files", "Explore.assets.Files", true) { InView = true }, Localization);
-        shell.RegisterRoute(new("Models", "assets", new("Models"), "View.Models", "Explore.assets.Models") { InView = true }, Localization);
-        shell.RegisterRoute(new("Textures", "assets", new("Textures"), "View.Textures", "Explore.assets.Textures") { InView = true }, Localization);
-        shell.RegisterRoute(new("Audio", "assets", new("Audio"), "View.Audio", "Explore.assets.Audio") { InView = true }, Localization);
+        shell.RegisterRoute(new("Files", "assets", new("Archive", "Files"), "View.Files", "Explore.assets.Files", true) { InView = true }, Localization);
+        foreach (var view in new[] { "Models", "Textures", "Audio" })
+        {
+            shell.RegisterRoute(new(view, "assets", new("Archive", view), "View." + view,
+                "Explore.assets." + view) { InView = true }, Localization);
+            // Keep container recovery, conversion, source checks and the parity probes in their original owners.
+            shell.RegisterRoute(new(view + ".Tools", "assets", new(view)));
+        }
+        ArchiveTabContent.OpenTools = view => shell.SelectRoute(view + ".Tools");
     }
 
     /// <summary>Adds the tools that work without the Explore source, under the Tools heading.</summary>
@@ -498,11 +513,13 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             case ["setup"]: AppNavigation.SelectedItem = _gameSetupNavigationItem; break;
             case [var view, .. var tab] when Workspace.Archive is not null &&
                                                view.ToLowerInvariant() is "data" or "assets":
-                // An archive replaces the folder views with its own; only its tab is chosen here.
+                // Only Data uses an archive override. Assets keeps the four filtered Files routes.
                 _shell!.TrySelectView(_shell.NavigationItems.First(item => (string)item.Tag == view.ToLowerInvariant()));
                 ShowExplore();
                 SynchronizeExploreNavigation();
-                if (tab is [var archiveTab, ..])
+                if (view.Equals("assets", StringComparison.OrdinalIgnoreCase))
+                    _shell.SelectRoute(tab is [var assetTab, ..] ? assetTab : "Files");
+                else if (tab is [var archiveTab, ..])
                     for (var tries = 0; tries < 40 && !ArchiveTabContent.SelectDataTab(archiveTab); tries++) await Task.Delay(250);
                 break;
             case [var route, .. var tab]:
@@ -556,6 +573,9 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         if (_closed) return;
         _workflowStatus.SetWindowMessage(null);
         var pane = _shell?.EffectivePresentation?.PaneId;
+        if (_returnToBrowser is not null)
+            _returnToBrowser.Visibility = pane is "Models" or "Textures" or "Audio"
+                ? Visibility.Visible : Visibility.Collapsed;
         if (GameSetupTabContent.Visibility == Visibility.Visible) pane = "GameSetup";
         _workflowStatus.SetActivePane(pane);
     }
@@ -684,10 +704,10 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         if (Workspace.Archive is not null)
         {
             overrides.Add("data", new("Archive", "data"));
-            overrides.Add("assets", new("Archive", "assets"));
         }
         _shell.ApplyAvailability(new ExploreAvailability(
-            Workspace.Archive is null ? Array.Empty<string>() : ArchiveHiddenViews, Array.Empty<string>(), overrides));
+            Workspace.Archive is null ? Array.Empty<string>() : ArchiveHiddenViews,
+            Workspace.Archive is null ? Array.Empty<string>() : FolderTools, overrides));
     }
 
     /// <summary>Updates only Models through its existing owner for pending native presentation work.</summary>

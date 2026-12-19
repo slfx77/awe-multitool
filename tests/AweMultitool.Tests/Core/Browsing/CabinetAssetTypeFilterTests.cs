@@ -1,4 +1,6 @@
 using AweMultitool.Core.Browsing;
+using AweMultitool.Core.Operations;
+using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
 
 namespace AweMultitool.Tests.Core.Browsing;
@@ -44,6 +46,108 @@ public sealed class CabinetAssetTypeFilterTests
         Assert.Equal(captured, checks.CaptureSelected(snapshot));
         Assert.Equal(["same.apng", "same.ApNg", "surface.DDS", "unknown"],
             source.Catalog.Select(entry => entry.OriginalPath));
+    }
+
+    /// <summary>Asset tabs narrow one retained catalog without changing another tab's type choices.</summary>
+    [Fact]
+    public async Task AssetViewsShareRecordsAndKeepIndependentTypeChoices()
+    {
+        using var fixture = new CabinetFixture(("actor.gr2", [1], false), ("skin.dds", [2], false),
+            ("frame.png", [3], false), ("voice.wav", [4], false), ("readme.txt", [5], false));
+        File.Delete(fixture.Volume);
+        await using var source = new InstallShieldAssetSource(fixture.Header);
+        var views = new ArchiveAssetViews();
+        views.SetEntries(source.Catalog, newSource: true);
+        views.Types.SetSelected("Model", false);
+        views.Select("Models");
+        Assert.Equal("Model", Assert.Single(views.Types.SelectedIds));
+        views.Select("Textures");
+        Assert.Equal(["Image", "Texture"], views.Types.SelectedIds.Order(StringComparer.Ordinal));
+        views.Types.SetSelected("Image", false);
+        views.Select("Audio");
+        Assert.Equal("Audio", Assert.Single(views.Types.SelectedIds));
+        views.Select("Files");
+        Assert.False(views.Types.IsSelected("Model"));
+        Assert.True(views.Types.IsSelected("Image"));
+        Assert.True(views.Types.IsSelected("Text"));
+        views.Select("Textures");
+        Assert.Equal("Texture", Assert.Single(views.Types.SelectedIds));
+        views.SetEntries(source.Catalog, newSource: true);
+        Assert.True(views.Types.IsSelected("Image"));
+        views.Select("Files");
+        Assert.True(views.Types.IsSelected("Model"));
+    }
+
+    /// <summary>A mixed OMT opens from a type tab without entering the type's visible export selection.</summary>
+    [Fact]
+    public async Task CabinetOmtNavigationSeparatesExportableMembersFromTheOuterFile()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var omt = new OmtAssetSourceFixture(("Canv", 7, "skin", [1]), ("Wave", 8, "voice", [2]));
+        var packed = await File.ReadAllBytesAsync(omt.FilePath, token);
+        using var fixture = new CabinetFixture(("mixed.OmT", packed, true));
+        await using var browser = new BrowserSession();
+        await browser.ReplaceAsync(new InstallShieldAssetSource(fixture.Header, token), token);
+        var cabinet = new CabinetOmtCatalog(browser.Current!);
+        var outer = Assert.Single(cabinet.Entries);
+        var action = ArchiveAssetViews.OmtAction(outer, cabinet);
+        Assert.Equal(OmtBrowserAction.OpenContainer, action);
+        var views = new ArchiveAssetViews();
+        views.SetEntries(cabinet.Entries, newSource: true);
+        Assert.True(views.Types.IsSelected("Archive"));
+        Assert.False(views.IncludesOmtAction(action, includeFolders: true));
+
+        foreach (var view in new[] { "Models", "Audio", "Textures" })
+        {
+            views.Select(view);
+            Assert.True(views.IncludesOmtAction(action, includeFolders: true));
+            Assert.False(views.IncludesOmtAction(action, includeFolders: false));
+            Assert.False(views.Types.IsSelected(ArchiveAssetTypeHints.GetKindId(outer)));
+        }
+
+        var children = await cabinet.OpenContainerAsync(outer, token);
+        views.SetEntries(cabinet.Entries, newSource: false);
+        cabinet.CheckVisible(cabinet.Entries.Where(entry => views.Types.IsSelected(ArchiveAssetTypeHints.GetKindId(entry))));
+        Assert.Equal(children.Single(entry => entry.OmtEntry?.Type == "Canv").Reference,
+            Assert.Single(cabinet.CaptureChecked()));
+        views.Select("Files");
+        Assert.True(views.Types.IsSelected("Archive"));
+        Assert.False(cabinet.IsChecked(outer));
+        cabinet.SetChecked(outer, true);
+        Assert.True(cabinet.IsChecked(outer));
+    }
+
+    /// <summary>Loose OMT files reach Models' shape picker without changing their Files classification.</summary>
+    [Fact]
+    public async Task LooseOmtOffersOnlyTheShapePickerInModels()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var omt = new OmtAssetSourceFixture(("3DSh", 12, "shape", [1]), ("Wave", 7, "voice", [2]));
+        await File.WriteAllBytesAsync(Path.Combine(omt.Root, "other.zip"), new byte[] { 1 }, token);
+        await using var source = new FolderAssetSource(omt.Root);
+        var catalog = await AssetBrowserCatalog.CreateFolderAsync(source, token);
+        var views = new ArchiveAssetViews();
+        views.SetEntries(catalog.Catalog, newSource: true);
+        var entry = catalog.Catalog.Single(item => item.OriginalPath == "source.omt");
+        var action = ArchiveAssetViews.OmtAction(entry, null);
+        Assert.Equal(OmtBrowserAction.ChooseShape, action);
+        Assert.True(ArchiveAssetTypeHints.RequiresModelCompanions(entry));
+        Assert.Equal("Archive", ArchiveAssetTypeHints.GetKindId(entry));
+        Assert.False(views.IncludesOmtAction(action, includeFolders: true));
+        views.Select("Models");
+        Assert.True(views.IncludesOmtAction(action, includeFolders: false));
+        Assert.False(views.Types.IsSelected("Archive"));
+        Assert.Equal(1, Assert.Single(views.Types.Options).Count);
+        var discovered = await ArchiveModelShapeDiscovery.ListAsync(catalog, entry.Reference, token);
+        Assert.Single(discovered.Shapes);
+        views.Types.SelectAll(false);
+        Assert.False(views.IncludesOmtAction(action, includeFolders: true));
+        var zip = catalog.Catalog.Single(item => item.OriginalPath == "other.zip");
+        Assert.Equal(OmtBrowserAction.None, ArchiveAssetViews.OmtAction(zip, null));
+        views.Select("Textures");
+        Assert.False(views.IncludesOmtAction(action, includeFolders: true));
+        views.Select("Audio");
+        Assert.False(views.IncludesOmtAction(action, includeFolders: true));
     }
 
     /// <summary>Model hints retain Granny entries and send only companion-dependent formats to source-aware preparation.</summary>

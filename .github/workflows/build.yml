@@ -1,0 +1,101 @@
+name: Publish
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Publish each program from a clean checkout and keep the folders as run artifacts; release
+# archives are assembled from these artifacts.
+env:
+  PROJECT_PATH: src/AweMultitool/AweMultitool.csproj
+
+jobs:
+  build-windows-gui:
+    name: Windows GUI (x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - name: Publish Windows GUI
+        run: |
+          dotnet restore ${{ env.PROJECT_PATH }} --locked-mode --configfile NuGet.Config -p:Configuration=Release
+          dotnet publish ${{ env.PROJECT_PATH }} --no-restore -c Release -f net10.0-windows10.0.26100.0 -r win-x64 --self-contained -o publish/win-gui
+
+      - name: Upload Windows GUI
+        uses: actions/upload-artifact@v6
+        with:
+          name: AweMultitool-Windows-GUI-x64
+          path: publish/win-gui/
+          if-no-files-found: error
+          retention-days: 30
+
+  build-windows-cli:
+    name: Windows CLI (x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - name: Publish Windows CLI
+        run: |
+          dotnet restore ${{ env.PROJECT_PATH }} --locked-mode --configfile NuGet.Config -p:Configuration=Release
+          dotnet publish ${{ env.PROJECT_PATH }} --no-restore -c Release -f net10.0 -r win-x64 --self-contained -o publish/win-cli
+
+      - name: Upload Windows CLI
+        uses: actions/upload-artifact@v6
+        with:
+          name: AweMultitool-Windows-CLI-x64
+          path: publish/win-cli/
+          if-no-files-found: error
+          retention-days: 30
+
+  build-linux-cli:
+    name: Linux CLI (x64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - name: Publish Linux CLI
+        run: |
+          dotnet restore ${{ env.PROJECT_PATH }} --locked-mode --configfile NuGet.Config -p:Configuration=Release -p:EnableWindowsTargeting=true
+          dotnet publish ${{ env.PROJECT_PATH }} --no-restore -c Release -f net10.0 -r linux-x64 --self-contained -p:EnableWindowsTargeting=true -o publish/linux-cli
+
+      # Artifact upload normalizes file modes. Archive on the publishing host to preserve executables.
+      - name: Archive Linux CLI
+        run: tar -czf AweMultitool-Linux-CLI-x64.tar.gz -C publish linux-cli
+
+      - name: Upload Linux CLI
+        uses: actions/upload-artifact@v6
+        with:
+          name: AweMultitool-Linux-CLI-x64
+          path: AweMultitool-Linux-CLI-x64.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30

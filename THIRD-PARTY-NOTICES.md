@@ -38,7 +38,7 @@ upstream license and notice under `LICENSES/nuget/` and its provenance in
 
 ## FFmpeg Bink video decoder
 
-The BIKi texture decoder files `BinkBundles.cs`, `BinkDsp.cs`, `BinkDsp.Tables.cs`,
+The BIKi texture decoder files `BinkBundles.cs`, `BinkDsp.cs`, `BinkDspTables.cs`,
 `BinkHuffmanTables.cs`, `BinkHuffmanTree.cs`, and `BinkPlaneDecoder.cs` in
 `src/AweMultitool/Core/Formats/Bink/` adapt portions of FFmpeg's
 `libavcodec/bink.c`, `libavcodec/binkdata.h`, and `libavcodec/binkdsp.c` at revision

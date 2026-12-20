@@ -3,6 +3,7 @@
  * Copyright (c) 2009 Konstantin Shishkov
  * C# adaptation copyright (c) 2026 slfx77
  * Modified for JimmyPCTool on 2026-08-31.
+ * Separated the read-only DSP tables for AWE Multitool on 2026-12-20.
  *
  * Adapted from FFmpeg's libavcodec/bink.c, libavcodec/binkdata.h, and
  * libavcodec/binkdsp.c at revision 818cecc6e1afab932cf4d40ef0d7b8cd40311a17:
@@ -27,7 +28,7 @@ namespace AweMultitool.Core.Formats.Bink;
 ///     Reconstructs Bink 8-by-8 pixel blocks. Entropy bundles and container parsing deliberately live
 ///     outside this class; this class owns only coefficient, inverse-transform, and pixel-plane math.
 /// </summary>
-internal static partial class BinkDsp
+internal static class BinkDsp
 {
     private const int BlockSide = 8;
     private const int BlockArea = BlockSide * BlockSide;
@@ -41,12 +42,12 @@ internal static partial class BinkDsp
     /// <summary>Returns one of the sixteen 64-entry scan patterns used by run-fill blocks.</summary>
     public static ReadOnlySpan<byte> GetPatternScan(int index)
     {
-        if ((uint)index >= PatternCount)
+        if ((uint)index >= BinkDspTables.PatternCount)
         {
             throw new InvalidDataException($"Bink scan-pattern index {index} is out of range.");
         }
 
-        return PatternScans.Slice(index * BlockArea, BlockArea);
+        return BinkDspTables.PatternScans.Slice(index * BlockArea, BlockArea);
     }
 
     /// <summary>
@@ -604,7 +605,7 @@ internal static partial class BinkDsp
             magnitude = -magnitude;
         }
 
-        block[CoefficientScan[scanIndex]] = magnitude;
+        block[BinkDspTables.CoefficientScan[scanIndex]] = magnitude;
         decodedScanIndices[decodedCount++] = (byte)scanIndex;
     }
 
@@ -665,7 +666,7 @@ internal static partial class BinkDsp
             throw new InvalidDataException("Bink residue contains too many nonzero coefficients.");
         }
 
-        var coefficientIndex = CoefficientScan[scanIndex];
+        var coefficientIndex = BinkDspTables.CoefficientScan[scanIndex];
         nonzeroCoefficients[nonzeroCount++] = coefficientIndex;
         block[coefficientIndex] = reader.GetBit() == 0 ? mask : -mask;
     }
@@ -710,18 +711,18 @@ internal static partial class BinkDsp
         int quantizer,
         BinkQuantizationKind quantizationKind)
     {
-        if ((uint)quantizer >= QuantizerCount)
+        if ((uint)quantizer >= BinkDspTables.QuantizerCount)
         {
             throw new InvalidDataException($"Bink DCT quantizer {quantizer} is outside 0..15.");
         }
 
         var matrix = quantizationKind == BinkQuantizationKind.Intra
-            ? IntraQuantizers.Slice(quantizer * BlockArea, BlockArea)
-            : InterQuantizers.Slice(quantizer * BlockArea, BlockArea);
+            ? BinkDspTables.IntraQuantizers.Slice(quantizer * BlockArea, BlockArea)
+            : BinkDspTables.InterQuantizers.Slice(quantizer * BlockArea, BlockArea);
         block[0] = MultiplyQuantized(block[0], matrix[0]);
         foreach (var scanIndex in decodedScanIndices)
         {
-            var coefficientIndex = CoefficientScan[scanIndex];
+            var coefficientIndex = BinkDspTables.CoefficientScan[scanIndex];
             block[coefficientIndex] = MultiplyQuantized(
                 block[coefficientIndex],
                 matrix[scanIndex]);

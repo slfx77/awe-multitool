@@ -60,6 +60,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         internal OmtBrowserAction Action => action;
         public override string Caption => file.Caption;
         public override string ListCaption => file.ListCaption;
+        public override string ListDetails => file.ListDetails;
+        public override string ListSize => file.ListSize;
         public override string TypeLabel => file.TypeLabel;
         public override bool IsContainer => true;
         public override string Badge => file.Badge;
@@ -83,6 +85,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     internal Action<string>? OpenTools { get; set; }
     private readonly BrowserViewSelector _views = new(thumbnailsFirst: true);
     private readonly AssetResultsView _results;
+    private readonly AssetDetailsTable _detailsTable;
     private readonly ThumbnailCacheControl _cacheActions = new();
     private readonly BrowserTypeFilterControl _typeFilters = new() { ShowFolderOption = true };
     private readonly ThumbnailGallery _gallery = new()
@@ -242,7 +245,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _media = new NativeMediaSession(_playback);
         _media.Failed += OnPlaybackFailed;
         var root = _archiveBrowser;
-        _results = new AssetResultsView(_views, _gallery);
+        _detailsTable = new AssetDetailsTable(_gallery, Arrange);
+        _results = new AssetResultsView(_views, _detailsTable.Host);
         _summary = _results.Status;
         UiText.Bind(_results.SelectVisible, ContentControl.ContentProperty, "Archive.SelectVisible");
         AutomationProperties.SetAutomationId(_results.SelectVisible, "Archive.SelectVisible");
@@ -446,8 +450,10 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private async Task InitializeToolbarAsync(BrowserViewSettings settings)
     {
         _folders.Initialize(_localization!);
+        RefreshDetailsHeaders();
         _results.Sort.Flyout = BrowserSortMenu.Create(_localization!, "Archive.Sort",
-            [("name", "Archive.Sort.Name"), ("type", "Archive.Sort.Type"), ("size", "Archive.Sort.Size")], () => _sort, Arrange);
+            [("name", "Archive.Sort.Name"), ("details", "Archive.Sort.Details"),
+                ("type", "Archive.Sort.Type"), ("size", "Archive.Sort.Size")], () => _sort, Arrange);
         try { await _views.InitializeAsync(_gallery, _localization!, settings); }
         catch (Exception error) { if (!_disposed) UiText.SetValue(_exportStatus, TextBlock.TextProperty, error.Message); }
     }
@@ -472,6 +478,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private void OnDisplayLanguageChanged(object? sender, EventArgs args)
     {
         if (_disposed || _localization is null) return;
+        RefreshDetailsHeaders();
         var catalog = ThumbnailStrings;
         foreach (var tile in _tiles.Values) tile.SetDisplayCatalog(catalog);
         foreach (var folder in _filter.VisibleItems.OfType<FolderTile>()) folder.RefreshMetadata();
@@ -869,15 +876,25 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         {
             "type" => tiles.OrderBy(tile => Path.GetExtension(tile.Entry.OriginalPath), StringComparer.OrdinalIgnoreCase)
                 .ThenBy(tile => tile.DisplayName, StringComparer.OrdinalIgnoreCase),
+            "details" => tiles.OrderBy(tile => tile.Entry.OriginalPath, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(tile => tile.Entry.Reference.Path, StringComparer.OrdinalIgnoreCase),
             "size" => tiles.OrderBy(tile => tile.Entry.Length),
             _ => tiles.OrderBy(tile => tile.DisplayName, StringComparer.OrdinalIgnoreCase)
         };
         return _sort.Ascending ? ordered : ordered.Reverse();
     }
 
+    private void RefreshDetailsHeaders()
+    {
+        var catalog = ThumbnailStrings;
+        _detailsTable.RefreshHeaders(catalog.GetString("Archive.Sort.Name"),
+            catalog.GetString("Archive.Sort.Details"), catalog.GetString("Archive.Sort.Size"), _sort);
+    }
+
     private void Arrange(TableSort sort)
     {
         _sort = sort;
+        RefreshDetailsHeaders();
         _updatingSelection = true;
         try { _filter.ReplaceItems(ArrangedTiles()); }
         finally { _updatingSelection = false; }
@@ -2063,6 +2080,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         try { await _assetLayout.DisposeAsync(); }
         catch (Exception failure) { failures.Add(failure); }
         TryRelease(_details.Dispose, failures);
+        try { _detailsTable.Dispose(); }
+        catch (Exception failure) { failures.Add(failure); }
         TryRelease(_gallery.Dispose, failures);
         TryRelease(_filter.Dispose, failures);
         _listedFolders = null;

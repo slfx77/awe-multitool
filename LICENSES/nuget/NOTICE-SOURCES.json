@@ -114,8 +114,8 @@
     },
     {
       "packageId": "Microsoft.Web.WebView2",
-      "version": "1.0.3719.77",
-      "path": "LICENSES/nuget/microsoft.web.webview2/1.0.3719.77/LICENSE.txt",
+      "version": "1.0.3967.48",
+      "path": "LICENSES/nuget/microsoft.web.webview2/1.0.3967.48/LICENSE.txt",
       "bytes": 1487,
       "sha256": "0af8f1b807512aae39c2ac1aa4d0cae65cabecb6fd554b8439a5162a0d6eca55",
       "origin": {
@@ -125,8 +125,8 @@
     },
     {
       "packageId": "Microsoft.Web.WebView2",
-      "version": "1.0.3719.77",
-      "path": "LICENSES/nuget/microsoft.web.webview2/1.0.3719.77/NOTICE.txt",
+      "version": "1.0.3967.48",
+      "path": "LICENSES/nuget/microsoft.web.webview2/1.0.3967.48/NOTICE.txt",
       "bytes": 3894,
       "sha256": "106423785c5b7eba0a8e61d1837f2132e9c828e20ad530f565d981c1df60dd90",
       "origin": {

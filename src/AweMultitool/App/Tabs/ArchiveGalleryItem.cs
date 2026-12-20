@@ -80,6 +80,15 @@ public sealed class ArchiveGalleryItem : ThumbnailItem<AssetReference>
     /// <summary>An archive shows as a container card, as the designs draw them.</summary>
     public override bool IsContainer => KindId == "Archive";
 
+    /// <summary>Retains source identity and duration separately from the sortable byte count.</summary>
+    public override string ListDetails => (Entry.IsLooseFile
+        ? Entry.Reference.Path
+        : _catalog.Format("Archive.Details.Path", Entry.OriginalPath, Entry.Reference.Path)) +
+        (KnownMedia is not null || _timedMedia ? " · " + DurationCaption : string.Empty);
+
+    /// <summary>Shows the original byte count even when a thumbnail rounds to a larger unit.</summary>
+    public override string ListSize => _catalog.Format("Archive.Details.Bytes", Entry.Length);
+
     /// <summary>Preserves the full original path, exact record identity and byte count in List mode.</summary>
     public override string ListCaption => (Entry.IsLooseFile
         ? _catalog.Format("Files.ItemListCaption", Entry.Reference.Path, Entry.Length)

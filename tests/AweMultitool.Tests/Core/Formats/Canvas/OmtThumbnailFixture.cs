@@ -6,11 +6,15 @@ namespace AweMultitool.Tests.Core.Formats.Canvas;
 /// <summary>Owns a synthetic embedded OmCv leaf and an isolated cache directory.</summary>
 internal sealed class OmtThumbnailFixture : IDisposable
 {
+    private readonly string _workspace;
+
     /// <summary>Creates unique test storage and a tiny embedded canvas with a color-keyed pixel.</summary>
     /// <param name="fileBacked">Whether the source retains an opened file instead of the fixture buffer.</param>
     public OmtThumbnailFixture(bool fileBacked = false)
     {
-        Root = Path.Combine(AppContext.BaseDirectory, "TestOutput", "omt-thumbnail-" + Guid.NewGuid().ToString("N"));
+        // LevelAssembler searches the parent recursively for companion files. Keep that parent private too.
+        _workspace = Path.Combine(AppContext.BaseDirectory, "TestOutput", "omt-thumbnail-" + Guid.NewGuid().ToString("N"));
+        Root = Path.Combine(_workspace, "data");
         Directory.CreateDirectory(Root);
         Payload = CreatePayload();
         Container = new byte[Payload.Length + 64];
@@ -80,10 +84,10 @@ internal sealed class OmtThumbnailFixture : IDisposable
     public void Dispose()
     {
         var parent = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "TestOutput")) + Path.DirectorySeparatorChar;
-        Assert.True(Path.GetFullPath(Root).StartsWith(parent, StringComparison.Ordinal) &&
-            Path.GetFileName(Root).StartsWith("omt-thumbnail-", StringComparison.Ordinal),
+        Assert.True(Path.GetDirectoryName(_workspace) == Path.TrimEndingDirectorySeparator(parent) &&
+            Path.GetFileName(_workspace).StartsWith("omt-thumbnail-", StringComparison.Ordinal),
             "The OMT fixture escaped its test output directory.");
         Source.Dispose();
-        Directory.Delete(Root, recursive: true);
+        Directory.Delete(_workspace, recursive: true);
     }
 }

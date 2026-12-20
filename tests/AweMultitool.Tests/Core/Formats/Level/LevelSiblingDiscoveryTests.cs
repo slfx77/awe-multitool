@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 using AweMultitool.Core.Formats.Level;
+using AweMultitool.Tests.Core.Formats.Canvas;
 using AweMultitool.Tests.Core.Operations;
 
 namespace AweMultitool.Tests.Core.Formats.Level;
@@ -28,6 +29,23 @@ public sealed class LevelSiblingDiscoveryTests
             LevelAssembler.FindSibling(source, "level.gam", cancellationToken));
 
         Assert.Equal(cancellationToken, failure.CancellationToken);
+    }
+
+    /// <summary>A concurrent fixture cannot supply the missing entity file between two capture passes.</summary>
+    [Fact]
+    public void ConcurrentOmtFixturesKeepCompanionSearchesSeparate()
+    {
+        using var capture = new OmtThumbnailFixture();
+        using var other = new OmtThumbnailFixture();
+        var token = TestContext.Current.CancellationToken;
+        var source = Write(Path.Combine(capture.Root, "isolated.omt"));
+        const string companion = "isolated.gam";
+
+        Assert.Null(LevelAssembler.FindSibling(source, companion, token));
+        Write(Path.Combine(other.Root, companion));
+        Assert.Null(LevelAssembler.FindSibling(source, companion, token));
+        var own = Write(Path.Combine(capture.Root, companion));
+        Assert.Equal(own, LevelAssembler.FindSibling(source, companion, token));
     }
 
     /// <summary>The direct file wins; removing it exposes the original recursive, case-insensitive basename match.</summary>

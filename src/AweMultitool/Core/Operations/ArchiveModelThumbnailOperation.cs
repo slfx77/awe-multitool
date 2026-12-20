@@ -103,7 +103,7 @@ internal sealed class ArchiveModelThumbnailOperation : IExecutableOperation<Arch
                 {
                     if (model.SharedScene is not { } actor || actor.Animations.Count != 1)
                         throw new InvalidDataException("A registered Granny idle must prepare one exact clip.");
-                    if (ModelPortraitBinding.GetSourceKind(actor) == ModelSourceKind.Granny2 &&
+                    if (GrannySource.GetSourceKind(actor) == ModelSourceKind.Granny2 &&
                         !Gr2ModelIdleBinding.AdmitsPreparedModel(idle, actor, token))
                         throw new InvalidDataException("The model does not retain the measured Granny 2 actor identity for its initial idle.");
                 }

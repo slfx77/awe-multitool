@@ -37,7 +37,7 @@ internal static class GrannyModelSourceRead
     internal static byte[] ReadBytes(Stream input, CancellationToken token, Gr2SourceFootprint? footprint = null)
     {
         token.ThrowIfCancellationRequested();
-        var maximum = footprint?.EncodedBytes ?? GrannyModelLoader.MaximumSourceBytes;
+        var maximum = footprint?.EncodedBytes ?? GrannySource.MaximumSourceBytes;
         if (footprint is not null && input.CanSeek && input.Length - input.Position != maximum)
             throw new IOException("The Granny encoded extent changed after memory admission.");
         if (input.CanSeek && input.Length - input.Position > maximum)

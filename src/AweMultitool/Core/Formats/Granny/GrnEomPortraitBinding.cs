@@ -21,7 +21,7 @@ internal static class GrnEomPortraitBinding
     {
         ArgumentNullException.ThrowIfNull(scene);
         token.ThrowIfCancellationRequested();
-        if (ModelPortraitBinding.GetSourceKind(scene) != ModelSourceKind.Granny1 || ModelSourceFacing.Resolve(scene) is null ||
+        if (GrannySource.GetSourceKind(scene) != ModelSourceKind.Granny1 || ModelSourceFacing.Resolve(scene) is null ||
             scene.Skins.Count != 1 || scene.Skins[0].ExtrasJson is not { } extras) return null;
         var skin = scene.Skins[0];
         using var metadata = JsonDocument.Parse(extras);

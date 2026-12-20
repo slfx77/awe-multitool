@@ -9,7 +9,7 @@ namespace AweMultitool.Core.Formats.Mesh.Sources;
 /// <summary>Bounds a loose Granny 2 animation selected for ordinary model conversion.</summary>
 internal sealed class Gr2ConversionMemoryPreflight : IModelConversionMemoryPreflight
 {
-    internal const long ConservativeAnimationBytes = 8L * GrannyModelLoader.MaximumSourceBytes;
+    internal const long ConservativeAnimationBytes = 8L * GrannySource.MaximumSourceBytes;
     private const long PreparedAnimationBytes = 512L * 1024 * 1024;
     internal static Gr2ConversionMemoryPreflight Instance { get; } = new();
 

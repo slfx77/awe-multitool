@@ -30,7 +30,7 @@ internal sealed class Gr2SourceFootprint(ModelSourceItem item, int encodedBytes,
         CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (item.Length is not { } length || length < MinimumHeaderBytes || length > GrannyModelLoader.MaximumSourceBytes)
+        if (item.Length is not { } length || length < MinimumHeaderBytes || length > GrannySource.MaximumSourceBytes)
             return null;
         var input = await item.OpenReadAsync(token).ConfigureAwait(false);
         cache.RetainPreflightInput(input);

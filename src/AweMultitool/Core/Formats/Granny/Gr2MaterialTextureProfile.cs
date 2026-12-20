@@ -13,8 +13,8 @@ namespace AweMultitool.Core.Formats.Granny;
 internal sealed class Gr2MaterialTextureProfile
 {
     internal const string Profile = "lcp-pc-20050916-material-type2-v1";
-    internal const int ExecutableLength = Gr2ModelIdleBinding.ExecutableLength;
-    internal const string ExecutableRevision = Gr2ModelIdleBinding.ExecutableRevision;
+    internal const int ExecutableLength = LcpExecutable.Length;
+    internal const string ExecutableRevision = LcpExecutable.Revision;
     internal const int LibraryLength = 369_719;
     internal const string LibraryRevision = "bf8352a753a7b769faa3fdd4b10ed1b95bf5de2b5432ff5c097a7d87bfb6fb33";
     private const int MaximumAncestors = 256;

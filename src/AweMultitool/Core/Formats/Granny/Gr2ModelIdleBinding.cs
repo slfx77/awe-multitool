@@ -15,8 +15,8 @@ namespace AweMultitool.Core.Formats.Granny;
 internal static class Gr2ModelIdleBinding
 {
     internal const string Profile = "lcp-winthorp-default-idle1-v1";
-    internal const string ExecutableRevision = "c2c0d2c87ac55971c60a2741f83cabd7336c3737b512f651377d2a9aaa4d6742";
-    internal const int ExecutableLength = 860_160;
+    internal const string ExecutableRevision = LcpExecutable.Revision;
+    internal const int ExecutableLength = LcpExecutable.Length;
     internal const int MaximumSceneBytes = 512 * 1024;
     internal const string BfbbProfile = "bfbb-bbpl-sb-initial-idle1-v1";
     internal const string BfbbExecutableRevision = "78090f8c9a5408e40a12c5d9256c12688e2c6fd25b42bf4cc9e1e5d116628a07";

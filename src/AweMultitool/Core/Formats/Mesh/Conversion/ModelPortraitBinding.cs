@@ -20,7 +20,7 @@ internal static class ModelPortraitBinding
     {
         ArgumentNullException.ThrowIfNull(scene);
         cancellationToken.ThrowIfCancellationRequested();
-        return GetSourceKind(scene) switch
+        return GrannySource.GetSourceKind(scene) switch
         {
             ModelSourceKind.Granny1 => GrnPortraitBinding.TryCreate(scene)?.Anatomy,
             ModelSourceKind.Granny2 => Gr2PortraitBinding.TryCreate(scene, cancellationToken),
@@ -57,20 +57,6 @@ internal static class ModelPortraitBinding
             return "Models.Thumbnail.CharacterFraming";
         return GrnEomPortraitBinding.ResolveNodes(scene, cancellationToken) is not null
             ? "Models.Thumbnail.HeadFraming" : "Models.Thumbnail.FullModelFraming";
-    }
-
-    /// <summary>Recognizes only the legacy and registered reader identities supported by the existing anatomy adapters.</summary>
-    /// <param name="scene">The exact document whose source identity selects an adapter, not anatomical authority.</param>
-    /// <returns>The declared Granny family, or null for other and composed source formats.</returns>
-    internal static ModelSourceKind? GetSourceKind(ModelDocument scene)
-    {
-        ArgumentNullException.ThrowIfNull(scene);
-        return scene.SourceFormat switch
-        {
-            "Granny1" or "awt.grn" => ModelSourceKind.Granny1,
-            "Granny2" or "awt.gr2" => ModelSourceKind.Granny2,
-            _ => null
-        };
     }
 
     /// <summary>Versions only registered Granny artwork without evaluating its rig, pose or pixels.</summary>

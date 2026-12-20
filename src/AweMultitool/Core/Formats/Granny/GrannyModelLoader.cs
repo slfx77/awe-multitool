@@ -13,7 +13,7 @@ namespace AweMultitool.Core.Formats.Granny;
 public static class GrannyModelLoader
 {
     /// <summary>Maximum encoded bytes retained for each model or explicit animation input, separate from decoded allocations.</summary>
-    public const int MaximumSourceBytes = 512 * 1024 * 1024;
+    public const int MaximumSourceBytes = GrannySource.MaximumSourceBytes;
     private const int GrnBone = 0x0506;
     private const int GrnGeometry = 0x0601;
     private const int GrnBinding = 0x0c03;

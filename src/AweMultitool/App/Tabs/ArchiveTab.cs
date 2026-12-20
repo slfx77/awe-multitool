@@ -1651,8 +1651,6 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
             () => context.Window.PickFolderAsync(), () => !_disposed && !context.IsClosing));
     }
 
-    /// <summary>Admits the complete captured export, including the optional picker and final input release.</summary>
-    /// <param name="sender">The export command.</param><param name="e">The native click notification.</param>
     /// <summary>Exports the Records page's checked rows as originals, as Extract selected does.</summary>
     /// <param name="entries">The checked identities in table order.</param>
     /// <returns>The export status, empty when nothing ran.</returns>
@@ -1664,6 +1662,9 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         return _disposed ? string.Empty : _exportStatus.Text;
     }
 
+    /// <summary>Admits the complete captured export, including the optional picker and final input release.</summary>
+    /// <param name="sender">The export command.</param>
+    /// <param name="e">The native click notification.</param>
     private async void Export_Click(object sender, RoutedEventArgs e)
     {
         if (_disposed || _source is not { } source || CurrentSelectionSnapshot() is not { } snapshot || CheckedCount == 0)

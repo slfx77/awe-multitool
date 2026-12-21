@@ -101,6 +101,10 @@ public sealed class ArchiveGalleryItem : ThumbnailItem<AssetReference>
     /// <summary>Admits bounded image, media and model candidates; the worker still validates their actual bytes.</summary>
     public override bool CanRequestThumbnail => ArchiveThumbnailProducer.CanRequestThumbnail(Entry);
 
+    /// <summary>Keeps decoded image pixels centered at whole-pixel enlargement without altering file-backed model portraits.</summary>
+    public override ThumbnailArtworkMode ArtworkMode => KindId is "Image" or "Texture"
+        ? ThumbnailArtworkMode.PixelArt : ThumbnailArtworkMode.Default;
+
     /// <summary>Shows an audio or file marker until actual artwork is available; this does not claim format decoding.</summary>
     public override string NoArtworkGlyph
     {

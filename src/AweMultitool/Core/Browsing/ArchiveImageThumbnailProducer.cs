@@ -19,6 +19,9 @@ namespace AweMultitool.Core.Browsing;
 /// companions and animation playback are not part of this recipe.</remarks>
 public sealed class ArchiveImageThumbnailProducer
 {
+    /// <summary>Let the realized Files tile enlarge tiny source pixels at its current zoom.</summary>
+    public bool PreserveNativePixels { get; init; }
+
     /// <summary>The decoder, first-frame and CanvasThumbnailer fitting recipe; pixel changes require a new version.</summary>
     public const string RecipeVersion = "awt-archive-image-first-frame-canvas-fit-v3";
     /// <summary>The independent maximum stored and expanded record lengths, checked before source reads.</summary>
@@ -193,7 +196,9 @@ public sealed class ArchiveImageThumbnailProducer
             input.Position = 0;
             var decoded = _decode(input, entry.OriginalPath, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            var result = ImageThumbnailFitter.Fit(decoded, cellPixels, cancellationToken);
+            var result = PreserveNativePixels
+                ? ImageThumbnailFitter.FitForGallery(decoded, cellPixels, cancellationToken)
+                : ImageThumbnailFitter.Fit(decoded, cellPixels, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (key is not null) cache?.TryStore(key, result, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
@@ -232,7 +237,8 @@ public sealed class ArchiveImageThumbnailProducer
     /// <returns>A complete key, or null when textual identity cannot fit the shared strict UTF-8 bound.</returns>
     private ThumbnailCacheKey? CreateKey(ArchiveCatalogEntry entry, int cellPixels, ReadOnlySpan<byte> contentHash)
     {
-        string[] fields = ["awt-cabinet-thumbnail-key-v1", _recipe, _source.SourcePath, _source.CatalogFingerprint,
+        string[] fields = [PreserveNativePixels ? "awt-cabinet-native-key-v1" : "awt-cabinet-thumbnail-key-v1",
+            _recipe, _source.SourcePath, _source.CatalogFingerprint,
             entry.Reference.SourceId, entry.Reference.Path, entry.OriginalPath, "companions:none"];
         try
         {

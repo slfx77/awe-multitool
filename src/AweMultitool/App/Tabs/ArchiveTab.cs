@@ -1074,7 +1074,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         try
         {
             var scale = _gallery.ThumbnailScale;
-            producer = new ArchiveThumbnailProducer(source, _thumbnailCache!, Workflow.MediaDecoders, snapshot);
+            producer = new ArchiveThumbnailProducer(source, _thumbnailCache!, Workflow.MediaDecoders, snapshot,
+                ThumbnailGallery.FileArtworkPixels(scale));
             loader = new ThumbnailLoader<AssetReference>(DispatcherQueue,
                 Math.Max(1, (int)Math.Round(ThumbnailGallery.ThumbnailCellDips * scale)), scale,
                 decoderOwner: producer, inputOwner: lease);

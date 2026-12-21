@@ -24,6 +24,7 @@ internal sealed class ArchiveThumbnailProducer : IAsyncDisposable
     private readonly AssetBrowserCatalog _source;
     private readonly ApplicationThumbnailCache _cache;
     private readonly ArchiveImageThumbnailProducer _images;
+    private readonly int? _picturePixels;
     private readonly DecodedMediaProviderChain _mediaDecoders;
     private readonly ArchiveModelThumbnailSource _models;
 
@@ -39,15 +40,17 @@ internal sealed class ArchiveThumbnailProducer : IAsyncDisposable
     /// <param name="cache">The window's existing bounded artwork cache.</param>
     /// <param name="mediaDecoders">The same codec chain used by the interactive native player.</param>
     /// <param name="snapshot">The retained window source, used for independent native capture leases.</param>
+    /// <param name="picturePixels">Optional maximum Files artwork extent. Other routes keep their requested size.</param>
     internal ArchiveThumbnailProducer(AssetBrowserCatalog source, ApplicationThumbnailCache cache,
-        DecodedMediaProviderChain mediaDecoders, BrowserSnapshot? snapshot = null)
+        DecodedMediaProviderChain mediaDecoders, BrowserSnapshot? snapshot = null, int? picturePixels = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(cache);
         ArgumentNullException.ThrowIfNull(mediaDecoders);
         _source = source;
         _cache = cache;
-        _images = new ArchiveImageThumbnailProducer(source, cache);
+        _picturePixels = picturePixels;
+        _images = new ArchiveImageThumbnailProducer(source, cache) { PreserveNativePixels = picturePixels.HasValue };
         _mediaDecoders = mediaDecoders;
         _models = new ArchiveModelThumbnailSource(source, cache, snapshot);
     }
@@ -99,7 +102,7 @@ internal sealed class ArchiveThumbnailProducer : IAsyncDisposable
         }
         if (ArchiveImageThumbnailProducer.CanRequestThumbnail(entry))
         {
-            var image = _images.Produce(reference, cellPixels, token);
+            var image = _images.Produce(reference, _picturePixels ?? cellPixels, token);
             return image is null ? null : new ThumbnailContent(image);
         }
 

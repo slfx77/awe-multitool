@@ -18,6 +18,25 @@ namespace AweMultitool.Tests.Core.Browsing;
 /// <summary>Exercises real archive reads, first-frame pixels, persistent identities and thumbnail admission boundaries.</summary>
 public sealed class ArchiveImageThumbnailProducerTests
 {
+    /// <summary>A warm fixed-size cache entry must never stretch the Files source pixels.</summary>
+    [Fact]
+    public async Task GalleryKeepsNativePixelsSeparateFromFittedCacheEntries()
+    {
+        using var fixture = new CabinetFixture(("picture.png", CabinetThumbnailImages.Png(), false));
+        await using var source = new InstallShieldAssetSource(fixture.Header);
+        var cache = new ApplicationThumbnailCache("AweMultitool", Path.Combine(fixture.Root, "cache"));
+        var token = TestContext.Current.CancellationToken;
+        var reference = source.Catalog[0].Reference;
+        var fixedSize = new ArchiveImageThumbnailProducer(source, cache);
+        var gallery = new ArchiveImageThumbnailProducer(source, cache) { PreserveNativePixels = true };
+        Assert.Equal(208, fixedSize.Produce(reference, 208, token)!.Width);
+        var native = Assert.IsType<DecodedImage>(gallery.Produce(reference, 208, token));
+        Assert.Equal((2, 1), (native.Width, native.Height));
+        Assert.Equal<byte>([0, 255, 0, 255, 255, 0, 0, 128], native.Pixels.ToArray());
+        Assert.Equal(native.Pixels.ToArray(), gallery.Produce(reference, 208, token)!.Pixels.ToArray());
+        Assert.Equal(208, fixedSize.Produce(reference, 208, token)!.Width);
+    }
+
     /// <summary>Animated-PNG suffixes schedule the existing content decoder and show only the first frame's authored pixels.</summary>
     /// <param name="path">A lower- or upper-case animated PNG name used only as a scheduling hint.</param>
     [Theory]

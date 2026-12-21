@@ -12,7 +12,9 @@ namespace AweMultitool.Core.Presentation.Maps;
 /// The retail executable's 0x418460 and 0x437850 establish X-major/Z-minor storage and independent Y planes.
 /// Its 0x405C50 and 0x4033F0 and OMT.dll's 0x10008250 and 0x10033380 establish inverse Euler rotation,
 /// angle quantization, depth clipping and perspective. The background and perspective viewport share their
-/// static origin in 0x43BCE0 and 0x4033F0. Larger and alternate backgrounds require separate registration.
+/// static origin in 0x437210, 0x43BCE0 and 0x4033F0. The taller c1l5s9 backdrop retains that viewport;
+/// c2l5s4 switches both backdrop variants at the same origin (0x436250). The two 2D inspection rooms
+/// have their own scrolling mode (0x4371A0, 0x43B200) and have no character records.
 /// </remarks>
 internal static class EotmSceneGridProjection
 {
@@ -62,8 +64,7 @@ internal static class EotmSceneGridProjection
     {
         token.ThrowIfCancellationRequested();
         if (source.Generation != SceneGeneration.Generation2 || !source.IsComplete ||
-            !composite.HasOrdinaryViewportBackground || composite.Image.Width != Width ||
-            composite.Image.Height != Height)
+            !CanRegister(source.Name, composite))
         {
             return [];
         }
@@ -78,7 +79,7 @@ internal static class EotmSceneGridProjection
         {
             token.ThrowIfCancellationRequested();
             var grid = ReadGrid(records[index]);
-            if (grid is null || grid.IsDefault && grid.CellSize == 40 && grid.Origin == Vector3.Zero) continue;
+            if (grid is null || grid.IsDefault) continue;
             var height = grid.Origin.Y;
             var walkable = new List<MapShape>();
             var blocked = new List<MapShape>();
@@ -107,6 +108,28 @@ internal static class EotmSceneGridProjection
             }
         }
         return layers;
+    }
+
+    private static bool CanRegister(string sourceName, SceneComposite composite)
+    {
+        if (!composite.HasUniquePrimaryBackground || composite.Image.Width != Width)
+            return false;
+
+        var scene = Path.GetFileNameWithoutExtension(sourceName);
+        // The original scene's 2D inspection mode is selected by its identity, independent of artwork size.
+        if (string.Equals(scene, "c2l4s0", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(scene, "c4l4s9", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (composite.Image.Height == Height && composite.AlternateBackgroundCount == 0)
+            return true;
+
+        return (string.Equals(scene, "c1l5s9", StringComparison.OrdinalIgnoreCase) &&
+                composite.Image.Height == 502 && composite.AlternateBackgroundCount == 0) ||
+               (string.Equals(scene, "c2l5s4", StringComparison.OrdinalIgnoreCase) &&
+                composite.Image.Height == Height && composite.AlternateBackgroundCount == 1);
     }
 
     private static SceneWalkGrid? ReadGrid(SceneRecord record)

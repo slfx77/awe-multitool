@@ -123,8 +123,8 @@ public static class SceneCompositor
             Image = canvas,
             Placements = placements,
             HasBackground = options.IncludeBackground && background is not null,
-            HasOrdinaryViewportBackground = art.HasSinglePrimaryBackground &&
-                background is { Width: 640, Height: 480 }
+            HasUniquePrimaryBackground = art.HasUniquePrimaryBackground && background is not null,
+            AlternateBackgroundCount = art.AlternateBackgroundCount
         };
     }
 

@@ -305,8 +305,9 @@ export-all deliberately stays canonical and writes each complete authored room.
 never draws. `scene --grid` exports each non-default Gen 2 `GRID` raster exactly, preserving
 all-zero cells with independently authored geometry. The original Employee of the Month retail
 engine establishes the static `CAMR` projection and the common origin of ordinary 640×480 room
-art and the perspective viewport. Larger and alternate backgrounds, and the other Gen 2 engine
-binaries, require separate registration evidence.
+art and the perspective viewport. The taller `c1l5s9` room and both `c2l5s4` backdrop states retain
+that viewport. The two scrolling inspection rooms contain no character records, so their authored
+grids remain available as raw exports. Other Gen 2 engine binaries require separate registration.
 
 **Gen 4 collision now has its own browser.** Every Nighty Nightmare level ends with a fixed 512×512
 byte raster whose values 1–4 are script-addressable collision groups. The **Gen 4 grids** tab lists

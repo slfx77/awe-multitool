@@ -44,7 +44,7 @@ public sealed class EotmSceneGridProjectionTests
         var token = TestContext.Current.CancellationToken;
         var composite = Composite();
         Assert.Empty(EotmSceneGridProjection.CreateLayers(source,
-            composite with { HasOrdinaryViewportBackground = false }, token));
+            composite with { HasUniquePrimaryBackground = false }, token));
         var layers = EotmSceneGridProjection.CreateLayers(source, composite, token);
         Assert.NotEmpty(layers);
         Assert.All(layers.SelectMany(layer => layer.Shapes).SelectMany(shape => shape.Points), point =>
@@ -74,9 +74,33 @@ public sealed class EotmSceneGridProjectionTests
         Assert.Contains(shape.Points, point => Math.Abs(point.Y - 220) < 1e-6);
     }
 
-    private static SceneDocument Scene(params SceneRecord[] records) => new()
+    [Theory]
+    [InlineData("c1l5s9.scn", 502, 0, true)]
+    [InlineData("c2l5s4.scn", 480, 1, true)]
+    [InlineData("c2l4s0.scn", 480, 0, false)]
+    [InlineData("c4l4s9.scn", 480, 0, false)]
+    [InlineData("unknown.scn", 502, 0, false)]
+    [InlineData("unknown.scn", 480, 1, false)]
+    public void RegistersOnlyQualifiedStaticViewportVariants(string name, int height, int alternateCount, bool admitted)
     {
-        Name = "room",
+        var source = Scene(name, Camera(), Grid(274, 20, [0, 1, 1, 1]), Grid(302, 40, [0, 1, 1, 1]));
+        var layers = EotmSceneGridProjection.CreateLayers(source, Composite(height, alternateCount),
+            TestContext.Current.CancellationToken);
+        if (!admitted)
+        {
+            Assert.Empty(layers);
+            return;
+        }
+        Assert.NotEmpty(layers);
+        Assert.All(layers.SelectMany(layer => layer.Shapes).SelectMany(shape => shape.Points), point =>
+            Assert.InRange(point.Y, 0d, 480d));
+    }
+
+    private static SceneDocument Scene(params SceneRecord[] records) => Scene("room", records);
+
+    private static SceneDocument Scene(string name, params SceneRecord[] records) => new()
+    {
+        Name = name,
         Generation = SceneGeneration.Generation2,
         SelfPath = "",
         Records = records,
@@ -85,12 +109,13 @@ public sealed class EotmSceneGridProjectionTests
         Length = records.Sum(record => record.Length)
     };
 
-    private static SceneComposite Composite() => new()
+    private static SceneComposite Composite(int height = 480, int alternateCount = 0) => new()
     {
-        Image = new CanvasImage(640, 480, 32, new byte[640 * 480 * 4]),
+        Image = new CanvasImage(640, height, 32, new byte[640 * height * 4]),
         Placements = [],
         HasBackground = true,
-        HasOrdinaryViewportBackground = true
+        HasUniquePrimaryBackground = true,
+        AlternateBackgroundCount = alternateCount
     };
 
     private static SceneRecord Camera()

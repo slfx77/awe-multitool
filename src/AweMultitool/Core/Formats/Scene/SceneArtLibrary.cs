@@ -45,7 +45,8 @@ public sealed class SceneArtLibrary : IDisposable
     private readonly List<string> _missing = [];
     private readonly string? _root;
     private readonly CancellationToken _cancellationToken;
-    private readonly int _backgroundOccurrences;
+    private readonly int _primaryBackgroundOccurrences;
+    private readonly int _alternateBackgroundOccurrences;
     private bool _disposed;
 
     /// <summary>Owns the optional container and reads its directory without materializing it.</summary>
@@ -66,10 +67,13 @@ public sealed class SceneArtLibrary : IDisposable
         foreach (var item in container.ReadLive(cancellationToken))
         {
             _canvases.TryAdd(item.Name, item);
-            if (item.Name.Equals(BackgroundName, StringComparison.OrdinalIgnoreCase) ||
-                item.Name.Equals("background2", StringComparison.OrdinalIgnoreCase))
+            if (item.Name.Equals(BackgroundName, StringComparison.OrdinalIgnoreCase))
             {
-                _backgroundOccurrences++;
+                _primaryBackgroundOccurrences++;
+            }
+            else if (item.Name.Equals("background2", StringComparison.OrdinalIgnoreCase))
+            {
+                _alternateBackgroundOccurrences++;
             }
         }
     }
@@ -83,9 +87,12 @@ public sealed class SceneArtLibrary : IDisposable
     /// <summary>The backdrop, or null when the scene has none this reader can find.</summary>
     public CanvasImage? Background => Resolve(BackgroundName);
 
-    /// <summary>Whether the retained art contains one unambiguous primary backdrop and no alternate.</summary>
-    internal bool HasSinglePrimaryBackground =>
-        _backgroundOccurrences == 1 && _canvases.ContainsKey(BackgroundName);
+    /// <summary>Whether the retained art contains one unambiguous primary backdrop.</summary>
+    internal bool HasUniquePrimaryBackground =>
+        _primaryBackgroundOccurrences == 1 && _canvases.ContainsKey(BackgroundName);
+
+    /// <summary>Counts original alternate backdrop occurrences, including duplicate names.</summary>
+    internal int AlternateBackgroundCount => _alternateBackgroundOccurrences;
 
     /// <summary>Opens the art store for one scene.</summary>
     /// <param name="entry">The scene, as the catalogue found it.</param>

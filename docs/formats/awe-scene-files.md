@@ -134,8 +134,10 @@ Generation 3 drops `GRID` entirely.
 authored origin or cell size. Only grids with the complete empty default signature are skipped.
 The original retail Employee of the Month engine establishes the world-to-image transform for
 ordinary 640×480 backgrounds: an X-major, Z-minor grid at the authored Y plane projected through
-the `CAMR` position, quantized inverse Euler angles and POV distance. Larger scrolling rooms,
-alternate backgrounds and other engine binaries require their own registration evidence.
+the `CAMR` position, quantized inverse Euler angles and POV distance. The taller `c1l5s9` art retains
+that viewport, while both `c2l5s4` background variants use the same origin. The scrolling inspection
+rooms `c2l4s0` and `c4l4s9` contain no character records and use a different 2D mode; their authored
+grids remain available as raw exports. Other engine binaries require their own registration evidence.
 
 ### `CAMR` — the camera, and the minigame tile map
 

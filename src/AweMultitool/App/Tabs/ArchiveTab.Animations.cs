@@ -108,7 +108,7 @@ public sealed partial class ArchiveTab
     {
         _modelAnimationFormat = sourceFormat;
         _modelAnimationPanel.Visibility = ArchiveModelAnimationOptions.IsApplicable(sourceFormat)
-            && _previewMode.SelectedIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
+            && IsMediaMode ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>Captures the current camera before an explicit same-model animation recomposition.</summary>

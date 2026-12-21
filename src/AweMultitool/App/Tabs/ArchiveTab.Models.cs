@@ -106,7 +106,7 @@ public sealed partial class ArchiveTab
     /// <param name="version">The selected preview revision.</param>
     /// <returns>Whether this original occurrence still owns the native-preview slot.</returns>
     private bool IsModelPreviewCurrent(ArchiveCatalogEntry entry, BrowserSnapshot snapshot, int version) =>
-        !_disposed && version == _previewVersion && _previewMode.SelectedIndex == 0 &&
+        !_disposed && version == _previewVersion && IsMediaMode &&
         ReferenceEquals(_focused, entry) && ReferenceEquals(CurrentSelectionSnapshot(), snapshot) &&
         !snapshot.CancellationToken.IsCancellationRequested;
 

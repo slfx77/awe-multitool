@@ -235,6 +235,7 @@
   "Archive.Sort.Type": "Type",
   "Archive.Sort.Size": "Size",
   "Archive.ExportControls": "Export controls",
+  "Archive.ExtractFocused": "Extract this file…",
   "Archive.ExtractionSettings": "Extraction settings",
   "Archive.ExpandOmtExports": "Expand OMT files when exporting",
   "Archive.DiscoveringOmt": "Reading OMT locations…",

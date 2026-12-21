@@ -43,6 +43,20 @@ public sealed class CabinetOmtCatalogTests
         Assert.True(browserStream.CanSeek);
         Assert.Equal(second, await ReadBytesAsync(browserStream, token));
 
+        var checkedBefore = catalog.CaptureChecked();
+        await using var focusedLease = browser.Current!.AcquireLease();
+        var extractFocused = catalog.CaptureFocusedExport(children[0].BrowserEntry);
+        var extracted = Assert.Single(await extractFocused(Path.Combine(fixture.Root, "focused"), token));
+        Assert.Equal(children[0].Reference, extracted.Reference);
+        Assert.Equal(first, await File.ReadAllBytesAsync(extracted.OutputPath, token));
+        Assert.Equal(checkedBefore, catalog.CaptureChecked());
+
+        var extractContainer = catalog.CaptureFocusedExport(outer.BrowserEntry);
+        var packedResult = Assert.Single(await extractContainer(Path.Combine(fixture.Root, "focused-container"), token));
+        Assert.Equal(outer.Reference, packedResult.Reference);
+        Assert.Equal(packed, await File.ReadAllBytesAsync(packedResult.OutputPath, token));
+        Assert.Equal(checkedBefore, catalog.CaptureChecked());
+
         var whole = await catalog.ExportAsync(false, Path.Combine(fixture.Root, "whole"), token);
         Assert.Equal(3, whole.Count);
         Assert.Equal(3, whole.Select(file => file.Reference.OccurrenceId).Distinct().Count());

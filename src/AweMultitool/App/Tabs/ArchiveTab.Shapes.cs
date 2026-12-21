@@ -121,7 +121,7 @@ public sealed partial class ArchiveTab
     /// <summary>Shows shape choices only for the same current outer occurrence in native-preview mode.</summary>
     private void ShowModelShapeControls()
     {
-        _modelShapes.Visibility = !_disposed && _previewMode.SelectedIndex == 0 &&
+        _modelShapes.Visibility = !_disposed && IsMediaMode &&
             _modelShapeCatalog is { Shapes.Count: > 0 } && ReferenceEquals(_focused, _modelShapeEntry) &&
             _modelShapeSnapshot is { } snapshot && ReferenceEquals(snapshot, CurrentSelectionSnapshot()) &&
             !snapshot.CancellationToken.IsCancellationRequested ? Visibility.Visible : Visibility.Collapsed;
@@ -132,7 +132,7 @@ public sealed partial class ArchiveTab
     /// <param name="args">A committed keyboard or pointer selection.</param>
     private void OnModelShapeChanged(object sender, SelectionChangedEventArgs args)
     {
-        if (_settingModelShape || _disposed || _previewMode.SelectedIndex != 0 ||
+        if (_settingModelShape || _disposed || !IsMediaMode ||
             _modelShapes.SelectedItem is not ArchiveModelShapeChoice choice || !_modelShapeChoices.Contains(choice) ||
             _modelShapeEntry is not { } entry || !ReferenceEquals(entry, _focused) ||
             _modelShapeSnapshot is not { } snapshot || !ReferenceEquals(snapshot, CurrentSelectionSnapshot()) ||

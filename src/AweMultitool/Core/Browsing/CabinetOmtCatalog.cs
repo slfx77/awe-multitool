@@ -237,6 +237,16 @@ internal sealed class CabinetOmtCatalog
         return (destination, token) => ExportCapturedAsync(expandContainers, groups, destination, recordFailure, token);
     }
 
+    /// <summary>Captures just the focused occurrence without changing the existing batch selection.</summary>
+    internal Func<string, CancellationToken, Task<IReadOnlyList<OriginalAssetExportResult>>> CaptureFocusedExport(
+        ArchiveCatalogEntry entry, Action<Exception>? recordFailure = null)
+    {
+        var item = TryResolve(entry) ?? throw new ArgumentException("The entry has retired.", nameof(entry));
+        var group = (item.CabinetEntry, Whole: item.Record is null ? item : null,
+            Children: item.Record is not null ? new[] { item } : Array.Empty<Item>(), HasRecursiveRule: false);
+        return (destination, token) => ExportCapturedAsync(false, [group], destination, recordFailure, token);
+    }
+
     private async Task<IReadOnlyList<OriginalAssetExportResult>> ExportCapturedAsync(bool expandContainers,
         IReadOnlyList<(ArchiveCatalogEntry Key, Item? Whole, Item[] Children, bool HasRecursiveRule)> groups,
         string destination, Action<Exception>? recordFailure, CancellationToken cancellationToken)

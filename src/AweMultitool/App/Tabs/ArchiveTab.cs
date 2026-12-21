@@ -142,6 +142,10 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private bool? _showingAssets;
     private bool _assetsDetailsExpanded;
     private bool _dataDetailsExpanded = true;
+    private readonly StackPanel _previewHeading = new() { Spacing = 4, Visibility = Visibility.Collapsed };
+    private readonly TextBlock _previewKind = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _previewTitle = new() { TextWrapping = TextWrapping.Wrap, FontSize = 18 };
+    private readonly TextBlock _previewFacts = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _previewStatus = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _imageDiagnostic = new() { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
     private readonly TextBlock _exportStatus = new() { TextWrapping = TextWrapping.Wrap };
@@ -149,16 +153,23 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     private readonly ToggleButton _showExportControls = new() { Visibility = Visibility.Collapsed };
     private readonly OutputFolderControl _exportDestination = new();
     private readonly Button _export = new();
+    private readonly Button _extractFocused = new() { Visibility = Visibility.Collapsed };
     private readonly Button _cancelExport = new();
     private readonly ProgressBar _exportProgress = new() { Visibility = Visibility.Collapsed };
     private readonly NativeMediaPreview _playback = new()
     {
         IsAudioOnly = true,
         ShowAudioWaveform = true,
+        ShowsVolume = true,
         Volume = 0.8,
         Visibility = Visibility.Collapsed
     };
-    private readonly ImagePreviewControl _image = new() { Visibility = Visibility.Collapsed };
+    private readonly ImagePreviewControl _image = new()
+    {
+        Visibility = Visibility.Collapsed,
+        ContinuousZoomEnabled = true,
+        FilteringEnabled = true
+    };
     private readonly LatestOnlyJob _imageSubresourceJob = new();
     private readonly HashSet<ArchiveImagePreviewInput> _retiredImageInputs = [];
     private readonly RetainedAsyncDisposal _previewInputs = new();
@@ -171,9 +182,11 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2213",
         Justification = "DisposeCoreAsync awaits StartRetirement(_contents.DisposeAsync); explicit failed-shutdown retries revisit it through RetrySourceOwnersAsync while SourceOwnersRetired gates window closure.")]
     private readonly AssetContentView _contents = new() { Visibility = Visibility.Collapsed };
-    private readonly ComboBox _previewMode = new() { MinWidth = 0, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly ComboBoxItem _mediaMode = new();
-    private readonly ComboBoxItem _contentsMode = new();
+    private readonly ResponsiveSelectorBar _previewMode = new();
+    private readonly SelectorBarItem _mediaMode = new();
+    private readonly SelectorBarItem _contentsMode = new();
+    private bool IsMediaMode => ReferenceEquals(_previewMode.SelectedItem, _mediaMode);
+    private bool IsContentsMode => ReferenceEquals(_previewMode.SelectedItem, _contentsMode);
     private readonly Grid _preview = new() { RowSpacing = 8 };
     private readonly RowDefinition _detailsRow = new() { Height = new GridLength(2, GridUnitType.Star) };
     private readonly RowDefinition _previewRow = new() { Height = new GridLength(3, GridUnitType.Star) };
@@ -300,57 +313,72 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         AutomationProperties.SetAutomationId(_gallery.ItemsView, "Archive.Entries");
         _assetLayout.GalleryContent = _results;
         var right = new Grid { RowSpacing = 8 };
-        right.RowDefinitions.Add(_detailsRow);
         right.RowDefinitions.Add(_previewRow);
+        right.RowDefinitions.Add(_detailsRow);
         _detailsPanel.Content = _details;
+        Grid.SetRow(_detailsPanel, 1);
         right.Children.Add(_detailsPanel);
         _preview.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _preview.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _preview.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _preview.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _preview.RowDefinitions.Add(new RowDefinition());
+        _preview.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _preview.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _previewKind.Style = (Style)Application.Current.Resources["ExploreMetadataStyle"];
+        _previewTitle.Style = (Style)Application.Current.Resources["ExploreSectionHeadingStyle"];
+        _previewFacts.Style = (Style)Application.Current.Resources["ExploreMetadataStyle"];
+        AutomationProperties.SetAutomationId(_previewTitle, "Archive.PreviewTitle");
+        _previewHeading.Children.Add(_previewKind);
+        _previewHeading.Children.Add(_previewTitle);
+        _previewHeading.Children.Add(_previewFacts);
+        _preview.Children.Add(_previewHeading);
         UiText.Bind(_previewMode, AutomationProperties.NameProperty, "Archive.View.Label");
         AutomationProperties.SetAutomationId(_previewMode, "Archive.PreviewMode");
+        AutomationProperties.SetAutomationId(_mediaMode, "Archive.PreviewMode.Preview");
+        AutomationProperties.SetAutomationId(_contentsMode, "Archive.PreviewMode.Contents");
         _previewMode.Items.Add(_mediaMode);
         _previewMode.Items.Add(_contentsMode);
-        _previewMode.SelectedIndex = 0;
+        _previewMode.SelectedItem = _mediaMode;
         _previewMode.SelectionChanged += OnPreviewModeChanged;
         _contents.Failed += OnContentFailed;
         _image.ChannelConversionFailed += OnContentFailed;
         _image.MipLevelChanged += OnImageSubresourceChanged;
         _image.FrameChanged += OnImageSubresourceChanged;
-        var previewHeader = new Grid { ColumnSpacing = 8 };
-        previewHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        previewHeader.ColumnDefinitions.Add(new ColumnDefinition());
-        _previewMode.VerticalAlignment = VerticalAlignment.Top;
-        previewHeader.Children.Add(_previewMode);
+        var modelOptions = new Grid();
         UiText.Bind(_showExportControls, ContentControl.ContentProperty, "Archive.ExportControls");
         AutomationProperties.SetAutomationId(_showExportControls, "Archive.ExportControls");
         _showExportControls.HorizontalAlignment = HorizontalAlignment.Right;
         _showExportControls.VerticalAlignment = VerticalAlignment.Top;
         _showExportControls.Checked += OnExportControlsToggled;
         _showExportControls.Unchecked += OnExportControlsToggled;
-        Grid.SetColumn(_showExportControls, 1);
-        previewHeader.Children.Add(_showExportControls);
         InitializeModelAnimationControls();
-        Grid.SetColumn(_modelAnimationPanel, 1);
-        previewHeader.Children.Add(_modelAnimationPanel);
+        modelOptions.Children.Add(_modelAnimationPanel);
         InitializeModelShapeControls();
-        Grid.SetColumn(_modelShapes, 1);
-        previewHeader.Children.Add(_modelShapes);
-        _preview.Children.Add(previewHeader);
+        modelOptions.Children.Add(_modelShapes);
+        Grid.SetRow(modelOptions, 1);
+        _preview.Children.Add(modelOptions);
         var imageStatus = new StackPanel { Spacing = 4 };
         imageStatus.Children.Add(_previewStatus);
         imageStatus.Children.Add(_imageDiagnostic);
         InitializeImageExportButton(imageStatus);
         AutomationProperties.SetAutomationId(_imageDiagnostic, "Archive.ImageMipDiagnostic");
-        Grid.SetRow(imageStatus, 1);
+        Grid.SetRow(imageStatus, 2);
         _preview.Children.Add(imageStatus);
         AutomationProperties.SetAutomationId(_playback, "Archive.Playback");
-        Grid.SetRow(_playback, 2); _preview.Children.Add(_playback);
-        Grid.SetRow(_image, 3); _preview.Children.Add(_image);
-        Grid.SetRow(_contents, 3); _preview.Children.Add(_contents);
-        Grid.SetRow(_nativeModelHost, 3); _preview.Children.Add(_nativeModelHost);
-        Grid.SetRow(_preview, 1); right.Children.Add(_preview);
+        Grid.SetRow(_playback, 3); _preview.Children.Add(_playback);
+        Grid.SetRow(_image, 4); _preview.Children.Add(_image);
+        Grid.SetRow(_contents, 4); _preview.Children.Add(_contents);
+        Grid.SetRow(_nativeModelHost, 4); _preview.Children.Add(_nativeModelHost);
+        Grid.SetRow(_previewMode, 5);
+        _preview.Children.Add(_previewMode);
+        var previewActions = new ResponsiveCommandPanel();
+        ConfigureButton(_extractFocused, "Archive.ExtractFocused", "Archive.ExtractFocused", ExtractFocused_Click);
+        previewActions.Children.Add(_extractFocused);
+        previewActions.Children.Add(_showExportControls);
+        Grid.SetRow(previewActions, 6);
+        _preview.Children.Add(previewActions);
+        right.Children.Add(_preview);
         right.Margin = new Thickness(12);
         _assetLayout.PreviewContent = right;
         var footer = new StackPanel { Spacing = 8 };
@@ -424,8 +452,8 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _localization = localization;
         _exportDestination.Initialize(localization, "Archive.Export.Destination");
         BindModelAnimationControls();
-        localization.BindChoice(_mediaMode, "Archive.View.Preview");
-        localization.BindChoice(_contentsMode, "Archive.View.Contents");
+        localization.Bind(_mediaMode, SelectorBarItem.TextProperty, "Archive.View.Preview");
+        localization.Bind(_contentsMode, SelectorBarItem.TextProperty, "Archive.View.Contents");
         _assetLayout.Initialize(localization, null, "Archive");
         _exportJobs = new ExportJobPresenter<ArchiveExportItemRequest, OperationAttempt<ArchiveExportResult>>(
             ArchiveExportItemOperation.CreateRecoverable(), _exportProgress, _exportStatus, _cancelExport, localization,
@@ -489,7 +517,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
 
     /// <summary>Switches only the focused preview implementation; checked exports and the source snapshot are retained.</summary>
     /// <param name="sender">The native preview-mode selector.</param><param name="args">The committed selection change.</param>
-    private void OnPreviewModeChanged(object sender, SelectionChangedEventArgs args)
+    private void OnPreviewModeChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
         if (_disposed) return;
         RefreshExportPresentation();
@@ -502,7 +530,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     /// <summary>Gives the byte grid room while keeping the same export controls and active job feedback.</summary>
     private void RefreshExportPresentation()
     {
-        var inspectingContents = _showingAssets is true && ReferenceEquals(_previewMode.SelectedItem, _contentsMode);
+        var inspectingContents = _showingAssets is true && IsContentsMode;
         _showExportControls.Visibility = inspectingContents ? Visibility.Visible : Visibility.Collapsed;
         var showControls = !inspectingContents || _showExportControls.IsChecked == true;
         _exportControls.Visibility = showControls ? Visibility.Visible : Visibility.Collapsed;
@@ -531,6 +559,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
             try { _assetViews.Select(view); }
             finally { _updatingSelection = false; }
             _focused = null;
+            RefreshFocusedHeading();
             _details.Clear();
             SetModelAnimationContext(null, null);
             SetModelShapeContext(null, null);
@@ -557,7 +586,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
             _gallery.ItemsView.SelectedItem = tile;
         else if (_focused is { } entry)
         {
-            if (_previewMode.SelectedIndex == 1 && ReferenceEquals(_contentEntry, entry))
+            if (IsContentsMode && ReferenceEquals(_contentEntry, entry))
             {
                 _contents.Visibility = Visibility.Visible;
                 _contents.SetPresentationActive(true);
@@ -662,6 +691,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
             _selection.Changed += OnChecksChanged;
         }
         _focused = null;
+        RefreshFocusedHeading();
         _focusByView.Clear();
         _details.Clear();
         _updatingSelection = true;
@@ -1204,6 +1234,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _results.SelectVisible.IsChecked = checkedVisible == 0 ? false : checkedVisible == shown ? true : null;
         _results.SelectVisible.IsEnabled = !_disposed && shown > 0 && CurrentSelectionSnapshot() is not null;
         _export.IsEnabled = !_disposed && count > 0 && !_exportActions.IsBusy && _exportJobs?.IsRunning != true;
+        RefreshFocusedExport();
         RefreshDisplayedImageExport();
         RefreshModelExportControls();
     }
@@ -1215,12 +1246,36 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         if (CurrentSelectionSnapshot() is not { } snapshot || !ContainsCheckableEntry(entry) ||
             ReferenceEquals(_focused, entry)) return;
         _focused = entry;
+        RefreshFocusedHeading();
         SetModelShapeContext(entry, snapshot);
         _details.UseSharedCatalog = false;
         _details.SetDocument(ArchiveDetailsPresentation.Create(entry, snapshot, snapshot.Generation),
             sourceCancellation: snapshot.CancellationToken);
         if (_preview.Visibility == Visibility.Visible) Track(PreviewAsync(entry));
         else ClearPreview();
+    }
+
+    private void RefreshFocusedHeading()
+    {
+        _previewHeading.Visibility = _focused is null ? Visibility.Collapsed : Visibility.Visible;
+        if (_focused is { } entry)
+        {
+            UiText.Bind(_previewKind, TextBlock.TextProperty, "ArchiveRecords.Kind." + ArchiveAssetTypeHints.GetKindId(entry));
+            var title = entry.OmtEntry?.Name ?? Path.GetFileName(entry.OriginalPath.Replace('\\', '/'));
+            UiText.SetValue(_previewTitle, TextBlock.TextProperty,
+                string.IsNullOrEmpty(title) ? Path.GetFileName(entry.ExportPath) : title);
+            UiText.Bind(_previewFacts, TextBlock.TextProperty, "Archive.Details.Bytes", entry.Length);
+        }
+        RefreshFocusedExport();
+    }
+
+    private void RefreshFocusedExport()
+    {
+        var available = !_disposed && _focused is { CanRead: true } entry &&
+                        CurrentSelectionSnapshot() is not null && ContainsCheckableEntry(entry);
+        _extractFocused.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
+        _extractFocused.IsEnabled = available && !_exportActions.IsBusy && _exportJobs?.IsRunning != true &&
+                                    _imageExportJobs?.IsRunning != true && _modelExportJobs?.IsRunning != true;
     }
 
     /// <summary>Cancels obsolete reads, hides contextual image controls and releases preview state without affecting export selection.</summary>
@@ -1430,7 +1485,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
                 return;
             }
             preparingCurrentInput = true;
-            if (_previewMode.SelectedIndex == 1)
+            if (IsContentsMode)
             {
                 if (!entry.CanRead)
                 { UiText.Bind(_previewStatus, TextBlock.TextProperty, "Archive.ContentsLimit"); return; }
@@ -1503,7 +1558,7 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
                     _playback.IsAudioOnly = metadata.VideoTrackCount == 0;
                     var playbackMetadata = preparedMedia!.MediaMetadata ?? metadata;
                     _playback.ShowAudioWaveform = _playback.IsAudioOnly && playbackMetadata.AudioTrackCount > 0;
-                    Grid.SetRow(_playback, _playback.IsAudioOnly ? 2 : 3);
+                    Grid.SetRow(_playback, _playback.IsAudioOnly ? 3 : 4);
                     _playback.Visibility = Visibility.Visible;
                     await _media.ReplaceAsync(prepareToken =>
                     {
@@ -1698,6 +1753,23 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         }
         await _exportActions.RunAsync(() => MediaInputLease.Own(snapshot.AcquireLease()),
             () => ExportAsync(source, selected));
+    }
+
+    private async void ExtractFocused_Click(object sender, RoutedEventArgs e)
+    {
+        if (_disposed || _source is not { } source || _focused is not { CanRead: true } entry ||
+            CurrentSelectionSnapshot() is not { } snapshot || !ContainsCheckableEntry(entry)) return;
+
+        if (source.CabinetOmt is { } cabinet)
+        {
+            var failures = new List<Exception>();
+            var export = cabinet.CaptureFocusedExport(entry, failures.Add);
+            await _exportActions.RunAsync(() => MediaInputLease.Own(snapshot.AcquireLease()),
+                () => ExportCabinetAsync(export, failures));
+            return;
+        }
+        await _exportActions.RunAsync(() => MediaInputLease.Own(snapshot.AcquireLease()),
+            () => ExportAsync(source, [entry.Reference]));
     }
 
     private async Task ExportCabinetAsync(Func<string, CancellationToken,

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 using System.Buffers.Binary;
+using System.Numerics;
 using AweMultitool.Core.Formats.Scene;
 using AweMultitool.Tests.Core.Formats.Scene;
 
@@ -12,13 +13,19 @@ internal static class SceneGridExportFixture
     /// <param name="offset">The identifying source offset.</param>
     /// <param name="side">An even authored side length.</param>
     /// <param name="cells">The initial cells, with unspecified cells left zero.</param>
+    /// <param name="cellSize">The source's authored cell size.</param>
+    /// <param name="origin">The source's authored world origin.</param>
     /// <returns>The standalone grid occurrence.</returns>
-    internal static SceneRecord Grid(int offset, int side, ReadOnlySpan<byte> cells)
+    internal static SceneRecord Grid(int offset, int side, ReadOnlySpan<byte> cells,
+        float cellSize = 40, Vector3 origin = default)
     {
         var bytes = new byte[24 + side * side];
         "DIRG"u8.CopyTo(bytes);
         BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(4), side / 2f);
-        BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(8), 40);
+        BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(8), cellSize);
+        BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(12), origin.X);
+        BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(16), origin.Y);
+        BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(20), origin.Z);
         cells.CopyTo(bytes.AsSpan(24));
         return Record("GRID", 0, offset, bytes);
     }

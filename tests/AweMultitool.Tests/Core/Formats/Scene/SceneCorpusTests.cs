@@ -27,8 +27,8 @@ public sealed class SceneCorpusTests(TestPaths paths)
 
     // Two walk grids per scene, without exception, of which a third are actually drawn.
     private const int ExpectedWalkGrids = ExpectedGeneration2Scenes * 2;
-    private const int ExpectedAuthoredWalkGrids = 261;
-    private const int ExpectedScenesAuthoringBothGrids = 8;
+    private const int ExpectedAuthoredWalkGrids = 264;
+    private const int ExpectedScenesAuthoringBothGrids = 9;
 
     // The minigame tile map is a Battle for Bikini Bottom addition and is carried by five of its
     // scenes and six of Scooby-Doo 2's. Employee of the Month's camera record ends before the flag.
@@ -101,9 +101,9 @@ public sealed class SceneCorpusTests(TestPaths paths)
     ///     Both parts of that matter. The pair is unconditional — 788 grids across 394 scenes, with no
     ///     scene holding one or three — which is the same habit that has generation 4 write a
     ///     512-by-512 grid into every level whether the level uses one or not. And most of the pair is
-    ///     empty: only 261 of the 788 are authored, and 8 scenes author both, so the second slot is not
-    ///     merely padding either. A walkable set and a blocking set, which is what the scripts'
-    ///     <c>walkgrid</c> against <c>block</c> and <c>unblock</c> suggest, fits what is counted here.
+    ///     empty: 264 of the 788 are authored, and nine scenes author both. A 4-by-4 all-zero grid
+    ///     may still be authored when it has a different cell size or origin. The EOTM original
+    ///     uses independent grid heights, with each script modifying the active plane.
     /// </remarks>
     [CorpusFact]
     public void EveryGeneration2SceneCarriesTwoWalkGrids()

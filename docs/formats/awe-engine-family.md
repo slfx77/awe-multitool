@@ -221,9 +221,10 @@ unique.
 **The walkable-area data has been found.** It is the `GRID` record — `DIRG` on disc — and it is a
 plain raster: `f32 halfExtent`, `f32 cellSize`, `f32 origin[3]`, then one byte per cell over a
 square `2 × halfExtent` a side. Every generation-2 scene carries exactly two of them, 788 in all,
-of which 261 are authored and 8 scenes author both. That last figure matters: the second grid is not
-merely an unauthored slot, and a walkable set plus a blocking set fits the scripts' `walkgrid`
-against `block` and `unblock`.
+of which 264 are authored and nine scenes author both. Three all-zero 4×4 grids carry nonzero
+origins. The original Employee of the Month engine uses independent authored grid elevations, with
+temporary occupancy kept in a separate runtime array. Its scripts' `walkgrid`, `block` and
+`unblock` operate on the active plane.
 
 The long runs of `0x00`/`0x01` this document previously dismissed as record padding are also a real
 structure, just not that one. They are a **minigame tile map** in the camera record, flagged by a
@@ -301,11 +302,11 @@ so duplicate art names remain independent. Selected export uses that exact visib
 export-all deliberately stays canonical and writes each complete authored room.
 
 **Gen 1 collision already works** — `mesh --collision` includes the `BLOCKING_*` volumes the engine
-never draws. `scene --grid` exports each non-default Gen 2 `GRID` raster exactly, but a registered room overlay
-does not yet exist: the record supplies a 3D origin and cell size while the `CAMR` projection needed
-to place those cells over a 2D backdrop has not been recovered. Stretching the raw raster to the
-room would invent a transform. The originally proposed `bbmga01` oracle cannot settle it because
-both of that room's grids are empty 4×4 defaults.
+never draws. `scene --grid` exports each non-default Gen 2 `GRID` raster exactly, preserving
+all-zero cells with independently authored geometry. The original Employee of the Month retail
+engine establishes the static `CAMR` projection and the common origin of ordinary 640×480 room
+art and the perspective viewport. Larger and alternate backgrounds, and the other Gen 2 engine
+binaries, require separate registration evidence.
 
 **Gen 4 collision now has its own browser.** Every Nighty Nightmare level ends with a fixed 512×512
 byte raster whose values 1–4 are script-addressable collision groups. The **Gen 4 grids** tab lists

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: 0BSD
+using System.Numerics;
 using AweMultitool.Core.Formats.Scene;
 using AweMultitool.Core.Operations;
 using SixLabors.ImageSharp;
@@ -82,6 +83,31 @@ public sealed class SceneGridExportOperationTests
         Assert.Equal(0, result.WalkGridCount);
         Assert.Equal(0, result.TileMapCount);
         Assert.False(Directory.Exists(directory.Root));
+    }
+
+    /// <summary>Exports zero-flag grids that carry authored geometry instead of discarding them as defaults.</summary>
+    [Theory]
+    [InlineData(40f, 0f, 0f, 400f)]
+    [InlineData(40f, -20f, 0f, 280f)]
+    [InlineData(40f, 0f, -90f, 0f)]
+    [InlineData(50f, 0f, 0f, 0f)]
+    public async Task EmptyCellsWithAuthoredGeometryStillExport(float cellSize, float x, float y, float z)
+    {
+        using var directory = new ModelExportTestDirectory();
+        var authored = SceneGridExportFixture.Grid(40, 4, [], cellSize, new Vector3(x, y, z));
+        using var scene = SceneGridExportFixture.Scene([SceneGridExportFixture.Grid(0, 4, []), authored]);
+        Assert.True(SceneWalkGrid.Parse(scene.Records[0]).IsDefault);
+        Assert.False(SceneWalkGrid.Parse(authored).IsDefault);
+
+        var token = TestContext.Current.CancellationToken;
+        var result = await AweOperations.ExportSceneGridsAsync(new(scene, directory.Root, "room"), token);
+        var output = Assert.Single(result.Outputs);
+        Assert.Equal(40, output.RecordOffset);
+        Assert.Equal("room.grid0.png", Path.GetFileName(output.Destination));
+        using var image = await Image.LoadAsync<Rgba32>(output.Destination, token);
+        Assert.Equal((4, 4), (image.Width, image.Height));
+        Assert.Equal(new Rgba32(0, 0, 0, 0), image[0, 0]);
+        Assert.Equal(new Rgba32(0, 0, 0, 0), image[3, 3]);
     }
 
     /// <summary>Borrowed documents remain readable, while source-bound factory documents retire after publication.</summary>

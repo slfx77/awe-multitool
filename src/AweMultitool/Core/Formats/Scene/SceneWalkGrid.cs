@@ -9,7 +9,8 @@ namespace AweMultitool.Core.Formats.Scene;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         One byte per cell over a square <c>2 * HalfExtent</c> a side, values 0 to 3. This is what the
+///         One byte per cell over a square <c>2 * HalfExtent</c> a side, values 0 and 1 in the staged
+///         final PC scene corpus. This is what the
 ///         scripts' <c>walkgrid</c>, <c>block</c> and <c>unblock</c> verbs address, and rendering it at its
 ///         own width gives a coherent silhouette of the room.
 ///     </para>
@@ -17,9 +18,10 @@ namespace AweMultitool.Core.Formats.Scene;
 ///         Every generation-2 scene holds exactly two <c>GRID</c> records, without exception, which is the
 ///         same habit that has generation 4 write a 512-by-512 grid into every level whether it uses one or
 ///         not. Most of the pair is the 40-byte default — an extent of 2, a cell size of 40, a zero origin
-///         and sixteen zero cells — with only 261 of the 788 authored. But 8 scenes author both, so the
-///         second is not merely padding: a walkable set and a blocking set, which is what the scripts'
-///         <c>walkgrid</c> against <c>block</c> and <c>unblock</c> suggest, fits what the corpus holds.
+///         and sixteen zero cells — with 264 of the 788 authored and nine scenes authoring both.
+///         The original EOTM engine uses the two grids as separately authored horizontal planes at
+///         their own Y heights. Its temporary occupancy raster lives separately in memory, and
+///         <c>block</c> and <c>unblock</c> operate on the active grid.
 ///     </para>
 /// </remarks>
 public sealed class SceneWalkGrid
@@ -53,7 +55,8 @@ public sealed class SceneWalkGrid
     /// <summary>
     ///     Whether this is the unauthored default rather than a grid anyone drew.
     /// </summary>
-    public bool IsDefault => Side == 4 && Cells.All(static cell => cell == 0);
+    public bool IsDefault => Side == 4 && CellSize == 40 && Origin == Vector3.Zero &&
+                             Cells.All(static cell => cell == 0);
 
     /// <summary>The cell at a position, or 0 outside the grid.</summary>
     public byte this[int x, int y] =>

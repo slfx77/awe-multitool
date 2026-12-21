@@ -122,18 +122,20 @@ scenes, none with one and none with three. That is the same habit that has gener
 512×512 grid into every level whether the level uses one or not.
 
 Most of the pair is the 40-byte default: an extent of 2, a cell size of 40, a zero origin and
-sixteen zero cells. Only 261 of the 788 are authored. But **8 scenes author both**, so the second is
-not merely padding, and a walkable set plus a blocking set — which is what the scripts' `walkgrid`
-against `block` and `unblock` suggest — fits what the corpus actually holds. Cell values run 0–3.
+sixteen zero cells. **264 of the 788 are authored**, including three 4×4 grids with zero-valued
+cells at nonzero world origins. Nine scenes author both. In the original Employee of the Month
+engine, both grids describe distinct authored Y elevations and a separate occupancy raster is
+maintained at runtime. The scripts' `block` and `unblock` verbs modify the active grid. The staged
+final PC corpus uses cell flags 0 and 1.
 
 Generation 3 drops `GRID` entirely.
 
-`scene --grid` exports each non-default byte raster exactly; the ubiquitous empty 4×4 defaults are
-skipped. Registering it over the composited room remains an
-explicit format boundary: the grid supplies a 3D origin and cell size, but the `CAMR` world-to-image
-projection has not been recovered. Stretching the cells to the backdrop would invent that transform,
-and the once-proposed `bbmga01` visual oracle cannot decide it because both of that room's grids are
-empty 4×4 defaults.
+`scene --grid` exports each non-default byte raster exactly, including all-zero cells with an
+authored origin or cell size. Only grids with the complete empty default signature are skipped.
+The original retail Employee of the Month engine establishes the world-to-image transform for
+ordinary 640×480 backgrounds: an X-major, Z-minor grid at the authored Y plane projected through
+the `CAMR` position, quantized inverse Euler angles and POV distance. Larger scrolling rooms,
+alternate backgrounds and other engine binaries require their own registration evidence.
 
 ### `CAMR` — the camera, and the minigame tile map
 

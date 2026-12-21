@@ -121,6 +121,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         ApplicationFrame.Title = Title;
 
         _windowChrome = new Slfx77.Multitool.WinUI.Shell.WindowChrome(this, ApplicationFrame);
+        _windowChrome.SetCaptionShortcut(KeyboardShortcutsButton);
 
         SizeAndCenter();
         if (App.ViewerParity is null)

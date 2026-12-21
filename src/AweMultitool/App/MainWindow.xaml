@@ -4,13 +4,13 @@
     <shell:ApplicationShell.KeyboardAccelerators>
       <KeyboardAccelerator Key="F1" Invoked="KeyboardHelp_Invoked"/>
     </shell:ApplicationShell.KeyboardAccelerators>
-    <shell:ApplicationShell.TitleActions>
-      <Button x:Name="KeyboardShortcutsButton" Width="32" Height="28" Padding="0"
-              VerticalAlignment="Center" Background="Transparent" BorderBrush="Transparent"
+    <!-- The window chrome sizes and styles this as a caption button, beside the three of the window. -->
+    <shell:ApplicationShell.TrailingTitleActions>
+      <Button x:Name="KeyboardShortcutsButton"
               AutomationProperties.AutomationId="KeyboardShortcuts.Open" Click="KeyboardHelp_Click">
         <FontIcon Glyph="&#xE897;" FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14"/>
       </Button>
-    </shell:ApplicationShell.TitleActions>
+    </shell:ApplicationShell.TrailingTitleActions>
     <shell:ApplicationShell.Workspace>
       <Grid>
         <Grid x:Name="ShellHost">

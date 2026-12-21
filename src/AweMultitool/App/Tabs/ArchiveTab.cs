@@ -160,7 +160,6 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
     {
         IsAudioOnly = true,
         ShowAudioWaveform = true,
-        ShowsVolume = true,
         Volume = 0.8,
         Visibility = Visibility.Collapsed
     };
@@ -318,12 +317,13 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         _detailsPanel.Content = _details;
         Grid.SetRow(_detailsPanel, 1);
         right.Children.Add(_detailsPanel);
+        // The heading, Preview | Contents, the model's options, the status, the player, the body, the commands.
+        _preview.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _preview.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _preview.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _preview.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _preview.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _preview.RowDefinitions.Add(new RowDefinition());
-        _preview.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _preview.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _previewKind.Style = (Style)Application.Current.Resources["ExploreMetadataStyle"];
         _previewTitle.Style = (Style)Application.Current.Resources["ExploreSectionHeadingStyle"];
@@ -356,21 +356,22 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         modelOptions.Children.Add(_modelAnimationPanel);
         InitializeModelShapeControls();
         modelOptions.Children.Add(_modelShapes);
-        Grid.SetRow(modelOptions, 1);
+        Grid.SetRow(modelOptions, 2);
         _preview.Children.Add(modelOptions);
         var imageStatus = new StackPanel { Spacing = 4 };
         imageStatus.Children.Add(_previewStatus);
         imageStatus.Children.Add(_imageDiagnostic);
         InitializeImageExportButton(imageStatus);
         AutomationProperties.SetAutomationId(_imageDiagnostic, "Archive.ImageMipDiagnostic");
-        Grid.SetRow(imageStatus, 2);
+        Grid.SetRow(imageStatus, 3);
         _preview.Children.Add(imageStatus);
         AutomationProperties.SetAutomationId(_playback, "Archive.Playback");
-        Grid.SetRow(_playback, 3); _preview.Children.Add(_playback);
-        Grid.SetRow(_image, 4); _preview.Children.Add(_image);
-        Grid.SetRow(_contents, 4); _preview.Children.Add(_contents);
-        Grid.SetRow(_nativeModelHost, 4); _preview.Children.Add(_nativeModelHost);
-        Grid.SetRow(_previewMode, 5);
+        Grid.SetRow(_playback, 4); _preview.Children.Add(_playback);
+        Grid.SetRow(_image, 5); _preview.Children.Add(_image);
+        Grid.SetRow(_contents, 5); _preview.Children.Add(_contents);
+        Grid.SetRow(_nativeModelHost, 5); _preview.Children.Add(_nativeModelHost);
+        // The choice of what the body shows sits above the body.
+        Grid.SetRow(_previewMode, 1);
         _preview.Children.Add(_previewMode);
         var previewActions = new ResponsiveCommandPanel();
         ConfigureButton(_extractFocused, "Archive.ExtractFocused", "Archive.ExtractFocused", ExtractFocused_Click);

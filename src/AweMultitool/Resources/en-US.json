@@ -383,7 +383,7 @@
   "Gui.LevelsTab.SkyCheckBox.ToolTip": "Include the sky selected by the level's loader.",
   "Maps.Level.StoryProgress": "Story progress",
   "Maps.Level.Layers": "Scenario layers",
-  "Maps.Levels": "Levels",
+  "Maps.Levels.Title": "Levels",
   "Maps.Levels.Search": "Search levels",
   "Maps.Levels.SearchPlaceholder": "Search levels",
   "Maps.Levels.Count": "{0:N0} levels",

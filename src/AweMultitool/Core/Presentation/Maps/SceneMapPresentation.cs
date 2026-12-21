@@ -25,8 +25,10 @@ internal sealed class SceneMapPresentation : IInspectionProvider<MapInspectionCo
     /// <param name="catalogIdentity">The selected catalog entry, retained across layer recomposition.</param>
     /// <param name="worldId">Source-relative scene identity for coordinate matching.</param>
     /// <param name="previous">The previous composition of this entry, if any.</param>
+    /// <param name="overlays">Optional qualified source overlays, independently switchable above the room.</param>
     internal SceneMapPresentation(SceneDocument source, SceneComposite composite, object sourceIdentity,
-        long generation, object catalogIdentity, string worldId, SceneMapPresentation? previous = null)
+        long generation, object catalogIdentity, string worldId, SceneMapPresentation? previous = null,
+        IReadOnlyList<MapLayer>? overlays = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(composite);
@@ -43,8 +45,9 @@ internal sealed class SceneMapPresentation : IInspectionProvider<MapInspectionCo
             catalogIdentity, new object(), BodyGranularity, _bodies.Length);
         var bounds = new MapRectangle(0, 0, composite.Image.Width, composite.Image.Height);
         var raster = new MapRaster(new DecodedImage(composite.Image.Width, composite.Image.Height, composite.Image.Rgba), bounds);
-        Document = new MapDocument(Domain, new MapCoordinateSpace(worldId, null, "pixels"), bounds,
-            [new MapLayer(CompositeLayerId, source.Name, [raster], [])]);
+        var layers = new List<MapLayer> { new(CompositeLayerId, source.Name, [raster], []) };
+        if (overlays is not null) layers.AddRange(overlays);
+        Document = new MapDocument(Domain, new MapCoordinateSpace(worldId, null, "pixels"), bounds, layers);
         var inspectionPlacements = _placements.Where(item => item.Placement is { Resolved: true, Width: > 0, Height: > 0 })
             .Select(item => new MapRasterInspectionPlacement(new InspectionTarget(Domain, item.Occurrence), CompositeLayerId,
                 new MapRectangle(item.Placement.X, item.Placement.Y, item.Placement.Width, item.Placement.Height),

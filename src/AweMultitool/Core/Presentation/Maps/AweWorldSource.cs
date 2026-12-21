@@ -4,6 +4,7 @@ using AweMultitool.Core.Formats.Level;
 using AweMultitool.Core.Formats.Scene;
 using AweMultitool.Core.Operations;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Maps;
 using Slfx77.Multitool.Core.Worlds;
 
 namespace AweMultitool.Core.Presentation.Maps;
@@ -62,7 +63,8 @@ internal sealed class AweWorldSource(BrowserSnapshot snapshot, string root) : IW
     public async ValueTask<WorldMapPresentation?> LoadMapAsync(WorldEntry entry,
         CancellationToken cancellationToken = default)
     {
-        var source = Resolve(entry);
+        var catalog = Catalog;
+        var source = catalog?.Resolve(entry);
         var settings = Volatile.Read(ref _settings);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, snapshot.CancellationToken);
         var token = linked.Token;
@@ -70,7 +72,8 @@ internal sealed class AweWorldSource(BrowserSnapshot snapshot, string root) : IW
         await using var lease = snapshot.AcquireLease();
         return source switch
         {
-            SceneEntry scene => await Task.Run(() => RenderSceneMap(entry, scene, settings.Scene, token), token).ConfigureAwait(false),
+            SceneEntry scene => await Task.Run(() => RenderSceneMap(entry, scene, settings.Scene,
+                catalog?.SupportsEotmProjection == true, token), token).ConfigureAwait(false),
             Gen4LevelEntry grid => await Task.Run(() => RenderWalkGrid(entry, grid, settings.ObjectMarkers, token), token).ConfigureAwait(false),
             _ => null
         };
@@ -93,12 +96,15 @@ internal sealed class AweWorldSource(BrowserSnapshot snapshot, string root) : IW
     }
 
     private WorldMapPresentation RenderSceneMap(WorldEntry entry, SceneEntry scene, SceneCompositorOptions options,
-        CancellationToken token)
+        bool supportsEotmProjection, CancellationToken token)
     {
         var rendered = SceneComposition.Compose(scene, root, options, token);
         using var source = rendered.Document;
+        IReadOnlyList<MapLayer> overlays = supportsEotmProjection
+            ? EotmSceneGridProjection.CreateLayers(source, rendered.Composite, token)
+            : [];
         var preview = new SceneMapPresentation(source, rendered.Composite, snapshot, CurrentGeneration, entry,
-            scene.RelativePath);
+            scene.RelativePath, overlays: overlays);
         token.ThrowIfCancellationRequested();
         return new WorldMapPresentation(entry, preview.Document)
         {

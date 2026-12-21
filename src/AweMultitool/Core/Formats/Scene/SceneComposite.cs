@@ -13,6 +13,9 @@ public sealed record SceneComposite
     /// <summary>Whether a backdrop was found and drawn beneath the layers.</summary>
     public required bool HasBackground { get; init; }
 
+    /// <summary>Whether the original art supplies one unambiguous backdrop at the ordinary viewport size.</summary>
+    internal bool HasOrdinaryViewportBackground { get; init; }
+
     public int Drawn => Placements.Count(placement => placement.Resolved);
 
     public int MissingArt => Placements.Count(placement => !placement.Resolved);

@@ -19,6 +19,7 @@ internal sealed class AweWorldCatalog
 
     private AweWorldCatalog(string root, object sourceIdentity, long generation, CancellationToken cancellationToken)
     {
+        SupportsEotmProjection = EotmSceneGridProjection.SupportsInstall(root, cancellationToken);
         foreach (var level in LevelBrowserCatalog.Scan(root, cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -82,6 +83,7 @@ internal sealed class AweWorldCatalog
     }
 
     internal WorldCatalog Catalog { get; }
+    internal bool SupportsEotmProjection { get; }
     internal IReadOnlyList<ChapterSource> Chapters { get; }
     internal IReadOnlyList<ChapterReadFailure> ChapterFailures { get; }
     internal ChapterPresentation? ChapterLinks { get; }

@@ -21,7 +21,7 @@ internal sealed class DialogueTabAdapter : IAsyncDisposable
     private readonly TextBlock _title = new() { FontSize = 20, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _sourcePath = new() { TextWrapping = TextWrapping.Wrap };
     private readonly RecordView _fields = new();
-    private readonly ScrollViewer _details;
+    private readonly StackPanel _voiceAndDetails;
     private readonly DialogueVoiceController _voice;
     private BrowserSnapshot? _snapshot;
     private AweDialogueCatalog? _catalog;
@@ -35,10 +35,11 @@ internal sealed class DialogueTabAdapter : IAsyncDisposable
         _voice = new DialogueVoiceController(context);
         var localization = context.Window.Localization;
         View.Initialize(localization);
+        // The line gets the room: the pane beside it lists the conditions and plays the recording, and no table has outcomes.
+        View.HideColumns(ConversationLinesColumns.WhenId, ConversationLinesColumns.ThenId, ConversationLinesColumns.VoiceId);
         _fields.Initialize(localization);
-        _details = new ScrollViewer { Content = _fields, MaxHeight = 220, Visibility = Visibility.Collapsed };
+        _voiceAndDetails = new StackPanel { Spacing = 8, Children = { _voice.View, _fields } };
         View.ConversationHeader = new StackPanel { Spacing = 4, Children = { _title, _sourcePath } };
-        View.ConversationFooter = _details;
         View.BrowseCommands = _browseBy;
         AutomationProperties.SetAutomationId(_browseBy, "AWE.Dialogue.BrowseBy");
         localization.Bind(_browseBy, AutomationProperties.NameProperty, "Data.Dialogue.BrowseBy");
@@ -128,13 +129,13 @@ internal sealed class DialogueTabAdapter : IAsyncDisposable
         _title.Text = topic?.Name ?? "";
         _sourcePath.Text = topic?.Lines.FirstOrDefault()?.Origin?.Path ?? "";
         _fields.Show(null);
-        _details.Visibility = Visibility.Collapsed;
         View.SetLines(topic is not null && _index is { } index
             ? new ConversationLinesRows(index, [topic.Key], scope, _context.Window.Localization.Language.Catalog)
             : null);
-        View.SpeechContent = topic is not null && topic.Lines.Any(line => _catalog?.FindSource(line.Key)?.SupportsVoice == true)
-            ? _voice.View
-            : null;
+        var voices = topic is not null && topic.Lines.Any(line => _catalog?.FindSource(line.Key)?.SupportsVoice == true);
+        _voice.View.Visibility = voices ? Visibility.Visible : Visibility.Collapsed;
+        View.HasVoices = voices;
+        View.SpeechContent = topic is null ? null : _voiceAndDetails;
         RefreshVoice();
     }
 
@@ -142,7 +143,6 @@ internal sealed class DialogueTabAdapter : IAsyncDisposable
     {
         _line = selected?.Line;
         _fields.Show(_line is { } line ? new RecordDocument("", null, line.Sections) : null);
-        _details.Visibility = _line is null ? Visibility.Collapsed : Visibility.Visible;
         RefreshVoice();
     }
 

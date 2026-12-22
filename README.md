@@ -16,18 +16,18 @@ No game files are included: it works with your own copy.
 
 <!-- game-compatibility:begin -->
 
-**✓** works · **◐** partly works · **✗** not available · **CLI** command line only · **?** not rated yet · **n/a** the game has no such content.
+**✅** works · **⭕** partly works · **❌** not available · **CLI** command line only · **?** not rated yet · **n/a** the game has no such content.
 
 | Game | Platform | Archives | Images | Audio | Video | Meshes | Actors | Animation | Levels | Collision | Scripts |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| [Jimmy Neutron: Boy Genius](docs/game-compatibility.md) | Windows | ◐ | ◐ | ◐ | n/a | ◐ | ? | ◐ | ◐ | ◐ | ◐ |
-| [Jimmy Neutron vs. Jimmy Negatron](docs/game-compatibility.md) | Windows | ◐ | ◐ | ◐ | n/a | ◐ | ◐ | ◐ | ◐ | ? | ◐ |
-| [SpongeBob: Employee of the Month](docs/game-compatibility.md) | Windows | ◐ | ◐ | ◐ | ? | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ |
-| [SpongeBob: Battle for Bikini Bottom](docs/game-compatibility.md) | Windows | ◐ | ◐ | ◐ | ? | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ |
-| [Scooby-Doo 2: Monsters Unleashed](docs/game-compatibility.md) | Windows | ◐ | ◐ | ◐ | ? | ◐ | ? | ◐ | ◐ | ◐ | ◐ |
-| [The SpongeBob SquarePants Movie](docs/game-compatibility.md) | Windows | ◐ | ◐ | ◐ | ? | ◐ | ? | ◐ | ◐ | ? | ◐ |
-| [SpongeBob: Lights, Camera, Pants!](docs/game-compatibility.md) | Windows | ◐ | ◐ | ◐ | ? | ◐ | ◐ | ◐ | ◐ | ? | ◐ |
-| [SpongeBob: Nighty Nightmare](docs/game-compatibility.md) | Windows | ◐ | ◐ | ◐ | ? | ◐ | ? | ◐ | ◐ | ◐ | ◐ |
+| [Jimmy Neutron: Boy Genius](docs/game-compatibility.md) | Windows | ⭕ | ⭕ | ⭕ | n/a | ⭕ | ? | ⭕ | ⭕ | ⭕ | ⭕ |
+| [Jimmy Neutron vs. Jimmy Negatron](docs/game-compatibility.md) | Windows | ⭕ | ⭕ | ⭕ | n/a | ⭕ | ⭕ | ⭕ | ⭕ | ? | ⭕ |
+| [SpongeBob: Employee of the Month](docs/game-compatibility.md) | Windows | ⭕ | ⭕ | ⭕ | ? | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ |
+| [SpongeBob: Battle for Bikini Bottom](docs/game-compatibility.md) | Windows | ⭕ | ⭕ | ⭕ | ? | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ | ⭕ |
+| [Scooby-Doo 2: Monsters Unleashed](docs/game-compatibility.md) | Windows | ⭕ | ⭕ | ⭕ | ? | ⭕ | ? | ⭕ | ⭕ | ⭕ | ⭕ |
+| [The SpongeBob SquarePants Movie](docs/game-compatibility.md) | Windows | ⭕ | ⭕ | ⭕ | ? | ⭕ | ? | ⭕ | ⭕ | ? | ⭕ |
+| [SpongeBob: Lights, Camera, Pants!](docs/game-compatibility.md) | Windows | ⭕ | ⭕ | ⭕ | ? | ⭕ | ⭕ | ⭕ | ⭕ | ? | ⭕ |
+| [SpongeBob: Nighty Nightmare](docs/game-compatibility.md) | Windows | ⭕ | ⭕ | ⭕ | ? | ⭕ | ? | ⭕ | ⭕ | ⭕ | ⭕ |
 
 A row covers every build of the game on that platform (demos, prototypes, regional releases and handset packages) and shows the best rating among them. [Game compatibility](docs/game-compatibility.md) rates each build, explains every rating and lists the current work. 1 catalogued build outside the project scope is not shown.
 

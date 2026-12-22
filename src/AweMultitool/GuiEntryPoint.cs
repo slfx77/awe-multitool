@@ -1,6 +1,6 @@
 #if WINDOWS_GUI
-using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Slfx77.Multitool.WinUI.Shell;
 using WinRT;
 
 namespace AweMultitool;
@@ -34,8 +34,8 @@ internal static class GuiEntryPoint
         Application.Start(initializationParameters =>
         {
             _ = initializationParameters;
-            var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
-            SynchronizationContext.SetSynchronizationContext(context);
+            // Shared's context keeps window messages out of the window thread's waits.
+            WindowSynchronizationContext.Install();
 
             // The Application base class registers the instance during construction, so the new
             // object is deliberately not stored here.

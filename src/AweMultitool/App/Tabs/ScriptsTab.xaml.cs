@@ -38,6 +38,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     /// <summary>Source-bound return locations for explicit references; ordinary row selection remains owned by this pane.</summary>
     private readonly ScriptReferenceNavigation _referenceNavigation = new();
     private readonly ScriptsBackHistory _backHistory;
+    private readonly ScriptItemTable _itemTable;
 
     private List<ListRow> _files = [];
     private readonly BrowserFilterController<ListRow> _fileFilter = new(FileSearchFields);
@@ -81,7 +82,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         FileList.ItemsSource = _fileFilter.VisibleItems;
         FileSearchToolbar.SearchChanged += FileSearch_Changed;
         FilterBox.SearchChanged += Filter_SearchChanged;
-        InitializeItemTable();
+        _itemTable = CreateItemTable();
         _dialogueTrace = DialoguePlaybackTrace.Create(DialoguePreview, () => string.Create(CultureInfo.InvariantCulture,
             $"version={_dialogueVersion} source={DialoguePlaybackTrace.Identity(_dialogueRowsSnapshot)} generation={_dialogueRowsSnapshot?.Generation} line={(_selectedItem as ScriptLineRow)?.Line.Index} detailsActive={_detailsPresentationActive}"));
 
@@ -106,6 +107,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         _dataCatalog = catalog;
         _objectRecord.Bind(context.Window.Localization);
         ExportDestination.Initialize(context.Window.Localization, "Scripts.Export.Destination");
+        _itemTable.Initialize(context.Window.Localization);
         SetItemTableKind(ScriptItemTableKind.TableLine);
         ContentsView.Initialize(context.Window.Localization, "Scripts.Contents");
         ContentsView.Failed += OnScriptContentsFailed;
@@ -434,7 +436,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     /// <summary>Counts the table's shown rows under it.</summary>
     private void RefreshItemCount()
     {
-        var count = ItemList.Items.Count;
+        var count = _itemTable.Count;
         ItemFooter.Visibility = count == 0 ? Visibility.Collapsed : Visibility.Visible;
         UiText.Bind(ItemCount, TextBlock.TextProperty, "Scripts.Count." + _itemsNoun + (count == 1 ? ".One" : ".Many"), count);
     }
@@ -642,7 +644,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         {
             _selectedItem = null;
             ApplyItemTableFilter();
-            FileTableBehavior.SetSource(ItemTableHost, rows.Cast<ScriptItemRow>().ToList());
+            _itemTable.SetRows(rows.Cast<ScriptItemRow>().ToList());
         });
 
     /// <summary>Suppresses transient native selection callbacks while the shared projection resets and the original eligible row is restored.</summary>
@@ -655,18 +657,19 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         try
         {
             update();
-            var retained = _selectedItem is not null && ItemList.Items.Contains(_selectedItem) ? _selectedItem : null;
-            if (!ReferenceEquals(ItemList.SelectedItem, retained)) ItemList.SelectedItem = retained;
+            // Shared's table keeps a selected row the search hides, so the page only hands over its own choice.
+            var retained = _selectedItem as ScriptItemRow;
+            if (!ReferenceEquals(_itemTable.SelectedItem, retained)) _itemTable.SelectedItem = retained;
         }
         finally { _updatingItemProjection = wasUpdating; }
     }
 
     /// <summary>Updates details for deliberate selection changes after any shared projection and selection restoration settle.</summary>
     /// <param name="sender">The retained object/line list.</param><param name="e">Its native selection notification.</param>
-    private void ItemList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void ItemTable_SelectionChanged(object? sender, EventArgs e)
     {
-        if (_disposed || _updatingItemProjection || FileTableBehavior.GetIsUpdating(ItemTableHost)) return;
-        var selected = ItemList.SelectedItem as ListRow;
+        if (_disposed || _updatingItemProjection) return;
+        ListRow? selected = _itemTable.SelectedItem;
         if (ReferenceEquals(_selectedItem, selected)) return;
         _selectedItem = selected;
         try
@@ -747,15 +750,14 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         }
 
         var target = _objectRows[index];
-        if (!ItemList.Items.Contains(target))
+        if (!_itemTable.Shows(target))
         {
-            // Explicit navigation reveals the target before selecting it in the retained native list.
+            // Explicit navigation reveals the target before selecting it.
             FilterBox.Query = "";
             ApplyFilter();
         }
 
-        ItemList.SelectedItem = target;
-        ItemList.ScrollIntoView(target);
+        _itemTable.Select(target);
     }
 
     /// <summary>Switches retained details, original contents and exports, stopping dialogue when its presentation is hidden.</summary>

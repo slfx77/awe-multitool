@@ -112,79 +112,8 @@
                     <browsing:BrowserFilterToolbar x:Name="FilterBox" Grid.Row="0"
                                                    Margin="12,0,12,8"
                                                    AutomationProperties.AutomationId="Scripts.ItemSearch" />
-                    <Grid x:Name="ItemTableHost" Grid.Row="1" Margin="8,0,8,8">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                        </Grid.RowDefinitions>
-                        <!-- Header and rows share one inset (8) and one column total, so every column edge lines up:
-                             the shared header style pads 8, each row container pads 8, and the table behavior copies
-                             the header's first three widths to every row. Each heading button carries the cells' own
-                             4 px side margin, so a label starts where its column's text starts. Minimums hold each
-                             column's longest heading (semibold 14 px) plus those margins and the 18 px sort arrow. -->
-                        <Grid x:Name="ItemTableHeader" Style="{StaticResource MultitoolColumnHeaderGridStyle}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="116" MinWidth="112" />
-                                <ColumnDefinition Width="2*" MinWidth="100" />
-                                <ColumnDefinition Width="*" MinWidth="100" />
-                                <ColumnDefinition Width="*" MinWidth="128" />
-                            </Grid.ColumnDefinitions>
-                            <Button x:Name="ItemIndexHeader" Grid.Column="0"
-                                    Style="{StaticResource MultitoolSortableColumnHeaderButtonStyle}" Margin="4,0"
-                                    tables:FileTableBehavior.SortProperty="Columns.SourceIndex"
-                                    AutomationProperties.AutomationId="Scripts.Items.Sort.Index" />
-                            <Button x:Name="ItemNameHeader" Grid.Column="1"
-                                    Style="{StaticResource MultitoolSortableColumnHeaderButtonStyle}" Margin="4,0"
-                                    tables:FileTableBehavior.SortProperty="Columns.Name"
-                                    AutomationProperties.AutomationId="Scripts.Items.Sort.Name" />
-                            <Button x:Name="ItemValueHeader" Grid.Column="2"
-                                    Style="{StaticResource MultitoolSortableColumnHeaderButtonStyle}" Margin="4,0"
-                                    tables:FileTableBehavior.SortProperty="ValueSortKey"
-                                    AutomationProperties.AutomationId="Scripts.Items.Sort.Value" />
-                            <Button x:Name="ItemDetailHeader" Grid.Column="3"
-                                    Style="{StaticResource MultitoolSortableColumnHeaderButtonStyle}" Margin="4,0"
-                                    tables:FileTableBehavior.SortProperty="DetailSortKey"
-                                    AutomationProperties.AutomationId="Scripts.Items.Sort.Detail" />
-                        </Grid>
-                        <ListView x:Name="ItemList" AutomationProperties.AutomationId="Scripts.Items"
-                                  Grid.Row="1" SelectionMode="Single" SelectionChanged="ItemList_SelectionChanged"
-                                  HorizontalContentAlignment="Stretch">
-                            <ListView.ItemContainerStyle>
-                                <Style TargetType="ListViewItem">
-                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                    <Setter Property="Padding" Value="8,4" />
-                                </Style>
-                            </ListView.ItemContainerStyle>
-                            <ListView.ItemTemplate>
-                                <DataTemplate x:DataType="local:ScriptItemRow">
-                                    <Grid tables:FileTableBehavior.IsRow="True" ColumnSpacing="0"
-                                          Style="{StaticResource MultitoolListItemRowGridStyle}"
-                                          AutomationProperties.Name="{x:Bind DisplayName}">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="116" />
-                                            <ColumnDefinition Width="2*" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Margin="4,0" Text="{x:Bind SourceIndexText}"
-                                                   Style="{StaticResource MultitoolTableCellTextStyle}"
-                                                   AutomationProperties.Name="{x:Bind SourceIndexText}"
-                                                   ToolTipService.ToolTip="{x:Bind SourceIndexText}" />
-                                        <TextBlock Grid.Column="1" Margin="4,0" Text="{x:Bind Columns.Name}"
-                                                   Style="{StaticResource MultitoolTableCellTextStyle}"
-                                                   AutomationProperties.Name="{x:Bind Columns.Name}"
-                                                   ToolTipService.ToolTip="{x:Bind Columns.Name}" />
-                                        <TextBlock Grid.Column="2" Margin="4,0" Text="{x:Bind Columns.Value}"
-                                                   Style="{StaticResource MultitoolTableCellTextStyle}"
-                                                   AutomationProperties.Name="{x:Bind Columns.Value}"
-                                                   ToolTipService.ToolTip="{x:Bind Columns.Value}" />
-                                        <TextBlock Grid.Column="3" Margin="4,0" DataContextChanged="ItemDetail_DataContextChanged"
-                                                   Style="{StaticResource MultitoolTableCellTextStyle}" />
-                                    </Grid>
-                                </DataTemplate>
-                            </ListView.ItemTemplate>
-                        </ListView>
-                    </Grid>
+                    <tables:ItemTable x:Name="ItemRows" Grid.Row="1"
+                                      AutomationProperties.AutomationId="Scripts.Items" />
                 </Grid>
             </layout:BrowserWorkspace.PreviewContent>
 

@@ -393,10 +393,16 @@ public sealed class LevelComposedExportTests(TestPaths paths)
     }
 
     /// <summary>Writes only synthetic input into the existing bounded temporary fixture owner.</summary>
+    /// <remarks>
+    ///     The container stands one folder below the test's own root. The level reader looks for a container's entity
+    ///     file in the folder above it and everything below that; directly in the root, that is the folder every
+    ///     test's root shares, where another test's <c>fixture.gam</c> may stand for a moment.
+    /// </remarks>
     private static async Task<string> WriteSourceAsync(ModelExportTestDirectory directory, byte[] bytes)
     {
-        Directory.CreateDirectory(directory.Root);
-        var path = Path.Combine(directory.Root, "fixture.omt");
+        var folder = Path.Combine(directory.Root, "omt");
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, "fixture.omt");
         await File.WriteAllBytesAsync(path, bytes, TestContext.Current.CancellationToken);
         return path;
     }

@@ -11,6 +11,7 @@ using Slfx77.Multitool.Core.Lifetime;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Playback;
 using Slfx77.Multitool.WinUI.Playback;
+using Slfx77.Multitool.WinUI.Workspaces;
 
 namespace AweMultitool;
 
@@ -18,7 +19,7 @@ namespace AweMultitool;
 internal sealed class DialogueVoiceController : IAsyncDisposable
 {
     private readonly WindowWorkflowContext _context;
-    private readonly NativeDialoguePreview _preview = new();
+    private readonly NativeDialoguePreview _preview = new() { ShowsHeading = false };
     private readonly Button _export = new() { Visibility = Visibility.Collapsed };
     private readonly LatestOnlyJob _resolve = new(1);
     private readonly RetainedAsyncDisposal _inputRetirement = new();
@@ -38,7 +39,12 @@ internal sealed class DialogueVoiceController : IAsyncDisposable
         AutomationProperties.SetAutomationId(_export, "AWE.Dialogue.Voice.Export");
         localization.Bind(_export, ContentControl.ContentProperty, "Scripts.Dialogue.Export");
         _export.Click += OnExport;
-        View = new StackPanel { Spacing = 8, Children = { _preview, _export } };
+        View = new StackPanel
+        {
+            Spacing = 8,
+            Margin = new Thickness(WorkspaceMetrics.Inset, WorkspaceMetrics.Inset, WorkspaceMetrics.Inset, 0),
+            Children = { _preview, _export }
+        };
     }
 
     internal StackPanel View { get; }

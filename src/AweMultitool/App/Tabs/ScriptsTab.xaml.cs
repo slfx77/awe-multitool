@@ -37,6 +37,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
 
     /// <summary>Source-bound return locations for explicit references; ordinary row selection remains owned by this pane.</summary>
     private readonly ScriptReferenceNavigation _referenceNavigation = new();
+    private readonly ScriptsBackHistory _backHistory;
 
     private List<ListRow> _files = [];
     private readonly BrowserFilterController<ListRow> _fileFilter = new(FileSearchFields);
@@ -69,6 +70,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         _voiceExportActions = new(RefreshDialogueExportAvailability, RefreshDialogueExportAvailability, ReportScriptCommandFailure);
         _destinationActions = new(static () => { }, static () => { }, ReportScriptCommandFailure);
         InitializeComponent();
+        _backHistory = new ScriptsBackHistory(this, BackButton, GoBack);
         _objectRecord = new ScriptObjectRecordAdapter(ObjectRecordPane, DetailsPane, NavigateDocumentReference);
         RefreshFileTypes();
         _fileTypes.Changed += FileTypes_Changed;
@@ -148,6 +150,7 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     private async Task DisposeWorkflowAsync(TaskCompletionSource completion)
     {
         _disposed = true;
+        _backHistory.Dispose();
         _referenceNavigation.Bind(null);
         Task cancellation;
         Task exports;
@@ -692,6 +695,12 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
     }
 
     private void Back_Click(object sender, RoutedEventArgs e)
+    {
+        GoBack();
+    }
+
+    // The page's Back button and the title bar's both come here.
+    private void GoBack()
     {
         try
         {

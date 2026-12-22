@@ -600,6 +600,26 @@ public sealed partial class ScriptsTab : UserControl, IAsyncDisposable
         ShowGen4FileDetails(row);
     }
 
+    /// <summary>Selects a listed file by name, and optionally one of its rows, as clicks on them do.</summary>
+    /// <param name="name">The file's name as the Files list shows it.</param>
+    /// <param name="item">The position of a row in the middle table, or null for none.</param>
+    /// <returns>Whether the file, and the row when one is asked for, are shown.</returns>
+    internal bool SelectFile(string name, int? item)
+    {
+        var row = _fileFilter.VisibleItems.FirstOrDefault(file => file.DisplayName.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (row is null)
+        {
+            return false;
+        }
+
+        if (!ReferenceEquals(FileList.SelectedItem, row))
+        {
+            FileList.SelectedItem = row;
+        }
+
+        return item is not { } index || _itemTable.SelectAt(index);
+    }
+
     /// <summary>Localizes realized Gen4 file captions while preserving older row metadata and original relative paths.</summary>
     /// <param name="sender">The shared row being realized or recycled.</param>
     /// <param name="args">The original parsed file row, or null after container retirement.</param>

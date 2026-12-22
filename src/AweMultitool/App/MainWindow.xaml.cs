@@ -531,6 +531,12 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                 SynchronizeExploreNavigation();
                 if (tab is [var key, ..])
                     for (var tries = 0; tries < 40 && !_dataWorkspace.Select(key); tries++) await Task.Delay(250);
+                // "data/Records/Level1/3" also selects that file and its fourth row.
+                if (tab is [_, var file, .. var row])
+                {
+                    int? item = row is [var position, ..] && int.TryParse(position, out int at) ? at : null;
+                    for (var tries = 0; tries < 80 && !ScriptsTabContent.SelectFile(file, item); tries++) await Task.Delay(250);
+                }
                 break;
         }
         await Task.Delay(request.Wait);

@@ -94,6 +94,20 @@ internal sealed class ScriptItemTable : IDisposable
     /// <param name="row">A row of the current file.</param>
     internal bool Shows(ScriptItemRow row) => _binding is { } binding && binding.Projection.IndexOfItem(row) >= 0;
 
+    /// <summary>Selects the row at a position in the table as shown, as a click on it does.</summary>
+    /// <param name="index">The row's position from the top.</param>
+    /// <returns>Whether the table has that row.</returns>
+    internal bool SelectAt(int index)
+    {
+        if (_binding is not { } binding || index < 0 || index >= binding.Projection.Count)
+        {
+            return false;
+        }
+
+        Select(binding.Projection.RowAt(index).Item);
+        return true;
+    }
+
     /// <summary>Selects a row and scrolls to it, as a click on it does.</summary>
     /// <param name="row">A row of the current file.</param>
     internal void Select(ScriptItemRow row)

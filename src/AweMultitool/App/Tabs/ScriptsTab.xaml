@@ -54,6 +54,7 @@
                     </browsing:BrowserFilterToolbar>
                     <ListView x:Name="FileList" Grid.Row="1"
                               AutomationProperties.AutomationId="Scripts.Files"
+                              ItemContainerStyle="{StaticResource WorkspaceListRowStyle}"
                               SelectionMode="Single"
                               SelectionChanged="FileList_SelectionChanged">
                         <ListView.ItemTemplate>

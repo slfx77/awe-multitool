@@ -113,6 +113,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         ModelsTabContent.ConfigureThumbnailCache(ThumbnailCache);
         AudioTabContent.ConfigureThumbnailCache(ThumbnailCache);
         ApplicationFrame.BindLocalization(Localization);
+        // Back and Forward for the Records page stand in the title bar, as in BMT.
+        ApplicationFrame.ShowRecordHistory();
         AppNavigation.SelectionChanged += OnNavigationSelectionChanged;
         UiLocalization.SetContext(WindowRoot, Localization);
         UiLocalization.Bind(KeyboardShortcutsButton, AutomationProperties.NameProperty, "KeyboardShortcuts.Title");

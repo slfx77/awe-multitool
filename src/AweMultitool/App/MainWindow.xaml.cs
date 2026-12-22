@@ -1,4 +1,6 @@
 using Slfx77.Multitool.WinUI.Browsing;
+using Slfx77.Multitool.WinUI.Dialogs;
+using Slfx77.Multitool.WinUI.Styles;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Playback;
@@ -51,7 +53,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private readonly UnusedContentPage _unusedContent;
     private NavigationViewItem? _gameSetupNavigationItem;
     private bool _synchronizingNavigation;
-    private ContentDialog? _keyboardShortcutsDialog;
+    private DialogFrame? _keyboardShortcutsDialog;
     private bool _closed;
     private readonly Slfx77.Multitool.WinUI.Shell.WindowLifetime _lifetime;
     private readonly WindowWorkflowContext _workflows;
@@ -514,6 +516,18 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         {
             case ["settings"]: AppNavigation.SelectedItem = ApplicationFrame.SettingsNavigationItem; break;
             case ["setup"]: AppNavigation.SelectedItem = _gameSetupNavigationItem; break;
+            case ["shortcuts"]:
+                // A dialog is a popup, which the window's picture cannot hold, so the same frame is drawn inside the window.
+                ShellHost.Children.Add(new Border
+                {
+                    Child = CreateKeyboardShortcuts(),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(8)
+                }.Paint(Border.BackgroundProperty, "SolidBackgroundFillColorBaseBrush")
+                    .Paint(Border.BorderBrushProperty, "SurfaceStrokeColorDefaultBrush"));
+                break;
             case [var view, .. var tab] when Workspace.Archive is not null &&
                                                view.ToLowerInvariant() is "data" or "assets":
                 // Only Data uses an archive override. Assets keeps the four filtered Files routes.
@@ -619,6 +633,9 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         await ShowKeyboardShortcutsAsync();
     }
 
+    private DialogFrame CreateKeyboardShortcuts() => KeyboardShortcutDialog.Create(Localization,
+        DisplayLanguage.GetString("Application.Title"), KeyboardShortcutList.Create(DisplayLanguage));
+
     private async Task ShowKeyboardShortcutsAsync()
     {
         if (_closed || _keyboardShortcutsDialog is not null || WindowRoot.XamlRoot is not { } root)
@@ -626,11 +643,11 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             return;
         }
 
-        var dialog = KeyboardShortcutsDialog.Create(root, DisplayLanguage);
+        var dialog = CreateKeyboardShortcuts();
         _keyboardShortcutsDialog = dialog;
         try
         {
-            await dialog.ShowAsync();
+            await dialog.ShowAsync(root);
         }
         finally
         {
@@ -763,7 +780,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         try { _shell?.SetHostActive(false); }
         catch (Exception exception) { failures.Add(exception); }
         _closed = true;
-        _keyboardShortcutsDialog?.Hide();
+        _keyboardShortcutsDialog?.Close();
         DisplayLanguage.Changed -= OnDisplayLanguageChanged;
         if (_shell is not null)
         {

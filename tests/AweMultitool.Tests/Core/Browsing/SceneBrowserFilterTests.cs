@@ -56,6 +56,20 @@ public sealed class SceneBrowserFilterTests
         Assert.Null(Assert.Single(rows, row => row.Path == missing).ArtContainer);
     }
 
+    /// <summary>A folder opened above the installation still binds each scene to the Sceneart of its own install.</summary>
+    [Fact]
+    public void CatalogFindsSceneArtBesideTheInstallBelowTheOpenedFolder()
+    {
+        using var directory = new ModelExportTestDirectory();
+        var art = Write(directory.Root, Path.Combine("DATA1", "sceneart", "room.omt"));
+        Write(directory.Root, Path.Combine("Other", "Sceneart", "hall.omt"));
+        var scene = Write(directory.Root, Path.Combine("DATA1", "scenes", "room.scn"));
+        var outside = Write(directory.Root, Path.Combine("Loose", "hall.scn"));
+        var rows = SceneCatalog.Scan(directory.Root, TestContext.Current.CancellationToken);
+        Assert.Equal(art, Assert.Single(rows, row => row.Path == scene).ArtContainer);
+        Assert.Null(Assert.Single(rows, row => row.Path == outside).ArtContainer);
+    }
+
     /// <summary>Same-stem occurrences remain separate and current row references survive search and generation changes.</summary>
     [Fact]
     public void SharedFilterRetainsOccurrenceIdentityAndGenerationProjection()

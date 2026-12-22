@@ -39,7 +39,7 @@ public static class SceneCatalog
             return [];
         }
 
-        var art = FindSceneArt(root, cancellationToken);
+        var artByDirectory = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         var entries = new List<SceneEntry>();
 
         foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
@@ -48,6 +48,9 @@ public static class SceneCatalog
             if (!IsSceneExtension(file)) continue;
             var stem = Path.GetFileNameWithoutExtension(file);
             var generation = GenerationOf(file);
+            var art = generation == SceneGeneration.Generation2
+                ? FindSceneArt(root, Path.GetDirectoryName(file)!, artByDirectory, cancellationToken)
+                : null;
 
             entries.Add(new SceneEntry
             {
@@ -55,9 +58,7 @@ public static class SceneCatalog
                 Stem = stem,
                 RelativePath = Path.GetRelativePath(root, file),
                 Generation = generation,
-                ArtContainer = generation == SceneGeneration.Generation2 && art is not null
-                    ? ContainerFor(art, stem)
-                    : null
+                ArtContainer = art is null ? null : ContainerFor(art, stem)
             });
         }
 
@@ -117,14 +118,49 @@ public static class SceneCatalog
     }
 
     /// <summary>
-    ///     The scene-art directory, matched without regard to case: the games disagree on it —
+    ///     The scene-art directory nearest a scene, matched without regard to case: the games disagree on it —
     ///     <c>eotm/sceneart</c> against <c>bfbb/Sceneart</c> — and a hardcoded spelling silently finds
     ///     nothing on one of them.
     /// </summary>
-    /// <param name="root">The installation whose immediate children are inspected.</param>
+    /// <remarks>
+    ///     The search starts at the scene's own directory and climbs no higher than the opened folder, as the
+    ///     <c>scene</c> command climbs from its input. A folder opened above the installation (an extracted disc whose
+    ///     install sits in <c>DATA1</c>) therefore still finds the art the game keeps beside its install root, while a
+    ///     Sceneart directory elsewhere in the tree never serves a scene outside it. Each directory is read once per scan.
+    /// </remarks>
+    /// <param name="root">The opened folder, the highest directory inspected.</param>
+    /// <param name="directory">The directory holding the scene, at or below <paramref name="root" />.</param>
+    /// <param name="found">Directories already inspected in this scan, each with its Sceneart child or null.</param>
     /// <param name="cancellationToken">Cancellation checked for every directory, including directories with no art.</param>
+    /// <returns>The nearest case-insensitive Sceneart child, or null when no directory up to the root has one.</returns>
+    private static string? FindSceneArt(string root, string directory, Dictionary<string, string?> found,
+        CancellationToken cancellationToken)
+    {
+        var top = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        var current = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
+        while (true)
+        {
+            if (!found.TryGetValue(current, out var art))
+            {
+                art = SceneArtChild(current, cancellationToken);
+                found.Add(current, art);
+            }
+
+            if (art is not null || string.Equals(current, top, StringComparison.OrdinalIgnoreCase) ||
+                Path.GetDirectoryName(current) is not { } parent)
+            {
+                return art;
+            }
+
+            current = Path.TrimEndingDirectorySeparator(parent);
+        }
+    }
+
+    /// <summary>The case-insensitive Sceneart child of one directory.</summary>
+    /// <param name="root">The directory whose immediate children are inspected.</param>
+    /// <param name="cancellationToken">Cancellation checked for every child directory.</param>
     /// <returns>The first case-insensitive Sceneart child, or null when none exists.</returns>
-    private static string? FindSceneArt(string root, CancellationToken cancellationToken)
+    private static string? SceneArtChild(string root, CancellationToken cancellationToken)
     {
         foreach (var directory in Directory.EnumerateDirectories(root))
         {

@@ -163,11 +163,11 @@ public sealed partial class ArchiveTab : UserControl, IAsyncDisposable
         Volume = 0.8,
         Visibility = Visibility.Collapsed
     };
+    // A picture opens fitted with Filtering off, as in BMT and NMT (owner, December 22).
     private readonly ImagePreviewControl _image = new()
     {
         Visibility = Visibility.Collapsed,
-        ContinuousZoomEnabled = true,
-        FilteringEnabled = true
+        FilteringEnabled = false
     };
     private readonly LatestOnlyJob _imageSubresourceJob = new();
     private readonly HashSet<ArchiveImagePreviewInput> _retiredImageInputs = [];

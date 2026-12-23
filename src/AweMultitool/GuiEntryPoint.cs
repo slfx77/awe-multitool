@@ -1,5 +1,4 @@
 #if WINDOWS_GUI
-using Microsoft.UI.Xaml;
 using Slfx77.Multitool.WinUI.Shell;
 using WinRT;
 
@@ -31,18 +30,12 @@ internal static class GuiEntryPoint
         };
 
         ComWrappersSupport.InitializeComWrappers();
-        Application.Start(initializationParameters =>
-        {
-            _ = initializationParameters;
-            // Shared's context keeps window messages out of the window thread's waits.
-            WindowSynchronizationContext.Install();
 
-            // The Application base class registers the instance during construction, so the new
-            // object is deliberately not stored here.
-            _ = new App();
-        });
+        // Shared's start keeps window messages out of the window thread's waits. The Application base class registers
+        // the instance during construction, so the new object is deliberately not stored here.
+        WindowSynchronizationContext.Start(() => _ = new App());
 
-        // Application.Start returns after ordered window closure. Zero is an interactive exit,
+        // Start returns after ordered window closure. Zero is an interactive exit,
         // never an assertion of native rendering, source correspondence, or visual parity.
         return Diagnostics.AudioWaveformProbe.ExitCode ?? Diagnostics.ArchiveMediaProbe.ExitCode ??
             (parity is not null && App.ViewerParityStartupFailed ? 1 : 0);

@@ -15,6 +15,7 @@ internal static class GuiEntryPoint
         // A bare folder or archive path becomes the Explore source at startup.
         App.ViewerParity = parity;
         App.ViewerParityStartupFailed = false;
+        App.PictureFailed = false;
         App.Picture = parity is null ? PagePicture.Parse(args) : null;
         string? picture = App.Picture?.Path;
         App.StartupSource = parity is null
@@ -38,7 +39,7 @@ internal static class GuiEntryPoint
         // Start returns after ordered window closure. Zero is an interactive exit,
         // never an assertion of native rendering, source correspondence, or visual parity.
         return Diagnostics.AudioWaveformProbe.ExitCode ?? Diagnostics.ArchiveMediaProbe.ExitCode ??
-            (parity is not null && App.ViewerParityStartupFailed ? 1 : 0);
+            (App.PictureFailed || (parity is not null && App.ViewerParityStartupFailed) ? 1 : 0);
     }
 }
 #endif

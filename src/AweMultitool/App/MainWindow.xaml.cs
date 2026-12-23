@@ -289,6 +289,13 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             if (App.ViewerParity is null)
             {
                 ReportWorkflowFailure(nameof(MainWindow), ex);
+                if (App.Picture is { } failed)
+                {
+                    // A picture run has nobody to close its hidden window, so a source or page that fails ends it.
+                    App.PictureFailed = true;
+                    Console.WriteLine($"[AweMultitool] No picture of {failed.Page}: {ex.Message}");
+                    await _lifetime.CloseAsync();
+                }
                 return;
             }
 

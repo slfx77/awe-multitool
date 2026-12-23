@@ -37,6 +37,9 @@ public sealed partial class App : Application
     /// <summary>A developer request to draw one page into a file outside the desktop, or null for an ordinary start.</summary>
     internal static PagePicture? Picture { get; set; }
 
+    /// <summary>Records that the requested picture could not be taken, so the process ends with an error.</summary>
+    internal static bool PictureFailed { get; set; }
+
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         MainWindow = new MainWindow();
